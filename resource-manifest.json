@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "c2b1eab0fd0e0f6b",
+    "version": "07823b694d86a980",
     "dependencies": []
   },
   {
@@ -465,7 +465,7 @@
     "path": "historia.js",
     "type": "other",
     "group": "engine",
-    "version": "44fc871c306c699e",
+    "version": "1d473f6236f0f527",
     "dependencies": []
   },
   {
@@ -817,7 +817,7 @@
     "path": "mao-do-rei.js",
     "type": "other",
     "group": "engine",
-    "version": "6af330d5be2bb168",
+    "version": "e7c07a0e02c1b842",
     "dependencies": []
   },
   {
@@ -2937,7 +2937,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "078dc71c6de21434",
+    "version": "dbe68b05b6362c37",
     "dependencies": []
   },
   {

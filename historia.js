@@ -107,12 +107,19 @@ class NpcJornada {
       const perto = this.J.grupoPerto(this.x, this.y, 8);
       if (!perto) {
         this.esperando = true; this.fake.route = [];
-        if (!this.J.dialogo && this.J.v.time >= (this.proximaChamada || 0)) {
+        // V148: chama em rodadas — 3 vezes na primeira; não resolveu, espera um tempo
+        // (cerca de 1 min e 15 s) e na rodada seguinte chama mais vezes (5).
+        const R = this.rodada || (this.rodada = { n: 0, feitas: 0 }), t = this.J.v.time;
+        if (!this.J.dialogo && t >= (this.proximaChamada || 0)) {
           this.chamada = this.chamada === "Por aqui!" ? "Por aqui, senhor!" : "Por aqui!";
-          this.J.ui?.chamar?.(this.chamada); this.proximaChamada = this.J.v.time + 16;
+          this.J.ui?.chamar?.(this.chamada); R.feitas++;
+          const limite = R.n === 0 ? NpcJornada.CHAMADAS[0] : NpcJornada.CHAMADAS[1];
+          if (R.feitas >= limite) { R.n++; R.feitas = 0; this.proximaChamada = t + NpcJornada.PAUSA; }
+          else this.proximaChamada = t + NpcJornada.ENTRE;
         }
         return;
       }
+      this.rodada = null; // o grupo alcançou: a próxima espera começa do zero
     }
     let rest = this.vel * dt;
     while (rest > 0 && this.rota.length) {
@@ -147,6 +154,9 @@ class NpcJornada {
     return [[x - 10, y + 4], [x - 10, y - 34], [x + 10, y - 34], [x + 10, y + 4]];
   }
 }
+NpcJornada.CHAMADAS = [3, 5]; // V148: chamadas na 1ª rodada e nas seguintes
+NpcJornada.ENTRE = 16;       // segundos entre uma chamada e outra
+NpcJornada.PAUSA = 75;       // espera depois de uma rodada sem resposta
 // pequenos sinais de um povo baixinho (desenhados no chão, à vista só quando a névoa abre)
 function propJornada(J, tipo, x, y) {
   return { x, y, depth: x + y, hidden: false, draw(ctx) {

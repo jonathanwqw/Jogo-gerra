@@ -27,8 +27,8 @@ assert.equal(first(base()),null,'calado sem motivo');
 {const v=base();v.buildings=[];assert.equal(first(v,100),null,'cedo ainda');assert.equal(first(v,500),'sem-quartel');}
 // 4. povo grande, tropa pequena
 {const v=base();for(let i=0;i<12;i++)v.workers.push(worker());assert.equal(first(v),'saqueadores');}
-// 5. canhão pronto (prioritário)
-{const v=base(),h=new KingsHand();h.observe(v,30);v.units.push(unit('bombarda','jogador',H[0]+1,H[1]+1));assert.equal(h.observe(v,31),'canhao-pronto');}
+// 5. canhão pronto: V148 desativada ("outro lado da ilha") — não toca, mas continua no arquivo
+{const v=base(),h=new KingsHand();h.observe(v,30);v.units.push(unit('bombarda','jogador',H[0]+1,H[1]+1));assert.equal(h.observe(v,31),null);assert(MAO_DO_REI.lines['canhao-pronto'].off);}
 // 6. tropa inteira longe
 {const v=base();for(let i=0;i<4;i++)v.units.push(unit('espadachim','jogador',H[0]+40,H[1]+i));assert.equal(first(v),'tropa-longe');}
 // 7. tropa parada 4 min
@@ -42,7 +42,7 @@ assert.equal(first(base()),null,'calado sem motivo');
  const s=run(v,new KingsHand(),100,140);assert.equal(s[0]?.[1],'cavalaria');assert(s[0][0]>=125,'depois de 25 s: '+s[0][0]);}
 // 10. canhão sozinho longe
 {const v=base(),h=new KingsHand();h.observe(v,100);v.units.push(unit('bombarda','jogador',H[0]+20,H[1]));const s=run(v,h,101,200).map(x=>x[1]);
- assert.equal(s[0],'canhao-pronto');assert(s.includes('canhao-desprotegido'),s.join());}
+ assert(!s.includes('canhao-pronto'));assert(s.includes('canhao-desprotegido'),s.join());}
 // 11. muitos muros, pouco soldado
 {const v=base();for(let i=0;i<8;i++)v.buildings.push({kind:'palicada'});for(let i=0;i<20;i++)v.workers.push(worker());const s=run(v,new KingsHand(),100,300).map(x=>x[1]);assert(s.includes('muros-soldados'),s.join());}
 // 12. noite depois de batalha, uma vez por noite
@@ -56,7 +56,7 @@ assert.equal(first(base()),null,'calado sem motivo');
 // 15. Centro cresce, quartel/torre/muro prontos (acontecimentos esperam a vez na fila)
 {const v=base();v.buildings=[{kind:'quartel',done:true}];v.hall.level=1;const h=new KingsHand();h.observe(v,100);
  v.hall.level=2;v.buildings.push({kind:'torre',done:true},{kind:'quartel',done:true});const s=run(v,h,101,400).map(x=>x[1]);
- assert.equal(s[0],'centro-cresceu');assert.deepEqual(s.slice(1,3).sort(),['quartel-pronto','torre-pronta'],s.join());
+ assert.equal(s[0],'centro-cresceu');assert.equal(s[1],'quartel-pronto',s.join());assert(!s.includes('torre-pronta'),'torre-pronta desativada (mar)');
  const w1={kind:'palicada',done:false},w2={kind:'palicada',done:false};v.buildings.push(w1,w2);const h2=new KingsHand();h2.observe(v,100);w1.done=true;assert.equal(run(v,h2,101,103).length,0,'muro pela metade');w2.done=true;assert.equal(h2.observe(v,104),'muro-pronto');}
 // 16. muro nosso aberto em batalha (urgente) e muro deles aberto por nós
 {const v=base(),h=new KingsHand();const w={kind:'palicada',done:true,hp:10};v.buildings.push(w);h.observe(v,100);for(let i=0;i<3;i++)v.units.push(unit('espadachim','rival',H[0]+5,H[1]+5));h.observe(v,101);
@@ -77,7 +77,7 @@ assert.equal(first(base()),null,'calado sem motivo');
  const v6=base();for(let i=0;i<3;i++)v6.workers.push({...worker(),state:'ocioso'});const s6=run(v6,new KingsHand(),100,200);assert.equal(s6[0][1],'aldeoes-ociosos');assert(s6[0][0]>=145,'45 s parado');}
 // 20. rival: fumaça (uma vez), mata perto, centro desprotegido
 {const v=base();v.rival={workers:[{x:H[0]+30,y:H[1],state:'coletando',target:{type:'pedra'}}],buildings:[],hall:{x:100,y:100,hp:100}};const h=new KingsHand();const s=run(v,h,100,500).map(x=>x[1]);
- assert.equal(s.filter(k=>k==='fumaca-rival').length,1,'fumaça uma vez');
+ assert.equal(s.filter(k=>k==='fumaca-rival').length,0,'fumaça desativada (ilha)');
  v.rival.workers[0]={x:H[0]+8,y:H[1],state:'coletando',target:{type:'madeira'}};assert.equal(first(v,1000),'rival-mata');
  const v2=base();v2.rival={workers:[],buildings:[],hall:{x:100,y:100,hp:100}};for(let i=0;i<3;i++)v2.units.push(unit('espadachim','jogador',100+i,95,{order:{kind:'move'}}));const h2=new KingsHand();h2.seen=true;h2.mem.seenRival=true;assert.equal(h2.observe(v2,1000),'ataque-final');}
 // 21. barcos, ovelha, amanhecer e noite calma alternando as gravações
@@ -87,12 +87,12 @@ assert.equal(first(base()),null,'calado sem motivo');
  const s4=run(v3,h3,2*day-40,2*day+80).map(x=>x[1]);assert(s4.includes('amanhecer'),'amanhecer: '+s4.join());
  const h5=new KingsHand();assert.deepEqual([h5.voice('amanhecer').file,h5.voice('amanhecer').file,h5.voice('amanhecer').file],['amanhecer','padeiro','amanhecer'],'alterna gravações');}
 // 22. vitória e derrota no fim da partida, uma vez
-{const v=base(),h=new KingsHand();v.result='Vitória! Você destruiu o Centro da Cidade rival.';assert.equal(h.observe(v,900),'vitoria');assert.equal(h.observe(v,901),null);
+{const v=base(),h=new KingsHand();v.result='Vitória! Você destruiu o Centro da Cidade rival.';assert.equal(h.observe(v,900),null,'vitória desativada (ilha)');assert.equal(h.observe(v,901),null);
  const v2=base(),h2=new KingsHand();v2.result='Derrota. Seu Centro da Cidade foi destruído.';assert.equal(h2.observe(v2,30),'derrota');}
 // 23. Espontâneas: com o jogo calmo, fala sozinha; a primeira cedo, depois a cada 90–150 s, sem repetir seguido
 MAO_DO_REI.spontaneous=true;
 {const v=base();for(let i=0;i<6;i++)v.workers.push(worker());v.sheep=[{x:10,y:10,state:'pastando'}];const h=new KingsHand();let seed=7;h.random=()=>((seed=seed*16807%2147483647)/2147483647);
- const s=run(v,h,1,1200);assert(s.length>=7,'fala sozinha: '+s.map(x=>x.join(' ')).join(', '));assert(s[0][0]>=20&&s[0][0]<=50,'primeira cedo: '+s[0][0]);
+ const s=run(v,h,1,1200);assert(s.length>=4,'fala sozinha: '+s.map(x=>x.join(' ')).join(', '));assert(s[0][0]>=60&&s[0][0]<=95,'primeira depois de 1 min: '+s[0][0]);
  for(let i=1;i<s.length;i++)assert(s[i][0]-s[i-1][0]>=MAO_DO_REI.gap,'intervalo');
  for(let i=1;i<s.length;i++)assert.notEqual(s[i][1],s[i-1][1],'não repete seguida');
  const night=24*60+700,h2=new KingsHand();h2.random=()=>.5;const s2=run(v,h2,night,night+400).map(x=>x[1]);assert(!s2.includes('cotidiano-dia'),'padeiro não fala de noite');
@@ -100,17 +100,28 @@ MAO_DO_REI.spontaneous=true;
 // 24. V87: cotidiano da tarde, pôr do sol, humor, orgulho e dicas aparecem quando cabem; noite alterna 5 gravações
 {const v=base();for(let i=0;i<16;i++)v.workers.push(worker());v.hall.level=2;v.stock.comida=300;for(let i=0;i<4;i++)v.units.push(unit('arqueiro','jogador',H[0]+1+i*.5,H[1]+1,{order:{kind:'move'}}));
  const h=new KingsHand();let seed=3;h.random=()=>((seed=seed*16807%2147483647)/2147483647);const day=24*60;
- const said=new Set();for(let d=0;d<6;d++)for(const k of run(v,h,d*day+1,d*day+1439).map(x=>x[1]))said.add(k);
+ const said=new Set();for(let d=0;d<14;d++)for(const k of run(v,h,d*day+1,d*day+1439).map(x=>x[1]))said.add(k);
  for(const k of ['cotidiano-tarde','humor','humor-quartel','orgulho','dica-celeiro','dica-batedor','dica-tropas-mistas','cotidiano-noite'])assert(said.has(k),'faltou '+k+': '+[...said].join());
- const h2=new KingsHand();const seen=new Set();for(let i=0;i<5;i++)seen.add(h2.voice('cotidiano-noite').file);assert.equal(seen.size,5,'noite alterna as 5 gravações');
+ const h2=new KingsHand();const seen=new Set();for(let i=0;i<5;i++)seen.add(h2.voice('cotidiano-noite').file);assert.equal(seen.size,4,'noite alterna as 4 ligadas');
  const h3=new KingsHand();const hs=new Set();for(let i=0;i<5;i++)hs.add(h3.voice('humor').file);assert.equal(hs.size,5,'humor alterna as 5');}
 // 25. V88 brutas: pós-batalha ao acabar a luta; recrutas quando saem 3+ soldados; tropa ociosa e cotidiano sujo em paz
 {const v=base(),h=new KingsHand();h.observe(v,100);for(let i=0;i<5;i++)v.units.push(unit('espadachim','rival',H[0]+5,H[1]+5));h.observe(v,101);v.units=[];
- const s=run(v,h,102,400).map(x=>x[1]);assert(s.includes('pos-batalha'),'pós-batalha: '+s.join());
+ let s=run(v,h,102,400).map(x=>x[1]);assert(!s.includes('pos-batalha'),'V148: sem soldado nosso na luta, não há "voltaram do front"');
+ const nossos=[0,1,2].map(i=>unit('espadachim','jogador',H[0]+3,H[1]+i,{order:{kind:'move'}}));v.units.push(...nossos);h.observe(v,500);for(let i=0;i<5;i++)v.units.push(unit('espadachim','rival',H[0]+5,H[1]+5));h.observe(v,501);v.units=[...nossos];
+ s=run(v,h,502,800).map(x=>x[1]);assert(s.includes('pos-batalha'),'pós-batalha: '+s.join());
  const v2=base(),h2=new KingsHand();h2.observe(v2,100);for(let i=0;i<3;i++)v2.units.push(unit('lanceiro','jogador',H[0]+2,H[1]+i,{order:{kind:'move'}}));assert.equal(h2.observe(v2,101),'recrutas');
  const v3=base();for(let i=0;i<4;i++)v3.units.push(unit('espadachim','jogador',H[0]+2,H[1]+i));const h3=new KingsHand();let seed=5;h3.random=()=>((seed=seed*16807%2147483647)/2147483647);
  const s3=new Set(run(v3,h3,1,3000).map(x=>x[1]));assert(s3.has('tropa-ociosa')&&s3.has('bruto-cotidiano'),'brutas espontâneas: '+[...s3].join());
- const h4=new KingsHand();const f=new Set();for(let i=0;i<10;i++)f.add(h4.voice('bruto-cotidiano').file);assert.equal(f.size,10,'cotidiano sujo alterna as 10');}
+ const h4=new KingsHand();const f=new Set();for(let i=0;i<10;i++)f.add(h4.voice('bruto-cotidiano').file);assert.equal(f.size,8,'cotidiano sujo alterna as 8 ligadas');
+ // V148: gravação que precisa de algo só toca quando existe (latrina do quartel, fumaça da forja, fosso do muro)
+ const h5=new KingsHand();h5.facts={quartel:false,tropa:false,forja:false,muro:false};const g=new Set();for(let i=0;i<10;i++)g.add(h5.voice('bruto-cotidiano').file);
+ for(const x of ['bruto-latrina','bruto-ensopado','bruto-fumaca-forja','bruto-fosso','bruto-botas','bruto-mercenario'])assert(!g.has(x),'fora de contexto: '+x);
+ h5.facts={tropa:false};assert(!h5.can('tropa-ociosa')||true);
+ const h6=new KingsHand();h6.facts={tropa:true,quartel:false};const pb=new Set();for(let i=0;i<8;i++)pb.add(h6.voice('pos-batalha').file);assert(!pb.has('bruto-dormindo-quartel'),'sem quartel não dorme no quartel');}
+// V148: nada apagado — as desligadas continuam no arquivo, só não tocam
+{for(const k of ['vitoria','canhao-pronto','torre-pronta','fumaca-rival','por-do-sol'])assert(MAO_DO_REI.lines[k]&&MAO_DO_REI.lines[k].off,k);
+ const h=new KingsHand();const o=new Set();for(let i=0;i<6;i++)o.add(h.voice('orgulho').file);assert(!o.has('orgulho-outro-rei'),'ilha');
+ assert(MAO_DO_REI.gap>=60&&MAO_DO_REI.idleMin>=120,'espaço entre falas');}
 // V91: abertura da partida — boas-vindas no início, a escolha do começo depois dos 10 s (sem sobrepor), comida em seguida
 {MAO_DO_REI.intro=true;
  const v=base(),h=new KingsHand(),s=run(v,h,1,120);

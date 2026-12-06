@@ -11,13 +11,17 @@
 // a Mão do Rei fala. A lógica (quando falar) roda nos testes, sem página.
 // =========================================================
 const MAO_DO_REI = {
-  gap: 45,          // segundos de jogo entre dois conselhos
+  // V148: mais espaço entre as falas (o jogador reclamou de fala em cima de fala)
+  gap: 90,          // segundos de jogo entre dois conselhos (urgências passam na frente)
   warmup: 20,       // nada nos primeiros 20 s (só urgências)
   // V85: falas espontâneas — sem nada a dizer por este tempo (sorteado entre os
   // dois valores), a Mão do Rei comenta o dia a dia ou dá um conselho que cabe agora.
-  idleMin: 90, idleMax: 150,
+  idleMin: 150, idleMax: 240,
   queue: 240,       // acontecimento espera até 4 min pela sua vez
   // rank: menor fala primeiro quando várias cabem ao mesmo tempo
+  // V148: fala fora de contexto NÃO é apagada — fica desativada. "off: true" desliga a fala
+  // inteira; numa gravação, o 3º campo diz do que ela precisa para tocar ("off" = nunca;
+  // "quartel", "tropa", "forja", "muro", "cavalaria", "arqueiro", "barco" = só quando existe).
   lines: {
     // ---- V91: abertura da partida (em sequência: boas-vindas, a escolha do começo, comida) — uma vez só
     "boas-vindas": { cooldown: 1e9, rank: 0, dur: 17.7, voices: [["boas-vindas", "Seja bem-vindo, senhor. Estas são as suas terras. Tudo o que encontrar aqui pode ser coletado, mas seja cauteloso. Acredito que há inimigos por perto. Reúna os recursos que puder, erga a sua aldeia, forme seu exército e prepare-se para defender o seu povo."]] },
@@ -30,16 +34,16 @@ const MAO_DO_REI = {
     // ---- urgências
     invasao: { cooldown: 240, priority: true, rank: 0, voices: [["invasao", "Meu rei! Soldados inimigos estão vindo, marchando em fileira! Chame as tropas agora, ou perderemos tudo o que o nosso povo construiu!"]] },
     "muro-aberto": { cooldown: 240, priority: true, rank: 1, voices: [["muro-aberto", "Majestade, abriram um buraco no nosso muro. É por ali que vão entrar. Ponham soldados na passagem."]] },
-    vitoria: { cooldown: 1e9, priority: true, rank: 0, voices: [["vitoria", "Majestade, vencemos! A ilha é nossa! Agora podemos plantar em paz!"]] },
+    vitoria: { cooldown: 1e9, priority: true, rank: 0, off: true /* V148: fala da "ilha" (não há mais ilha) */, voices: [["vitoria", "Majestade, vencemos! A ilha é nossa! Agora podemos plantar em paz!"]] },
     derrota: { cooldown: 1e9, priority: true, rank: 0, voices: [["derrota", "Meu rei, a fumaça agora é deles. Mas enquanto o rei estiver de pé, o povo também estará."]] },
-    "canhao-pronto": { cooldown: 600, priority: true, rank: 2, voices: [["canhao-pronto", "Majestade, o canhão está pronto. Que barulho! Vão ouvir isso do outro lado da ilha. Basta o rei mandar, e vamos avançar por estas terras."]] },
+    "canhao-pronto": { cooldown: 600, priority: true, rank: 2, off: true /* V148: "outro lado da ilha" */, voices: [["canhao-pronto", "Majestade, o canhão está pronto. Que barulho! Vão ouvir isso do outro lado da ilha. Basta o rei mandar, e vamos avançar por estas terras."]] },
     // ---- acontecimentos (esperam a vez)
     "muro-deles-aberto": { cooldown: 300, event: true, rank: 3, voices: [["muro-deles-aberto", "Nossos soldados abriram o muro deles, meu rei. O caminho está livre."]] },
     "centro-cresceu": { cooldown: 120, event: true, rank: 3, voices: [["centro-cresceu", "Majestade, o Centro cresceu! O povo está nas ruas! Há pouco tempo eram três barracas e uma fogueira."]] },
     "quartel-pronto": { cooldown: 1e9, event: true, rank: 4, voices: [["quartel-pronto", "O quartel está de pé, meu rei. Agora temos onde treinar quem vai nos defender."]] },
-    "torre-pronta": { cooldown: 900, event: true, rank: 4, voices: [["torre-pronta", "Majestade, a torre está de pé. Daqui de cima dá para ver o mar inteiro."]] },
+    "torre-pronta": { cooldown: 900, event: true, rank: 4, off: true /* V148: "ver o mar inteiro" */, voices: [["torre-pronta", "Majestade, a torre está de pé. Daqui de cima dá para ver o mar inteiro."]] },
     "muro-pronto": { cooldown: 900, event: true, rank: 5, voices: [["muro-pronto", "O muro está pronto, majestade. Não sei se segura cavalo, mas faz o inimigo pensar duas vezes."]] },
-    "fumaca-rival": { cooldown: 1e9, event: true, rank: 4, voices: [["fumaca-rival", "Meu rei, vimos fumaça do outro lado da ilha. Não estamos sozinhos."]] },
+    "fumaca-rival": { cooldown: 1e9, event: true, rank: 4, off: true /* V148: "do outro lado da ilha" */, voices: [["fumaca-rival", "Meu rei, vimos fumaça do outro lado da ilha. Não estamos sozinhos."]] },
     "muitas-baixas": { cooldown: 480, event: true, rank: 3, voices: [["muitas-baixas", "Majestade, perdemos muita gente hoje. As casas estão vazias, e ninguém fala nada no jantar."]] },
     "vitoria-cara": { cooldown: 480, event: true, rank: 4, voices: [["vitoria-cara", "Vencemos essa, meu rei. Mas os túmulos atrás do moinho dobraram."]] },
     "arqueiro-barato": { cooldown: 360, event: true, rank: 5, voices: [["arqueiro-barato", "Um arqueiro custa pouco ouro, majestade. Um aldeão morto custa um ano de trabalho."]] },
@@ -52,15 +56,15 @@ const MAO_DO_REI = {
     chuva: { cooldown: 900, event: true, rank: 9, voices: [["chuva", "Chove sobre a vila, meu rei. Pelo menos hoje ninguém marcha."], ["chuva-2", "Chove sobre a vila, meu rei. Pelo menos hoje ninguém marcha."]] },
     // ---- situações (valem enquanto durarem)
     "ataque-final": { cooldown: 480, rank: 2, voices: [["ataque-final", "Meu rei, o Centro do Rival está desprotegido. É agora ou nunca!"]] },
-    "sem-quartel": { cooldown: 420, rank: 3, voices: [["sem-quartel", "Meu rei, não temos nenhum quartel. Se eles marcharem contra nós agora, vamos lutar com a enxada. Erga o quartel enquanto há tempo."]] },
+    "sem-quartel": { cooldown: 900, rank: 3, voices: [["sem-quartel", "Meu rei, não temos nenhum quartel. Se eles marcharem contra nós agora, vamos lutar com a enxada. Erga o quartel enquanto há tempo."]] },
     "rival-mata": { cooldown: 600, rank: 4, voices: [["rival-mata", "Majestade, o Rival está cortando a mata perto de nós. Hoje é a mata. Amanhã é a pedreira."]] },
-    "comida-baixa": { cooldown: 360, rank: 4, voices: [["comida-baixa", "Majestade, as cestas estão ficando vazias. Precisamos de mais gente colhendo, ou de uma fazenda antes que a fome chegue."]] },
-    "casas-cheias": { cooldown: 360, rank: 4, voices: [["casas-cheias", "Majestade, não cabe mais ninguém nas casas. Se quisermos crescer, precisamos construir."]] },
-    saqueadores: { cooldown: 480, rank: 5, voices: [["saqueadores", "Majestade, podemos ter um povo numeroso, mas sem uma tropa bem treinada para defendê-lo, vamos perdê-lo para os saqueadores."]] },
+    "comida-baixa": { cooldown: 480, rank: 4, voices: [["comida-baixa", "Majestade, as cestas estão ficando vazias. Precisamos de mais gente colhendo, ou de uma fazenda antes que a fome chegue."]] },
+    "casas-cheias": { cooldown: 600, rank: 4, voices: [["casas-cheias", "Majestade, não cabe mais ninguém nas casas. Se quisermos crescer, precisamos construir."]] },
+    saqueadores: { cooldown: 900, rank: 5, voices: [["saqueadores", "Majestade, podemos ter um povo numeroso, mas sem uma tropa bem treinada para defendê-lo, vamos perdê-lo para os saqueadores."]] },
     "tropa-longe": { cooldown: 480, rank: 5, voices: [["tropa-longe", "Nunca mande a tropa inteira para longe, meu rei. Alguém precisa ficar guardando o portão."]] },
     "canhao-desprotegido": { cooldown: 480, rank: 5, voices: [["canhao-desprotegido", "Majestade, o canhão é lindo, mas sem ninguém protegendo vira presente para o inimigo."]] },
     "madeira-baixa": { cooldown: 420, rank: 6, voices: [["madeira-baixa", "Meu rei, sem madeira não há casa, nem cerca, nem muro. Mande mais braços para a mata."]] },
-    "aldeoes-ociosos": { cooldown: 300, rank: 6, voices: [["aldeoes-ociosos", "Meu rei, há aldeões parados na praça. Mãos sem ordem não enchem celeiro."]] },
+    "aldeoes-ociosos": { cooldown: 480, rank: 6, voices: [["aldeoes-ociosos", "Meu rei, há aldeões parados na praça. Mãos sem ordem não enchem celeiro."]] },
     cavalaria: { cooldown: 600, rank: 6, voices: [["cavalaria", "Meu rei, a cavalaria é rápida, mas não dura numa luta longa. Use-a para caçar, não para segurar a linha."]] },
     "pedra-baixa": { cooldown: 600, rank: 7, voices: [["pedra-baixa", "Majestade, a pedra acabou nos depósitos. Sem ela, nada de muralha e nada de torre."]] },
     "ouro-baixo": { cooldown: 600, rank: 7, voices: [["ouro-baixo", "O ouro está no fundo do baú, meu rei. Soldado bom não se paga com promessa."]] },
@@ -70,21 +74,21 @@ const MAO_DO_REI = {
     "cotidiano-dia": { cooldown: 720, rank: 20, voices: [["padeiro", "Ouvi o padeiro cantando de manhã. Faz tempo que ninguém cantava por aqui."]] },
     "cotidiano-noite": { cooldown: 480, rank: 20, voices: [["noite-fogos", "Os fogos estão se apagando, majestade. Só a sentinela continua acordada."], ["noite-silencio", "Às vezes acho que o silêncio da noite é o que mais assusta o povo."],
       ["noite-vila-dorme", "Meu rei, a vila dorme. Que os deuses nos deem mais um dia de paz."], ["noite-lua-cheia", "A lua está cheia esta noite, majestade. Boa noite para vigiar. Ruim para quem quer se esconder."],
-      ["noite-sentinela", "Meu rei, a sentinela do leste dormiu no posto. Já acordei ele. Não vai acontecer de novo."]] },
+      ["noite-sentinela", "Meu rei, a sentinela do leste dormiu no posto. Já acordei ele. Não vai acontecer de novo.", "off"]] },
     // ---- V87: cotidiano, humor, orgulho e dicas (só espontâneas; alternam as gravações)
-    "cotidiano-tarde": { cooldown: 600, rank: 20, voices: [["tarde-rio", "A tarde está calma, majestade. Dá para ouvir o rio daqui."], ["sinos-tarde", "Os sinos da tarde tocaram. O povo volta do campo cansado, mas sorrindo."], ["tarde-dourada", "Majestade, a tarde está dourada. O sol bate nos telhados, as galinhas ciscam no quintal, e dá para ouvir o martelo do carpinteiro ao longe, sem pressa. Se a paz tivesse um som, acho que seria esse."]] },
+    "cotidiano-tarde": { cooldown: 600, rank: 20, voices: [["tarde-rio", "A tarde está calma, majestade. Dá para ouvir o rio daqui.", "off"], ["sinos-tarde", "Os sinos da tarde tocaram. O povo volta do campo cansado, mas sorrindo."], ["tarde-dourada", "Majestade, a tarde está dourada. O sol bate nos telhados, as galinhas ciscam no quintal, e dá para ouvir o martelo do carpinteiro ao longe, sem pressa. Se a paz tivesse um som, acho que seria esse."]] },
     // ---- V88: falas brutas e medievais
-    "pos-batalha": { cooldown: 300, event: true, rank: 10, voices: [["bruto-fedendo-taverna", "Majestade, com todo o respeito, seus homens estão fedendo. Alguns voltaram agora do front, com lama até o pescoço e sangue seco na barba. Podemos preparar uma casa de lazer, uma taverna, para eles beberem e esquecerem. E depois, quem sabe, um centro de treino mais especializado. Soldado que só sabe bater não dura muito."], ["bruto-dormindo-quartel", "Meu rei, os soldados que voltaram da última batalha estão dormindo no chão do quartel, de botas e tudo. Um deles ainda está com a espada na mão. Ninguém tem coragem de acordar. Nem de chegar perto do cheiro."], ["bruto-curandeiro", "Meu rei, o curandeiro está sem mãos para tanto ferido. Ele costura com a mesma linha das velas e esquenta a faca no fogo da cozinha. Os gritos se ouvem até no mercado. Precisamos de mais gente que saiba estancar sangue."], ["bruto-dois-dedos", "Majestade, um soldado voltou do front sem dois dedos. Disse que trocou com um inimigo pelo pescoço dele. Está rindo disso na praça desde cedo. Os homens daqui são feitos de outra madeira."], ["bruto-feridos-dormir", "Meu rei, os feridos que voltaram não conseguem dormir. Acordam gritando nomes de quem ficou no campo. Cerveja ajuda por uma noite. Um lugar para descansar ajudaria por uma vida."], ["bruto-corvos", "Meu rei, os corvos estão rondando o campo da última batalha. Ninguém quer ir lá enterrar os mortos do inimigo. Mas, se deixarmos, a peste vem atrás. Mande alguém, majestade. De preferência alguém que não come muito."]] },
+    "pos-batalha": { cooldown: 300, event: true, rank: 10, voices: [["bruto-fedendo-taverna", "Majestade, com todo o respeito, seus homens estão fedendo. Alguns voltaram agora do front, com lama até o pescoço e sangue seco na barba. Podemos preparar uma casa de lazer, uma taverna, para eles beberem e esquecerem. E depois, quem sabe, um centro de treino mais especializado. Soldado que só sabe bater não dura muito.", "tropa"], ["bruto-dormindo-quartel", "Meu rei, os soldados que voltaram da última batalha estão dormindo no chão do quartel, de botas e tudo. Um deles ainda está com a espada na mão. Ninguém tem coragem de acordar. Nem de chegar perto do cheiro.", "quartel"], ["bruto-curandeiro", "Meu rei, o curandeiro está sem mãos para tanto ferido. Ele costura com a mesma linha das velas e esquenta a faca no fogo da cozinha. Os gritos se ouvem até no mercado. Precisamos de mais gente que saiba estancar sangue."], ["bruto-dois-dedos", "Majestade, um soldado voltou do front sem dois dedos. Disse que trocou com um inimigo pelo pescoço dele. Está rindo disso na praça desde cedo. Os homens daqui são feitos de outra madeira.", "tropa"], ["bruto-feridos-dormir", "Meu rei, os feridos que voltaram não conseguem dormir. Acordam gritando nomes de quem ficou no campo. Cerveja ajuda por uma noite. Um lugar para descansar ajudaria por uma vida.", "tropa"], ["bruto-corvos", "Meu rei, os corvos estão rondando o campo da última batalha. Ninguém quer ir lá enterrar os mortos do inimigo. Mas, se deixarmos, a peste vem atrás. Mande alguém, majestade. De preferência alguém que não come muito."]] },
     "recrutas": { cooldown: 900, event: true, rank: 12, voices: [["bruto-recrutas-treino", "Majestade, os recrutas novos seguram a lança igual a quem segura vassoura. Um deles se furou sozinho no treino de hoje. Um centro de treino de verdade, meu rei. Com instrutor que grite e bata. Assim eles aprendem antes de aprender no campo, que ensina uma vez só."]] },
-    "tropa-ociosa": { cooldown: 420, rank: 20, voices: [["bruto-piolho", "Meu rei, encontraram piolho em metade da tropa. O barbeiro raspou a cabeça de todo mundo. Agora o exército parece um bando de ovos cozidos com raiva. Pelo menos ninguém mais se coça na hora da marcha."], ["bruto-chiqueiro", "Meu rei, os soldados apostaram quem aguentava mais tempo no chiqueiro. O vencedor ficou lá meia hora. O perdedor ainda está lavando a roupa do vencedor. E o porco não gostou de nenhum dos dois."], ["bruto-inquietos-taverna", "Meu rei, os homens estão inquietos. Soldado parado começa a brigar com soldado. Ontem foram três narizes quebrados por causa de um jogo de dados. Uma taverna, majestade. Com cerveja ruim e música alta. Eles brigam lá dentro e voltam calmos."], ["bruto-arqueiros-gralhas", "Meu rei, os arqueiros estão errando o alvo de propósito para acertar as gralhas. Disseram que é treino. As gralhas discordam. A panela da cozinha agradece."], ["bruto-cavalo-chapeu", "Meu rei, o cavalo do capitão comeu o chapéu do capitão. Com a pena e tudo. O capitão ficou tão bravo que não falou com o cavalo o dia inteiro. O cavalo não pareceu se importar."]] },
-    "bruto-cotidiano": { cooldown: 300, rank: 20, voices: [["bruto-latrina", "Majestade, a latrina do quartel transbordou de novo. O cheiro chegou até a padaria. O padeiro ameaçou fechar as portas se ninguém cavar uma vala nova. Eu sugiro que o castigo dos preguiçosos seja esse."], ["bruto-acougueiro", "Majestade, o açougueiro esqueceu a carne no sol de novo. Os cachorros da vila fizeram festa e as moscas fizeram ninho. Ninguém come carne hoje. Talvez amanhã também não."], ["bruto-poco-velho", "Majestade, a água do poço velho está com gosto de ferro e de coisa morta. Já mandei tampar. Quem bebeu ontem passou a noite inteira correndo para trás das casas. Não pergunte detalhes."], ["bruto-fumaca-forja", "Meu rei, a fumaça da forja está entrando em todas as casas do lado norte. As crianças tossem a noite inteira e as roupas penduradas ficam pretas. Ou mudamos a forja, ou mudamos as crianças."], ["bruto-fosso", "Meu rei, o fosso perto do muro virou um pântano. Tem sapo, tem mosquito, tem coisa que eu não sei o nome. Os guardas da noite dizem que algo se mexe lá dentro. Eu digo que é o cheiro tentando sair."], ["bruto-ensopado", "Majestade, o cozinheiro do quartel serviu um ensopado misterioso hoje. Ninguém sabe o que tinha dentro. O cachorro do quartel sumiu ontem. Eu não estou dizendo nada. Só estou dizendo."], ["bruto-ladrao-galinhas", "Majestade, pegamos um ladrão de galinhas atrás do celeiro. Ele jurou que estava só olhando. Com duas galinhas debaixo do braço. O povo quer cortar a mão dele. Eu sugiro que ele limpe a latrina por um mês. É pior."], ["bruto-mercenario", "Majestade, um mercenário bêbado tentou pegar a filha do ferreiro na rua. O ferreiro respondeu com o martelo. O mercenário vai sobreviver, mas vai comer sopa pelo resto da vida. Eu acho justo."], ["bruto-cerveja-aguada", "Majestade, a cerveja do mercado está aguada. O povo diz que o taverneiro mistura água do rio. Do mesmo rio onde os cavalos fazem o que fazem. Talvez seja hora de o rei ter a sua própria taverna."], ["bruto-botas", "Majestade, as botas dos soldados estão abrindo a boca. Tem homem marchando com pano amarrado no pé. Se o inimigo não matar, as bolhas matam. Mande buscar couro, meu rei. Muito couro."]] },
-    "por-do-sol": { cooldown: 1200, rank: 20, voices: [["por-do-sol", "O sol está se pondo atrás das colinas. É bonito, meu rei. Mesmo em tempos de guerra."]] },
-    humor: { cooldown: 300, rank: 20, voices: [["humor-ovelha-ordenhar", "Majestade, um aldeão tentou ordenhar uma ovelha. A ovelha não concordou."], ["humor-padeiro-pescador", "O padeiro e o pescador estão discutindo quem alimenta mais a vila. Eu não me meto, meu rei."],
+    "tropa-ociosa": { cooldown: 720, rank: 20, voices: [["bruto-piolho", "Meu rei, encontraram piolho em metade da tropa. O barbeiro raspou a cabeça de todo mundo. Agora o exército parece um bando de ovos cozidos com raiva. Pelo menos ninguém mais se coça na hora da marcha."], ["bruto-chiqueiro", "Meu rei, os soldados apostaram quem aguentava mais tempo no chiqueiro. O vencedor ficou lá meia hora. O perdedor ainda está lavando a roupa do vencedor. E o porco não gostou de nenhum dos dois."], ["bruto-inquietos-taverna", "Meu rei, os homens estão inquietos. Soldado parado começa a brigar com soldado. Ontem foram três narizes quebrados por causa de um jogo de dados. Uma taverna, majestade. Com cerveja ruim e música alta. Eles brigam lá dentro e voltam calmos."], ["bruto-arqueiros-gralhas", "Meu rei, os arqueiros estão errando o alvo de propósito para acertar as gralhas. Disseram que é treino. As gralhas discordam. A panela da cozinha agradece.", "arqueiro"], ["bruto-cavalo-chapeu", "Meu rei, o cavalo do capitão comeu o chapéu do capitão. Com a pena e tudo. O capitão ficou tão bravo que não falou com o cavalo o dia inteiro. O cavalo não pareceu se importar.", "cavalaria"]] },
+    "bruto-cotidiano": { cooldown: 600, rank: 20, voices: [["bruto-latrina", "Majestade, a latrina do quartel transbordou de novo. O cheiro chegou até a padaria. O padeiro ameaçou fechar as portas se ninguém cavar uma vala nova. Eu sugiro que o castigo dos preguiçosos seja esse.", "quartel"], ["bruto-acougueiro", "Majestade, o açougueiro esqueceu a carne no sol de novo. Os cachorros da vila fizeram festa e as moscas fizeram ninho. Ninguém come carne hoje. Talvez amanhã também não."], ["bruto-poco-velho", "Majestade, a água do poço velho está com gosto de ferro e de coisa morta. Já mandei tampar. Quem bebeu ontem passou a noite inteira correndo para trás das casas. Não pergunte detalhes."], ["bruto-fumaca-forja", "Meu rei, a fumaça da forja está entrando em todas as casas do lado norte. As crianças tossem a noite inteira e as roupas penduradas ficam pretas. Ou mudamos a forja, ou mudamos as crianças.", "forja"], ["bruto-fosso", "Meu rei, o fosso perto do muro virou um pântano. Tem sapo, tem mosquito, tem coisa que eu não sei o nome. Os guardas da noite dizem que algo se mexe lá dentro. Eu digo que é o cheiro tentando sair.", "muro"], ["bruto-ensopado", "Majestade, o cozinheiro do quartel serviu um ensopado misterioso hoje. Ninguém sabe o que tinha dentro. O cachorro do quartel sumiu ontem. Eu não estou dizendo nada. Só estou dizendo.", "quartel"], ["bruto-ladrao-galinhas", "Majestade, pegamos um ladrão de galinhas atrás do celeiro. Ele jurou que estava só olhando. Com duas galinhas debaixo do braço. O povo quer cortar a mão dele. Eu sugiro que ele limpe a latrina por um mês. É pior."], ["bruto-mercenario", "Majestade, um mercenário bêbado tentou pegar a filha do ferreiro na rua. O ferreiro respondeu com o martelo. O mercenário vai sobreviver, mas vai comer sopa pelo resto da vida. Eu acho justo.", "off"], ["bruto-cerveja-aguada", "Majestade, a cerveja do mercado está aguada. O povo diz que o taverneiro mistura água do rio. Do mesmo rio onde os cavalos fazem o que fazem. Talvez seja hora de o rei ter a sua própria taverna.", "off"], ["bruto-botas", "Majestade, as botas dos soldados estão abrindo a boca. Tem homem marchando com pano amarrado no pé. Se o inimigo não matar, as bolhas matam. Mande buscar couro, meu rei. Muito couro.", "tropa"]] },
+    "por-do-sol": { cooldown: 1200, rank: 20, off: true /* V148: o jogo não tem pôr do sol */, voices: [["por-do-sol", "O sol está se pondo atrás das colinas. É bonito, meu rei. Mesmo em tempos de guerra."]] },
+    humor: { cooldown: 600, rank: 20, voices: [["humor-ovelha-ordenhar", "Majestade, um aldeão tentou ordenhar uma ovelha. A ovelha não concordou."], ["humor-padeiro-pescador", "O padeiro e o pescador estão discutindo quem alimenta mais a vila. Eu não me meto, meu rei.", "barco"],
       ["humor-festa", "Majestade, perguntaram se o rei gosta de festa. Eu disse que o rei gosta de celeiro cheio."], ["humor-carroceiro", "Um carroceiro perdeu a roda na estrada. Três aldeões pararam para ajudar. Isto aqui é uma vila de verdade, meu rei."],
       ["humor-cachorro-pao", "Meu rei, o cachorro do moleiro roubou um pão, e ninguém teve coragem de tirar dele."]] },
     "humor-quartel": { cooldown: 1200, rank: 20, voices: [["humor-ninho-quartel", "Meu rei, encontraram um ninho de passarinho no telhado do quartel. Os soldados votaram por deixar."]] },
     orgulho: { cooldown: 900, rank: 20, voices: [["orgulho-vila-bonita", "Meu rei, os aldeões estão dizendo que nunca viram a vila tão bonita!"], ["orgulho-suor", "Cada pedra desta vila tem o suor de alguém, majestade. Não deixe que esqueçam disso."],
-      ["orgulho-outro-rei", "Majestade, as velhas contam que esta ilha já teve outro rei. Ninguém lembra o nome dele. Espero que lembrem o seu."]] },
+      ["orgulho-outro-rei", "Majestade, as velhas contam que esta ilha já teve outro rei. Ninguém lembra o nome dele. Espero que lembrem o seu.", "off"]] },
     "dica-celeiro": { cooldown: 900, rank: 20, voices: [["dica-celeiro", "Conselho de velho, majestade: nunca deixe o celeiro vazio antes de subir o Centro."]] },
     "dica-batedor": { cooldown: 900, rank: 20, voices: [["dica-batedor", "Batedor que volta vivo traz mais notícia do que dez espiões mortos, meu rei."]] },
     "dica-tropas-mistas": { cooldown: 900, rank: 20, voices: [["dica-tropas-mistas", "Majestade, lanceiro segura cavalo. Arqueiro segura lanceiro. E a espada resolve o resto."]] },
@@ -92,7 +96,9 @@ const MAO_DO_REI = {
     "dica-torre-pedreira": { cooldown: 900, rank: 20, voices: [["dica-torre-pedreira", "Uma torre perto da pedreira protege quem trabalha. O povo agradece."]] }
   }
 };
-for (const l of Object.values(MAO_DO_REI.lines)) l.text = l.voices[0][1]; // compatível: texto principal
+for (const l of Object.values(MAO_DO_REI.lines)) l.text = l.voices[0][1];
+// V148: a gravação pode tocar agora? (sem fatos do jogo, só as desligadas ficam de fora)
+const maoVozPode = (req, f) => !req || (req !== "off" && (!f || Boolean(f[req]))); // compatível: texto principal
 
 // ---------- Lógica: o que está acontecendo e qual conselho cabe ----------
 const kWall = b => BUILDINGS[b.kind]?.wall;
@@ -105,7 +111,13 @@ class KingsHand {
   }
   ready(key, t) { return t - (this.last[key] ?? -Infinity) >= MAO_DO_REI.lines[key].cooldown; }
   // escolhe a gravação (alternando quando há mais de uma)
-  voice(key) { const l = MAO_DO_REI.lines[key], i = (this.turn[key] = ((this.turn[key] ?? -1) + 1)) % l.voices.length; return { file: l.voices[i][0], text: l.voices[i][1] }; }
+  // V148: só entre as gravações que cabem agora (as desligadas e as fora de contexto ficam de fora)
+  voice(key) {
+    const l = MAO_DO_REI.lines[key], ok = l.voices.filter(x => maoVozPode(x[2], this.facts));
+    const list = ok.length ? ok : l.voices, i = (this.turn[key] = ((this.turn[key] ?? -1) + 1)) % list.length;
+    return { file: list[i][0], text: list[i][1] };
+  }
+  can(key) { const l = MAO_DO_REI.lines[key]; return Boolean(l && !l.off && l.voices.some(x => maoVozPode(x[2], this.facts))); }
   // Observa o mundo (a cada ~1 s de jogo). Devolve a fala escolhida ou null.
   observe(v, t) {
     const m = this.mem, H = [v.hall.x + 2, v.hall.y + 2], now = [], events = [];
@@ -117,10 +129,22 @@ class KingsHand {
     const fighters = army.filter(u => u.type !== "bombarda" && u.type !== "catapulta");
     const hostile = v.units.filter(u => !u.dead && (u.team === "rival" || (u.team === "inimigo" && !UNIT_TYPES[u.type]?.beast)));
     const near = hostile.filter(u => d2H(u.x, u.y) < 22 ** 2).length;
+    // V148: fatos do momento — a gravação só toca se o que ela conta existe no jogo
+    const vivo = b => !b.dead && b.done !== false;
+    this.facts = {
+      quartel: v.buildings.some(b => b.kind === "quartel" && vivo(b)), tropa: fighters.length >= 3,
+      forja: v.buildings.some(b => b.kind === "fundicao" && vivo(b)), muro: v.buildings.some(b => kWall(b) && vivo(b)),
+      cavalaria: fighters.some(u => UNIT_TYPES[u.type]?.mounted || u.type === "cavaleiro" || u.type === "batedor"),
+      arqueiro: fighters.some(u => u.type === "arqueiro"), barco: (v.boats || []).length > 0
+    };
     // ---- invasão e batalha
     if (near >= 4 && m.hostileNear < 4) now.push("invasao");
-    if (near >= 2) { m.battleAt = t; if (!m.battle) m.battle = { start: t, deaths: 0, quiet: null }; m.battle.quiet = null; }
-    else if (m.battle) { m.battle.quiet ??= t; if (t - m.battle.quiet >= 20) { if (m.battle.deaths >= 2 && v.hall.hp > 0) events.push("vitoria-cara"); if (v.hall.hp > 0) events.push("pos-batalha"); m.battle = null; } }
+    if (near >= 2) {
+      m.battleAt = t; if (!m.battle) m.battle = { start: t, deaths: 0, quiet: null, ours: 0 }; m.battle.quiet = null;
+      // V148: quantos soldados nossos estavam na luta (perto da vila) — sem eles não há "voltaram do front"
+      m.battle.ours = Math.max(m.battle.ours, fighters.filter(u => d2H(u.x, u.y) < 26 ** 2).length);
+    }
+    else if (m.battle) { m.battle.quiet ??= t; if (t - m.battle.quiet >= 20) { if (m.battle.deaths >= 2 && v.hall.hp > 0) events.push("vitoria-cara"); if (v.hall.hp > 0 && m.battle.ours >= 2) events.push("pos-batalha"); m.battle = null; } }
     m.hostileNear = near;
     // ---- mortes (aldeões e soldados)
     const nowWorkers = new Set(v.workers), nowArmy = new Set(army);
@@ -276,7 +300,7 @@ class KingsHand {
     if (chosen) return chosen;
     // ---- nada aconteceu há um tempo: fala espontânea
     if (MAO_DO_REI.spontaneous === false) return null;
-    this.idleNext ??= t + 25 + this.rand() * 20; // a primeira vem cedo: o conselheiro se apresenta
+    this.idleNext ??= t + 60 + this.rand() * 30; // V148: a primeira depois de 1 min a 1 min e meio
     if (t < this.idleNext || t - this.lastAny < MAO_DO_REI.idleMin) return null;
     const night = typeof daylightState === "function" && daylightState(t).darkness > .5, peace = near === 0 && t - m.battleAt > 90;
     const cav = fighters.some(u => UNIT_TYPES[u.type]?.mounted || u.type === "cavaleiro" || u.type === "batedor");
@@ -285,16 +309,11 @@ class KingsHand {
     if (fighters.length >= 4) { const cx = fighters.reduce((a, u) => a + u.x, 0) / fighters.length, cy = fighters.reduce((a, u) => a + u.y, 0) / fighters.length; spread = fighters.some(u => distanceSq(u.x, u.y, cx, cy) > 10 ** 2); }
     const pool = [
       [peace && !night, "cotidiano-dia"], [peace && night, "cotidiano-noite"],
-      [peace && (v.sheep || []).length > 0, "ovelha-fugiu"],
-      [fighters.length < Math.max(3, v.workers.length / 3), "saqueadores"],
-      [fighters.length < 6, "arqueiro-barato"],
-      [walls > 0 || fighters.length < 4, "muros-soldados"],
-      [fighters.length >= 3, "tropa-longe"],
-      [cav, "cavalaria"],
-      [m.cannons.size > 0, "canhao-desprotegido"],
-      [!hasBarracks, "sem-quartel"],
-      [(st.comida ?? 999) < 150, "comida-baixa"], [(st.madeira ?? 999) < 150, "madeira-baixa"],
-      [t >= 300 && (st.ouro ?? 999) < 100, "ouro-baixo"],
+      // V148: saíram daqui as falas que contam algo que não aconteceu (ovelha fugiu, aldeão
+      // morto, tropa longe, canhão sozinho, muros...): elas só tocam quando a coisa acontece.
+      [t >= 300 && !hasBarracks, "sem-quartel"],
+      [(st.comida ?? 999) < 70 && pop >= 4, "comida-baixa"], [(st.madeira ?? 999) < 60, "madeira-baixa"],
+      [t >= 300 && (st.ouro ?? 999) < 40, "ouro-baixo"],
       // V87: cotidiano por hora do dia, humor, orgulho e dicas que cabem agora
       [peace && !night && phase >= 480 && phase < 640, "cotidiano-tarde"],
       [phase >= 630 && phase < 700, "por-do-sol"],
@@ -308,7 +327,7 @@ class KingsHand {
       [peace && fighters.length >= 3 && !fighters.some(u => u.target || u.order || u.route?.length || u.goal), "tropa-ociosa"],
       [peace, "bruto-cotidiano"],
       [!v.buildings.some(b => b.kind === "torre" && b.done && !b.dead) && v.workers.filter(w => w.target?.type === "pedra").length >= 2, "dica-torre-pedreira"]
-    ].filter(([ok, k]) => ok && this.ready(k, t)).map(([, k]) => k);
+    ].filter(([ok, k]) => ok && this.can(k) && this.ready(k, t)).map(([, k]) => k);
     this.idleNext = t + this.idleGap();
     if (!pool.length) return null;
     const key = pool[Math.floor(this.rand() * pool.length)];
@@ -319,7 +338,7 @@ class KingsHand {
   rand() { return typeof this.random === "function" ? this.random() : Math.random(); }
   pick(candidates, t, force = false) {
     const L = MAO_DO_REI.lines;
-    const ok = [...new Set(candidates)].filter(k => L[k] && (force || this.ready(k, t))).sort((a, b) => L[a].rank - L[b].rank);
+    const ok = [...new Set(candidates)].filter(k => this.can(k) && (force || this.ready(k, t))).sort((a, b) => L[a].rank - L[b].rank);
     const urgent = ok.find(k => L[k].priority);
     const key = urgent || (t - this.lastAny >= MAO_DO_REI.gap ? ok[0] : null);
     if (!key) return null;
@@ -396,7 +415,7 @@ const KingsVoice = (() => {
     on.addEventListener("change", () => { settings.on = on.checked; save(); if (!on.checked) stop(); });
     vol.addEventListener("input", () => { settings.volume = vol.value / 100; if (typeof JornadaVoice !== "undefined") JornadaVoice.atualizarVolume(); if (val) val.textContent = vol.value + "%"; save(); if (current) { /* volume novo vale da próxima fala */ } });
     const test = document.getElementById("snd-rei-test");
-    if (test) test.addEventListener("click", () => { const keys = Object.keys(MAO_DO_REI.lines), k = keys[Math.floor(Math.random() * keys.length)], vs = MAO_DO_REI.lines[k].voices, v = vs[Math.floor(Math.random() * vs.length)]; say(k, { file: v[0], text: v[1] }); });
+    if (test) test.addEventListener("click", () => { const keys = Object.keys(MAO_DO_REI.lines).filter(k => !MAO_DO_REI.lines[k].off), k = keys[Math.floor(Math.random() * keys.length)], vs = MAO_DO_REI.lines[k].voices.filter(x => x[2] !== "off"), v = vs[Math.floor(Math.random() * vs.length)]; say(k, { file: v[0], text: v[1] }); });
   }
   if (typeof document !== "undefined") { if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bindPanel); else bindPanel(); }
   return { say, stop, settings, get speaking() { return current?.key || null; } };

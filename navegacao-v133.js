@@ -130,7 +130,7 @@ const NavegacaoV133=(()=>{
   const houses=[[22,25],[29,28],[39,29],[23,37],[34,39],[43,37]],townOwner={hall:{level:1},team:"neutro"};
   for(const [i,[x,y]]of houses.entries()){
    const b={id:20000+i,kind:"casa",x,y,size:2,done:true,progress:1,hp:HOUSE.hp,maxHp:HOUSE.hp,team:"neutro",owner:townOwner};w.occupy(b);
-   w.decos.push({x:x+1,y:y+1,depth:buildingDepth(b),hit:true,neutralTownHouse:true,draw:ctx=>drawStructure(ctx,b)});
+   w.decos.push({x:x+1,y:y+1,depth:buildingDepth(b),hit:true,cover:true,area:[x,y,x+2,y+2],neutralTownHouse:true,draw:ctx=>drawStructure(ctx,b)});
    const n=new NpcJornada({v:w,nevoa:{vista:()=>true}},"aldeao",x+.5,y+2.7);n.fake.team="neutro";n.hit=true;n.neutralResident=true;n.home=[n.x,n.y];n.vel=.45;n.nextWalk=i*2+3;w.neutralResidents.push(n);w.decos.push(n);
   }
   const road=(x,y)=>Math.abs(x-32)<3||Math.abs(y-32)<3||(x>=32&&x<=42&&y>=15&&y<=25)||houses.some(([hx,hy])=>Math.abs(x-hx)<4&&Math.abs(y-hy)<4);

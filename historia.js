@@ -205,7 +205,7 @@ function criarJornada(v, opts = {}) {
   if (!J.lugares) { J.erro = "mapa sem lugar para a história"; return J; }
   const L = J.lugares;
   v.occupy(L.casaObj);                                     // a casa bloqueia o caminho como um prédio
-  v.decos.push({ x: L.casa[0] + 1, y: L.casa[1] + 1, depth: L.casa[0] + L.casa[1] + 3, cover: true,
+  v.decos.push({ x: L.casa[0] + 1, y: L.casa[1] + 1, depth: L.casa[0] + L.casa[1] + 3, cover: true, area: [L.casa[0], L.casa[1], L.casa[0] + 2, L.casa[1] + 2],
     draw: ctx => J.nevoa.vista(L.casa[0] + 1, L.casa[1] + 1) && typeof drawSanctuary === "function" ? drawSanctuary(ctx, L.casaObj) : null });
   for (const [tipo, p] of L.props) v.decos.push(propJornada(J, tipo, p[0], p[1]));
   // lobos longe do caminho da história

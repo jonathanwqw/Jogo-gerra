@@ -83,7 +83,7 @@ function criarCenasEtapa2(J) {
   function iniciar(){
     if(E)return true;
     E=planejarPovoadoGnomo(J);if(!E)return false;J.povoado=E;J.etapa=2;
-    for(const b of E.casas)v.decos.push({x:b.x+1,y:b.y+1,depth:b.x+b.y+2,cover:true,draw:ctx=>J.nevoa.vista(b.x+1,b.y+1)?desenharCasaGnomo(ctx,b,b.deposito?E:null,v.time):null});
+    for(const b of E.casas)v.decos.push({x:b.x+1,y:b.y+1,depth:b.x+b.y+2,cover:true,area:[b.x,b.y,b.x+2,b.y+2],draw:ctx=>J.nevoa.vista(b.x+1,b.y+1)?desenharCasaGnomo(ctx,b,b.deposito?E:null,v.time):null});
     const torre=[E.centro[0]+1,E.centro[1]-5];
     v.decos.push({x:torre[0],y:torre[1],depth:torre[0]+torre[1],cover:true,draw(ctx){
       if(!J.nevoa.vista(...torre))return null;const [x,y]=project(...torre);ctx.save();ctx.translate(x,y);

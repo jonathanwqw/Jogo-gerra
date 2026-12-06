@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "c286f72d38c49223",
+    "version": "a882b43b27e7b9b1",
     "dependencies": []
   },
   {
@@ -473,7 +473,7 @@
     "path": "historia.js",
     "type": "other",
     "group": "engine",
-    "version": "d497fbc587409ddc",
+    "version": "6b3e82203830a9be",
     "dependencies": []
   },
   {
@@ -781,7 +781,7 @@
     "path": "jornada-etapa2.js",
     "type": "other",
     "group": "engine",
-    "version": "17faa19f086cf1f3",
+    "version": "8eba3c3dd95e349c",
     "dependencies": []
   },
   {
@@ -789,7 +789,7 @@
     "path": "jornada-etapa3.js",
     "type": "other",
     "group": "engine",
-    "version": "388809a122d7439e",
+    "version": "e723f002fe2d6aa0",
     "dependencies": []
   },
   {
@@ -850,7 +850,7 @@
     "path": "mapa.js",
     "type": "other",
     "group": "engine",
-    "version": "4a9692f2c8e7e090",
+    "version": "8b441bf053153b0e",
     "dependencies": []
   },
   {
@@ -906,7 +906,7 @@
     "path": "navegacao-v133.js",
     "type": "other",
     "group": "engine",
-    "version": "95f72d87ee9b49de",
+    "version": "430612cb2dbf7ff7",
     "dependencies": []
   },
   {
@@ -3546,7 +3546,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "b0975d8954230d61",
+    "version": "d7acd32f751dc1eb",
     "dependencies": []
   },
   {

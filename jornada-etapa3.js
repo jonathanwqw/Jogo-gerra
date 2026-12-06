@@ -413,7 +413,7 @@ function criarCenasEtapa3(J){
   function preparar(){
     if(S)return true;
     S=planejarCasaSino(J);if(!S)return false;J.sinoCasa=S;J.etapa=3;J.fim=false;
-    v.decos.push({x:S.casa.x+1.5,y:S.casa.y+1.5,depth:S.casa.x+S.casa.y+3,cover:true,draw:ctx=>J.nevoa.vista(S.casa.x+1.5,S.casa.y+1.5)?desenharCasaSino(ctx,S):null});
+    v.decos.push({x:S.casa.x+1.5,y:S.casa.y+1.5,depth:S.casa.x+S.casa.y+3,cover:true,area:[S.casa.x,S.casa.y,S.casa.x+3,S.casa.y+3],draw:ctx=>J.nevoa.vista(S.casa.x+1.5,S.casa.y+1.5)?desenharCasaSino(ctx,S):null});
     v.decos.push({x:S.frente[0]+1,y:S.frente[1],depth:S.frente[0]+S.frente[1]+1,draw:ctx=>J.nevoa.vista(...S.frente)?desenharFadaSino(ctx,S,v.time):null});
     return true;
   }

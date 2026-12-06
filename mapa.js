@@ -837,7 +837,7 @@ class VillageMap {
     let hallShape;
     // V101 (item 5): coberturas e conjunto de escolhidos reaproveitados (antes: novos a cada quadro)
     const covers = this._covers || (this._covers = []), coverPool = this._coverPool || (this._coverPool = []); covers.length = 0;
-    const cover = (shape, depth) => { const r = coverPool[covers.length] || (coverPool[covers.length] = { shape: null, depth: 0 }); r.shape = shape; r.depth = depth; covers.push(r); };
+    const cover = (shape, depth, area = null) => { const r = coverPool[covers.length] || (coverPool[covers.length] = { shape: null, depth: 0, area: null }); r.shape = shape; r.depth = depth; r.area = area; covers.push(r); };
     const chosen = this._chosenSet || (this._chosenSet = new Set()); chosen.clear();
     if (selection.kind === "squad") { for (const u of selection.squad.members) chosen.add(u); } else if (selection.kind === "unit") chosen.add(selection.unit);
     for (const { hall: isHall, enemyHall, node, grove, deco, worker, building, sheep, unit, boat, sx: nsx, sy: nsy } of drawables) {
@@ -846,17 +846,17 @@ class VillageMap {
       if (isHall) {
         hallShape = drawHall(ctx, village);
         this.hits.push(this.hitRec(this, "hall", hallShape, undefined, undefined, true));
-        cover(hallShape, hall.x + hall.y + 6.5);
+        cover(hallShape, hall.x + hall.y + 6.5, [hall.x, hall.y, hall.x + (hall.size || HALL_SIZE), hall.y + (hall.size || HALL_SIZE)]);
       } else if (enemyHall) {
         const shape = drawHall(ctx, enemyHall.owner?.isGnomeFaction ? gnomoHallArt(enemyHall.owner) : village.rival);
         this.hits.push(this.hitRec(enemyHall, "enemyTarget", shape));
-        cover(shape, enemyHall.x + enemyHall.y + 6.5);
+        cover(shape, enemyHall.x + enemyHall.y + 6.5, [enemyHall.x, enemyHall.y, enemyHall.x + (enemyHall.size || HALL_SIZE), enemyHall.y + (enemyHall.size || HALL_SIZE)]);
         drawOwnership(ctx, enemyHall, 140);
       } else if (building) {
         const shape = drawStructure(ctx, building.owner?.isGnomeFaction ? gnomoBuildingArt(building) : building);
         if (["rival","gnomos"].includes(building.team)) drawOwnership(ctx, building, building.kind === "torre" && typeof ArcheryV64 !== "undefined" ? ArcheryV64.statusHeight(building) : 100);
         this.hits.push(this.hitRec(building, "building", shape));
-        cover(shape, buildingDepth(building));
+        cover(shape, buildingDepth(building), [building.x, building.y, building.x + building.size, building.y + building.size]);
       } else if (node) {
         let shape;
         if (node.kind === "ovelha") shape = drawCarcass(ctx, sx, sy, node);
@@ -868,7 +868,7 @@ class VillageMap {
         this.hits.push(this.hitRec(node, "node", shape));
       } else if (deco) {
         const shape = deco.draw(ctx, this);
-        if (shape) { if (deco.hit) this.hits.push(this.hitRec(deco, "deco", shape)); if (deco.cover) cover(shape, deco.depth ?? deco.x + deco.y); }
+        if (shape) { if (deco.hit) this.hits.push(this.hitRec(deco, "deco", shape)); if (deco.cover) cover(shape, deco.depth ?? deco.x + deco.y, deco.area || null); }
       } else if (grove) {
         const shape = FLORESTA.draw(ctx, grove);
         if (shape) {
@@ -891,11 +891,11 @@ class VillageMap {
     }
 
     this.hits.reverse();
-    const behind = (sum, px, py) => { for (let i = 0; i < covers.length; i++) { const c = covers[i]; if (sum < c.depth && hasPoint(c.shape, px, py)) return true; } return false; };
+    const behind = (sum, px, py, tx, ty) => { for (let i = 0; i < covers.length; i++) { const c = covers[i]; if (sum < c.depth && this.podeCobrir(c.area, tx, ty) && hasPoint(c.shape, px, py)) return true; } return false; };
     for (const list of [village.workers, village.rival?.workers, village.gnomes?.workers]) if (list) for (const worker of list) {
       if (!this.visibleAt(worker.x, worker.y)) continue;
       const wx = (worker.x - worker.y) * TILE_X, wy = (worker.x + worker.y) * TILE_Y - 16;
-      if (behind(worker.x + worker.y, wx, wy)) {
+      if (behind(worker.x + worker.y, wx, wy, worker.x, worker.y)) {
         drawWorker(ctx, worker, village.time, selected.has(worker), true);
         this.hits.unshift(this.hitRec(worker, "worker", undefined, wx, wy));
       }
@@ -905,7 +905,7 @@ class VillageMap {
     for (const unit of village.units) {
       if (unit.dead || !this.visibleAt(unit.x, unit.y)) continue;
       const ux = (unit.x - unit.y) * TILE_X, uy = (unit.x + unit.y) * TILE_Y - 14;
-      if (behind(unit.x + unit.y, ux, uy)) {
+      if (behind(unit.x + unit.y, ux, uy, unit.x, unit.y)) {
         ctx.save(); ctx.globalAlpha = .45; drawUnit(ctx, unit, village.time, chosen.has(unit)); ctx.restore();
       }
     }
@@ -1118,7 +1118,45 @@ class VillageMap {
     if(w.decos)for(const d of w.decos)if(!d.hidden)this.addDrawable(list,d,"deco",d.depth??d.x+d.y);
     return list;
   }
+  // V141: ORDEM PELA ÁREA DE CHÃO. Um número só (x+y) não basta para um prédio de várias casas:
+  // perto das quinas, quem passa pela FRENTE tem x+y menor que o do prédio e a parede cobria a
+  // cabeça. Regra exata do isométrico para prismas verticais: um bloco [x0,x1]×[y0,y1] só pode
+  // cobrir um ponto (x,y) se x < x1 e y < y1. Se o personagem já passou da borda da frente em x
+  // OU em y, nada daquele bloco fica na frente dele: ele sobe para logo depois do bloco na ordem.
+  ajustarPorArea(list){
+    const grade=this._areaGrade||(this._areaGrade=new Map()),blocos=this._areaBlocos||(this._areaBlocos=[]);grade.clear();blocos.length=0;
+    const w=this.village,TOL=.12;
+    const registrar=(r,x0,y0,x1,y1,grupo)=>{const b={r,x0,y0,x1,y1,grupo:grupo||null,marca:0};blocos.push(b);
+      for(let y=Math.floor(y0);y<Math.ceil(y1);y++)for(let x=Math.floor(x0);x<Math.ceil(x1);x++){const k=x*8192+y,l=grade.get(k);if(l)l.push(b);else grade.set(k,[b]);}};
+    let atores=0;
+    for(const r of list){
+      if(r.building){const b=r.building;registrar(r,b.x,b.y,b.x+b.size,b.y+b.size);}
+      else if(r.hall){registrar(r,w.hall.x,w.hall.y,w.hall.x+(w.hall.size||HALL_SIZE),w.hall.y+(w.hall.size||HALL_SIZE));}
+      else if(r.enemyHall){const h=r.enemyHall;registrar(r,h.x,h.y,h.x+(h.size||HALL_SIZE),h.y+(h.size||HALL_SIZE));}
+      else if(r.node){const n=r.node;registrar(r,n.x,n.y,n.x+1,n.y+1);}
+      else if(r.grove){for(const m of r.grove.members)if(m.alive!==false&&m.node)registrar(r,m.node.x,m.node.y,m.node.x+1,m.node.y+1,r.grove);}
+      else if(r.deco){const a=r.deco.area;if(a)registrar(r,a[0],a[1],a[2],a[3]);else if(r.deco.fake)atores++;}
+      else atores++;
+    }
+    if(!atores||!blocos.length)return;
+    let selo=(this._areaSelo||0);const cobre=this._areaCobre||(this._areaCobre=new Set()),vistos=this._areaVistos||(this._areaVistos=[]);
+    for(const r of list){
+      const ator=r.unit||r.worker||r.sheep||r.boat||(r.deco&&!r.deco.area&&r.deco.fake?r.deco:null);if(!ator)continue;
+      const ux=ator.x,uy=ator.y,base=ux+uy;selo++;cobre.clear();vistos.length=0;let teto=Infinity;
+      for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){const l=grade.get((Math.floor(ux)+dx)*8192+Math.floor(uy)+dy);if(!l)continue;
+        for(const b of l){if(b.marca===selo)continue;b.marca=selo;
+          if(ux<b.x1-TOL&&uy<b.y1-TOL){cobre.add(b.grupo||b.r);if(b.r.depth>base&&b.r.depth<teto)teto=b.r.depth;}   // este bloco pode cobrir o personagem: ele fica abaixo dele
+          else if(b.r.depth>base)vistos.push(b);}}
+      // sobe para depois de tudo o que está perto e NÃO pode cobri-lo (num bosque: nenhuma das árvores)
+      let sobe=base;for(const b of vistos)if(!cobre.has(b.grupo||b.r)&&b.r.depth>sobe)sobe=b.r.depth;
+      if(sobe>base)r.depth=Math.min(sobe+.001,teto-.001);
+    }
+    this._areaSelo=selo;
+  }
+  // o mesmo teste para a silhueta "atrás do prédio": só quando o bloco pode mesmo cobrir
+  podeCobrir(area,x,y){return !area||(x<area[2]-.12&&y<area[3]-.12);}
   orderDrawables(list){
+    this.ajustarPorArea(list);
     let changed=list.length!==this.drawableInputs.length;
     for(let i=0;i<list.length;i++){
       const r=list[i],serial=r.node?.renderSerial;r.inputOrder=i;

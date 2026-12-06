@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "fc44a1aac0bb5c2b",
+    "version": "d191e84a341967e8",
     "dependencies": []
   },
   {
@@ -60,7 +60,7 @@
     "path": "alquimia-definicoes.js",
     "type": "other",
     "group": "engine",
-    "version": "769623917d7ea1d1",
+    "version": "3cbf80481b46af3c",
     "dependencies": []
   },
   {
@@ -585,7 +585,7 @@
     "path": "index-dev.html",
     "type": "other",
     "group": "engine",
-    "version": "24c822be878a9818",
+    "version": "64a1862e686ff6ac",
     "dependencies": [
       "file:manifest.webmanifest",
       "file:icones/icone.svg",
@@ -704,6 +704,7 @@
       "file:vila-gnoma.js",
       "file:nevoa-camadas.js",
       "file:pocao-redemoinho.js",
+      "file:pocoes-v146.js",
       "file:bussolas.js"
     ]
   },
@@ -960,7 +961,15 @@
     "path": "pocao-redemoinho.js",
     "type": "other",
     "group": "engine",
-    "version": "7eae57c74f67c055",
+    "version": "c8ef57b9c64d6c56",
+    "dependencies": []
+  },
+  {
+    "id": "file:pocoes-v146.js",
+    "path": "pocoes-v146.js",
+    "type": "other",
+    "group": "engine",
+    "version": "0b408aa9fbb778de",
     "dependencies": []
   },
   {
@@ -968,7 +977,7 @@
     "path": "pocoes.js",
     "type": "other",
     "group": "engine",
-    "version": "645fc7618b918246",
+    "version": "8fe5f6b75a561052",
     "dependencies": []
   },
   {
@@ -1176,7 +1185,7 @@
     "path": "santuario.js",
     "type": "other",
     "group": "engine",
-    "version": "4e39829c161fe3de",
+    "version": "2015dad889a37b9f",
     "dependencies": []
   },
   {
@@ -2928,7 +2937,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "0af6dc0a25cea1c0",
+    "version": "d7746fc7ebda9835",
     "dependencies": []
   },
   {

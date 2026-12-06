@@ -20,7 +20,10 @@ const POCOES = {
     furia: { nome: "Fúria", preco: 90, cor: "#ff5a3c", claro: "#ffc0a0", escuro: "#8a1a10", texto: "+50% de dano para as suas tropas dentro do círculo." },
     celeridade: { nome: "Celeridade", preco: 75, cor: "#4fd8ff", claro: "#c8f4ff", escuro: "#16658a", texto: "+60% de velocidade para as suas tropas dentro do círculo." },
     // V144: especial (regras e animação em pocao-redemoinho.js). V145: preparada no Santuário com receita cara.
-    redemoinho: { nome: "Redemoinho", especial: true, preco: 120, cor: "#b8a27a", claro: "#efe2bf", escuro: "#5e4b31", texto: "Um redemoinho que desmonta construções inimigas. Só pode cair onde suas tropas enxergam." }
+    redemoinho: { nome: "Redemoinho", especial: true, preco: 120, cor: "#b8a27a", claro: "#efe2bf", escuro: "#5e4b31", texto: "Um redemoinho que desmonta construções inimigas. Só pode cair onde suas tropas enxergam. Fere tropas e construções no círculo em volta." },
+    // V146: especiais com regras e animação em pocoes-v146.js
+    raio: { nome: "Raio", especial: true, preco: 130, cor: "#7fb8ff", claro: "#eaf4ff", escuro: "#243f74", texto: "Um raio cai do céu: fere tudo em volta e a corrente pula de inimigo em inimigo (até 6), eletrizando cada um por 3 s." },
+    raizes: { nome: "Raízes", especial: true, preco: 110, cor: "#7da041", claro: "#d8eaa4", escuro: "#3d2a14", texto: "Raízes brotam do chão e prendem os inimigos no círculo: não andam nem atacam enquanto estão presos." }
   },
   healPulse: .5, healShare: .05, furia: 1.5, celeridade: 1.6
 };

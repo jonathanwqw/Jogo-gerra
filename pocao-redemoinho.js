@@ -42,7 +42,11 @@ const REDEMOINHO = {
   dissipa: 1.7,         // s
   altura: 175,          // px: altura do funil com força total
   raioBase: .22, raioTopo: 1.55, // casas: funil estreito embaixo, largo em cima
-  maxParticulas: 520
+  maxParticulas: 520,
+  // V146: círculo de dano em volta do funil — fere tropas, aldeões e construções inimigas
+  area: 1.7,            // casas: raio do círculo
+  areaDps: 6,           // vida por segundo em tropas e aldeões
+  areaDpsPredio: 14     // vida por segundo em construções (a que está sendo devorada não conta)
 };
 const SEM_REDEMOINHO = new Set(["bombarda", "catapulta", "besta", "balista"]);
 POCAO_EMBLEMA.redemoinho = { cor: "#fff6dc", px: [[7, 8], [8, 8], [9, 8], [9, 9], [8, 10], [7, 10], [7, 11], [8, 11], [9, 11], [10, 11], [8, 12]] };
@@ -113,15 +117,43 @@ const Redemoinho = (() => {
     }
   }
   function jogar(v, x, y) { if (podeJogar(v, x, y)) return false; v.potionStock().redemoinho--; lancar(v, x, y); return true; }
-  return { tropasQueVeem, alcance, quemVe, podeJogar, alvos, lancar, jogar, passo, soltar, centro, distArea };
+  // V146: dano "silencioso" (sem jorro de sangue a cada quadro); o golpe final passa pelo dano normal.
+  const FONTE = { team: "jogador" };
+  function ferir(v, t, amt, x, y) {
+    if (!(amt > 0) || !v.isAlive(t)) return;
+    t.lastAttackerTeam = "jogador";
+    if (t.hp - amt <= 0) { v.damage(t, Math.max(1, Math.ceil(t.hp)), FONTE, Math.atan2(t.y - y, t.x - x)); return; }
+    t.hp -= amt; if (t.isBuilding) t.hitAt = v.time;
+  }
+  // alvos vivos e inimigos: tropas, aldeões de qualquer vila hostil e (opcional) construções
+  function inimigos(v, predios) {
+    const out = [];
+    for (const lista of [v.units, v.workers, v.rival?.workers || [], v.gnomes?.workers || []]) for (const t of lista) if (v.isAlive(t) && v.hostileTo(FONTE, t)) out.push(t);
+    if (predios) for (const b of v.combatBuildings()) if (!b.dead && v.hostileTo(FONTE, b)) out.push(b);
+    return out;
+  }
+  function areaDano(v, w, dt) {
+    if (!(w.energia > .3) || w.fase === "queda" || w.fase === "dissipando") return;
+    const R = REDEMOINHO;
+    for (const t of inimigos(v, true)) {
+      if (t === w.alvo) continue;
+      const d = t.isBuilding ? distArea(t, w.x, w.y) : Math.hypot(t.x - w.x, t.y - w.y);
+      if (d > R.area) continue;
+      ferir(v, t, (t.isBuilding ? R.areaDpsPredio : R.areaDps) * dt * w.energia, w.x, w.y);
+    }
+  }
+  return { tropasQueVeem, alcance, quemVe, podeJogar, alvos, lancar, jogar, passo, soltar, centro, distArea, ferir, inimigos, areaDano };
 })();
+
+// V146: poções que só caem onde suas tropas enxergam (mira com anéis de visão + aviso no toque)
+const POCAO_MIRA = { redemoinho: { pode: (v, x, y) => Redemoinho.podeJogar(v, x, y), area: REDEMOINHO.area, cor: "#efe2bf" } };
 
 (() => {
   const P = Village.prototype;
   Ganchos.camada(P, "update", "redemoinho:passo", update => function (dt) {
     const out = update.call(this, dt);
     if (this.world || !this.whirls?.length) return out;
-    for (const w of this.whirls) Redemoinho.passo(this, w, dt);
+    for (const w of this.whirls) { Redemoinho.passo(this, w, dt); Redemoinho.areaDano(this, w, dt); }
     for (const w of this.whirls) if (w.fim) Redemoinho.soltar(w);
     this.whirls = this.whirls.filter(w => !w.fim);
     return out;
@@ -317,6 +349,15 @@ const RedemoinhoVisual = (() => {
       for (let i = 0; i <= 14; i++) { const k = i / 14, a = st.giro * 1.4 + b * TAU / 3 + k * 3.2, r = (.25 + k * 1.5) * E; const [px, py] = project(st.x + Math.cos(a) * r, st.y + Math.sin(a) * r); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
       ctx.stroke();
     }
+    // V146: círculo de dano — borda de poeira que gira no chão, com traços correndo
+    if (w.fase !== "dissipando" || E > .2) {
+      const A = R.area * Math.min(1, E * 1.3), kx = TILE_X * Math.SQRT2, ky = TILE_Y * Math.SQRT2;
+      ctx.save(); ctx.translate(cx, cy); ctx.scale(1, ky / kx);
+      ctx.globalAlpha = .16 * E; ctx.fillStyle = "#3a2a18"; ctx.beginPath(); ctx.arc(0, 0, A * kx, 0, TAU); ctx.fill();
+      ctx.globalAlpha = .8 * E; ctx.lineWidth = 4; ctx.strokeStyle = "#3e2e1e"; ctx.beginPath(); ctx.arc(0, 0, A * kx, 0, TAU); ctx.stroke();
+      ctx.globalAlpha = .95 * E; ctx.lineWidth = 2.6; ctx.strokeStyle = "#f4ead0"; ctx.setLineDash([12, 9]); ctx.lineDashOffset = -st.giro * 26; ctx.beginPath(); ctx.arc(0, 0, A * kx, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+      ctx.restore();
+    }
     // anel de poeira rasteira
     for (let i = 0; i < 18; i++) { const a = st.giro * 2 + i * TAU / 18, r = (1.2 + Math.sin(t * 3 + i) * .15) * E, [px, py] = project(st.x + Math.cos(a) * r, st.y + Math.sin(a) * r, 2 + (i % 3)); ctx.globalAlpha = .35 * E; ctx.fillStyle = POEIRA[i % POEIRA.length]; ctx.fillRect(Math.round(px), Math.round(py), 3, 2); }
     ctx.restore();
@@ -476,7 +517,8 @@ if (typeof VillageMap !== "undefined") Ganchos.camada(VillageMap.prototype, "pre
 Ganchos.camada(globalThis, "drawParticles", "redemoinho:mira", base => function (ctx, view) {
   base(ctx, view);
   try {
-    if (typeof Pocoes === "undefined" || Pocoes.armed !== "redemoinho" || !view?.village) return;
+    const regra = typeof Pocoes !== "undefined" ? POCAO_MIRA[Pocoes.armed] : null;
+    if (!regra || !view?.village) return;
     const v = view.village, kx = TILE_X * Math.SQRT2, ky = TILE_Y * Math.SQRT2, t = v.time;
     ctx.save();
     for (const u of Redemoinho.tropasQueVeem(v)) {
@@ -485,7 +527,8 @@ Ganchos.camada(globalThis, "drawParticles", "redemoinho:mira", base => function 
       ctx.beginPath(); ctx.arc(0, 0, r * kx, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = .07; ctx.fillStyle = "#efe2bf"; ctx.fill(); ctx.restore();
     }
     if (view.potionAim) {
-      const [x, y] = view.potionAim, ok = !Redemoinho.podeJogar(v, x, y), [ax, ay] = project(x, y);
+      const [x, y] = view.potionAim, ok = !regra.pode(v, x, y), [ax, ay] = project(x, y);
+      if (ok && regra.area) { ctx.save(); ctx.translate(ax, ay); ctx.scale(1, ky / kx); ctx.globalAlpha = .5; ctx.setLineDash([8, 6]); ctx.lineDashOffset = t * 10; ctx.lineWidth = 2; ctx.strokeStyle = regra.cor || "#efe2bf"; ctx.beginPath(); ctx.arc(0, 0, regra.area * kx, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
       ctx.globalAlpha = .95; ctx.lineWidth = 3; ctx.strokeStyle = ok ? "#efe2bf" : "#ff6a50";
       if (!ok) { ctx.beginPath(); ctx.moveTo(ax - 9, ay - 5); ctx.lineTo(ax + 9, ay + 5); ctx.moveTo(ax + 9, ay - 5); ctx.lineTo(ax - 9, ay + 5); ctx.stroke(); }
       else { ctx.beginPath(); for (let i = 0; i < 3; i++) { const a = t * 4 + i * 2.09; ctx.moveTo(ax + Math.cos(a) * 6, ay + Math.sin(a) * 3); ctx.lineTo(ax + Math.cos(a + .9) * 14, ay + Math.sin(a + .9) * 7); } ctx.stroke(); }
@@ -496,8 +539,9 @@ Ganchos.camada(globalThis, "drawParticles", "redemoinho:mira", base => function 
 
 // ---- toque: se não pode, explica e continua com a poção armada ----
 if (typeof useMap === "function") Ganchos.camada(globalThis, "useMap", "redemoinho:toque", base => function (x, y, modifier, touch) {
-  if (typeof Pocoes !== "undefined" && Pocoes.armed === "redemoinho" && typeof view !== "undefined") {
-    const [wx, wy] = unproject(...view.worldAt(x, y)), erro = Redemoinho.podeJogar(village, wx, wy);
+  const regra = typeof Pocoes !== "undefined" ? POCAO_MIRA[Pocoes.armed] : null;
+  if (regra && typeof view !== "undefined") {
+    const [wx, wy] = unproject(...view.worldAt(x, y)), erro = regra.pode(village, wx, wy);
     if (erro) { showToast(erro); return; }
   }
   return base(x, y, modifier, touch);

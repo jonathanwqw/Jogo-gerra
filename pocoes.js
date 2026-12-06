@@ -31,7 +31,9 @@ const POCAO_EMBLEMA = {
   cura: { cor: "#ffffff", px: [[8, 9], [7, 10], [8, 10], [9, 10], [8, 11]] },
   furia: { cor: "#ffd23a", px: [[8, 8], [7, 9], [8, 9], [9, 10], [7, 10], [8, 10], [8, 11]] },
   celeridade: { cor: "#ffffff", px: [[9, 8], [8, 9], [7, 10], [8, 10], [9, 10], [8, 11], [7, 12]] },
-  loja: { cor: "#ffe27a", px: [[8, 9], [7, 10], [9, 10], [8, 11]] }
+  loja: { cor: "#ffe27a", px: [[8, 9], [7, 10], [9, 10], [8, 11]] },
+  raio: { cor: "#fff7c2", px: [[9, 7], [8, 8], [7, 9], [8, 9], [9, 9], [8, 10], [7, 11]] },
+  raizes: { cor: "#3d2a14", px: [[8, 8], [8, 9], [7, 10], [8, 10], [9, 10], [6, 11], [8, 11], [10, 11]] }
 };
 const pocaoSprites = {};
 function pocaoSprite(kind) {
@@ -48,7 +50,7 @@ const pocaoURL = kind => { const c = pocaoSprite(kind); return c ? c.toDataURL()
 // ---------- regras ----------
 (() => {
   const P = Village.prototype, melee = P.meleeHitDamage, shoot = P.shoot, move = P.moveUnit;
-  P.potionStock = function () { return this.potions || (this.potions = { cura: 0, furia: 0, celeridade: 0, redemoinho: this.world || this.isGnomeFaction ? 0 : 1 }); }; // V144: 1 Redemoinho para testes
+  P.potionStock = function () { return this.potions || (this.potions = { cura: 0, furia: 0, celeridade: 0, redemoinho: this.world || this.isGnomeFaction ? 0 : 1, raio: this.world || this.isGnomeFaction ? 0 : 1, raizes: this.world || this.isGnomeFaction ? 0 : 1 }); }; // V144/V146: 1 de cada especial para testes
   P.hasSanctuary = function () { return this.buildings.some(b => b.kind === "santuario" && b.done && !b.dead); };
   P.buyPotion = function (kind) {
     const problem=this.potionCraftProblem(kind);if(problem)return problem;
@@ -57,6 +59,7 @@ const pocaoURL = kind => { const c = pocaoSprite(kind); return c ? c.toDataURL()
   };
   P.throwPotion = function (kind, x, y) {
     if (kind === "redemoinho") return typeof Redemoinho !== "undefined" && Redemoinho.jogar(this, x, y); // V144: regras próprias
+    if (kind === "raio" || kind === "raizes") return typeof PocoesV146 !== "undefined" && PocoesV146.jogar(this, kind, x, y); // V146
     const s = this.potionStock(); if (!POCOES.tipos[kind] || !(s[kind] > 0) || !inside(Math.floor(x), Math.floor(y))) return false;
     s[kind]--;
     (this.potionZones || (this.potionZones = [])).push({ kind, x, y, thrown: this.time, start: this.time + POCOES.fall, end: this.time + POCOES.fall + POCOES.duration, nextPulse: this.time + POCOES.fall });
@@ -92,6 +95,9 @@ const pocaoURL = kind => { const c = pocaoSprite(kind); return c ? c.toDataURL()
     return shoot.call(this, unit, target, spec, ...rest);
   };
   P.moveUnit = function (unit, dt, speed, stopAt) {
+    const agora = world(this).time;
+    if (unit._rooted > agora) { unit.vx = unit.vy = 0; unit.motionMoving = false; return; } // V146: preso pelas raízes
+    if (unit._shock > agora) speed *= .35;                                                     // V146: eletrizado pelo raio
     if (unit._haste > world(this).time) {
       speed *= POCOES.celeridade;
       if (unit.formation) { const f = unit.formation.speed; unit.formation.speed = f * POCOES.celeridade; try { return move.call(this, unit, dt, speed, stopAt); } finally { unit.formation.speed = f; } }

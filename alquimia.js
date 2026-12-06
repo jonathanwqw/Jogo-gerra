@@ -105,14 +105,14 @@ const AlquimiaUI=(()=>{
  const stockMarkup=()=>'<div class="alchemy-wallet" role="group" aria-label="Ingredientes">'+Object.entries(ALQUIMIA.materiais).map(([k,m])=>'<span title="'+m.nome+'">'+iconIn(m.icone)+'<small>'+m.nome+'</small><strong id="ingredient-'+k+'">'+format(Math.floor(village.alchemyStock()[k]))+'</strong></span>').join("")+'</div>';
  const recipeMarkup=k=>Object.entries(ALQUIMIA.receitas[k]).map(([m,n])=>'<span class="ingredient-price">'+iconIn(ALQUIMIA.materiais[m].icone)+n+' '+ALQUIMIA.materiais[m].nome+'</span>').join(" · ");
  Ganchos.camada(globalThis,"buildingMarkup","alquimia:painel",markup=>function(b){
-  if(b.kind==="santuario"&&b.done)return subject("Santuário Arcano","","sanctuary")+stockMarkup()+Object.entries(POCOES.tipos).map(([k,t])=>'<section class="panel-group"><div class="alchemy-potion"><img src="'+pocaoURL(k)+'" width="48" height="48" alt=""><strong>'+t.nome+'</strong><span id="pc-n-'+k+'"></span></div><p class="alchemy-recipe">'+recipeMarkup(k)+'</p>'+action("pot-buy-"+k,"Preparar 1","sanctuary")+'</section>').join("")+action("demolish","Demolir santuário","trash","action-sub");
+  if(b.kind==="santuario"&&b.done)return subject("Santuário Arcano","","sanctuary")+stockMarkup()+pocoesPreparaveis().map(([k,t])=>'<section class="panel-group"><div class="alchemy-potion"><img src="'+pocaoURL(k)+'" width="48" height="48" alt=""><strong>'+t.nome+'</strong><span id="pc-n-'+k+'"></span></div><p class="alchemy-recipe">'+recipeMarkup(k)+'</p>'+action("pot-buy-"+k,"Preparar 1","sanctuary")+'</section>').join("")+action("demolish","Demolir santuário","trash","action-sub");
   const spec=ALQUIMIA.postos[b.kind];if(!spec||!b.done)return markup(b);
   return subject(spec.nome,"",spec.icone)+stockMarkup()+'<section class="panel-group"><h3>Coletores <span id="alchemy-assigned"></span></h3>'+action("alchemy-add","Designar coletor","person")+action("alchemy-remove","Retirar coletor","stop")+'<p id="alchemy-note" class="note"></p></section>'+action("demolish","Demolir posto","trash","action-sub");
  });
  Ganchos.camada(globalThis,"updateBuildingPanel","alquimia:atualizar-painel",update=>function(b){
   const spec=ALQUIMIA.postos[b.kind];if(!(b.done&&(spec||b.kind==="santuario")))return update(b);
   for(const k of Object.keys(ALQUIMIA.materiais))uiWrite(byId("ingredient-"+k),"textContent",format(Math.floor(village.alchemyStock()[k]+.0001)));
-  if(b.kind==="santuario")for(const [k,t] of Object.entries(POCOES.tipos)){
+  if(b.kind==="santuario")for(const [k,t] of pocoesPreparaveis()){
    const err=village.potionCraftProblem(k),button=byId("action-pot-buy-"+k);uiWrite(byId("pc-n-"+k),"textContent","×"+village.potionStock()[k]);uiAttr(button,"aria-disabled",String(Boolean(err)));uiWrite(button,"title",err||"Preparar uma poção de "+t.nome);
   }else{
    const ws=village.alchemyWorkers(b);uiWrite(byId("alchemy-assigned"),"textContent",ws.length+"/"+ALQUIMIA.slots);
@@ -123,7 +123,7 @@ const AlquimiaUI=(()=>{
  function available(b){return village.workers.find(w=>w.gnomo&&!w.dead&&w.state==="ocioso"&&!w.task&&!w.transport&&!(w.cargo>0)&&!w.refugeDanger&&!w.alchemyJob);}
  panelActions["alchemy-add"]=()=>{const b=selection.building,w=available(b);const err=w?village.assignAlchemy(w,b):"Nenhum coletor ocioso disponível.";if(err)showToast(err);updateInterface();};
  panelActions["alchemy-remove"]=()=>{village.removeAlchemyWorker(selection.building);updateInterface();};
- for(const k of Object.keys(POCOES.tipos))panelActions["pot-buy-"+k]=()=>{const err=village.buyPotion(k);showToast(err||"+1 "+POCOES.tipos[k].nome);Pocoes.render?.();updateInterface();};
+ for(const [k] of pocoesPreparaveis())panelActions["pot-buy-"+k]=()=>{const err=village.buyPotion(k);showToast(err||"+1 "+POCOES.tipos[k].nome);Pocoes.render?.();updateInterface();};
  // Seleção de coletores + toque num posto também emite a ordem diretamente.
  Ganchos.camada(globalThis,"useMap","alquimia:designar",base=>function(x,y,modifier,touch){
   if(!Pocoes.armed&&!placing&&selection.kind==="workers"){
@@ -149,7 +149,7 @@ const AlquimiaUI=(()=>{
   badge("workers-toggle",idle,"Trabalhadores: "+idle+" ociosos");
   const journey=village.jornada,pending=Boolean(journey?.objetivo&&!journey.fim&&!journey.capituloConcluido);
   badge("idle",pending?"?":null,pending?"Objetivo da Jornada: "+journey.objetivo:"Selecionar ocioso");
-  const can=Object.keys(POCOES.tipos).some(k=>!village.potionStock()[k]&&!village.potionCraftProblem(k));
+  const can=pocoesPreparaveis().map(([k])=>k).some(k=>!village.potionStock()[k]&&!village.potionCraftProblem(k));
   badge("potion-shop",can?"?":null,can?"Poções: ingredientes disponíveis para preparar":"Poções");
   if(selection.kind==="building"&&selection.building.done&&(ALQUIMIA.postos[selection.building.kind]||selection.building.kind==="santuario"))updateBuildingPanel(selection.building);
  }

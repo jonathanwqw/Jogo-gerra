@@ -48,7 +48,7 @@ const pocaoURL = kind => { const c = pocaoSprite(kind); return c ? c.toDataURL()
 // ---------- regras ----------
 (() => {
   const P = Village.prototype, melee = P.meleeHitDamage, shoot = P.shoot, move = P.moveUnit;
-  P.potionStock = function () { return this.potions || (this.potions = { cura: 0, furia: 0, celeridade: 0 }); };
+  P.potionStock = function () { return this.potions || (this.potions = { cura: 0, furia: 0, celeridade: 0, redemoinho: this.world || this.isGnomeFaction ? 0 : 1 }); }; // V144: 1 Redemoinho para testes
   P.hasSanctuary = function () { return this.buildings.some(b => b.kind === "santuario" && b.done && !b.dead); };
   P.buyPotion = function (kind) {
     const problem=this.potionCraftProblem(kind);if(problem)return problem;
@@ -56,6 +56,7 @@ const pocaoURL = kind => { const c = pocaoSprite(kind); return c ? c.toDataURL()
     this.potionStock()[kind]++;this.sound?.("purchase");return null;
   };
   P.throwPotion = function (kind, x, y) {
+    if (kind === "redemoinho") return typeof Redemoinho !== "undefined" && Redemoinho.jogar(this, x, y); // V144: regras próprias
     const s = this.potionStock(); if (!POCOES.tipos[kind] || !(s[kind] > 0) || !inside(Math.floor(x), Math.floor(y))) return false;
     s[kind]--;
     (this.potionZones || (this.potionZones = [])).push({ kind, x, y, thrown: this.time, start: this.time + POCOES.fall, end: this.time + POCOES.fall + POCOES.duration, nextPulse: this.time + POCOES.fall });
@@ -312,7 +313,7 @@ const Pocoes = { armed: null };
     if (b.kind !== "santuario" || !b.done) return markup(b);
     return subject("Santuário Arcano", "Magos e curandeiros", "sanctuary") +
       '<dl class="stats">' + stat("Vida", "house-hp") + '</dl>' +
-      Object.entries(POCOES.tipos).map(([k, t]) => '<div class="pocao-linha" style="display:flex;align-items:center;gap:8px;margin:6px 0"><img src="' + pocaoURL(k) + '" width="36" height="36" style="image-rendering:pixelated" alt=""><div style="flex:1"><strong>' + t.nome + '</strong> <span id="pc-n-' + k + '"></span><br><small>' + t.texto + '</small></div></div>' +
+      pocoesPreparaveis().map(([k, t]) => '<div class="pocao-linha" style="display:flex;align-items:center;gap:8px;margin:6px 0"><img src="' + pocaoURL(k) + '" width="36" height="36" style="image-rendering:pixelated" alt=""><div style="flex:1"><strong>' + t.nome + '</strong> <span id="pc-n-' + k + '"></span><br><small>' + t.texto + '</small></div></div>' +
         action("pot-buy-" + k, "Comprar 3 · " + t.preco + " de ouro", "ouro")).join("") +
       '<p class="note">Use pela loja de poções (abaixo do botão do Rival): escolha a poção e toque no chão. O círculo dura ' + POCOES.duration + ' s.</p>' +
       '<section class="panel-group"><h3>Comandos</h3>' + action("demolish", "Demolir santuário", "trash", "action-sub") + '</section>';
@@ -321,9 +322,9 @@ const Pocoes = { armed: null };
     if (b.kind !== "santuario" || !b.done) return upd(b);
     uiWrite(byId("house-hp"), "textContent", format(b.hp) + "/" + format(b.maxHp));
     const s = village.potionStock();
-    for (const [k, t] of Object.entries(POCOES.tipos)) { uiWrite(byId("pc-n-" + k), "textContent", "· você tem " + s[k]); uiAttr(byId("action-pot-buy-" + k), "aria-disabled", String(!village.canPay({ ouro: t.preco }))); }
+    for (const [k, t] of pocoesPreparaveis()) { uiWrite(byId("pc-n-" + k), "textContent", "· você tem " + s[k]); uiAttr(byId("action-pot-buy-" + k), "aria-disabled", String(!village.canPay({ ouro: t.preco }))); }
   };
-  for (const k of Object.keys(POCOES.tipos)) panelActions["pot-buy-" + k] = () => { const err = village.buyPotion(k); showToast(err || "+3 " + POCOES.tipos[k].nome + "! Você tem " + village.potionStock()[k] + "."); Pocoes.render?.(); };
+  for (const [k] of pocoesPreparaveis()) panelActions["pot-buy-" + k] = () => { const err = village.buyPotion(k); showToast(err || "+3 " + POCOES.tipos[k].nome + "! Você tem " + village.potionStock()[k] + "."); Pocoes.render?.(); };
 })();
 
 // ---------- ligação com o desenho ----------

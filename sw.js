@@ -1,7 +1,7 @@
 "use strict";
 
 // Cache por versão, com instalação validada e ativação segura.
-const VERSAO = "aldeia-v135-travessia-na-agua";
+const VERSAO = "aldeia-v136-navio-de-proa";
 const ARQUIVOS = [
   "sprites/navio-v133/navio-animado.png",
   "sprites/historia/personagens-v125.png",

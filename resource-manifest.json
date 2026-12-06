@@ -36,7 +36,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "e6d31b76383c6e36",
+    "version": "e1243d0074907d07",
     "dependencies": []
   },
   {
@@ -888,7 +888,7 @@
     "path": "navegacao-v133.js",
     "type": "other",
     "group": "engine",
-    "version": "1cb2f5af412f7daa",
+    "version": "c2e5bc2fac6a92e1",
     "dependencies": []
   },
   {
@@ -3520,7 +3520,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "1d16a48402d84cac",
+    "version": "5abbf72aa6043d95",
     "dependencies": []
   },
   {

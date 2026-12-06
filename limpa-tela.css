@@ -60,7 +60,7 @@ body.tela-limpa { --atalhos-largura:44px; }
 }
 .tela-limpa .sidebar-png img {
   position:absolute;display:block;width:300%;height:300%;max-width:none;margin:0;
-  object-fit:fill;image-rendering:pixelated;filter:none;border:0;pointer-events:none;
+  object-fit:fill;image-rendering:auto;filter:none;border:0;pointer-events:none;
 }
 .tela-limpa .clean-controls-toggle { padding:0;background:#211c15bb;border-color:#9f875844;border-radius:0 9px 9px 0; }
 .tela-limpa .clean-controls-toggle>.sidebar-png { width:32px;height:32px;transition:transform .24s; }

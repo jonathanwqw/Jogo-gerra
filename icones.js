@@ -286,11 +286,11 @@ const ICONES_PNG = (() => {
   const mapa = Object.create(null);
   const predios = ["house","lumbercamp","quarry","mine","tower","barracks","stable","foundry","windmill","wheat","boat","sheep","palisade","wall","sanctuary","hall"];
   const comandos = ["sword","spear","bow","javelin","horse","knight","cannon","catapult","stop","hammer","shield","flag","comida","madeira","pedra","ouro"];
-  for(const [arquivo,nomes] of [["predios-v134.png",predios],["comandos-v134.png",comandos]])
+  for(const [arquivo,nomes] of [["predios-v138.png",predios],["comandos-v138.png",comandos]])
     nomes.forEach((nome,i)=>{mapa[nome]={arquivo:"sprites/ui/"+arquivo,celula:i};});
   return Object.freeze(mapa);
 })();
-const RECORTES_PNG = {"predios-v134.png":{"width":96,"height":96,"rects":[[0,0,24,24],[24,0,48,24],[48,0,72,24],[72,0,96,24],[0,24,24,48],[24,24,48,48],[48,24,72,48],[72,24,96,48],[0,48,24,72],[24,48,48,72],[48,48,72,72],[72,48,96,72],[0,72,24,96],[24,72,48,96],[48,72,72,96],[72,72,96,96]]},"comandos-v134.png":{"width":96,"height":96,"rects":[[0,0,24,24],[24,0,48,24],[48,0,72,24],[72,0,96,24],[0,24,24,48],[24,24,48,48],[48,24,72,48],[72,24,96,48],[0,48,24,72],[24,48,48,72],[48,48,72,72],[72,48,96,72],[0,72,24,96],[24,72,48,96],[48,72,72,96],[72,72,96,96]]}}; // V134: células de 24x24 pixels, desenhadas pixel a pixel
+const RECORTES_PNG = {"predios-v138.png":{"width":512,"height":512,"rects":[[0,0,128,128],[128,0,256,128],[256,0,384,128],[384,0,512,128],[0,128,128,256],[128,128,256,256],[256,128,384,256],[384,128,512,256],[0,256,128,384],[128,256,256,384],[256,256,384,384],[384,256,512,384],[0,384,128,512],[128,384,256,512],[256,384,384,512],[384,384,512,512]]},"comandos-v138.png":{"width":512,"height":512,"rects":[[0,0,128,128],[128,0,256,128],[256,0,384,128],[384,0,512,128],[0,128,128,256],[128,128,256,256],[256,128,384,256],[384,128,512,256],[0,256,128,384],[128,256,256,384],[256,256,384,384],[384,256,512,384],[0,384,128,512],[128,384,256,512],[256,384,384,512],[384,384,512,512]]}}; // V138: células de 128x128 (arte 64x64 dobrada), reduzidas com suavização no navegador
 const iconePNG = name => {
   const p=ICONES_PNG[name];if(p.markup)return p.markup;
   const atlas=RECORTES_PNG[p.arquivo.split('/').pop()],r=atlas.rects[p.celula];

@@ -19,5 +19,5 @@ a.run(`
  village.stock.comida=500;village.stock.ouro=500;updateInterface();assert(!byId('action-train').disabled);assert(!byId('action-train-gnomo'));
 `);
 const root=path.resolve(__dirname,'..'),css=fs.readFileSync(path.join(root,'icones-paineis.css'),'utf8');assert(css.includes('.cmd[aria-disabled="true"]>[data-icon]'));assert(css.includes('.cmd[aria-disabled="true"]>.card-padlock'));
-assert(fs.existsSync(path.join(root,'sprites/ui/cadeado-v134.png')));assert(fs.readFileSync(path.join(root,'sw.js'),'utf8').includes('cadeado-v134.png'));
+assert(fs.existsSync(path.join(root,'sprites/ui/cadeado-v138.png')));assert(fs.readFileSync(path.join(root,'sw.js'),'utf8').includes('cadeado-v138.png'));
 console.log('CADEADO: construção e treino / nível / recursos / fila cheia / ação e motivo / liberação sem remontar a carta / Centro e gnomo / CSS de substituição / PNG offline OK');

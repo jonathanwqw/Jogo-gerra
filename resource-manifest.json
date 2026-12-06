@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "2088ba5138cdb44e",
+    "version": "ddd7e66359d94eb2",
     "dependencies": []
   },
   {
@@ -529,7 +529,7 @@
     "path": "icones-paineis.css",
     "type": "other",
     "group": "engine",
-    "version": "82c625ec1d675098",
+    "version": "2b98e22cf7685531",
     "dependencies": []
   },
   {
@@ -537,7 +537,7 @@
     "path": "icones.js",
     "type": "other",
     "group": "engine",
-    "version": "6137c3c489e8d917",
+    "version": "6cb1fdc82e05e6fd",
     "dependencies": []
   },
   {
@@ -764,7 +764,7 @@
     "path": "jogo.js",
     "type": "other",
     "group": "engine",
-    "version": "436fa4a4f0b4a963",
+    "version": "e9975b2181ab676b",
     "dependencies": []
   },
   {
@@ -804,7 +804,7 @@
     "path": "limpa-tela.css",
     "type": "other",
     "group": "engine",
-    "version": "25da1fc0834f92e2",
+    "version": "306c8fdac0999d9c",
     "dependencies": []
   },
   {
@@ -812,7 +812,7 @@
     "path": "limpa-tela.js",
     "type": "other",
     "group": "engine",
-    "version": "347edc38dd68ccb3",
+    "version": "5f663d1662d42d63",
     "dependencies": []
   },
   {
@@ -3485,35 +3485,35 @@
     "dependencies": []
   },
   {
-    "id": "file:sprites/ui/cadeado-v134.png",
-    "path": "sprites/ui/cadeado-v134.png",
+    "id": "file:sprites/ui/cadeado-v138.png",
+    "path": "sprites/ui/cadeado-v138.png",
     "type": "image",
     "group": "sprites",
-    "version": "9ffb12fc4efb5abd",
+    "version": "76e5bda8051e3636",
     "dependencies": []
   },
   {
-    "id": "file:sprites/ui/comandos-v134.png",
-    "path": "sprites/ui/comandos-v134.png",
+    "id": "file:sprites/ui/comandos-v138.png",
+    "path": "sprites/ui/comandos-v138.png",
     "type": "image",
     "group": "sprites",
-    "version": "a779d8900e69cf19",
+    "version": "662c41ac01f22e2b",
     "dependencies": []
   },
   {
-    "id": "file:sprites/ui/icones-v134.png",
-    "path": "sprites/ui/icones-v134.png",
+    "id": "file:sprites/ui/icones-v138.png",
+    "path": "sprites/ui/icones-v138.png",
     "type": "image",
     "group": "sprites",
-    "version": "471e9e00f576d619",
+    "version": "5c3bca02ac50371c",
     "dependencies": []
   },
   {
-    "id": "file:sprites/ui/predios-v134.png",
-    "path": "sprites/ui/predios-v134.png",
+    "id": "file:sprites/ui/predios-v138.png",
+    "path": "sprites/ui/predios-v138.png",
     "type": "image",
     "group": "sprites",
-    "version": "5bb6f0dfc647ec17",
+    "version": "c541e190f0b2d2df",
     "dependencies": []
   },
   {
@@ -3537,7 +3537,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "b1d064dfa9794e4c",
+    "version": "270fe1f7a22b21c1",
     "dependencies": []
   },
   {

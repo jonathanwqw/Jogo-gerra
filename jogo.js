@@ -64,7 +64,7 @@ const inventory = [...TYPES, "pop"].map(id => {
   return { item, count, value: count.querySelector("span"), cap: count.querySelector("small") };
 });
 
-const cardPadlock = '<span class="card-padlock" aria-hidden="true"><img src="sprites/ui/cadeado-v134.png" alt="" draggable="false" decoding="async"></span>';
+const cardPadlock = '<span class="card-padlock" aria-hidden="true"><img src="sprites/ui/cadeado-v138.png" alt="" draggable="false" decoding="async"></span>';
 const clearButton = '<button class="icon-button subject-clear" type="button" data-action="deselect" title="Limpar seleção" aria-label="Limpar seleção">' + icon("close") + '</button>';
 const subject = (title, detail, symbol, color = "", clear = true) =>
   '<div class="subject"><span class="subject-icon" data-icon="' + symbol + '" aria-hidden="true" style="--res:' + (color || "var(--gold)") + '">' +

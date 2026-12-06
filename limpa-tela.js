@@ -39,7 +39,7 @@ var LimpaTela = (() => {
   const labels={"rival-base":"Ver rival","potion-shop":"Poções",hall:"Centro da Cidade",idle:"Selecionar ocioso",all:"Selecionar aldeões","mark-toggle":"Marcar área","workers-toggle":"Trabalhadores","troops-toggle":"Tropas"};
   for(const [id,label] of Object.entries(labels)){const b=byId(id);if(b)b.setAttribute("aria-label",label);}
   // Uma imagem PNG com nove células; o navegador compartilha a mesma imagem em todos os atalhos.
-  const atlas="sprites/ui/icones-v134.png";
+  const atlas="sprites/ui/icones-v138.png";
   const celulas={"potion-shop":1,hall:2,idle:3,all:4,"mark-toggle":5,"workers-toggle":6,"troops-toggle":7};
   function png(alvo,celula){
     alvo.classList.add("sidebar-png");alvo.setAttribute("data-icon","png");alvo.setAttribute("aria-hidden","true");

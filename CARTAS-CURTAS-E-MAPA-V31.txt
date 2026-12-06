@@ -1,0 +1,28 @@
+VERSÃO 31 — CARTAS CURTAS E VENENOSAS + MAPA DISPUTADO
+======================================================
+
+CARTAS (cartas-curtas.js)
+  - Todas as falas foram reescritas: frases curtíssimas, diretas, com
+    palavrão, deboche e intriga. Média de 51 letras; nenhuma passa de 130.
+  - VOSS: arrogante e cruel ("Coroa bonita, Jonathan. Pena que a cabeça é
+    de merda."). Perguntas, respostas prontas e réplicas também encurtadas.
+  - LOURENÇO: sarcástico, gênio de língua solta — e, quando o sangue sobe,
+    um Rei Louco que quer queimar tudo ("Eu avisei. Agora a gente queima ele
+    vivo. Com calma."). Saiu a caixa de "Recomendação" (ele fala, não lê
+    manual).
+  - Os 160 conselhos de Lourenço foram reescritos um por um (cada um
+    continua falando da sua situação). As variantes de Voss que repetiriam
+    a mesma ideia ficaram desligadas: menos eco, mais soco.
+  - O compositor de partidas longas também escreve curto e sujo.
+
+MAPA (mundo.js, hidrografia.js)
+  Comparado com a versão anterior: ouro −56%, pedra −46%, madeira −30%,
+  comida −35%. O resto foi separado em ÁREAS ESTRATÉGICAS simétricas:
+  - Ouro só em 3 jazidas, todas na linha equidistante das duas bases:
+    Mina do Centro (a maior) e as minas dos dois flancos.
+  - Pedra: uma "de cada lado" (Pedreira do Rei / Pedreira de Voss) e duas
+    na linha de disputa (Pedreira do Vau / Pedreira da Garganta).
+  - Comida: um pomar de cada lado e dois no meio.
+  - Menos mata, com manchas nas bordas e no meio.
+  - As áreas estratégicas nunca viram lago.
+  - Cada base continua com o básico perto de casa para começar.

@@ -1,0 +1,63 @@
+ALDEIA CC — MOVIMENTO E COMANDO DE TROPAS — V15
+
+DETECÇÃO DE MOVIMENTO
+A caminhada do trabalhador acompanha o deslocamento real. Esperar na fila de
+caminhos não produz passos no mesmo lugar. As tropas também deixam de avançar
+a animação da passada quando sua posição não muda; preservam a última direção.
+
+O monitor observa períodos sem progresso. Quando necessário, pede outra rota
+à fila existente, sem teletransporte. As tentativas são limitadas a três por
+ordem; uma ordem nova permite tentar novamente. A fila continua com orçamento
+de processamento e há limite compartilhado de pedidos de recuperação.
+Um destino sem caminho fica indicado no painel de seleção. O trabalhador
+conserva a carga. Profissões automáticas aguardam antes de uma nova tentativa.
+Na perseguição, existe uma espera curta após repetidas falhas; uma mudança no
+alvo ou no terreno pode liberar uma nova tentativa antes do prazo.
+
+As tropas conferem a posição final da rota. Uma ordem cuja rota acabou longe
+do destino tenta recuperar o percurso, em vez de informar chegada.
+Os destinos alternativos ao lado de obstáculos continuam permitidos pelas
+regras existentes de formação e navegação.
+
+ABA TROPAS
+O botão Tropas aparece abaixo de Trabalhadores.
+Abra a aba e escolha Grupos ou Unidades. O filtro mostra um tipo de tropa.
+Marque as caixas desejadas, ou use Marcar todos para os itens do filtro atual.
+Limpar remove todas as marcações, inclusive as de outros filtros.
+
+Selecionar: fecha a aba e seleciona as unidades no mapa.
+Localizar: faz a seleção e centraliza a câmera no conjunto.
+Mover: fecha a aba; toque no destino em terra firme.
+Atacar: fecha a aba; toque em uma unidade ou construção inimiga.
+Cancelar ordem: cancela a escolha de destino/alvo antes do clique no mapa.
+Esc também cancela. Os comandos normais do painel continuam disponíveis.
+
+Selecionar unidades de diferentes grupos não modifica seus esquadrões de
+origem. Unidades mortas saem da lista e da seleção. A aba não refaz sua lista
+quando os itens permanecem iguais e não atualiza a lista enquanto está fechada.
+
+PONTOS DE ENCONTRO MILITARES
+Selecione um Quartel, Cavalariça ou Fundição prontos.
+Toque em um chão livre para marcar onde as próximas tropas chegarão.
+Toque em um inimigo para que as próximas tropas saiam com ordem de ataque.
+Cada prédio guarda seu próprio ponto. A bandeira aparece ao selecioná-lo.
+O painel permite remover o ponto de encontro.
+Se o alvo marcado já morreu quando a tropa fica pronta, ela recebe a posição
+marcada como destino. Sem ponto definido, permanece a saída padrão do prédio.
+O ponto de encontro dos trabalhadores no Centro da Cidade foi mantido.
+
+VALIDAÇÃO
+node testes/movimento-tropas.cjs
+Testes de caminho interrompido, chegada, unidades presas, carga preservada,
+limite de tentativas, nova ordem, cancelamento e encaminhamento nos três prédios.
+Testes da aba por grupos/unidades, filtro, movimento/ataque pelo mapa, morte,
+fechamento, cancelamento por toque e pontos de encontro militares.
+Também passaram interface, cais, pescaria, navegação, renderização, batalha
+no nível 4 e simulação longa da economia/IA. As otimizações da V14 continuam.
+Ainda é necessário conferir o comportamento e o layout no Android real.
+
+INSTALAÇÃO
+ZIP completo: substitua todos os arquivos da versão anterior.
+Feche e reabra o jogo com o servidor ligado. Na ajuda, confira:
+"Versão 15 · movimento e comando de tropas".
+Cache: aldeia-movimento-tropas-v15.

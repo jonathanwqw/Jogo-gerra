@@ -1,0 +1,32 @@
+ALDEIA CC — V100: ITENS 3 E 4 DO RELATÓRIO
+
+3) CHÃO (chao-camadas.js + blocos do terreno)
+- Em vez de 3 caches de tela inteira um dentro do outro, duas camadas com margem:
+  TERRENO (só refaz quando a câmera sai da margem, o zoom muda ou um bloco novo fica
+  pronto) e ÁGUA (costa, espuma e superfície; anima sozinha, sem arrastar o terreno).
+  Andar com a câmera = só deslocar as duas imagens.
+- Árvore/recurso que acaba: atualiza só a visão de longe e o minimapa (antes refazia
+  o chão inteiro).
+- Blocos do terreno em meia resolução no modo em blocos (mesmo visual; 0,6 MB em vez
+  de 2,3 MB cada), então o mapa inteiro cabe: os blocos da tela são gerados de uma vez
+  no início e o resto do mapa é preparado aos poucos (2 ms por quadro). Os 64 ficam
+  prontos em ~10 s. O chão não "surge" mais aos pedaços.
+- Cardumes e gaivotas: desenhados a cada quadro (antes iam dentro do cache da água e
+  só apareciam quando ele era refeito).
+- Visual: idêntico (diferença média menor que 1 em 255 no campo).
+MEDIDO (CPU 4x mais lenta): câmera parada 13,5 -> 16,8 fps; andando empate (~35-40 fps).
+
+4) POSES DOS SOLDADOS PRONTAS ANTES DA PARTIDA (pixel-arte.js)
+- No começo do jogo, em segundo plano (2 ms por quadro), são preparadas as 64 poses
+  (passo, golpe parado e andando, respiração, nos dois lados) de todos os tipos dos
+  dois times + lobos, bandidos e saqueadores: 960 poses, prontas em ~24 s.
+- Soldado de um tipo novo que aparece: o tipo dele vai para a frente da fila no mesmo quadro.
+- Poses em resolução 1,0 no modo em blocos (antes 1,5): menos da metade da memória,
+  mesmo visual (diferença 0,18 em 255). Testado e descartado 0,75: desmancha o soldado.
+MEDIDO numa batalha (36 soldados, 27 s, CPU 4x): poses geradas NA HORA (as que
+  engasgam) 268 -> 1 (e essa é de ovelha). As poses prontas são idênticas às feitas
+  na hora (diferença 0,0).
+
+O QUE NÃO MUDOU (honestidade): os picos acima de 50 ms na batalha continuaram iguais
+(16 a 17 em ~1000 quadros) — vêm de outra causa, provavelmente a limpeza de memória
+(item 5 do relatório).

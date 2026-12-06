@@ -1,0 +1,41 @@
+ALDEIA CC — V101: ITEM 5 DO RELATÓRIO — MENOS LIXO DE MEMÓRIA
+
+O PROBLEMA
+Objetos criados a todo quadro e jogados fora logo depois. O navegador precisa parar
+para recolher esse lixo — são as engasgadas curtas ("craquejando") nos aparelhos fracos.
+
+COMO FOI MEDIDO
+- Perfilador de memória do Chrome contando também o que já virou lixo (o primeiro
+  relatório só via o que continuava vivo), e um medidor de bytes por função.
+
+O QUE FOI CORRIGIDO (tudo "reaproveitar em vez de recriar"; nada muda na tela)
+- Partículas: todas com o mesmo formato (com formatos diferentes, cada p.x += ...
+  criava um número novo na memória); listas por cor reaproveitadas com contador
+  (zerar com length = 0 jogava a memória fora); gravador de retângulos criado uma vez.
+- Manchas no chão: objeto de apoio e chave criados uma vez; sem par de coordenadas
+  por mancha.
+- Desenho do mapa: lista de prédios dos dois lados, conjuntos da seleção, coberturas
+  (prédio na frente de soldado) e registros de área clicável reaproveitados; o teste
+  "está atrás de um prédio?" é uma função só (antes uma nova por aldeão/soldado).
+- Minimapa: sem montar texto a cada quadro; redesenho no máx. ~7x/s.
+- Soldados: a chave da pose só é remontada quando a pose muda; a função de desenho
+  só é criada quando a pose falta no cache.
+- Limites dos blocos do chão: calculados uma vez por bloco.
+- Grades espaciais: listas em vez de geradores (um objeto por item percorrido).
+- Ovelhas: sem função criada por chamada; laços com índice.
+- Cores mais escuras das folhas: guardadas em cache.
+
+RESULTADO (mesma cena: 40 soldados em batalha, 26 aldeões, câmera andando)
+- Lixo de memória: 25 MB/s -> 17 MB/s (-32%), medido 3 vezes contra a V100.
+- CPU normal: já era 60 fps sem engasgo; continua.
+- CPU 4x mais lenta (celular fraco): 31 -> 36 fps (+17%);
+  quadros acima de 50 ms: 21 -> 12,5 em média (-40%);
+  pior 1% dos quadros: ~158 ms -> ~92 ms.
+
+O QUE FALTA (honestidade)
+- A meta de menos de 5 MB/s não foi atingida. O lixo que sobra está pulverizado em
+  dezenas de funções pequenas de desenho (cada uma 0,2 a 2 MB/s): o desenho atual
+  monta as formas dos prédios, sombras e efeitos com listas novas a cada quadro. Tirar
+  esse resto de verdade é a "fase 2" do item 6: objetos como texturas prontas.
+- O teste "estado" (o Rival chega ao nível 3 em até 2000 s) é instável desde antes:
+  depende do tempo de processamento da máquina. V100: passou 1 de 3; V101: 2 de 3.

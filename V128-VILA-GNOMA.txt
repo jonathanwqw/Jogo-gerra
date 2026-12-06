@@ -1,0 +1,49 @@
+V128 — VILA GNOMA INDEPENDENTE
+Base: V127, mantendo craft, interface discreta, personagens e dublagens existentes.
+
+NOVO CICLO
+- O jogador não recruta gnomos no Centro. Removidos o botão, a ação e a concessão dos dois trabalhadores no fim da Jornada.
+- Os quatro postos de ingredientes saem do menu de construção do jogador.
+- O Santuário continua preparando as três receitas, com os mesmos ingredientes da V126. Ingredientes comprados continuam utilizáveis mesmo se o fornecedor for perdido.
+- Os gnomos possuem Centro, moradores, construções, estoques, filas, custos, população e melhorias próprios.
+- A vila usa os mesmos mecanismos econômicos de Village, RivalCommander e o planejamento de postos de RivalStrategist, sem os comandos de guerra.
+- Treino, obras e melhorias gastam o estoque próprio, com as regras de custos por nível da V127. A fila é da vila, não do jogador.
+- As construções reutilizam os sprites do rival, com Centro vermelho e identificação GNOMOS/VILA GNOMA. Os personagens mantêm seus PNGs de gnomo.
+
+COLETA E ESTOQUE REAL
+- Árvores: casca ou ervas, conforme a fonte. Jazidas de ouro: pó de ouro. Jazidas de pedra: fungo de pedras.
+- As reservas finitas de ingredientes são separadas da madeira, pedra e ouro comuns do terreno. Os gnomos não creditam esses recursos comuns ao jogador.
+- Os coletores andam pelas rotas reais, enchem suas cargas, entregam nos pontos de coleta/Centro e retornam ao trabalho.
+- O estoque de venda só recebe ingredientes entregues. Estoque inicial, recursos carregados e ingredientes consumidos em crescimento não podem ser vendidos.
+- Capital inicial da vila: 100 ervas, 100 cascas e 50 fungos, reservado à economia, sem disponibilidade para venda; três moradores fundadores.
+- A contabilidade separa produção entregue, consumo próprio, vendas e saldo vendável.
+
+DIPLOMACIA
+- A compra das poções da senhora agora inclui a escolha explícita de aceitar ou recusar seu pedido de investigação.
+- Aceitar o pedido E curar o morador torna os gnomos aliados.
+- Recusar uma dessas ajudas os torna hostis e fecha o comércio. Mesmo hostis, continuam sem defesa militar.
+- A relação fica salva após concluir a Jornada. Novas partidas clássicas reconhecem essa relação e criam uma nova vila correspondente.
+- A vila aparece após a abertura do depósito/resgate no povoado. A localização é conectada por terra; não ocupa água ou construções existentes.
+
+COMÉRCIO
+- Clique no Centro DOS GNOMOS para abrir o comércio. Suas construções e moradores não recebem ordens do jogador.
+- Compra de 1 ingrediente por vez: casca 2 ouro; ervas 2 ouro; pó de ouro 6 ouro; fungo de pedras 4 ouro.
+- A compra desconta o ouro do jogador, reduz os estoques físico e vendável dos gnomos e transfere o ingrediente para o craft.
+- O ouro recebido nas vendas é registrado como dinheiro da vila, separado do pó de ouro coletado; ele não cria ingredientes.
+- Saldo insuficiente, ausência de estoque, hostilidade ou perda da vila impedem a compra, sem descontar recursos.
+
+PROTEÇÃO E PERDA
+- Os gnomos não recrutam tropas de combate, não revidam e suas torres não disparam. Retirado também o disparo de apoio do gnomo nas cenas antigas.
+- Usam o refúgio e tentam retomar a coleta após o perigo, com as mesmas rotas e detecção de ameaça dos aldeões.
+- Voss, feras e inimigos podem atacar seus moradores e construções. Ao se tornarem hostis, também podem ser alvos do jogador.
+- Destruir o Centro OU matar todos os moradores elimina a vila e o fornecedor nessa partida. Filas antigas não permitem renascimento e a vila não reaparece automaticamente.
+- Perder a vila gnoma não encerra a partida do jogador contra Voss.
+
+VALIDAÇÃO
+- Quatro coletas e entregas físicas, estoque inicial não vendável, comércio com consumo exato, proveniência e consumo interno sem dupla venda.
+- Caminho completo de coleta > entrega > compra > receita de Cura.
+- As quatro combinações de escolhas, alvo de Voss, índice de combate, ausência de defesa, morte do Centro e morte de todos os moradores com fila antiga.
+- Simulação econômica de 15 minutos: crescimento de 3 para 10 moradores, Centro nível 2 e construções próprias, sem exército.
+- Jornada completa e ambos os finais do pó, Etapa 2 nos dois caminhos, craft, efeitos das poções, custos V127 restantes, interface, cadeados, painéis, limpa tela e ganchos.
+- Caminho de desenho e clique do Centro verificado em DOM/canvas simulados. JavaScript e catálogo offline validados.
+- Não houve conferência visual em navegador nesta sessão.

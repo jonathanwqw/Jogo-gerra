@@ -1,0 +1,66 @@
+ALDEIA CC — TOQUE, RECURSOS, ILUMINAÇÃO E PROFISSÕES
+
+SELEÇÃO POR TOQUE
+Área de toque de NPCs ampliada em pixels de tela, inclusive ao afastar o zoom.
+Quando duas áreas se sobrepõem, o NPC mais próximo do toque tem prioridade.
+Os aldeões do jogador têm um contorno pontilhado nos pés; o selecionado ganha
+um contorno mais forte. As ordens por mouse continuam usando a precisão anterior.
+
+TRÊS PORTES DE RECURSOS
+                  Pequeno      Médio       Grande
+Madeira           60           100         180
+Pedra             175          350         700
+Ouro              400          800         1.400
+Cada porte tem uma silhueta própria. O porte e a quantidade restante aparecem
+na seleção do recurso. A quantidade é efetivamente colhida até esgotar; não é
+apenas uma diferença de desenho. Custos e velocidade de coleta foram mantidos.
+
+AMBIENTE
+Sombras suaves de nuvens se deslocam pelo mapa.
+Ciclo de 12 minutos de dia e 12 minutos de noite, no relógio de jogo, com transição
+suave. Janelas de casas e centros acendem à noite. Os aldeões carregam lampiões,
+com iluminação quente que acompanha seus movimentos. São efeitos visuais;
+a coleta continua à noite. A velocidade do jogo também avança esse ciclo.
+Texturas, desenhos e luzes são reaproveitados; a máscara noturna usa meia resolução.
+
+EVOLUÇÃO DOS PRÉDIOS
+Quatro visuais do Centro da Cidade:
+1. Centro original.
+2. Paço de pedra e madeira, com pavimento superior.
+3. Centro fortificado com torres.
+4. Fortaleza com grandes torres e aparência de castelo.
+As regras originais ainda possuem cinco níveis: os níveis 4 e 5 usam a fortaleza.
+As casas têm três estilos: original no nível 1, casa de alvenaria e madeira no
+nível 2 e sobrado de pedra do nível 3 em diante. Mudam com o nível do centro da
+própria aldeia. A base rival também recebe a evolução visual e a iluminação.
+
+BOTÃO TRABALHADORES, À DIREITA
+O painel começa fechado e só aparece ao clicar no botão. Cada função tem − e +:
+- Marceneiro: madeira.
+- Frutífero: arbustos de frutas; não procura carcaças de ovelhas.
+- Fazendeiro: fazendas prontas, livres, não esgotadas e alcançáveis.
+- Pedreiro: pedra.
+- Mineiro: ouro.
+
+O + aproveita um ocioso. Não tira alguém de outra função. A mesma fazenda não
+recebe dois fazendeiros. O − libera um trabalhador e conserva a carga já colhida:
+ele entrega a carga antes de ficar ocioso. Quem aguarda outro recurso ou fazenda
+é identificado na linha da função e volta ao trabalho quando houver destino.
+Ordens manuais no mapa e o comando Parar têm prioridade sobre a função automática.
+Coletores e fazendeiros designados manualmente também aparecem na contagem.
+A IA adversária continua usando seu próprio gerenciamento e seus próprios recursos.
+
+INSTALAÇÃO
+Substitua TODOS os arquivos pelo conteúdo do ZIP. Abra o endereço original com
+o servidor ligado e atualize a página para baixar a nova versão antes de abrir
+pelo ícone. Novos arquivos obrigatórios: aldeia-nova.js, ambiente.js e
+trabalhadores-ui.js. O cache offline foi atualizado.
+
+VALIDAÇÃO
+Testes de seleção por toque, painel fechado/aberto, botões +/−, cinco profissões,
+reservas das fazendas, preservação da carga, prioridade manual e ciclo dia/noite.
+Renderização por Canvas conferida nos quatro visuais do centro e três casas,
+incluindo iluminação noturna. Partida simulada até derrota com a IA em atividade.
+A apresentação e o desempenho no Chrome/Android ainda precisam de teste no aparelho.
+
+Teste opcional: node testes/validar.cjs

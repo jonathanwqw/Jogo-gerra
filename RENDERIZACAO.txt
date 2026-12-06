@@ -1,0 +1,77 @@
+ALDEIA CC — ETAPA 5: PROCESSAMENTO DO DESENHO
+
+TROPAS
+Partes fixas dos soldados e da cavalaria agora usam programas de geometria
+vetorial Path2D reaproveitados por tipo e cores. Pernas, armas, golpes,
+balanço, rodas, caudas e demais partes animadas continuam usando seus valores
+originais, sem arredondar tempo, postura ou fase de animação.
+O cache tem limite de 64 programas. Navegadores sem Path2D usam o desenho
+vetorial anterior. A sombra, o contorno de seleção, a barra de vida e o efeito
+de dano continuam no mesmo lugar e na mesma ordem.
+
+CÂMERA E PROFUNDIDADE
+Objetos fora da câmera são descartados antes de receber um registro e entrar
+na ordenação. As margens anteriores de triagem foram preservadas. Registros
+de objetos visíveis e listas auxiliares são reaproveitados; a projeção feita
+na triagem é reutilizada ao desenhar e gerar as áreas de toque.
+
+Cenário estático e entidades móveis são ordenados separadamente e mesclados
+na ordem original de profundidade e desempate. O movimento de uma tropa não
+obriga a reordenar árvores, pedras e construções que continuam iguais.
+Quando nenhum participante ou profundidade muda, a ordem completa anterior
+é reutilizada. Alterações de câmera, recursos, posição e serial de desempate
+são verificadas para atualizar as entradas necessárias.
+
+LUZES E SOMBRAS
+A geometria das janelas e sua projeção fixa são guardadas por prédio, nível
+visual e posição. Mudanças relevantes invalidam esse resultado.
+Registros de luz são reaproveitados. A máscara noturna só é reconstruída
+quando dimensões, intensidade ou posição/raio das luzes realmente mudam.
+Na pausa com câmera parada, a máscara pode ser reutilizada. As oscilações
+dos lampiões continuam contínuas, com a mesma intensidade e frequência.
+As sombras de nuvens e as sombras das unidades conservam seus desenhos;
+unidades inteiramente fora da câmera deixam de preparar seu corpo e sombra.
+
+EFEITOS
+Partículas, fumaça, clarões, manchas, flechas no chão, corpos e projéteis
+têm triagem de desenho. Os limites consideram tamanho, altura, crescimento,
+arco ou rastro conforme o efeito, para não cortar uma parte ainda visível.
+Efeitos fora da tela continuam envelhecendo e se movimentando normalmente:
+podem reaparecer corretamente se a câmera chegar até eles.
+As listas de efeitos são compactadas no lugar, mantendo ordem, referências,
+trajetórias, prazos de desaparecimento e limites de quantidade anteriores.
+
+VALIDAÇÃO
+node testes/renderizacao.cjs
+Teste sem dependências externas, com contexto Canvas simulado:
+- Reaproveitamento de geometria e registros de desenho.
+- Ordenação estática, mudança de profundidade e 100 comparações da mescla
+  com a ordenação anterior, inclusive empates entre tropas e recursos.
+- Coordenadas das áreas de toque, triagem de unidades fora da câmera.
+- Reuso e invalidação da máscara noturna, geometria de janelas.
+- Movimento de efeitos fora da tela, remoção estável dos vencidos e fallback
+  para ambiente sem Path2D.
+
+Na conferência interna com Canvas nativo, a comparação contra a versão anterior
+teve zero diferenças de canais de pixels em 100 poses de tropas nas escalas
+0,7, 1 e 1,75, incluindo ataque, movimento, seleção, dano e equipes diferentes.
+Também teve zero diferenças em seis cenas completas: noite, pausa, zoom,
+base rival, dia e litoral, com tropas, iluminação, água e efeitos.
+Foram conferidos novamente toque/seleção, camadas da água, batalha de nível 4,
+separação e navegação das etapas anteriores.
+
+Esses resultados verificam trabalho reaproveitado e aparência no ambiente de
+teste. Não representam uma medição de FPS no Chrome/Android; isso ainda precisa
+ser conferido no aparelho. A etapa 6 de atualização da interface fica para
+a próxima alteração.
+
+DIAGNÓSTICO INTERNO
+view.renderStats: registros criados, ordenações, reusos e efeitos triados.
+view.nightMaskBuilds: reconstruções da máscara de iluminação.
+humanBodyStats: programas vetoriais criados, reusos e comandos desenhados.
+Nenhum painel foi acrescentado ao jogo.
+
+INSTALAÇÃO
+O pacote inclui as etapas 1 a 5 e os recursos anteriores.
+Substitua TODOS os arquivos e atualize a página com o servidor ligado antes
+de abrir pelo ícone. O cache desta versão é aldeia-render-v10.

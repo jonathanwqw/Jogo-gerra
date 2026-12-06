@@ -1,0 +1,38 @@
+{
+  "frame": {
+    "w": 96,
+    "h": 96,
+    "anchorX": 48,
+    "anchorY": 92,
+    "displayScale": 0.5
+  },
+  "rows": [
+    "L",
+    "SE",
+    "S",
+    "SO",
+    "O",
+    "NO",
+    "N",
+    "NE"
+  ],
+  "frames": 4,
+  "actions": [
+    "idle",
+    "walk",
+    "casca",
+    "ervas",
+    "poOuro",
+    "fungo",
+    "carryCasca",
+    "carryErvas",
+    "carryPoOuro",
+    "carryFungo",
+    "build"
+  ],
+  "variants": [
+    "gnoma",
+    "crianca"
+  ],
+  "childBody": "altura corporal equivalente ao aldeão comum no mundo"
+}

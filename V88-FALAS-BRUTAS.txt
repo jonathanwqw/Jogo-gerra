@@ -1,0 +1,28 @@
+V88 — 23 FALAS NOVAS (22 brutas/medievais + tarde dourada)
+
+Só o conselheiro foi mexido (mao-do-rei.js + gravações). Nada mais no jogo mudou.
+
+Recorte
+- AUDIO_003 (4 min 30 s): as 22 primeiras falas brutas.
+  - Duas estavam coladas ("É pior" / "os homens estão inquietos"): cortadas na
+    pausa de 0,17 s, conferidas.
+  - Faltaram: a carcaça no rio e "a guerra é isso", e o segundo bloco inteiro.
+- AUDIO_004 (15 s): "a tarde está dourada".
+- Volume igualado, entrada/saída suave, conferidas por transcrição (começo e fim).
+
+Quando tocam
+- Pós-batalha (quando a luta acaba e volta a paz), alternando:
+  fedendo/taverna, dormindo no quartel, curandeiro, dois dedos,
+  feridos sem dormir, corvos.
+- Recrutas (quando saem 3 ou mais soldados novos): a lança igual vassoura.
+- Tropa parada em paz (3+ soldados sem ordem), espontânea, alternando:
+  piolho, chiqueiro, inquietos/taverna, arqueiros e gralhas, cavalo comeu o chapéu.
+- Cotidiano sujo, em paz, espontânea, alternando 10:
+  latrina, açougueiro, poço velho, fumaça da forja, fosso, ensopado,
+  ladrão de galinhas, mercenário, cerveja aguada, botas.
+- Tarde em paz: + "tarde dourada" junto com o rio e os sinos.
+
+Taverna e centro de treino só aparecem nas falas (conselho e clima): os prédios
+não existem no jogo.
+
+Total: 83 gravações. Teste: testes/mao-do-rei.cjs. Suíte: 57/57.

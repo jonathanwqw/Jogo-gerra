@@ -1,0 +1,24 @@
+ALDEIA CC — V106: CAVALARIÇA E FUNDIÇÃO EM PIXEL ART
+
+Mesmo estilo do Centro V104 e do Quartel V105 (testes/gerar-militares-v106.py).
+Ferramentas comuns de desenho agora em testes/pixel_iso.py (pedra, enxaimel, palha,
+telhas, janelas, portas, escudos, estandartes, cercas...) para os próximos prédios.
+
+CAVALARIÇA (cavalos)
+- Baias de madeira sobre base de pedra, três portas meia-altura com cavalos espiando
+  (castanho, escuro com mancha branca, baio), ferradura sobre a baia do meio, tochas.
+- Palheiro em enxaimel com estandarte; no oitão, a porta do palheiro com feno saindo
+  e a viga com roldana. Telhado de palha e mastro com flâmula.
+- Piquete na frente: cavalo desenhado pixel a pixel, bebedouro com água, fardos de feno,
+  sela pendurada na cerca.
+
+FUNDIÇÃO (canhões)
+- Térreo de pedra com porta de ferragens, martelos cruzados e escudo; andar em enxaimel
+  escurecido de fuligem; telhado de TELHAS escuras (não palha: é uma fundição).
+- FORNALHA de pedra com a boca em brasa e CHAMINÉ alta soltando fumaça.
+- Pátio: BOMBARDA na carreta, pirâmide de balas, bigorna no toco, monte de carvão,
+  tina de têmpera.
+
+- Jogador azul, rival vermelho. Arte nativa 112 x 120 em 2x (~6 KB cada).
+- Em obra (e se a imagem não carregar), continua o desenho antigo da construção.
+- Ligadas por gancho de tipo (militares-v106:cavalarica / :fundicao), sem remendo novo.

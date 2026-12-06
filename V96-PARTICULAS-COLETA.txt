@@ -1,0 +1,27 @@
+ALDEIA CC — V96: PARTÍCULAS DA COLETA E ÁRVORE CAINDO
+
+MEDIÇÃO (antes de mudar) — 19 aldeões seus coletando na tela, Rival com 28 aldeões:
+- As lascas dos aldeões batendo eram a MAIOR fonte de partículas do jogo:
+  ~42 por segundo (metade de tudo que nascia) e 70 a 100 vivas ao mesmo tempo.
+- Aldeões do inimigo fora da tela já não geravam partículas (o jogo só cria o que
+  está visível); custavam só a conta do golpe (0,01 ms por quadro).
+
+O QUE MUDOU
+1. Inimigo: os aldeões do Rival não geram nenhuma partícula, nem quando estão na tela.
+2. Pedra e ouro: em vez de cada aldeão soltar lascas, a JAZIDA inteira solta lascas,
+   uma de cada vez, a cada 0,8 s, em sequência, saindo dos aldeões que picam ali em
+   rodízio. No máximo 4 lascas vivas por jazida.
+3. Madeira: sem nenhuma lasca ao cortar. Quando a árvore acaba, ela CAI: tomba para o
+   lado oposto ao lenhador acelerando, quica de leve, levanta uma poeira desenhada
+   (não é partícula), fica deitada um instante e some aos poucos.
+   (As folhinhas que caem das árvores paradas, que fazem parte da paisagem, continuam.)
+4. Comida (arbustos) e obras continuam como estavam.
+
+DEPOIS (mesma cena)
+- Lascas de pedra/ouro/madeira: de ~42/s para 1,5/s.
+- Partículas vivas na tela: de 167 para 58 (−65%).
+
+V97 — ÁRVORE CAINDO SEM SOMBRA
+- Na queda, o sprite é trocado por uma versão da mesma árvore SEM sombra
+  (a sombra não tomba junto com a árvore). A versão sem sombra é feita uma vez por
+  desenho de árvore e guardada. O chão onde ela estava também fica sem sombra.

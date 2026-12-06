@@ -1,0 +1,27 @@
+ALDEIA CC — V110: IA DO RIVAL SEM "TRAVADINHAS" (opção A)
+
+O PROBLEMA (medido em 15 min de partida simulada)
+- Na média, a IA do rival é leve (~21 µs por passo; menos de 1% do quadro no celular).
+- Mas de vez em quando três bots faziam um trabalho grande num quadro só:
+  - política + dossiê: até 19 ms — vinha do caminho da coluna do esquadrão batedor
+    (formação calculada de uma vez) e do mapa "até onde o rei alcança" (mapa inteiro);
+  - governador: até 16 ms — depois de marcar uma muralha, um caminho inteiro do Centro do
+    rival até o do jogador para conferir que não fechou a passagem.
+  No celular (~4x mais lento) isso vira 60–100 ms: uma travadinha visível.
+
+O QUE MUDOU (mesmo comportamento, só repartido no tempo)
+- ia.js: SlicedFlood — "até onde se chega andando", em pedaços de até 0,6 ms por quadro.
+- politica/guerra.js: o mapa de alcance do rei é feito no carregamento e depois refeito aos
+  poucos a cada 2 min (enquanto isso vale o anterior; o alcance muda devagar).
+- ia-estrategia.js: a conferência da muralha roda aos poucos nos quadros seguintes (mesma
+  regra de movimento do caminho); se fechou a passagem, a muralha é desfeita como antes.
+- formacao.js: ordens de esquadrão do RIVAL entram na fila de caminhos fatiada que o jogo já
+  tinha (~2 ms por quadro); a formação é montada quando o caminho fica pronto (alguns quadros).
+  Se outra ordem chegar antes, a antiga é descartada. Ordens do JOGADOR continuam imediatas.
+
+RESULTADO (pior chamada)
+- IA inteira: 25,5 ms -> 4,3 ms;  política/dossiê: 19 ms -> 1,8 ms;  governador: 16 ms -> < 1,5 ms.
+- Média da IA: 21 -> 18,5 µs por passo.
+- Testes: todos passando. O teste "estado" (cerco à Fortaleza) continua instável como antes,
+  porque a IA usa limites de tempo real: 4/5 na V110 contra 3/5 na V109; com 6 sementes
+  diferentes, 6/6 na V110 contra 5/6 na V109.

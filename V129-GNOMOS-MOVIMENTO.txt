@@ -1,0 +1,26 @@
+V129 — GNOMOS COM A MESMA CONSTRUÇÃO POR PIXELS DOS ALDEÕES
+
+- Novo desenho dos gnomos usando o mesmo PixelGrid dos aldeões comuns: corpo, pernas, braços, cabeça, chapéu, barba, roupa e ferramentas montados célula a célula.
+- Mantido o quadro de 96×96, a âncora dos pés (48,92) e a escala de exibição de 50%: área de 48×48 no mundo antes do zoom.
+- Cada célula tem 4 pixels no quadro original, equivalentes aos pixels de 2 unidades dos aldeões no mapa. Sem suavização.
+- Quatro aparências: gnomo, gnoma, artesão e criança; demais personagens da história mantêm sua arte existente.
+- Oito direções na tela: leste, sudeste, sul, sudoeste, oeste, noroeste, norte e nordeste. A orientação segue a projeção da rota real, com frente, perfil, três quartos e costas próprios.
+- Caminhada em quatro quadros, coleta de casca, ervas, pó de ouro e fungo, quatro tipos de carga e construção com martelo.
+- A coleta anima o corpo, os braços e a ferramenta apropriada. Ervas e fungos usam movimento de abaixar e recolher; casca usa raspagem; pó de ouro usa picareta.
+- A carga aparece em cesto nas costas, com material identificado visualmente. Ao voltar, a direção e a passada continuam seguindo a rota.
+- Integrado tanto aos moradores da vila independente quanto aos gnomos das cenas da Jornada.
+- Aldeões comuns, economia, comércio, relações e regras de proteção/perda da V128 preservados.
+
+ARQUIVOS DE ARTE
+sprites/gnomos-v129/: 44 atlas PNG transparentes, todos com 384×768 pixels, organizados em 4 colunas de quadros × 8 linhas de direção. Cada quadro: 96×96.
+- 4 aparências × 11 atividades × 8 direções × 4 quadros = 1.408 poses.
+- atlas.json descreve tamanho, âncora, direções, atividades e arquivos.
+- testes/exportar-gnomos-v129.cjs reproduz os PNGs a partir do mesmo desenho usado no jogo.
+- O jogo gera e reutiliza somente as poses necessárias, como faz com os aldeões. Cache limitado a 192 poses (até 6,75 MiB de pixels), sem carregar todos os atlas PNG na memória.
+
+VALIDAÇÃO
+- Conferidas as 1.408 poses, pixel a pixel, entre o gerador do jogo e os PNGs exportados.
+- Testadas transparência, oito direções isométricas, seleção de caminhada/coleta/carga/construção, pausa, tamanho e limite de cache.
+- Executado o caminho de desenho do mapa com a vila e seus moradores.
+- Passaram os testes de interface, aldeão comum, vila gnoma, morte dos moradores, Jornada completa nos dois finais, craft, painéis únicos, ganchos e catálogo offline. JavaScript validado.
+- Prévia de arte e animação conferidas como arquivos; sem conferência em navegador nesta sessão.

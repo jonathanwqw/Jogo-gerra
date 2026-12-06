@@ -1,0 +1,28 @@
+V79 — TROPAS x MUROS E COLISÃO DAS OVELHAS
+
+Tropas e muros inimigos (muros-passagem.js)
+- Ao receber uma ordem (andar ou atacar), o esquadrão acha o PRIMEIRO trecho de muro
+  inimigo no caminho mais direto até o destino.
+- Muro com até 10 trechos ligados: as tropas contornam.
+- Mais de 10 trechos, ou base toda cercada sem volta possível: atacam só esse trecho.
+  O grupo inteiro bate no mesmo ponto.
+- Quando o trecho cai, retomam a ordem original e passam pela abertura.
+  Para o mesmo destino, não abrem um segundo buraco se já existe passagem.
+- Muro ainda em construção também é atacado e cai com um golpe.
+- Muros do próprio time sempre são contornados.
+- Vale para os dois lados: o exército rival também abre o seu muro se ele for longo.
+- Desempenho: só calcula quando existe muro inimigo no mapa; uma decisão por
+  esquadrão e por ordem (cerca de 2,6 ms no pior caso, cruzando o mapa todo);
+  com o mapa mudando, revê no máximo a cada 1,5 s.
+
+Ovelhas e muros (mundo.js)
+- Antes, muro na diagonal deixava uma fresta na quina e as ovelhas passavam
+  "por baixo" do muro.
+- Agora o movimento é testado casa por casa (segmentFree): passar pela quina exige
+  as duas casas laterais livres.
+- Muro erguido em cima de uma ovelha: ela é empurrada para a casa livre mais perto,
+  em vez de ficar dentro do muro andando através dele.
+- A linha direta das tropas (clearLine) usa o mesmo teste, então soldados também não
+  atravessam mais a fresta diagonal.
+
+Teste: testes/muros.cjs. Suíte completa: 56/56.

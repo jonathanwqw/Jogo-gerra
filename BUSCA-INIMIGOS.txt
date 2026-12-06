@@ -1,0 +1,62 @@
+ALDEIA CC — ETAPA 1: BUSCA LOCAL E ESCALONAMENTO
+
+O QUE MUDOU
+Antes, batalhas com menos de 64 tropas usavam a lista completa de tropas,
+aldeões e prédios a cada consulta. Batalhas maiores já tinham setores, mas
+tropas sem alvo e torres ociosas continuavam procurando a cada passo.
+
+Agora, a aquisição local usa setores em todos os tamanhos de batalha.
+O índice é reconstruído uma vez por passo de combate, e as posições das
+tropas são atualizadas no índice conforme se movem, inclusive após a
+separação já existente. Consultas pontuais fora do combate usam um índice
+atualizado no momento da consulta.
+
+A vigilância automática sem alvo ocorre em janelas de 120 ms de tempo do
+jogo, distribuídas em oito fases. A detecção de um inimigo que entra na área
+pode aguardar essa janela, mais o próximo passo da simulação. Quadros longos
+não geram uma sequência de buscas atrasadas para a mesma unidade.
+
+Ordens de ataque continuam atribuindo o alvo imediatamente. O revide conserva
+as regras anteriores. Dano recebido libera a próxima busca de um observador
+ocioso. A morte do alvo permite buscar outro no mesmo passo em que a morte é
+percebida; torres também fazem isso quando o alvo sai de seu alcance.
+Um alvo que continua válido é mantido sem uma nova busca automática.
+
+ALCANCE E ORDEM
+O resultado de cada consulta mantém a distância estrita e a ordem original
+de desempate: tropas, aldeões próprios, aldeões rivais e prédios.
+As consultas respeitam a equipe, a vida e as regras de hostilidade existentes.
+Torres têm uma agenda por prédio, que não é recriada com seu centro temporário.
+
+LIMITES DESTA ETAPA
+O escalonamento altera apenas a frequência da vigilância automática sem alvo.
+Não houve alteração de design, custo, dano, alcance ou velocidade das unidades.
+Não foram reestruturados caminhos, decisões estratégicas da IA, colisões,
+renderização nem interface. A separação existente só informa sua posição ao
+índice. O cálculo de dano em área continua usando suas regras anteriores.
+
+MEDIÇÃO REPRODUZÍVEL
+Teste com 200 soldados aliados ociosos, durante 60 passos a 1/60 segundo:
+- Antes: 12.000 buscas (uma por soldado a cada passo).
+- Agora: 1.675 buscas; redução de cerca de 86% nesse cenário.
+- Pico: 50 buscas num passo, em vez de 200.
+- Candidatos visitados nas buscas locais: 9.816.
+Esses números representam consultas, não tempo de quadro ou FPS. O ganho
+real em batalha e no Chrome/Android deve ser medido no aparelho.
+
+DIAGNÓSTICO INTERNO
+village.hostileSearchStats() devolve contadores cumulativos de buscas,
+candidatos, testes de distância, buscas adiadas, urgências, reconstruções
+e pico de buscas por passo. Não existe painel novo nem histórico crescente.
+O relógio usa tempo de combate simulado; as agendas usam referências fracas.
+
+VALIDAÇÃO
+node testes/busca-inimigos.cjs
+Verifica 500 consultas contra a implementação linear, equipes, empates,
+limite de alcance, mortos, movimento entre setores, aldeões, prédios, retenção
+de alvo, distribuição das buscas, dano, perda de alvo, comandos e torres.
+Também verifica a detecção de uma entrada na área dentro da janela prevista.
+
+INSTALAÇÃO
+Substitua todos os arquivos do jogo e atualize a página com o servidor ligado.
+O cache desta versão é aldeia-busca-v7.

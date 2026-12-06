@@ -1,0 +1,52 @@
+VERSÃO 24 — IA RIVAL EM QUATRO BLOCOS + ROTEIRO DE AMEAÇAS E REVIRAVOLTAS
+========================================================================
+
+BLOCO 1 · ECONOMIA (ia.js + ia-estrategia.js)
+  O que já existia: aldeões, casas, quartéis, melhoria do Centro, postos de
+  coleta (Madeireira/Pedreira), moinho e fazendas, alvo econômico das
+  expedições.
+
+BLOCO 2 · EXÉRCITOS (ia-exercitos.js)
+  A mecânica das tropas NÃO mudou; o bloco só organiza:
+  - Junta esquadrões em exércitos com nome ("Coluna de Ferro", "Lobos de
+    Voss"...). Formação em bloco: lanças/espadas na frente, cavalaria nas
+    pontas, arcos e cerco atrás.
+  - Marcha pelo caminho real em etapas: o bloco avança um trecho e ESPERA
+    os atrasados. Nada de chegar em fila, um atrás do outro. Na trilha
+    estreita o bloco se afina; no campo aberto, abre de novo.
+  - Combate em conjunto: cada esquadrão escolhe o alvo que vence melhor
+    (lanceiro em cavalaria, cavaleiro em arqueiro/cerco...).
+  - Papéis: expedição, guarnição (território), emboscada (escondida na mata)
+    e retirada fingida (recua de propósito para a emboscada).
+
+BLOCO 3 · EXPANSÃO (ia-expansao.js)
+  Toma regiões de recurso (mata, pedreira, mina de ouro) para os mantimentos
+  futuros: manda guarnição, declara a terra como dela, ergue posto e atalaia,
+  expulsa quem entra e abandona o que ficou caro. Até 3 territórios.
+
+BLOCO 4 · GOVERNO (ia-governo.js)
+  Por cima de tudo: postura (crescer, expandir, fortificar, pressionar,
+  emboscar, defender, trégua).
+  - Estuda por onde SUAS tropas passam perto do que é dele e fecha a
+    passagem com muro (e atalaia), sempre deixando algum caminho no mapa.
+  - Obra sua perto da fronteira dele: ameaça e vira alvo da próxima marcha.
+  - Aldeão seu no território dele: ameaça e alvo.
+  - Você atacou a Fortaleza: contra-ataque.
+  - Reviravoltas: emboscada na mata; retirada fingida; ataque duplo (uma
+    coluna faz barulho no Centro, a outra pega a economia); FALSA TRÉGUA
+    (Voss propõe paz por carta; se você aceitar, ele pode trair e atacar
+    pelas costas, ou cumprir e voltar com tudo quando acabar; se recusar,
+    vem uma expedição punitiva).
+
+ROTEIRO
+  - Voss conta o que a IA faz e ameaça com força: marchas, olhos na mata,
+    terra reivindicada, passagem fechada, invasão, vingança, traição.
+  - Lourenço ficou mais ativo: lê as cartas de Voss com o rei, avisa do que
+    os batedores veem (exército em bloco, emboscada, perseguição perigosa,
+    ataque pelas costas) e manda relatórios com o que o reino SABE.
+  - Ritmo novo: até 9 cartas a cada 10 min, nunca com menos de 20 s entre
+    elas; as cartas ligadas a um fato (traição, emboscada) chegam na hora.
+  - Dublagem com emoções novas: Voss falso na trégua, triunfante na traição,
+    furioso na invasão; Lourenço urgente nos avisos.
+
+TESTES: testes/ia-blocos.cjs (novo) + 22 anteriores.

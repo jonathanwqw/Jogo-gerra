@@ -1,0 +1,44 @@
+ALDEIA CC — CAIS, BARCOS E PAINEL CONTEXTUAL
+
+BARCOS
+Novo casco com profundidade, tábuas, bancos, caixa de peixe, mastro, vela,
+cabos, bandeira, pescador de chapéu, rede enrolada e remo.
+Oito orientações em sprites reutilizados. A vela e o pescador permanecem
+verticais quando o casco muda de direção. A pesca com rede foi preservada.
+
+COMO CONSTRUIR O CAIS
+Selecione um aldeão e abra Construir > Cais, no grupo Economia.
+Custo: 150 madeira. Tempo base: 40 segundos com um construtor.
+Vida: 1.400. Ocupa 2 x 2 quadrados de terra firme.
+Uma borda precisa encostar na água; a prévia fica vermelha em locais inválidos.
+No toque, posicione a prévia e toque novamente no mesmo lugar para confirmar.
+O aldeão faz a obra pelas regras existentes de construção.
+
+Selecione o cais pronto para construir barcos pesqueiros.
+Cada barco custa 75 madeira, leva 40 segundos e usa 1 população.
+Cada cais tem sua própria fila, limitada a três barcos. A falta de população
+pausa a produção. Cancelar devolve o custo do barco cancelado.
+Os barcos saem pela água adjacente ao píer e usam esse ponto para entregar peixes.
+A construção de barcos foi retirada do Centro da Cidade.
+Demolir um cais devolve o custo dos barcos ainda na fila; destruí-lo em combate
+perde a fila, seguindo a regra existente dos outros prédios de produção.
+
+PAINEL
+O jogo começa com o painel escondido. Selecionar um objeto abre seus comandos.
+Tocar/clicar no chão vazio fecha o painel e limpa a seleção depois de emitir
+a ordem de movimento ou definir o ponto de encontro.
+O mapa mantém o mesmo tamanho quando o painel abre ou fecha.
+No computador/tablet largo, o painel fica à direita, sobre o mapa.
+Em tela estreita, aparece na parte inferior, com rolagem, deixando o mapa acessível.
+
+VALIDAÇÃO
+node testes/cais.cjs
+node testes/pescaria.cjs
+node testes/interface.cjs
+Também passaram os testes de caminhos, costa, renderização e IA/colisões.
+Construção por aldeão simulada até a conclusão e prévia visual em Canvas.
+O desempenho e o layout no Android real ainda precisam ser conferidos no aparelho.
+
+INSTALAÇÃO
+Este ZIP contém o jogo completo, com as alterações e otimizações anteriores.
+Substitua todos os arquivos. Cache do aplicativo: aldeia-cais-barcos-v13.

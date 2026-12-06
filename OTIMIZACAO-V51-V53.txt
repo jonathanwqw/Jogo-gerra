@@ -1,0 +1,3 @@
+V51: MediaMonitor.start(), MediaMonitor.snapshot(), MediaMonitor.stop() no console. Contadores cumulativos, não memória residente. Desativado por padrão. Não mede GPU.
+V52: iniciar.cjs indexa e prepara gzip em memória no arranque; alterações exigem reiniciar e regenerar catálogo. ETag e HEAD. Não altera arquivos de mídia.
+V53: SW usa cache por versão, valida hashes catalogados na instalação, reutiliza respostas antigas verificadas, não força ativação. Fechar todas as abas para atualizar. Arquivos gerados do catálogo não têm hash no próprio manifesto. A primeira visita sem SW e migração do SW antigo não têm garantia de snapshot. HTTPS ou localhost necessário para SW. Teste real de ciclo offline e múltiplas abas pendente.

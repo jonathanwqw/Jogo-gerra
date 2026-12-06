@@ -1,0 +1,22 @@
+"use strict";
+// V126: ingredientes separados dos estoques e da economia de construção.
+const ALQUIMIA = {
+  slots:3, carga:5, ritmo:.5, raio:18,
+  materiais:{
+    casca:{nome:"Casca",fonte:"madeira",icone:"madeira",cor:"#b69a74",reserva:60},
+    ervas:{nome:"Ervas",fonte:"madeira",icone:"wheat",cor:"#91b77b",reserva:60},
+    poOuro:{nome:"Pó de ouro",fonte:"ouro",icone:"ouro",cor:"#d6bd70",reserva:120},
+    fungo:{nome:"Fungo de pedras",fonte:"pedra",icone:"pedra",cor:"#a4a1c0",reserva:120}
+  },
+  postos:{
+    coletoraCasca:{nome:"Coletora de casca",material:"casca",arte:"madeireira",icone:"lumbercamp"},
+    coletoraErvas:{nome:"Coletora de ervas",material:"ervas",arte:"madeireira",icone:"wheat"},
+    garimpeiraOuro:{nome:"Garimpeira de pó de ouro",material:"poOuro",arte:"mina",icone:"mine"},
+    garimpeiraFungo:{nome:"Garimpeira de fungo",material:"fungo",arte:"pedreira",icone:"quarry"}
+  },
+  receitas:{cura:{ervas:6,fungo:3},furia:{casca:6,poOuro:3},celeridade:{ervas:4,casca:3,poOuro:2}}
+};
+for(const [kind,s] of Object.entries(ALQUIMIA.postos))BUILDINGS[kind]={name:s.nome,cost:{madeira:80,pedra:20},time:30,hp:1000,pop:0,size:2,minLevel:2,alchemy:s.material,message:s.nome+" pronta. Designe gnomos para coletar ingredientes."};
+function alquimiaLiberada(v){return Boolean(v.jornada?.gnomosDesbloqueados||(typeof GnomosJornada!=="undefined"&&GnomosJornada.liberados()));}
+POCOES.pack=1;
+BUILDINGS.santuario.message="Santuário Arcano pronto! Prepare poções com os ingredientes coletados pelos gnomos.";

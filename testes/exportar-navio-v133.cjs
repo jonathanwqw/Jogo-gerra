@@ -1,0 +1,8 @@
+'use strict';
+const fs=require('fs'),path=require('path'),{loadImage,createCanvas}=require('@napi-rs/canvas');const root=path.resolve(__dirname,'..'),out=path.join(root,'sprites/navio-v133');
+(async()=>{fs.mkdirSync(out,{recursive:true});const im=await loadImage(path.join(root,'..','generated_images/exec-d2fbd40c-f482-4c1c-a10b-e59b5e8102a3.png')),c=createCanvas(im.width,im.height),p=c.getContext('2d');p.drawImage(im,0,0);const data=p.getImageData(0,0,c.width,c.height).data,boxes=[];
+ for(let r=0;r<2;r++)for(let col=0;col<2;col++){const x0=Math.floor(col*c.width/2),x1=Math.floor((col+1)*c.width/2),y0=Math.floor(r*c.height/2),y1=Math.floor((r+1)*c.height/2);let l=x1,t=y1,right=x0,b=y0;for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++)if(data[(y*c.width+x)*4+3]>=64){l=Math.min(l,x);right=Math.max(right,x);t=Math.min(t,y);b=Math.max(b,y);}boxes.push({x:l,y:t,w:right-l+1,h:b-t+1});}
+ const scale=460/Math.max(...boxes.flatMap(b=>[b.w,b.h])),atlas=createCanvas(1024,1024),a=atlas.getContext('2d');a.imageSmoothingEnabled=false;
+ boxes.forEach((b,i)=>{const tile=createCanvas(512,512),p=tile.getContext('2d');p.imageSmoothingEnabled=false;const w=Math.round(b.w*scale),h=Math.round(b.h*scale);p.drawImage(im,b.x,b.y,b.w,b.h,Math.round((512-w)/2),486-h,w,h);fs.writeFileSync(path.join(out,'navio-'+i+'.png'),tile.toBuffer('image/png'));a.drawImage(tile,(i%2)*512,Math.floor(i/2)*512);});
+ fs.writeFileSync(path.join(out,'navio-animado.png'),atlas.toBuffer('image/png'));fs.writeFileSync(path.join(out,'atlas.json'),JSON.stringify({frame:{w:512,h:512},frames:4,columns:2,anchor:{x:256,y:430},capacity:20},null,2));console.log('Navio exportado: quatro quadros 512×512, atlas 1024×1024.');
+})().catch(e=>{console.error(e);process.exitCode=1;});

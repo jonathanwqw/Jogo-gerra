@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+<defs>
+  <linearGradient id="madeira" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a2816"/><stop offset="1" stop-color="#160f08"/></linearGradient>
+  <pattern id="veio" width="40" height="512" patternUnits="userSpaceOnUse"><rect x="22" width="2" height="512" fill="#000" opacity=".25"/><rect x="5" width="1" height="512" fill="#fff" opacity=".05"/></pattern>
+  <radialGradient id="luz" cx=".5" cy=".42" r=".6"><stop offset="0" stop-color="#e8c27a" stop-opacity=".22"/><stop offset="1" stop-color="#e8c27a" stop-opacity="0"/></radialGradient>
+  <linearGradient id="ouro" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6dc98"/><stop offset=".55" stop-color="#a87a36"/><stop offset="1" stop-color="#5c421d"/></linearGradient>
+  <linearGradient id="vinho" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8e3226"/><stop offset="1" stop-color="#4a170f"/></linearGradient>
+</defs>
+<rect width="512" height="512" fill="url(#madeira)"/><rect width="512" height="512" fill="url(#veio)" opacity=".5"/><rect width="512" height="512" fill="url(#luz)"/>
+<g transform="translate(35.84 35.84) scale(0.86)">
+  <path d="M86 40h340v262c0 70-70 128-170 172C156 430 86 372 86 302z" fill="#000" opacity=".45" transform="translate(0 14)"/>
+  <path d="M86 40h340v262c0 70-70 128-170 172C156 430 86 372 86 302z" fill="url(#ouro)"/>
+  <path d="M112 66h288v232c0 58-58 106-144 146-86-40-144-88-144-146z" fill="url(#vinho)"/>
+  <path d="M112 66h288v18H112z" fill="#fff" opacity=".12"/>
+  <g transform="translate(136 96) scale(10)"><path d="M2.5 21.5V11L5 9.5V6h2.5v2L12 5l4.5 3V6H19v3.5l2.5 1.5v10.5z" fill="#f2d08a" stroke="#140d07" stroke-opacity=".6" stroke-width=".8" stroke-linejoin="round"/><path d="M12 5l4.5 3V6H19v3.5l2.5 1.5v10.5H12z" fill="#000" fill-opacity=".26"/><path d="M9.5 21.5V17a2.5 2.5 0 0 1 5 0v4.5z" fill="#1d130b" fill-opacity=".8"/><path d="M4.6 13h2v2.6h-2zm12.8 0h2v2.6h-2z" fill="#1d130b" fill-opacity=".65"/><path d="M12 5V1.4" stroke="#3a2a1a" stroke-width="1"/><path d="M12.3 1.5l4 1.3-4 1.3z" fill="#e8c27a"/></g>
+</g>
+</svg>

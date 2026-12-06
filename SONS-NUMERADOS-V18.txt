@@ -1,0 +1,57 @@
+ALDEIA CC — SONS NUMERADOS E PROXIMIDADE — V18
+
+MAPEAMENTO DO ZIP FORNECIDO
+35       Compra confirmada: treino, melhoria, barco e construção paga.
+36       Disparo do canhão.
+32       Colisão da flecha da torre, acertando o alvo ou caindo no chão.
+33 → 34  Colocar uma construção: o 34 começa depois de terminar o 33.
+38 / 37  Disparo da catapulta, alternando as duas variantes.
+39       Quebra/morte da catapulta.
+41       Selecionar um NPC trabalhador.
+68 / 79  Golpe de espada, alternando as duas variantes.
+46       Entrega efetiva de madeira no centro da vila.
+51       Disparo do arqueiro de tropa, separado do arqueiro da torre.
+70       Morte de guerreiros de qualquer lado, inclusive bandidos.
+
+O 32 segue a última indicação da mensagem: impacto da flecha da torre.
+A catapulta usa o 39 ao quebrar; trabalhadores e animais mantêm seus sons próprios.
+Compras rejeitadas e reembolsos não tocam o 35. Colocações inválidas não tocam 33/34.
+Golpes de espada só disparam o evento quando o golpe alcança o alvo.
+
+PROXIMIDADE E MISTURA
+Os eventos têm posição no mapa. A câmera precisa estar próxima e o volume cai
+com a distância. A panorâmica acompanha a posição à esquerda/direita da tela.
+Ao afastar a câmera, a reprodução é interrompida; no zoom de visão geral,
+esses efeitos ficam silenciosos. A continuação 34 também confere a proximidade
+antes de começar. Os controles existentes de volume e silenciar continuam valendo.
+
+CARREGAMENTO E DESEMPENHO
+Foram incluídos somente os 14 OGG escolhidos, idênticos aos arquivos do ZIP.
+Os outros sons do pacote fornecido não foram importados.
+O primeiro gesto do jogador libera o áudio e inicia o carregamento dos buffers.
+Cada arquivo é carregado/decodificado uma vez, com no máximo duas operações
+simultâneas. A reprodução reutiliza o áudio já decodificado.
+Há limite de 12 vozes de arquivos simultâneas, além dos limites por evento e
+do limite global do motor. Eventos sobrepostos podem ser agrupados/suprimidos
+para não virar ruído nem aumentar o custo da batalha.
+O 33 e o 34 compartilham uma voz de sequência, com limpeza ao terminar.
+Se um arquivo falhar ao carregar ou decodificar, existe uma alternativa
+sintetizada para preservar a resposta sonora do evento.
+Os efeitos não substituídos por esta lista continuam com os sons anteriores.
+Os arquivos escolhidos também entram no cache de funcionamento offline.
+
+VALIDAÇÃO
+node testes/sons.cjs
+Testa os números, alternância, sequência, carga única, concorrência, proximidade,
+câmera em movimento, visão geral, silenciar, limite e limpeza das vozes.
+Também testa eventos reais: compra/reembolso, madeira, arqueiro, torre,
+espadada, morte e catapulta. Os 14 OGG foram decodificados sem erro e comparados
+com os bytes originais do ZIP. Passaram os testes de interface, movimento,
+pescaria e a simulação longa da economia/IA.
+A reprodução e o volume percebido ainda precisam ser conferidos no Android real.
+
+INSTALAÇÃO
+ZIP completo: substitua todos os arquivos, inclusive a pasta sons.
+Reabra com o servidor ligado. Na ajuda, confira:
+"Versão 18 · sons numerados e proximidade".
+Cache: aldeia-sons-proximidade-v18.

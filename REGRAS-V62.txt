@@ -1,0 +1,9 @@
+ALDEIA CC V62 — Regras militares e visibilidade de combate
+Base: V61.
+- Centro nível 2: desbloqueia construção do cais, produção de barcos e treino de arqueiros. Dardeiros e atalaia permanecem como antes.
+- Arqueiros: alcance de 4 para 8 quadrados, visão de 6 para 8 para detectar alvos no alcance.
+- Lanceiros: em cada golpe válido contra unidade montada, 25% de chance de aplicar 150% do dano normal final (incluindo bônus existente, arredondado ao inteiro mais próximo). Aplica a ambos os lados.
+- Centro nível 3: desbloqueia fundição e produção de bombardas e catapultas.
+- Indicadores de HP das unidades e grupos, atributos numéricos de ataque/vida nos painéis das tropas e texto flutuante de dano removidos. Seleção, recarga, efeitos visuais dos impactos e HP de construções preservados.
+- Não foram realizadas novas otimizações nem mudanças nas artes.
+Testes: regras-v62, interface, cais, pescaria, ataques-caixas e movimento-tropas. Ambiente de testes Node/DOM simulado; não é gameplay em navegador real.

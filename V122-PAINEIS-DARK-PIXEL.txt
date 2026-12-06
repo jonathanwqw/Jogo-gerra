@@ -1,0 +1,37 @@
+ALDEIA CC — V122 — ÍCONES DOS PAINÉIS EM PIXEL ART DARK
+
+Base: V121, com Limpa Tela e os ícones laterais preservados.
+
+32 novos símbolos PNG aplicados aos menus que abrem com a seleção/duplo clique:
+- Casa, madeireira, pedreira, mina, atalaia, quartel, cavalariça, fundição,
+  moinho, fazenda, cais, curral, paliçada, muralha, Santuário e Centro.
+- Espadachins, lanceiros, arqueiros, dardeiros, batedores, cavaleiros,
+  bombarda, catapulta, parar, construir, defender e bandeira.
+- Comida, madeira, pedra e ouro, incluindo os indicadores de custo.
+
+A arte também aparece nos cabeçalhos dos prédios, ações e outros lugares que
+usam os mesmos símbolos. Glifos simples de interface (fechar, pausa, etc.)
+continuam com seu desenho funcional existente.
+
+ESTILO
+Pixel art medieval sombrio, madeira escura, pedra e ferro envelhecidos, bronze,
+bandeiras bordô e luzes discretas. Formas legíveis e fundos transparentes.
+
+ARQUIVOS
+sprites/ui/predios-dark-pixel-v122.png: 16 prédios.
+sprites/ui/comandos-dark-pixel-v122.png: 16 comandos e recursos.
+sprites/ui/recortes-paineis-v122.json: retângulos individuais dos 32 símbolos.
+Os PNGs originais não foram editados; os recortes e proporções são definidos
+no HTML/CSS. Cada arquivo é compartilhado pelos seus ícones e entra no cache
+offline. O HTML dos símbolos é reutilizado para evitar cálculos repetidos.
+
+FUNCIONAMENTO
+Mesmos botões, ações, custos, requisitos, atalhos e regras. Sem alteração na
+história, vozes, tropas ou desenho dos prédios no mundo.
+
+VERIFICAÇÃO
+Passaram os testes de 32 símbolos, 15 opções de construção, 8 treinamentos,
+custos, cabeçalho de madeireira e ações reais de iniciar construção.
+Passaram também interface, ícones laterais, Limpa Tela, ganchos e catálogo.
+Conferidos os recortes por renderização das imagens em tamanho de uso.
+Sem ensaio completo no navegador neste ambiente.

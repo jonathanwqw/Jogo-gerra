@@ -1,0 +1,25 @@
+V133 — NAVIO DE TRANSPORTE E ILHA DA ENSEADA
+
+COMO USAR
+1. Abra o ícone de barco na lateral para encontrar o grande navio na costa norte.
+2. Selecione soldados e toque no casco do navio. Eles caminham até o porto e embarcam ao chegar. O painel também permite embarcar soldados próximos do porto.
+3. O painel mostra quantos estão a bordo e quantos ainda estão chegando. Capacidade: 20 soldados individuais, inclusive de esquadrões diferentes.
+4. Toque em Navegar. O navio percorre uma rota única, o cenário sai da tela e dá lugar ao mar azul.
+5. Na chegada, os soldados desembarcam automaticamente. Para voltar, embarque novamente e toque em Navegar.
+
+CONTEÚDO
+Navio grande de três mastros, isométrico, com quatro quadros PNG de 512×512 e atlas transparente de 1024×1024. Animação de velas e bandeiras.
+Ilha da Enseada feita no mesmo motor do jogo, com mapa de 64×64 contra 128×128 do original: metade de cada lado, um quarto da área. Seis casas predefinidas, seis moradores neutros que caminham, árvores, comida, pedra, ouro e um posto do jogador.
+Moradores neutros não são recrutados nem viram inimigos automaticamente. O Voss continua exclusivamente na ilha original.
+O tesouro e os inventários de poções e materiais pertencem ao mesmo jogador nas duas ilhas, sem duplicar bônus iniciais. Não há coleta automática na ilha inativa.
+
+PRESERVAÇÃO E DESEMPENHO
+Cada ilha guarda seu próprio mundo, tropas, trabalhadores, construções, recursos locais, moradores, relógio, câmera e caches. A ilha inativa fica suspensa: não desenha nem atualiza IA, economia ou combates. O aquecimento da costa antiga é interrompido.
+Durante a viagem só se desenha a transição com uma captura do cenário, o mar e o navio. A nova ilha é preparada depois que a tela já é mar azul. Na viagem de volta, o mesmo mundo original é reativado.
+Os passageiros são as mesmas unidades, com tipo e vida preservados. Esquadrões são separados por mapa e reunidos na volta; não são copiados. Pausar interrompe a animação de viagem.
+Os dois mundos ficam guardados durante esta partida aberta. Esta atualização não acrescenta gravação das ilhas em disco: fechar ou recarregar a página reinicia a partida.
+
+VERIFICAÇÃO
+Testes automáticos: lotação 20, caminhada até o porto, embarque, desembarque, conservação de vida/tipo, esquadrões divididos e reunidos, viagens de ida e volta, revisita, mapa 64×64, neutralidade, tesouro compartilhado, suspensão dos mundos e ausência de desenho do cenário antigo na travessia.
+Também verificados: interface, custos por nível, ganchos, três etapas da Jornada, catálogo offline e sintaxe JavaScript.
+Sem teste manual em navegador nesta sessão.

@@ -1,0 +1,21 @@
+ALDEIA CC — V116 — VOZES DA JORNADA
+
+Base: V115, com a névoa cobrindo o mar e o exterior preservada.
+
+- 26 trechos em sons/jornada: 9 do aldeão (Raju), 5 do conselheiro/Mão do Rei
+  (Jack John) e 12 da senhora (Sia).
+- Cortes guiados pelas pausas de silêncio e pela ordem do texto fornecido.
+  A reprodução auditiva não esteve disponível neste ambiente.
+- A voz acompanha o diálogo já existente. Tocar para avançar interrompe o trecho
+  anterior; uma resposta que termine de baixar depois da troca não começa a tocar.
+- O guia chama "Por aqui!" / "Por aqui, senhor!" quando espera pelo grupo,
+  com intervalo de 16 segundos de jogo, sem sobrepor as outras vozes.
+- Efeitos e ambiente abaixam durante a narração e voltam ao volume normal ao terminar.
+- Volume geral, volume de voz e botão de silenciar são respeitados.
+- Gravações incluídas no cache offline, com decodificação apenas quando usadas
+  e cache limitado a 12 trechos.
+- Falas de personagens sem gravação permanecem em texto; o fluxo de escolhas
+  e a história são preservados.
+
+sons/jornada/falas.json registra personagem, texto, origem e tempos de cada corte.
+Testes: jornada-vozes.cjs, jornada.cjs, interface.cjs, mao-do-rei.cjs e catálogo.

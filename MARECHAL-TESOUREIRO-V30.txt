@@ -1,0 +1,55 @@
+VERSÃO 30 — OS DOIS BOTS DE VOSS: MARECHAL (guerra) E TESOUREIRO (economia)
+==========================================================================
+Estrutura inspirada em bots de RTS de código aberto: 0 A.D. "Petra"
+(gerente de defesa + planos Rush/Raid/Attack/HugeAttack com preparação e
+ponto de reunião), Age of Empires 2 (grupos que juntam e soltam de uma vez)
+e OpenRA (esquadrões de ataque e de proteção). Nada foi copiado: a ideia
+foi adaptada ao nosso jogo.
+
+MARECHAL (politica/marechal.js) — planos com objetivo, tropas e prazo
+  DEFESA (prioridade máxima): Fortaleza, vila, carroça ou região guardada
+    atacada → calcula pela lei de Lanchester quantos precisa e manda os
+    grupos mais próximos (livres → massa do grande ataque → vilas vizinhas).
+    Manda só o necessário e caça quem ficar rondando.
+  INCURSÃO (a partir dos 10 min): um grupo pequeno e rápido contra aldeões
+    e postos expostos do rei, para desgastar enquanto junta o grande.
+  DOMÍNIO DE ÁREA (a partir dos 15 min): com as vagas de vila cheias,
+    toma uma região rica do seu lado e a segura com soldados, sem vila,
+    só para negar o recurso.
+  GRANDE ATAQUE (a partir dos 15 min, mirando ~25 min): marca a massa
+    (capital + excedente das vilas), reúne no ponto avançado e marcha
+    quando a massa está junta e a conta fecha. Alvo: a sua obra mais
+    exposta (longe das atalaias); depois o Centro.
+  Depois: recompõe → poupa (tesouro de guerra) → recruta → reúne...
+
+TESOUREIRO (politica/tesoureiro.js)
+  ORÇAMENTO: o Marechal pede ("preciso de N soldados"); o Tesoureiro aprova
+    o que o tesouro REAL cobre, libera o treino na Fortaleza e pede cota
+    extra às vilas. Sem dinheiro, nega. Nada é inventado.
+  EXPORTAÇÃO: quando falta, vilas com sobra mandam carroça à Fortaleza.
+  DETECÇÃO DE FALHAS (a cada 15 s): unidade presa na mata ou sem caminho,
+    obra sem construtor, aldeão parado, carroça travada, Centro parado por
+    falta de casa, vila sem comida — e corrige.
+  PROSPECÇÃO: Voss começa conhecendo só o entorno da Fortaleza. Batedores
+    (ou um aldeão) exploram o mapa e descobrem as jazidas; só o que foi
+    visto entra nos planos dos agrimensores.
+
+A CONVERSA ENTRE OS BOTS
+  Alertas, pedidos de tropas e respostas de orçamento vão pelo correio
+  interno. Se um mensageiro for interceptado, Lourenço lê para você.
+
+AGRESSIVIDADE (sempre com recurso real)
+  Depois do nível 3, se o Marechal está abaixo da massa necessária, a
+  Fortaleza treina tropa antes da melhoria do Centro. Guarda de fundação de
+  vila limitada a 10 (a vila completa o próprio exército no quartel dela).
+
+CARTAS
+  Voss: defesa ("você atacou X? meus homens já correm"), incursões, domínio
+  de área, achados dos batedores. Lourenço: lê as mensagens entre o
+  Marechal e o Tesoureiro e aconselha.
+
+SIMULAÇÕES (jogador parado, Centro protegido)
+  - 8 espadachins do rei atacam uma vila aos 30 min: a defesa manda 4,
+    depois mais, e elimina os 8 em cerca de 60 s.
+  - 40 soldados aos 40 min; domínio de área aos 32 min; grandes ataques
+    de 15 a 29 soldados entre 36 e 43 min, dependendo da partida.

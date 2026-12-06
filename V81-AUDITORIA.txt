@@ -1,0 +1,33 @@
+V81 — SEGUNDA AUDITORIA DO CELULAR + AUDITORIA COM FASES DO DESENHO
+
+Segunda auditoria (ainda a versão V73, antes das correções da V80; 5,5 min)
+- Média de 42,9 FPS; quadro 23,3 ms; desenho 11 ms; lógica 1,4 ms
+  (IA 0,15 ms, navegação 0,03 ms). A lógica continua sem peso.
+- Queda forte aos 265–305 s: desenho de 20 a 51 ms, 16–29 FPS.
+  Era um ataque à vila (aldeões de 8 para 0, flechas no ar).
+- Só ~19 tropas: menos que na 1ª auditoria. A auditoria não dizia qual parte do
+  desenho pesou, nem se a câmera estava andando ou dando zoom (o que obriga a
+  redesenhar o chão).
+- Reproduzido aqui (ataque com 14 inimigos):
+  - poses de soldado refeitas: 12,6/s na V73 -> 7,2/s com a correção da V80;
+  - o resto deste computador (sem GPU) não representa a placa de vídeo do celular.
+
+Novo na auditoria (audit-fases.js; só mede com a auditoria ligada, custo zero fora dela)
+- drawPartsMs: tempo do desenho por parte:
+  - ground: chão + água + costa;
+  - pixelate: pixelização do quadro;
+  - effects: partículas, lascas, manchas;
+  - resto: drawMs - soma (tropas, aldeões, prédios, árvores, interface).
+- Em cada janela lenta de "renderizacao", evidence.drawParts mostra a parte dominante
+  e os ms de cada uma.
+- Cada amostra (5 s) tem state.draw:
+  - movimentos e zooms da câmera;
+  - poses refeitas e tamanho do cache;
+  - redesenhos da imagem do chão e ritmo da água (8 ou 4/s);
+  - manchas e efeitos na tela;
+  - escala e resolução.
+- Arquivo agora: aldeia-v81-auditoria-....json, versão "V81-auditoria-fases".
+
+Teste no navegador (batalha, CPU 4x mais lenta), janela lenta:
+  chão/água 11 ms, pixelização 10,5 ms, tropas/prédios/resto 4,6 ms, efeitos 0,8 ms.
+Suíte: 56/56.

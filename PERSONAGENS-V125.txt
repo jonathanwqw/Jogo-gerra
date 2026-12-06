@@ -1,0 +1,8 @@
+V125 — arte dos personagens
+Base: aldeia-cc-v124-ui-discreta.
+PNG transparente com 8 personagens e 4 poses: gnomo, artesão, gnoma, criança, senhora, neta, bruxa e fada.
+Gnomos trabalhadores usam o mesmo atlas e mantêm ferramentas, carga, seleção e luz.
+Sem alterações em falas, dublagem, missões, custos, combate ou navegação.
+Fallback visual anterior preservado enquanto o atlas carrega ou em caso de erro.
+Testes: catálogo, sintaxe JS, etapas 2 e 3 e capítulo completo; atlas renderizado com Canvas em 64 combinações.
+Não houve validação visual de uma partida no Android.

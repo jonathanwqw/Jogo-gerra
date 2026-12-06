@@ -1,0 +1,23 @@
+'use strict';
+const assert=require('assert'),fs=require('fs'),path=require('path');const {boot}=require('./interface.cjs');const a=boot();
+a.run(`
+ for(const t of TYPES)village.stock[t]=5000;
+ village.hall.level=1;setSelection({kind:'workers',workers:[village.workers[0]]});updateInterface();
+ const fund=byId('build-fundicao');assert(fund.querySelector('.card-padlock'));assert.equal(fund.getAttribute('aria-disabled'),'true');assert(fund.title.includes('3'),'motivo do nível');
+ village.hall.level=3;updateInterface();assert.equal(fund.getAttribute('aria-disabled'),'false','subiu de nível libera');
+ village.stock.madeira=0;updateInterface();const casa=byId('build-casa');assert.equal(casa.getAttribute('aria-disabled'),'true','sem madeira bloqueia');assert(casa.querySelector('.card-padlock'));assert(casa.title.includes('insuficientes'));
+ village.stock.madeira=5000;updateInterface();assert.equal(casa.getAttribute('aria-disabled'),'false','recurso recebido libera');
+ const b={id:999,kind:'quartel',x:32,y:32,size:3,done:true,hp:1000,maxHp:1000,queue:[],training:0};village.buildings.push(b);
+ village.hall.level=1;setSelection({kind:'building',building:b});updateInterface();const arqueiro=byId('sq-arqueiros');assert(arqueiro.querySelector('.card-padlock'));assert.equal(arqueiro.getAttribute('aria-disabled'),'true');
+ const stock=village.stock.ouro;arqueiro.click();assert.equal(b.queue.length,0,'clique bloqueado não compra');assert.equal(village.stock.ouro,stock);assert(byId('toast').textContent.includes('2'),'explica o nível necessário');
+ village.hall.level=2;updateInterface();assert.equal(arqueiro.getAttribute('aria-disabled'),'false');
+ b.queue=Array(SQUAD_QUEUE).fill('espadachins');updateInterface();assert.equal(arqueiro.getAttribute('aria-disabled'),'true');assert.equal(arqueiro.title,'Fila cheia.');
+ b.queue=[];updateInterface();assert.equal(arqueiro.getAttribute('aria-disabled'),'false','fila livre libera');
+ for(const t of TYPES)village.stock[t]=0;updateInterface();assert.equal(arqueiro.getAttribute('aria-disabled'),'true');
+ for(const t of TYPES)village.stock[t]=5000;updateInterface();assert.equal(arqueiro.getAttribute('aria-disabled'),'false');
+ village.jornada={gnomosDesbloqueados:true};setSelection({kind:'hall'});village.stock.comida=0;village.stock.ouro=0;updateInterface();assert(byId('action-train').disabled);assert(byId('action-train').querySelector('.card-padlock'));assert(!byId('action-train-gnomo'));
+ village.stock.comida=500;village.stock.ouro=500;updateInterface();assert(!byId('action-train').disabled);assert(!byId('action-train-gnomo'));
+`);
+const root=path.resolve(__dirname,'..'),css=fs.readFileSync(path.join(root,'icones-paineis.css'),'utf8');assert(css.includes('.cmd[aria-disabled="true"]>[data-icon]'));assert(css.includes('.cmd[aria-disabled="true"]>.card-padlock'));
+assert(fs.existsSync(path.join(root,'sprites/ui/cadeado-v134.png')));assert(fs.readFileSync(path.join(root,'sw.js'),'utf8').includes('cadeado-v134.png'));
+console.log('CADEADO: construção e treino / nível / recursos / fila cheia / ação e motivo / liberação sem remontar a carta / Centro e gnomo / CSS de substituição / PNG offline OK');

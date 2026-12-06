@@ -1,0 +1,66 @@
+ALDEIA CC — ATAQUES PROGRESSIVOS E CAIXAS DE TROPAS — V16
+
+IA E TEMPO DE JOGO
+A primeira expedição pode sair a partir de quatro minutos, desde que haja
+tropas suficientes. O nível aumenta aos 7, 10, 13 minutos e assim por diante,
+em intervalos de três minutos de jogo. A pausa congela essa progressão.
+O nível atual aparece no botão Rival: N1, N2, N3...
+
+A cada nível, o tamanho planejado das expedições cresce até 36 unidades.
+Os esquadrões saem inteiros, portanto o total pode ficar abaixo desse limite.
+A IA mantém uma reserva defensiva quando seu exército é maior que a expedição.
+O intervalo entre expedições diminui progressivamente, aproximando-se de
+30 segundos, sem cair abaixo disso. O tempo de combate também cresce até
+75 segundos, contados depois de alcançar o inimigo, e não durante a travessia.
+Uma expedição que não consegue engajar termina após um limite de deslocamento.
+
+O exército ativo e os soldados já pagos na fila respeitam um teto gradual de
+28 até 55 unidades. O nível continua aumentando mesmo após esse teto: o
+intervalo entre expedições ainda diminui. Não existem tropas ou recursos grátis.
+O treinamento continua dependendo da economia e das construções do rival.
+
+REVIDE E CUSTO
+A IA defende a região de sua base e registra ataques sofridos. Depois de repelir
+a ameaça, pode lançar um contra-ataque, se tiver tropas suficientes.
+Golpes repetidos são agrupados em uma reação estratégica com intervalo mínimo
+de 1,2 segundo; o combate local das unidades mantém sua reação normal.
+Uma ordem defensiva não é repetida quando o alvo já é o mesmo.
+Ordens de retorno também preservam um percurso que já está em execução.
+As decisões continuam em geradores com limite de seis fatias por quadro e
+orçamento cooperativo de 1,2 ms. Os caminhos mantêm sua própria fila limitada.
+
+CAIXAS ACIMA DAS TROPAS
+O layout usa o empilhamento da referência: faixa branca de recarga, faixa verde
+de vida e uma caixa escura dividida entre ícone de categoria e identificação.
+Os símbolos e as artes são próprios do jogo; a imagem enviada não foi usada
+como textura nem adicionada aos arquivos do jogo.
+
+As caixas aparecem ao marcar tropas na aba Tropas. Usar Selecionar ou Localizar
+mantém as caixas nas unidades selecionadas. Desmarcar ou trocar para um objeto
+comum oculta as caixas. Selecionar uma tropa diretamente no mapa não as ativa.
+Há uma caixa por grupo de origem marcado; ao marcar apenas uma unidade, a caixa
+representa essa unidade. Isso evita várias caixas empilhadas em cada formação.
+
+Verde: vida agregada das unidades marcadas daquele grupo.
+Branco: progresso real de recarga, de vazio até pronto para o próximo disparo.
+A média é usada quando vários atiradores do mesmo grupo estão marcados.
+Arqueiros, dardeiros, bombardas e catapultas têm a faixa branca.
+Espadachins, lanceiros e cavalaria corpo a corpo não têm a faixa branca.
+Não foi inventado um nível individual para as tropas.
+
+O corpo da caixa e os símbolos usam sprites reutilizáveis, com cache limitado.
+Somente barras, posição e informações dos grupos marcados são atualizadas.
+As caixas não usam filtros no canvas principal nem criam uma simulação nova.
+
+VALIDAÇÃO
+node testes/ataques-caixas.cjs
+Verifica progressão, limites de população/expedição, economia preservada, reserva,
+defesa, ordens repetidas, eventos agregados, seleção, vida, recarga e ocultação.
+Também passaram simulação longa da economia/IA, movimento, interface e combate.
+Prévia visual das caixas renderizada em Canvas para inspeção do layout.
+Ainda é necessário conferir o desempenho e o layout no Android real.
+
+INSTALAÇÃO
+ZIP completo: substitua todos os arquivos e reabra com o servidor ligado.
+Na ajuda, confira "Versão 16 · ataques progressivos e caixas de tropas".
+Cache: aldeia-ataques-caixas-v16.

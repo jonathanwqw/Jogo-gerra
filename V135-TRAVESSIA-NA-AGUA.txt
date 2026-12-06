@@ -1,0 +1,28 @@
+ALDEIA CC — V135: A TRAVESSIA PELO PRÓPRIO MAR E A ILHA REDONDINHA NA NÉVOA
+
+VIAGEM (sem aquela tela de "Navegando")
+1. Toque em Navegar: o navio sai do porto pela água do próprio mapa, a câmera vai junto, e a
+   névoa se abre em volta dele enquanto ainda está no mar conhecido.
+2. Ele acelera para longe do centro e entra na névoa; o seu mapa fica para trás.
+3. Quando o mapa inteiro sai da tela (já dentro da bruma), ele é GUARDADO como está — nada se
+   perde: aldeões, prédios, estoque, tempo, tudo fica suspenso esperando a volta.
+4. A outra ilha é carregada escondida na névoa, e o navio aparece longe, saindo da bruma, e
+   navega até o porto; os soldados desembarcam ao chegar.
+- A volta é igual, no sentido contrário. Ida ou volta: ~19 segundos.
+- O navio tem esteira de espuma e passa por fiapos de bruma.
+
+ILHA DA ENSEADA SEM A MOLDURA QUADRADA
+- Antes aparecia uma moldura de areia/espuma em losango (a borda do mapa quadrado).
+  Agora a ilha fica cercada da mesma névoa branca, que acompanha o contorno redondo da ilha:
+  um anel de mar e depois a bruma.
+- De longe (zoom afastado e minimapa) a ilha também aparece com as cores novas.
+- A névoa perdeu uma emenda fina que aparecia como uma linha cinza atravessando a bruma
+  (também na névoa da Jornada).
+
+TÉCNICO
+- navegacao-v133.js: viagem em duas fases (saída/chegada) com o navio desenhado por cima da
+  névoa; névoa da borda para mundos sem a névoa da Jornada; câmera livre só durante a viagem
+  (mapa.js: cameraLivre).
+- ilha-visual-v134.js: visão de longe (overviewTile) com as cores da ilha.
+- testes/travessia-v133.cjs atualizado para a regra nova (o mar é desenhado na viagem, sem
+  simular os mapas); ida e volta conferidas no navegador, com a vila guardada igualzinha.

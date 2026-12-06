@@ -1,0 +1,14 @@
+ALDEIA CC V74 — COSTA, GRAMADO E NUVENS
+Base: V73. Só visual: regras, simulação e IA inalteradas.
+
+- Transição areia/grama: a casa a 2 da água tinha cor própria (verde-amarelado
+  claro) e formava uma faixa esbranquiçada em degraus em volta da ilha. Agora é
+  grama com um leve toque de areia (30%), com capim normal.
+- Gramado sem "malha": saíram o clareamento alternado das casas (xadrez) e as
+  manchas de luz/sombra no formato do losango; a cor varia suavemente pelo campo
+  e quase nada de uma casa para a vizinha.
+- Nuvens: antes eram uma textura (gerada por código, não PNG) repetida numa grade
+  a cada 720 px por toda a tela, inclusive no mar — dezenas de desenhos grandes por
+  quadro. Agora são 7 nuvens com coordenadas próprias, só sobre a ilha, de tamanhos
+  diferentes (uma bem maior), andando devagar e sumindo perto da praia. No máximo 7
+  desenhos por quadro, só as que estão na tela.

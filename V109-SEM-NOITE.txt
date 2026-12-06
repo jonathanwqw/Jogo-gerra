@@ -1,0 +1,10 @@
+ALDEIA CC — V109: SEM NOITE
+
+- O jogo não escurece mais: é sempre dia. A contagem de dias continua ("Dia 1", "Dia 2"...,
+  cada dia com 24 minutos de jogo).
+- Tudo o que vinha da noite some junto, porque dependia da escuridão: o escurecimento do
+  mapa, as janelas acesas, as lanternas dos aldeões e dos barcos, os vaga-lumes, os sons
+  noturnos (grilos, coruja, uivos) e as falas noturnas da Mão do Rei.
+- Mudança em um lugar só (daylightState em aldeia-nova.js). O código que reage à noite ficou
+  no jogo e continua testado (os testes simulam a noite antiga), caso um dia ela volte.
+- Teste novo: testes/sem-noite.cjs.

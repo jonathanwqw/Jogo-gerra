@@ -1,0 +1,28 @@
+V78 — MOVIMENTO DAS TROPAS EM GRUPO (formacao.js)
+
+Problema
+- Cada soldado pedia a própria rota a uma fila de navegação dividida entre quadros:
+  as tropas saíam uma de cada vez.
+- Cada um calculava o próprio caminho mais curto, e esses caminhos convergiam
+  para o mesmo corredor: o grupo andava em fila indiana, todos pelo mesmo lugar.
+
+Como os jogos de estratégia do gênero fazem (e como ficou)
+1. Um único caminho (A*) para o esquadrão inteiro, do centro do grupo até o destino.
+2. O caminho é alisado: os cantos são cortados quando há linha livre,
+   com folga para o corpo do soldado (não raspa quina de obstáculo).
+3. Cada soldado segue esse caminho deslocado para o lado, na sua faixa da formação
+   (faixas paralelas), e termina no seu lugar da formação, de frente para o destino.
+4. Todos partem no mesmo quadro (sem fila) e andam na velocidade do mais lento:
+   o grupo não se desfaz.
+- Se a faixa de alguém bate em obstáculo, aquele trecho usa a linha central do caminho.
+- Se mesmo assim não houver passagem livre, só aquele soldado volta à rota individual.
+- Esquadrão de 1 soldado, ataque, parar, patrulha e postura continuam como antes.
+
+Teste: testes/formacao.cjs
+- Partida simultânea, sem nenhum pedido à fila.
+- Distância mínima entre soldados no meio do caminho de 0,52 casa
+  (antes eles se sobrepunham na mesma linha).
+- Grupo junto: espalhamento de 0,79 casa.
+- Chegada em formação.
+- Passagem por um muro com abertura de 3 casas, sem atravessar o muro.
+Suíte completa: 55/55.

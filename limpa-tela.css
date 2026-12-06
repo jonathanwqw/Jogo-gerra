@@ -1,0 +1,81 @@
+/* V120 — Limpa Tela. A superfície de jogo ocupa a altura toda. */
+body.tela-limpa { --atalhos-largura:44px; }
+.tela-limpa .hud { position:fixed;inset:0;display:block;min-height:0;max-height:0;padding:0;border:0;background:none;box-shadow:none;pointer-events:none;z-index:35; }
+.tela-limpa .hud::after,.tela-limpa .brand { display:none; }
+.tela-limpa main { height:100dvh;min-height:0;flex:1; }
+.tela-limpa .clean-control-dock { position:fixed;left:6px;top:calc(12px + env(safe-area-inset-top,0px));display:flex;align-items:center;gap:6px;max-width:calc(100vw - 18px);pointer-events:auto; }
+.clean-controls-toggle { display:grid;place-items:center;flex:none;width:34px;height:44px;padding:5px;border:1px solid #b9a88855;border-radius:0 13px 13px 0;background:#30251be0;color:#f0e8d6;opacity:.5;cursor:pointer;transition:opacity .2s,background .2s; }
+.clean-controls-toggle svg { width:21px;height:21px;transition:transform .24s; }
+.clean-controls-toggle.touched,.clean-controls-toggle:focus-visible { opacity:1; }
+.clean-control-dock.open .clean-controls-toggle svg { transform:rotate(180deg); }
+.clean-carousel { display:flex;align-items:center;gap:7px;max-width:calc(100vw - 64px);padding:5px 8px;background:#30251bf2;border:1px solid #c7b59777;border-radius:13px;overflow-x:auto;overscroll-behavior:contain;scroll-snap-type:x proximity;opacity:0;transform:translateX(-12px);transition:opacity .24s,transform .24s;pointer-events:none; }
+.clean-carousel[hidden] { display:none!important; }
+.clean-control-dock.open .clean-carousel { opacity:1;transform:none;pointer-events:auto;animation:clean-carousel-in .24s ease-out; }
+.clean-carousel .time-controls { display:flex;flex-wrap:nowrap;gap:5px;white-space:nowrap; }
+.clean-carousel .time-controls>* { flex:none;scroll-snap-align:start; }
+.clean-carousel .clock,.clean-carousel .day-phase { font-size:12px; }
+.clean-carousel .icon-button { width:44px;min-width:44px;height:44px;min-height:44px; }
+@keyframes clean-carousel-in { from{opacity:0;transform:translateX(-12px)}to{opacity:1;transform:none} }
+.tela-limpa #sound-panel { position:fixed;inset:auto;left:12px;top:calc(68px + env(safe-area-inset-top,0px));width:min(350px,calc(100vw - 24px));max-height:calc(100dvh - 84px);overflow:auto;z-index:150;pointer-events:auto; }
+.clean-audit { padding:9px 12px;border:1px solid #9e8966;background:#3c3024;color:#eee5d3;border-radius:7px;font:inherit; }
+.tela-limpa .inventory { position:fixed;left:8px;top:calc(70px + env(safe-area-inset-top,0px));display:flex;flex-direction:column;gap:6px;width:150px;max-height:calc(100dvh - 88px);margin:0;grid-area:auto;pointer-events:none;overflow:hidden; }
+.tela-limpa .inventory .stock { display:flex;align-items:center;gap:8px;width:146px;min-height:52px;padding:7px 10px;background:#30251bf0;border:1px solid #bdad8c66;border-radius:0 12px 12px 0;box-shadow:0 4px 12px #0003;opacity:0;transform:translateX(-115%);transition:opacity .24s ease,transform .24s cubic-bezier(.4,0,.65,1); }
+.tela-limpa .inventory .stock[hidden] { display:none!important; }
+.tela-limpa .inventory .stock.resource-visible { opacity:1;transform:translateX(0);animation:clean-resource-in .3s cubic-bezier(.16,1,.3,1); }
+.tela-limpa .inventory .stock-label { font-size:11px; }
+.tela-limpa .inventory .stock-count { font-size:19px; }
+.tela-limpa .inventory .stock-count small { font-size:11px; }
+.tela-limpa .inventory .gain { display:none; }
+@keyframes clean-resource-in { from{opacity:0;transform:translateX(-115%)}to{opacity:1;transform:translateX(0)} }
+.tela-limpa .shortcuts { position:absolute;left:auto;right:8px;top:68px;bottom:auto;display:grid;grid-template-columns:44px;gap:5px;width:var(--atalhos-largura);align-items:start;z-index:25; }
+.tela-limpa .rival-stack { display:contents; }
+.tela-limpa .shortcuts .map-button { position:relative;inset:auto;display:grid;place-items:center;gap:0;width:44px;height:44px;min-height:44px;padding:9px;border:0;border-radius:12px;background:#382b1b55;box-shadow:none;color:#f1e9d6; }
+.tela-limpa .shortcuts .map-button>span:not([data-icon]),.tela-limpa .shortcuts .map-button>b { display:none; }
+.tela-limpa .shortcuts .map-button svg,.tela-limpa .shortcuts .map-button>img { width:23px;height:23px;margin:0;filter:none; }
+.tela-limpa .shortcuts .map-button:hover,.tela-limpa .shortcuts .map-button:focus-visible,.tela-limpa .shortcuts .map-button[aria-expanded="true"] { background:#57432be6;outline:1px solid #d5c5a699; }
+.tela-limpa .shortcuts .map-button:disabled { opacity:.35; }
+.tela-limpa .shortcuts .potion-fan { position:fixed;right:calc(var(--atalhos-largura) + 20px);top:116px;left:auto;max-width:calc(100vw - var(--atalhos-largura) - 36px);z-index:65; }
+.tela-limpa .workers-panel,.tela-limpa .troops-panel { right:calc(var(--atalhos-largura) + 16px);top:68px;max-height:calc(100% - 82px);max-width:calc(100% - var(--atalhos-largura) - 32px); }
+.tela-limpa .troops-order-cancel { top:auto;bottom:12px;right:calc(var(--atalhos-largura) + 16px); }
+.tela-limpa .mark-panel { left:auto;right:calc(var(--atalhos-largura) + 16px);top:68px;width:min(260px,calc(100% - var(--atalhos-largura) - 32px)); }
+.tela-limpa .map-tools { right:calc(var(--atalhos-largura) + 16px);bottom:10px; }
+.tela-limpa .zoom { flex-direction:row; }
+.tela-limpa .zoom .map-button { width:38px;height:38px;min-height:38px;padding:7px;background:#30251bb3;border:1px solid #c7b59744;border-radius:10px; }
+.tela-limpa #minimap[hidden] { display:none!important; }
+.tela-limpa #jornada-objetivo { top:calc(12px + env(safe-area-inset-top,0px));max-width:min(60vw,520px);font-size:12px;padding:5px 9px; }
+.tela-limpa.controles-abertos #jornada-objetivo { top:calc(70px + env(safe-area-inset-top,0px)); }
+.tela-limpa .map-hint { display:none!important; }
+@media(max-height:600px) { body.tela-limpa { --atalhos-largura:93px; } .tela-limpa .shortcuts { grid-template-columns:repeat(2,44px);top:62px; } .tela-limpa .inventory .stock { min-height:38px;padding-block:4px; } .tela-limpa .inventory .stock-count { font-size:16px; } }
+@media(max-height:420px) { body.tela-limpa { --atalhos-largura:142px; } .tela-limpa .shortcuts { grid-template-columns:repeat(3,44px); } }
+@media(prefers-reduced-motion:reduce) { .clean-carousel,.clean-controls-toggle,.clean-controls-toggle svg,.tela-limpa .inventory .stock { animation:none!important;transition:none!important; } }
+
+.clean-carousel .zoom { display:flex;flex-direction:row;gap:5px; }
+.clean-carousel .zoom .map-button { width:44px;height:44px;min-height:44px;padding:8px; }
+.tela-limpa .clean-carousel { overscroll-behavior-x:contain;touch-action:pan-x; }
+
+/* V121: imagens PNG em pixel art dark. Recorte por célula, sem filtro monocromático. */
+.tela-limpa .shortcuts .map-button { padding:3px;background:#1c181344;border:1px solid #b19a6a33;border-radius:9px; }
+.tela-limpa .shortcuts .map-button>.sidebar-png,.clean-controls-toggle>.sidebar-png {
+  display:block;position:relative;overflow:hidden;width:38px;height:38px;flex:none;pointer-events:none;
+}
+.tela-limpa .sidebar-png img {
+  position:absolute;display:block;width:300%;height:300%;max-width:none;margin:0;
+  object-fit:fill;image-rendering:pixelated;filter:none;border:0;pointer-events:none;
+}
+.tela-limpa .clean-controls-toggle { padding:0;background:#211c15bb;border-color:#9f875844;border-radius:0 9px 9px 0; }
+.tela-limpa .clean-controls-toggle>.sidebar-png { width:32px;height:32px;transition:transform .24s; }
+.tela-limpa .clean-control-dock.open .clean-controls-toggle>.sidebar-png { transform:rotate(180deg); }
+.tela-limpa .shortcuts .map-button:hover,.tela-limpa .shortcuts .map-button:focus-visible,.tela-limpa .shortcuts .map-button[aria-expanded="true"] { background:#3a3025d9;border-color:#bba47888;outline:none;box-shadow:0 0 0 1px #1a1511; }
+@media(prefers-reduced-motion:reduce) { .tela-limpa .clean-controls-toggle>.sidebar-png { transition:none; } }
+
+/* V123: quatro atalhos à esquerda e três à direita; coroa retirada. */
+body.tela-limpa { --atalhos-largura:44px; }
+.tela-limpa .shortcuts { grid-template-columns:44px;width:44px; }
+.tela-limpa .shortcuts-left { left:8px;right:auto; }
+.tela-limpa #rival-base[hidden] { display:none!important; }
+.tela-limpa .inventory { left:60px; }
+.tela-limpa .sidebar { right:60px;width:min(340px,calc(100% - 120px)); }
+.tela-limpa .workers-panel,.tela-limpa .troops-panel { right:60px;max-width:calc(100% - 120px); }
+.tela-limpa .mark-panel { right:60px;width:min(260px,calc(100% - 120px)); }
+.tela-limpa #sound-panel { left:60px;width:min(350px,calc(100vw - 120px)); }
+@media(max-width:420px) { .tela-limpa .sidebar .command-grid.cols-4 { grid-template-columns:repeat(2,minmax(0,1fr)); } }

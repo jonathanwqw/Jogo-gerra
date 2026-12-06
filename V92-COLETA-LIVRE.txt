@@ -1,0 +1,20 @@
+ALDEIA CC — V92: COLETA SEM POSTO (METADE DA CARGA) E +200 DE RECURSOS INICIAIS
+
+1. COLETA SEM POSTO
+- O aldeão pode coletar madeira, pedra e ouro mesmo sem madeireira, pedreira ou mina.
+- Sem posto, ele carrega metade (5 em vez de 10) e entrega no Centro da Cidade.
+- Com posto, nada muda: carga cheia, entrega no posto, até 5 aldeões por posto.
+- Posto cheio (5/5): o sexto aldeão também coleta, mas como "sem posto" (metade da carga).
+- Ao mandar coletar sem posto, aparece o aviso: "Sem madeireira: coletando com metade
+  da carga. Com o posto, a carga é cheia."
+- O painel do aldeão mostra a carga real (ex.: 3/5).
+- O Rival segue a mesma regra e continua construindo os postos dele.
+- A fala antiga "a pedreira já tem gente demais... quando o Centro crescer..." deixou de
+  tocar, porque agora o aldeão não é mais recusado.
+- Correção junto: aldeão em campanha não deixa mais a carga num posto por engano.
+
+2. RECURSOS INICIAIS
+- Você começa com +200 de cada recurso: 400 comida, 400 madeira, 300 ouro, 400 pedra.
+- O Rival continua igual.
+
+Testes: suíte completa passou (55). Ajustados os testes da regra antiga.

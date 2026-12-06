@@ -1,0 +1,36 @@
+ALDEIA CC — V99: ITENS 1, 2 E 8 DO RELATÓRIO
+
+1) MUNDO DESENHADO DIRETO EM BAIXA RESOLUÇÃO (resolucao-blocos.js)
+- O canvas do mapa já nasce no tamanho do bloco da grade de pixels (1 pixel do
+  canvas = 1 "pixelão") e o navegador amplia com bordas duras, na placa de vídeo.
+  A "grade de pixels" que encolhia e ampliava a tela inteira em todo quadro acabou.
+- Câmera presa a pixels inteiros durante o desenho: o mundo anda de pixelão em
+  pixelão, sem o tremido da grade parada sobre o mundo deslizando.
+- Camada NÍTIDA por cima, em resolução cheia, para tudo que é interface:
+  textos do mapa, números, fichas das tropas, legendas, rotas de patrulha,
+  caixa de marcação. Nada de texto borrado. O minimapa continua em resolução cheia.
+- O bloco acompanha o zoom (2 a 6), igual à grade antiga. Funciona com e sem a
+  opção "Chão pela placa de vídeo".
+- Visual: o mesmo pixel art, um pouco mais nítido (antes cada bloco era a média
+  borrada de vários pixels).
+- Desligar "Grade de pixels no mapa" volta ao desenho em resolução cheia.
+
+MEDIDO (celular simulado, CPU 4x mais lenta, partida com ~80 unidades):
+  câmera andando:  8,9 fps -> 25,7 fps   (quadro típico 100 ms -> 33 ms)
+  câmera parada:   2,6 fps -> 13,2 fps
+  grade de pixels: 64 ms por quadro -> 0
+  engasgos (>50 ms) andando: 110 de 111 quadros -> 26 de 313
+
+2) RESOLUÇÃO NÃO MUDA MAIS NO MEIO DA PARTIDA (mapa.js)
+- O ajuste automático só calibra no começo (cerca de 5 s) e depois trava.
+  Redimensionar o canvas no meio do jogo apagava a tela e refazia tudo (o "piscão").
+- No modo em blocos ele nem calibra (a resolução é a da grade). Se a grade for
+  desligada, faz uma nova calibração curta e trava de novo.
+
+8) TAMANHO DO JOGO
+- Vozes da Mão do Rei (89): de 48 kHz/96 kbps para 24 kHz/~40 kbps, mesmo formato
+  (Vorbis). 8,8 MB -> 4,4 MB. Inteligibilidade conferida por transcrição automática;
+  mesma duração e volume.
+- Torre (jogador e Rival): de 1161x1355 para 336x392 (o jogo já reduzia para esse
+  tamanho ao carregar). 0,95 MB -> 0,10 MB cada.
+- Jogo (sem testes): 14.5 MB -> 8.3 MB.

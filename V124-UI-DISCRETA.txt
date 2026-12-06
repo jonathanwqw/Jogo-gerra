@@ -1,0 +1,13 @@
+V124 — UI DISCRETA
+
+- Três texturas discretas em pixel art: ardósia no fundo, tecido cinza-oliva nas seções e metal fosco nas cartas.
+- Cores neutras para destacar ícones, nomes e preços.
+- Ícones das cartas ampliados para 48 px.
+- Menu do aldeão sem informações de carga, velocidade, atividade e deslocamento.
+- Removidas as descrições extensas e taxas por segundo nos detalhes das cartas e recursos.
+- Recursos atuais sempre visíveis no menu do aldeão, inclusive seleção múltipla, com atualização após ganhos e gastos.
+- Retirado o baú do carrossel de controles.
+- Mantidos os cadeados, os atalhos dos dois lados e apenas um painel aberto por vez.
+
+Verificação: testes automatizados de UI discreta, interface, limpa tela, cadeados, painéis exclusivos e ícones PNG passaram. Catálogo offline validado e JavaScript conferido.
+Não foi possível conferir visualmente em navegador nesta sessão.

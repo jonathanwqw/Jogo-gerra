@@ -1,0 +1,11 @@
+'use strict';
+const SpriteParallel=(()=>{
+ let lease=null;
+ let worker=null,pending=null,timer=null,id=0,disabled=false,completed=0,hits=0,failures=0;const ready=new Map();
+ const supported=()=>typeof Worker==='function'&&typeof OffscreenCanvas==='function'&&typeof ImageBitmap==='function';
+ function stop(fail=false){if(lease){ParallelScheduler.release(lease,!fail);lease=null;}clearTimeout(timer);timer=null;pending=null;if(worker)worker.terminate();worker=null;for(const b of ready.values())b.close();ready.clear();if(fail){disabled=true;failures++;}}
+ function submit(key,kind,args,w,h,transfer=[]){if(disabled||!supported()||pending||ready.has(key))return false;if(typeof ParallelScheduler!=="undefined"){lease=ParallelScheduler.acquire("sprite");if(!lease)return false;}try{if(!worker){worker=new Worker('sprite-worker.js');worker.onerror=worker.onmessageerror=()=>stop(true);worker.onmessage=({data:m})=>{if(!pending||m.id!==pending.id){m.image?.close();return;}const p=pending;pending=null;clearTimeout(timer);if(m.error||!m.image||m.image.width!==p.w||m.image.height!==p.h){m.image?.close();stop(true);return;}if(lease){ParallelScheduler.release(lease);lease=null;}ready.set(p.key,m.image);completed++;while(ready.size>16){const k=ready.keys().next().value;ready.get(k).close();ready.delete(k);}timer=setTimeout(()=>stop(),10000);};}clearTimeout(timer);pending={key,id:++id,w,h};worker.postMessage({id,kind,args},transfer);timer=setTimeout(()=>stop(true),3000);return true;}catch(e){stop(true);return false;}}
+ function take(key){const b=ready.get(key);if(b){ready.delete(key);hits++;}return b;}
+ if(typeof addEventListener==='function')addEventListener('pagehide',()=>stop());
+ return Object.freeze({schedule:(key,args)=>submit(key,'grid',args,80,88), canSchedule:key=>!disabled&&supported()&&!pending&&!ready.has(key)&&(typeof ParallelScheduler==="undefined"||ParallelScheduler.canStart("sprite")), pixels:(key,canvas,block)=>{if(disabled||!supported()||pending||ready.has(key))return false;try{const w=canvas.width,h=canvas.height;const data=canvas.getContext("2d").getImageData(0,0,w,h).data;return submit(key,"pixels",[w,h,block,data],w,h,[data.buffer]); /* V72: transfere, não copia */}catch(e){return false;}},take,stop:()=>stop(),stats:()=>({supported:supported(),disabled,completed,hits,failures,pending:!!pending,ready:ready.size})});
+})();

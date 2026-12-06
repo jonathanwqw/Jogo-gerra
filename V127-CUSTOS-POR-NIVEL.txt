@@ -1,0 +1,23 @@
+V127 — CUSTOS POR NÍVEL DO CENTRO
+Base: V126 Alquimia, com sprites e dublagens V125 preservados.
+
+- Torres: custo de construção +25% por melhoria do Centro, nos dois recursos (madeira e pedra).
+- Aldeões: custo inicial de 50 comida, +10% por melhoria do Centro.
+- Gnomos: preço próprio inicial de 100 ouro, +5% por melhoria do Centro; exige desbloqueio da Jornada.
+- Nível 1 mantém os preços iniciais. Aumentos acumulativos, calculados sobre o preço inicial multiplicado por (1+percentual)^(nível-1). Resultado arredondado para cima, sem acumular arredondamentos intermediários.
+- Demais custos de construções e tropas mantidos.
+- Botões, cadeados, posicionamento e pagamentos consultam os mesmos valores.
+- Filas guardam o custo pago, a moeda e a conta de origem. Cancelar usa esse valor, preservando o limite de armazenamento já existente.
+- Fundações guardam o custo efetivamente pago, usado no reembolso e na informação do painel.
+- Planejamento da IA e dos bancos provinciais usa os custos atualizados.
+
+NÍVEL | TORRE (MADEIRA + PEDRA) | ALDEÃO (COMIDA) | GNOMO (OURO)
+1     | 25 + 125                | 50              | 100
+2     | 32 + 157                | 55              | 105
+3     | 40 + 196                | 61              | 111
+4     | 49 + 245                | 67              | 116
+5     | 62 + 306                | 74              | 122
+
+VALIDAÇÃO
+Passaram os testes automatizados de custos nos níveis 1–5, pagamentos, preços dos botões, bloqueios, fila mista, contas provinciais, reembolsos, interface, cadeados, Jornada completa, governadores, repasses, áudio/eventos, ganchos e alquimia. Catálogo offline validado e JavaScript conferido.
+Sem conferência visual em navegador nesta sessão.

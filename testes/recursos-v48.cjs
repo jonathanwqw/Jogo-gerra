@@ -1,0 +1,7 @@
+const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
+const R=vm.runInNewContext(fs.readFileSync(require('node:path').join(__dirname,'../recursos-v48.js'),'utf8')+'\nResourceManager');
+(async()=>{const r=new R();let loads=0,disposed=0;const loader=async()=>{loads++;return {};};
+for(let i=0;i<20;i++){const a=r.acquire('x',loader,{dispose:()=>disposed++}),b=r.acquire('x',loader);assert.equal(a.promise,b.promise);assert.equal(r.state('x'),'loading');assert.equal(await a.promise,await b.promise);a.release();assert.equal(r.state('x'),'available');b.release();b.release();assert.equal(r.state('x'),'unloaded');}assert.equal(loads,20);assert.equal(disposed,20);
+const a=r.acquire('shared',loader,{shared:true});await a.promise;a.release();for(let i=0;i<20;i++){const b=r.acquire('shared',loader);await b.promise;assert.equal(r.evict('shared'),false);b.release();}assert.equal(loads,21);assert(r.evict('shared'));
+const f=r.acquire('fail',()=>{throw Error('failure');});await assert.rejects(f.promise);assert.equal(r.state('fail'),'failed');f.release();assert.equal(r.state('fail'),'unloaded');
+const pending=r.acquire('pending',loader);pending.release();await pending.promise;assert.equal(r.state('pending'),'unloaded');assert.equal(r.entries.size,0);console.log('20 ciclos, deduplicação, compartilhamento, falhas e liberação pendente: OK');})().catch(e=>{console.error(e);process.exitCode=1;});

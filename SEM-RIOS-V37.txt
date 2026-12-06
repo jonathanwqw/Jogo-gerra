@@ -1,0 +1,16 @@
+ALDEIA CC — VERSÃO 37
+
+1. SEM RIOS E SEM LAGOS NO INTERIOR: o mapa é só terra, rodeado pelo mar.
+   O código que gerava lagos e ligava rios até o mar foi apagado (hidrografia.js).
+   A ponte continua no jogo, mas sem rio no mapa ela não tem uso.
+2. Voss começa com +500 de cada recurso (antes +250):
+   700 comida, 700 madeira, 600 ouro, 700 pedra.
+   O jogador continua com 200 / 200 / 100 / 200.
+   Nada mais mudou.
+
+DESEMPENHO (Chromium sem placa de vídeo; v36 e v37 alternadas, 3 partidas cada,
+5 pontos do mapa em 2 zooms):
+   tempo de desenho por quadro: ~6,9 ms → ~6,5 ms (−7%)
+   FPS real do jogo rodando:     ~44 → ~57,5 (+30%)
+   água no mapa: ~5.000 ladrilhos → ~3.560 (sumiram ~1.000 ladrilhos de água
+   doce, com margens, espuma e correnteza animadas).

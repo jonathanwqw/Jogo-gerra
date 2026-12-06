@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "d191e84a341967e8",
+    "version": "c2b1eab0fd0e0f6b",
     "dependencies": []
   },
   {
@@ -977,7 +977,7 @@
     "path": "pocoes.js",
     "type": "other",
     "group": "engine",
-    "version": "8fe5f6b75a561052",
+    "version": "acc197a02d139160",
     "dependencies": []
   },
   {
@@ -1185,7 +1185,7 @@
     "path": "santuario.js",
     "type": "other",
     "group": "engine",
-    "version": "2015dad889a37b9f",
+    "version": "50ad659c156c6684",
     "dependencies": []
   },
   {
@@ -2937,7 +2937,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "d7746fc7ebda9835",
+    "version": "078dc71c6de21434",
     "dependencies": []
   },
   {

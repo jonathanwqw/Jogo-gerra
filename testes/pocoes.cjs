@@ -9,6 +9,7 @@ const step=s=>{for(let i=0;i<s*20;i++){v.hall.hp=v.hall.maxHp;v.navigationQueue?
 assert.equal(BUILDINGS.santuario.name,'Santuário Arcano');assert.deepEqual(Object.keys(POCOES.tipos),['cura','furia','celeridade','redemoinho','raio','raizes']);assert.deepEqual(pocoesPreparaveis().map(([k])=>k),['cura','furia','celeridade','redemoinho','raio','raizes']);
 for(const [,t] of pocoesPreparaveis())assert(t.preco>0);
 // 2. sem santuário não compra
+for(const k of Object.keys(POCOES.tipos)){assert.equal(v.potionStock()[k],2);v.potionStock()[k]=0;}
 v.stock.ouro=1000;assert(/Construa o Santuário/.test(v.buyPotion('cura')));assert.equal(v.potionStock().cura,0);
 // 3. com santuário: ingredientes e gnomos; uma unidade por preparo
 v.stock.madeira=v.stock.pedra=v.stock.ouro=5000;v.hall.level=2;

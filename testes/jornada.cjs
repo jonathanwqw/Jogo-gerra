@@ -4,6 +4,7 @@
 const assert = require('assert');
 const { boot } = require('./interface.cjs'); const app = boot();
 const run = (escolhas, extra = '') => JSON.parse(app.run(`(() => {
+  POCOES.inicialTeste = 0; // a história conta as poções do zero (o estoque de teste fica de fora)
   const v = new Village(() => {});
   v.stock.ouro = 300;
   const pick = ${JSON.stringify(escolhas)};

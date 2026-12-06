@@ -50,7 +50,9 @@ const pocaoURL = kind => { const c = pocaoSprite(kind); return c ? c.toDataURL()
 // ---------- regras ----------
 (() => {
   const P = Village.prototype, melee = P.meleeHitDamage, shoot = P.shoot, move = P.moveUnit;
-  P.potionStock = function () { return this.potions || (this.potions = { cura: 0, furia: 0, celeridade: 0, redemoinho: this.world || this.isGnomeFaction ? 0 : 1, raio: this.world || this.isGnomeFaction ? 0 : 1, raizes: this.world || this.isGnomeFaction ? 0 : 1 }); }; // V144/V146: 1 de cada especial para testes
+  // V147: PARA TESTES — o jogador começa com 2 de cada poção. Antes de lançar o jogo, voltar para 0
+  // (ou só as especiais que o prólogo der). Vilas do mundo e do Comandante começam sem nada.
+  P.potionStock = function () { if (!this.potions) { const n = this.world || this.isGnomeFaction ? 0 : POCOES.inicialTeste; this.potions = {}; for (const k of Object.keys(POCOES.tipos)) this.potions[k] = n; } return this.potions; };
   P.hasSanctuary = function () { return this.buildings.some(b => b.kind === "santuario" && b.done && !b.dead); };
   P.buyPotion = function (kind) {
     const problem=this.potionCraftProblem(kind);if(problem)return problem;

@@ -6,7 +6,7 @@ app.run(`{
 Village.prototype.sound=()=>{};
 const v=village;if(v.ai)v.ai.update=()=>{};
 const step=s=>{for(let i=0;i<s*20;i++){v.hall.hp=v.hall.maxHp;v.navigationQueue?.().beginFrame();v.update(.05);}};
-assert.equal(v.potionStock().redemoinho,1,'nasce com 1 para testes');
+assert.equal(v.potionStock().redemoinho,POCOES.inicialTeste,'nasce com 2 para testes');v.potionStock().redemoinho=1;
 assert(POCOES.tipos.redemoinho.especial);assert(pocoesPreparaveis().some(([k])=>k==='redemoinho'),'prepara no Santuário');assert.deepEqual(ALQUIMIA.receitas.redemoinho,{casca:12,ervas:10,fungo:8,poOuro:8});
 // uma casa do rival num lugar livre perto do Centro do jogador
 v.rival.stock={comida:9999,madeira:9999,pedra:9999,ouro:9999};

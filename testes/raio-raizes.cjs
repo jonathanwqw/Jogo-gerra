@@ -6,7 +6,7 @@ app.run(`{
 Village.prototype.sound=()=>{};
 const v=village;if(v.ai)v.ai.update=()=>{};
 const step=s=>{for(let i=0;i<s*20;i++){v.hall.hp=v.hall.maxHp;v.navigationQueue?.().beginFrame();v.update(.05);}};
-assert.equal(v.potionStock().raio,1);assert.equal(v.potionStock().raizes,1);
+for(const k of Object.keys(POCOES.tipos))assert.equal(v.potionStock()[k],2,'2 de cada para testes: '+k);v.potionStock().raio=1;v.potionStock().raizes=1;
 assert.deepEqual(ALQUIMIA.receitas.raio,{poOuro:10,fungo:8,casca:4});assert.deepEqual(ALQUIMIA.receitas.raizes,{ervas:12,casca:8,fungo:4});
 assert.equal(RAIO.golpeDano,Math.round(REDEMOINHO.areaDps*8/2),'golpe = metade do redemoinho');
 // um lugar livre longe do Centro

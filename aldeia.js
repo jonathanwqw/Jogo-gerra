@@ -2550,6 +2550,7 @@ const POCOES = {
     raio: { nome: "Raio", especial: true, preco: 130, cor: "#7fb8ff", claro: "#eaf4ff", escuro: "#243f74", texto: "Um raio cai do céu: fere tudo em volta e a corrente pula de inimigo em inimigo (até 6), eletrizando cada um por 3 s." },
     raizes: { nome: "Raízes", especial: true, preco: 110, cor: "#7da041", claro: "#d8eaa4", escuro: "#3d2a14", texto: "Raízes brotam do chão e prendem os inimigos no círculo: não andam nem atacam enquanto estão presos." }
   },
+  inicialTeste: 2,    // V147: poções de cada tipo no começo da partida (só para testes)
   healPulse: .5, healShare: .05, furia: 1.5, celeridade: 1.6
 };
 
@@ -20170,7 +20171,9 @@ const pocaoURL = kind => { const c = pocaoSprite(kind); return c ? c.toDataURL()
 // ---------- regras ----------
 (() => {
   const P = Village.prototype, melee = P.meleeHitDamage, shoot = P.shoot, move = P.moveUnit;
-  P.potionStock = function () { return this.potions || (this.potions = { cura: 0, furia: 0, celeridade: 0, redemoinho: this.world || this.isGnomeFaction ? 0 : 1, raio: this.world || this.isGnomeFaction ? 0 : 1, raizes: this.world || this.isGnomeFaction ? 0 : 1 }); }; // V144/V146: 1 de cada especial para testes
+  // V147: PARA TESTES — o jogador começa com 2 de cada poção. Antes de lançar o jogo, voltar para 0
+  // (ou só as especiais que o prólogo der). Vilas do mundo e do Comandante começam sem nada.
+  P.potionStock = function () { if (!this.potions) { const n = this.world || this.isGnomeFaction ? 0 : POCOES.inicialTeste; this.potions = {}; for (const k of Object.keys(POCOES.tipos)) this.potions[k] = n; } return this.potions; };
   P.hasSanctuary = function () { return this.buildings.some(b => b.kind === "santuario" && b.done && !b.dead); };
   P.buyPotion = function (kind) {
     const problem=this.potionCraftProblem(kind);if(problem)return problem;

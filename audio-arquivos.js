@@ -11,9 +11,18 @@ const SOUND_SAMPLES={
   swordHit:{variants:[68,79],fallback:'clash',gain:.7},
   woodDeposit:{variants:[46],fallback:'deposit',gain:.8},
   troopBow:{variants:[51],fallback:'bow',gain:.75},
-  warriorDie:{variants:[70],fallback:'die',gain:.8}
+  warriorDie:{variants:[70],fallback:'die',gain:.8},
+  // V151: sons das poções (gravados pelo jogador)
+  pocaoFuria:{variants:[401],fallback:'crack',gain:.9},
+  pocaoCura:{sequence:[402,403],fallback:'crack',gain:.85},   // vida.ogg e depois parte2_vida.ogg
+  pocaoCuraLoop:{variants:[404],fallback:'crack',gain:.55},   // parte2_louopos_som1: repete enquanto o círculo cura
+  pocaoGelo:{variants:[405],fallback:'crack',gain:.9},
+  pocaoVeneno:{variants:[406],fallback:'crack',gain:.85},     // pantano.ogg: ao quebrar e borbulhando de tempo em tempo
+  pocaoAreia:{variants:[407],fallback:'crack',gain:.85},
+  raioCai:{variants:[408],fallback:'explode',gain:.95}
 };
-Object.assign(SOUND_RULES,{purchase:{gap:.12,max:2},towerArrowImpact:{gap:.09,max:3},constructionPlace:{gap:.2,max:2},workerSelect:{gap:.12,max:2},swordHit:{gap:.1,max:4,src:.3},woodDeposit:{gap:.1,max:3},troopBow:{gap:.1,max:4,src:.3},warriorDie:{gap:.14,max:3},catapultBreak:{gap:.2,max:2}});
+Object.assign(SOUND_RULES,{purchase:{gap:.12,max:2},towerArrowImpact:{gap:.09,max:3},constructionPlace:{gap:.2,max:2},workerSelect:{gap:.12,max:2},swordHit:{gap:.1,max:4,src:.3},woodDeposit:{gap:.1,max:3},troopBow:{gap:.1,max:4,src:.3},warriorDie:{gap:.14,max:3},catapultBreak:{gap:.2,max:2},
+  pocaoFuria:{gap:.3,max:2},pocaoCura:{gap:.3,max:2},pocaoCuraLoop:{gap:.5,max:2},pocaoGelo:{gap:.3,max:2},pocaoVeneno:{gap:.25,max:3},pocaoAreia:{gap:.3,max:2},raioCai:{gap:.3,max:2}});
 function sampleFile(number){return typeof ResourceCatalog !== 'undefined' ? ResourceCatalog.path('audio:'+number) : 'sons/audio_'+String(number).padStart(3,'0')+'.ogg';}
 Object.assign(SoundEngine.prototype,{
   initSamples(){

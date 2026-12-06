@@ -5903,9 +5903,18 @@ const SOUND_SAMPLES={
   swordHit:{variants:[68,79],fallback:'clash',gain:.7},
   woodDeposit:{variants:[46],fallback:'deposit',gain:.8},
   troopBow:{variants:[51],fallback:'bow',gain:.75},
-  warriorDie:{variants:[70],fallback:'die',gain:.8}
+  warriorDie:{variants:[70],fallback:'die',gain:.8},
+  // V151: sons das poções (gravados pelo jogador)
+  pocaoFuria:{variants:[401],fallback:'crack',gain:.9},
+  pocaoCura:{sequence:[402,403],fallback:'crack',gain:.85},   // vida.ogg e depois parte2_vida.ogg
+  pocaoCuraLoop:{variants:[404],fallback:'crack',gain:.55},   // parte2_louopos_som1: repete enquanto o círculo cura
+  pocaoGelo:{variants:[405],fallback:'crack',gain:.9},
+  pocaoVeneno:{variants:[406],fallback:'crack',gain:.85},     // pantano.ogg: ao quebrar e borbulhando de tempo em tempo
+  pocaoAreia:{variants:[407],fallback:'crack',gain:.85},
+  raioCai:{variants:[408],fallback:'explode',gain:.95}
 };
-Object.assign(SOUND_RULES,{purchase:{gap:.12,max:2},towerArrowImpact:{gap:.09,max:3},constructionPlace:{gap:.2,max:2},workerSelect:{gap:.12,max:2},swordHit:{gap:.1,max:4,src:.3},woodDeposit:{gap:.1,max:3},troopBow:{gap:.1,max:4,src:.3},warriorDie:{gap:.14,max:3},catapultBreak:{gap:.2,max:2}});
+Object.assign(SOUND_RULES,{purchase:{gap:.12,max:2},towerArrowImpact:{gap:.09,max:3},constructionPlace:{gap:.2,max:2},workerSelect:{gap:.12,max:2},swordHit:{gap:.1,max:4,src:.3},woodDeposit:{gap:.1,max:3},troopBow:{gap:.1,max:4,src:.3},warriorDie:{gap:.14,max:3},catapultBreak:{gap:.2,max:2},
+  pocaoFuria:{gap:.3,max:2},pocaoCura:{gap:.3,max:2},pocaoCuraLoop:{gap:.5,max:2},pocaoGelo:{gap:.3,max:2},pocaoVeneno:{gap:.25,max:3},pocaoAreia:{gap:.3,max:2},raioCai:{gap:.3,max:2}});
 function sampleFile(number){return typeof ResourceCatalog !== 'undefined' ? ResourceCatalog.path('audio:'+number) : 'sons/audio_'+String(number).padStart(3,'0')+'.ogg';}
 Object.assign(SoundEngine.prototype,{
   initSamples(){
@@ -20211,7 +20220,9 @@ const pocaoURL = kind => { const c = pocaoSprite(kind); return c ? c.toDataURL()
     const t = this.time, mine = this.units.filter(u => u.team === "jogador" && !u.dead);
     for (const z of this.potionZones) {
       if (t < z.start || t > z.end) continue;
-      if (!z.opened) { z.opened = true; this.sound?.("catapultBreak", z.x, z.y); }
+      // V151: cada poção com o seu som ao quebrar (Celeridade segue com o vidro quebrando)
+      if (!z.opened) { z.opened = true; this.sound?.(z.kind === "furia" ? "pocaoFuria" : z.kind === "cura" ? "pocaoCura" : "catapultBreak", z.x, z.y); z.nextLoopSnd = t + 3.9; }
+      if (z.kind === "cura" && t >= z.nextLoopSnd && t < z.end - 1) { z.nextLoopSnd = t + 3.8; this.sound?.("pocaoCuraLoop", z.x, z.y); } // V151: a cura continua soando
       if (z.kind === "cura") {
         for (const u of mine) if (inZone(z, u)) u._inHeal = t; // V93: mostra a barra de vida de quem está no círculo
         while (t >= z.nextPulse && z.nextPulse <= z.end) {
@@ -25134,7 +25145,7 @@ const PocoesV146 = (() => {
   function passoRaio(v, r, dt) {
     const t = v.time, idade = t - r.t0;
     if (!r.golpe && idade >= RAIO.carga) {
-      r.golpe = true; r.eventos.push("golpe"); v.sound?.("explode", r.x, r.y);
+      r.golpe = true; r.eventos.push("golpe"); v.sound?.("raioCai", r.x, r.y); // V151: som gravado do raio caindo
       for (const alvo of Redemoinho.inimigos(v, true)) {
         const d = alvo.isBuilding ? Redemoinho.distArea(alvo, r.x, r.y) : Math.hypot(alvo.x - r.x, alvo.y - r.y);
         if (d <= RAIO.golpeRaio) Redemoinho.ferir(v, alvo, RAIO.golpeDano * (alvo.isBuilding ? 1 : 1 - .4 * d / RAIO.golpeRaio), r.x, r.y);
@@ -25636,7 +25647,7 @@ const AreiaMovedica = (() => {
     v.potionStock().areia--;
     const id = (v.pocaoSeq = (v.pocaoSeq || 0) + 1);
     (v.areias || (v.areias = [])).push({ id, x, y, t0: v.time, afundando: new Map(), engolidos: [], eventos: ["quebra"] });
-    v.sound?.("catapultBreak", x, y);
+    v.sound?.("pocaoAreia", x, y); // V151: som gravado da areia
     return true;
   }
   // raio atual do círculo (cresce ao formar, encolhe ao secar)
@@ -25943,7 +25954,7 @@ const PocoesV150 = (() => {
     v.potionStock()[kind]--;
     const id = (v.pocaoSeq = (v.pocaoSeq || 0) + 1);
     (v[lista[kind]] || (v[lista[kind]] = [])).push({ kind, id, x, y, t0: v.time, dentro: new Set(), eventos: ["quebra"] });
-    v.sound?.("catapultBreak", x, y);
+    v.sound?.(kind === "gelo" ? "pocaoGelo" : kind === "veneno" ? "pocaoVeneno" : "catapultBreak", x, y); // V151: sons gravados
     return true;
   }
   // tamanho do círculo: cresce ao formar, encolhe no fim
@@ -25989,6 +26000,8 @@ const PocoesV150 = (() => {
         u._poison = t + VENENO.fica; u._poisonIn = t + .15; z.dentro.add(u);
         Redemoinho.ferir(v, u, VENENO.dps * dt, z.x, z.y);
       }
+      // V151: o pântano borbulha (o mesmo som, mais baixo, de tempo em tempo)
+      if (ativa(z, t) && t >= (z.bolhaSnd ??= z.t0 + 2.5)) { z.bolhaSnd = t + 3 + Math.random() * 2; v.sound?.("pocaoVeneno", z.x, z.y, null, { gain: .45 }); }
       if (t - z.t0 >= fimDe(z)) z.fim = true;
     }
     // efeitos que continuam depois de sair (frio e veneno)

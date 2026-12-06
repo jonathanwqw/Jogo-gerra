@@ -13,7 +13,7 @@ const ctx={state:'running',currentTime:0,createGain:node,createStereoPanner:node
   async decodeAudioData(bytes){const id=new Uint16Array(bytes)[0];return {id,duration:id===170?8:id===169?5.4:1};}};
 sound.ctx=ctx;sound.bus={ui:node(),sfx:node(),amb:node()};sound.master=node();sound.settings.muted=false;sound.wind=node();
 sound.unlock();await Promise.all([...sound.sampleLoads.values()]);
-assert.equal(sound.sampleStats.decoded,27,'14 antigos + 13 novos');
+assert.equal(sound.sampleStats.decoded,35,'14 antigos + 13 novos + 8 das poções');
 const started=id=>sources.filter(s=>s.buffer&&s.buffer.id===id);
 const setTime=minutes=>{village.time=minutes;};
 const tick=(seconds,step=.1)=>{for(let t=0;t<seconds;t+=step){ctx.currentTime+=step;sound.tickNature(step);}};

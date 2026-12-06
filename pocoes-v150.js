@@ -48,7 +48,7 @@ const PocoesV150 = (() => {
     v.potionStock()[kind]--;
     const id = (v.pocaoSeq = (v.pocaoSeq || 0) + 1);
     (v[lista[kind]] || (v[lista[kind]] = [])).push({ kind, id, x, y, t0: v.time, dentro: new Set(), eventos: ["quebra"] });
-    v.sound?.("catapultBreak", x, y);
+    v.sound?.(kind === "gelo" ? "pocaoGelo" : kind === "veneno" ? "pocaoVeneno" : "catapultBreak", x, y); // V151: sons gravados
     return true;
   }
   // tamanho do círculo: cresce ao formar, encolhe no fim
@@ -94,6 +94,8 @@ const PocoesV150 = (() => {
         u._poison = t + VENENO.fica; u._poisonIn = t + .15; z.dentro.add(u);
         Redemoinho.ferir(v, u, VENENO.dps * dt, z.x, z.y);
       }
+      // V151: o pântano borbulha (o mesmo som, mais baixo, de tempo em tempo)
+      if (ativa(z, t) && t >= (z.bolhaSnd ??= z.t0 + 2.5)) { z.bolhaSnd = t + 3 + Math.random() * 2; v.sound?.("pocaoVeneno", z.x, z.y, null, { gain: .45 }); }
       if (t - z.t0 >= fimDe(z)) z.fim = true;
     }
     // efeitos que continuam depois de sair (frio e veneno)

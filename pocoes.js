@@ -80,7 +80,9 @@ const pocaoURL = kind => { const c = pocaoSprite(kind); return c ? c.toDataURL()
     const t = this.time, mine = this.units.filter(u => u.team === "jogador" && !u.dead);
     for (const z of this.potionZones) {
       if (t < z.start || t > z.end) continue;
-      if (!z.opened) { z.opened = true; this.sound?.("catapultBreak", z.x, z.y); }
+      // V151: cada poção com o seu som ao quebrar (Celeridade segue com o vidro quebrando)
+      if (!z.opened) { z.opened = true; this.sound?.(z.kind === "furia" ? "pocaoFuria" : z.kind === "cura" ? "pocaoCura" : "catapultBreak", z.x, z.y); z.nextLoopSnd = t + 3.9; }
+      if (z.kind === "cura" && t >= z.nextLoopSnd && t < z.end - 1) { z.nextLoopSnd = t + 3.8; this.sound?.("pocaoCuraLoop", z.x, z.y); } // V151: a cura continua soando
       if (z.kind === "cura") {
         for (const u of mine) if (inZone(z, u)) u._inHeal = t; // V93: mostra a barra de vida de quem está no círculo
         while (t >= z.nextPulse && z.nextPulse <= z.end) {

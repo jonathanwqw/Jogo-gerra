@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "4a6249e36d9a041b",
+    "version": "6f1a2a5d0c0915c7",
     "dependencies": []
   },
   {
@@ -100,7 +100,7 @@
     "path": "audio-arquivos.js",
     "type": "other",
     "group": "engine",
-    "version": "4177e501fd3de7c8",
+    "version": "0c1f07643d2cd608",
     "dependencies": []
   },
   {
@@ -963,7 +963,7 @@
     "path": "pocao-areia.js",
     "type": "other",
     "group": "engine",
-    "version": "1eb1a4f628adacdb",
+    "version": "85b2236d85ff1266",
     "dependencies": []
   },
   {
@@ -979,7 +979,7 @@
     "path": "pocoes-v146.js",
     "type": "other",
     "group": "engine",
-    "version": "0b408aa9fbb778de",
+    "version": "1a42d727e88da61b",
     "dependencies": []
   },
   {
@@ -987,7 +987,7 @@
     "path": "pocoes-v150.js",
     "type": "other",
     "group": "engine",
-    "version": "e28c4354aa5565db",
+    "version": "396fd6a8a38def65",
     "dependencies": []
   },
   {
@@ -995,7 +995,7 @@
     "path": "pocoes.js",
     "type": "other",
     "group": "engine",
-    "version": "b147c5869053fb55",
+    "version": "edd366c8579ecc3a",
     "dependencies": []
   },
   {
@@ -1420,6 +1420,70 @@
     "type": "audio",
     "group": "sons",
     "version": "857bb6d0facbe7cd",
+    "dependencies": []
+  },
+  {
+    "id": "audio:401",
+    "path": "sons/audio_401.ogg",
+    "type": "audio",
+    "group": "sons",
+    "version": "242359e8fd64a0bc",
+    "dependencies": []
+  },
+  {
+    "id": "audio:402",
+    "path": "sons/audio_402.ogg",
+    "type": "audio",
+    "group": "sons",
+    "version": "6a8785ba76ef0948",
+    "dependencies": []
+  },
+  {
+    "id": "audio:403",
+    "path": "sons/audio_403.ogg",
+    "type": "audio",
+    "group": "sons",
+    "version": "06adcb672a01951c",
+    "dependencies": []
+  },
+  {
+    "id": "audio:404",
+    "path": "sons/audio_404.ogg",
+    "type": "audio",
+    "group": "sons",
+    "version": "ca92d2760458cef8",
+    "dependencies": []
+  },
+  {
+    "id": "audio:405",
+    "path": "sons/audio_405.ogg",
+    "type": "audio",
+    "group": "sons",
+    "version": "8672402d0970efa3",
+    "dependencies": []
+  },
+  {
+    "id": "audio:406",
+    "path": "sons/audio_406.ogg",
+    "type": "audio",
+    "group": "sons",
+    "version": "9617e684d5de9931",
+    "dependencies": []
+  },
+  {
+    "id": "audio:407",
+    "path": "sons/audio_407.ogg",
+    "type": "audio",
+    "group": "sons",
+    "version": "42bf5d32f237abe9",
+    "dependencies": []
+  },
+  {
+    "id": "audio:408",
+    "path": "sons/audio_408.ogg",
+    "type": "audio",
+    "group": "sons",
+    "version": "35f19697fd2355e8",
     "dependencies": []
   },
   {
@@ -2955,7 +3019,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "1ebb3430a2f1b025",
+    "version": "ae1765d51c1c574f",
     "dependencies": []
   },
   {

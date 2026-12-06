@@ -57,7 +57,7 @@ const PocoesV146 = (() => {
   function passoRaio(v, r, dt) {
     const t = v.time, idade = t - r.t0;
     if (!r.golpe && idade >= RAIO.carga) {
-      r.golpe = true; r.eventos.push("golpe"); v.sound?.("explode", r.x, r.y);
+      r.golpe = true; r.eventos.push("golpe"); v.sound?.("raioCai", r.x, r.y); // V151: som gravado do raio caindo
       for (const alvo of Redemoinho.inimigos(v, true)) {
         const d = alvo.isBuilding ? Redemoinho.distArea(alvo, r.x, r.y) : Math.hypot(alvo.x - r.x, alvo.y - r.y);
         if (d <= RAIO.golpeRaio) Redemoinho.ferir(v, alvo, RAIO.golpeDano * (alvo.isBuilding ? 1 : 1 - .4 * d / RAIO.golpeRaio), r.x, r.y);

@@ -46,7 +46,7 @@ const AreiaMovedica = (() => {
     v.potionStock().areia--;
     const id = (v.pocaoSeq = (v.pocaoSeq || 0) + 1);
     (v.areias || (v.areias = [])).push({ id, x, y, t0: v.time, afundando: new Map(), engolidos: [], eventos: ["quebra"] });
-    v.sound?.("catapultBreak", x, y);
+    v.sound?.("pocaoAreia", x, y); // V151: som gravado da areia
     return true;
   }
   // raio atual do círculo (cresce ao formar, encolhe ao secar)

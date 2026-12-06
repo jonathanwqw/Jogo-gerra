@@ -754,6 +754,7 @@ class VillageMap {
     this.simTime = village.time;
     for (const fx of village.fx.splice(0)) {
       if (fx.kind === "arrowLand") this.decals.push({ x: fx.x, y: fx.y, angle: fx.angle, born: this.simTime });
+      else if (fx.kind === "javelinLand") { this.decals.push({ x: fx.x, y: fx.y, angle: fx.angle, born: this.simTime, javelin: true, team: fx.team }); spawnBloodFx(this, fx); }
       else spawnBloodFx(this, fx);
     }
     // Fumaça das chaminés das fundições.

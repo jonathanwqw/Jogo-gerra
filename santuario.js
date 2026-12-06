@@ -19,11 +19,11 @@ const POCOES = {
     cura: { nome: "Cura", preco: 60, cor: "#5fe07a", claro: "#c8ffb8", escuro: "#1f7a3a", texto: "Cura 5% da vida a cada meio segundo das suas tropas e aldeões no círculo." },
     furia: { nome: "Fúria", preco: 90, cor: "#ff5a3c", claro: "#ffc0a0", escuro: "#8a1a10", texto: "+50% de dano para as suas tropas dentro do círculo." },
     celeridade: { nome: "Celeridade", preco: 75, cor: "#4fd8ff", claro: "#c8f4ff", escuro: "#16658a", texto: "+60% de velocidade para as suas tropas dentro do círculo." },
-    // V144: especial — não se prepara no Santuário. Regras e animação em pocao-redemoinho.js.
-    redemoinho: { nome: "Redemoinho", especial: true, cor: "#b8a27a", claro: "#efe2bf", escuro: "#5e4b31", texto: "Um redemoinho que desmonta construções inimigas. Só pode cair onde suas tropas enxergam." }
+    // V144: especial (regras e animação em pocao-redemoinho.js). V145: preparada no Santuário com receita cara.
+    redemoinho: { nome: "Redemoinho", especial: true, preco: 120, cor: "#b8a27a", claro: "#efe2bf", escuro: "#5e4b31", texto: "Um redemoinho que desmonta construções inimigas. Só pode cair onde suas tropas enxergam." }
   },
   healPulse: .5, healShare: .05, furia: 1.5, celeridade: 1.6
 };
 
 // V144: poções que se preparam no Santuário (as especiais vêm por outros caminhos).
-const pocoesPreparaveis = () => Object.entries(POCOES.tipos).filter(([, t]) => !t.especial);
+const pocoesPreparaveis = () => Object.entries(POCOES.tipos).filter(([k, t]) => !t.especial || (typeof ALQUIMIA !== "undefined" && ALQUIMIA.receitas[k]));

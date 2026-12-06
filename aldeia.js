@@ -1700,7 +1700,7 @@ function militaryLeash(unit,spec) {
   return spec.los * (spec.cls === "cerco" || ["besta","balista"].includes(unit.type) ? .5 : unit.stance === "defesa" ? 1 : 1.25);
 }
 function guardReset(world,u) {
-  world.cancelNavigation?.(u); u.route=[];u.goal=null;u.pending=false;u.vx=u.vy=0;
+  world.cancelNavigation?.(u); u.route=[];u.goal=null;u.pending=false;u.pendingThrow=null;u.vx=u.vy=0;
   u.repath=0;u._navFailure=null;u._navigationFailed=false;u.motionChaseBlocked=null;u.waterBlocked=false;
   u.moveIntent=null;
 }
@@ -1890,7 +1890,7 @@ Object.assign(Village.prototype, {
     const targets = this.blocked(tx, ty) ? this.around(tx, ty) : [[tx, ty]];
     const route = this.path(Math.floor(unit.x), Math.floor(unit.y), targets);
     unit.target = null;
-    unit.pending = false;
+    unit.pending = false; unit.pendingThrow = null;
     unit.returning = false;
     if (!route) { unit.order = null; unit.route = []; return false; }
     route.shift();
@@ -1915,7 +1915,7 @@ Object.assign(Village.prototype, {
 
   stopSquad(squad) {
     for (const unit of squad.members) {
-      unit.route = []; unit.goal = null; unit.target = null; unit.order = null; unit.pending = false;
+      unit.route = []; unit.goal = null; unit.target = null; unit.order = null; unit.pending = false; unit.pendingThrow = null;
     }
   },
 
@@ -1968,11 +1968,11 @@ Object.assign(Village.prototype, {
       }
       if (p.hit && this.isAlive(target) && this.targetDistanceSq(p.x1, p.y1, target) < 1.1 ** 2) {
         this.damage(target, p.damage, p.shooter, Math.atan2(p.y1 - p.y0, p.x1 - p.x0));
-        this.fx.push({ kind: "arrowHit", x: target.x, y: target.y, angle: Math.atan2(p.y1 - p.y0, p.x1 - p.x0) });
+        this.fx.push({ kind: p.kind === "javelin" ? "javelinHit" : "arrowHit", x: target.x, y: target.y, angle: Math.atan2(p.y1 - p.y0, p.x1 - p.x0) });
         this.sound(p.fromTower?"towerArrowImpact":"arrowHit", target.x, target.y);
       } else {
         this.sound(p.fromTower?"towerArrowImpact":"arrowLand", p.x1, p.y1);
-        this.fx.push({ kind: "arrowLand", x: p.x1, y: p.y1, angle: Math.atan2(p.y1 - p.y0, p.x1 - p.x0) });
+        this.fx.push({ kind: p.kind === "javelin" ? "javelinLand" : "arrowLand", x: p.x1, y: p.y1, angle: Math.atan2(p.y1 - p.y0, p.x1 - p.x0), team: p.team });
       }
     }
     this.projectiles = this.projectiles.filter(p => !p.done);
@@ -1985,6 +1985,11 @@ Object.assign(Village.prototype, {
     unit.cooldown = Math.max(0, unit.cooldown - dt);
     unit.anim += dt;
 
+    // V145: o dardeiro embala o braço e só solta o dardo em .22 s.
+    if (unit.pendingThrow && unit.anim >= .22) {
+      const t = unit.pendingThrow; unit.pendingThrow = null;
+      if (this.isAlive(t)) { this.shoot(unit, t, spec, 21); this.fx.push({ kind: "stamp", x: unit.x, y: unit.y, angle: Math.atan2(t.y - unit.y, t.x - unit.x) }); }
+    }
     // Golpe corpo a corpo: o dano entra no meio da animação.
     if (unit.pending && unit.anim >= .3) {
       unit.pending = false;
@@ -1993,6 +1998,7 @@ Object.assign(Village.prototype, {
         // Metal contra metal entre soldados; golpe abafado em feras e aldeões.
         const armored = !t.isWorker && !t.isBuilding && !UNIT_TYPES[t.type].beast;
         this.sound(["espadachim","bandido","cavaleiro","saqueador"].includes(unit.type)?"swordHit":spec.beast ? "flesh" : armored && Math.random() < .7 ? "clash" : "flesh", t.x, t.y,"u"+unit.id);
+        if (unit.type === "lanceiro") this.fx.push({ kind: "stab", x: t.x, y: t.y, ux: unit.x, uy: unit.y, angle: Math.atan2(t.y - unit.y, t.x - unit.x), building: Boolean(t.isBuilding) }); // V145
         this.damage(t, this.meleeHitDamage(unit, t), unit, Math.atan2(t.y - unit.y, t.x - unit.x));
       }
     }
@@ -2108,6 +2114,7 @@ Object.assign(Village.prototype, {
           unit.cooldown = spec.reload;
           unit.anim = 0;
           if (spec.melee) { unit.pending = true; this.sound(spec.beast ? "bite" : "swing", unit.x, unit.y, "u" + unit.id); }
+          else if (spec.projectile === "javelin") unit.pendingThrow = target; // V145: o dardo sai da mão no fim do embalo
           else this.shoot(unit, target, spec);
         }
       }
@@ -2537,14 +2544,14 @@ const POCOES = {
     cura: { nome: "Cura", preco: 60, cor: "#5fe07a", claro: "#c8ffb8", escuro: "#1f7a3a", texto: "Cura 5% da vida a cada meio segundo das suas tropas e aldeões no círculo." },
     furia: { nome: "Fúria", preco: 90, cor: "#ff5a3c", claro: "#ffc0a0", escuro: "#8a1a10", texto: "+50% de dano para as suas tropas dentro do círculo." },
     celeridade: { nome: "Celeridade", preco: 75, cor: "#4fd8ff", claro: "#c8f4ff", escuro: "#16658a", texto: "+60% de velocidade para as suas tropas dentro do círculo." },
-    // V144: especial — não se prepara no Santuário. Regras e animação em pocao-redemoinho.js.
-    redemoinho: { nome: "Redemoinho", especial: true, cor: "#b8a27a", claro: "#efe2bf", escuro: "#5e4b31", texto: "Um redemoinho que desmonta construções inimigas. Só pode cair onde suas tropas enxergam." }
+    // V144: especial (regras e animação em pocao-redemoinho.js). V145: preparada no Santuário com receita cara.
+    redemoinho: { nome: "Redemoinho", especial: true, preco: 120, cor: "#b8a27a", claro: "#efe2bf", escuro: "#5e4b31", texto: "Um redemoinho que desmonta construções inimigas. Só pode cair onde suas tropas enxergam." }
   },
   healPulse: .5, healShare: .05, furia: 1.5, celeridade: 1.6
 };
 
 // V144: poções que se preparam no Santuário (as especiais vêm por outros caminhos).
-const pocoesPreparaveis = () => Object.entries(POCOES.tipos).filter(([, t]) => !t.especial);
+const pocoesPreparaveis = () => Object.entries(POCOES.tipos).filter(([k, t]) => !t.especial || (typeof ALQUIMIA !== "undefined" && ALQUIMIA.receitas[k]));
 
 // ===== mapa.js =====
 "use strict";
@@ -3303,6 +3310,7 @@ class VillageMap {
     this.simTime = village.time;
     for (const fx of village.fx.splice(0)) {
       if (fx.kind === "arrowLand") this.decals.push({ x: fx.x, y: fx.y, angle: fx.angle, born: this.simTime });
+      else if (fx.kind === "javelinLand") { this.decals.push({ x: fx.x, y: fx.y, angle: fx.angle, born: this.simTime, javelin: true, team: fx.team }); spawnBloodFx(this, fx); }
       else spawnBloodFx(this, fx);
     }
     // Fumaça das chaminés das fundições.
@@ -3957,11 +3965,15 @@ function drawHuman(ctx, unit, time, opts = {}) {
   const archer = type === "arqueiro", bandit = type === "bandido", spear = type === "lanceiro";
   const javelin = type === "dardeiro", gunner = type === "artilheiro";
   const ranged = archer || javelin;
+  // V145: lanceiro e dardeiro inclinam o corpo no golpe (cisalhamento a partir dos pés)
+  const sp = spear ? spearPose(opts) : null, jp = javelin ? javelinPose(opts) : null;
+  const lean = sp ? sp.lean : jp ? jp.lean : 0, stride = sp ? sp.step * 3.5 : jp && (jp.phase === "throw" || jp.phase === "follow") ? 3 : 0;
   // Pernas e botas
-  line(ctx, [[-3, -9], [-3 + motion * 4.5, 0]], "#3b3026", 3.4);
-  line(ctx, [[3, -9], [3 - motion * 4.5, 0]], "#4a3c2e", 3.4);
-  line(ctx, [[-4 + motion * 4.5, 0], [-1 + motion * 4.5, 0]], "#241b13", 2.4);
-  line(ctx, [[2 - motion * 4.5, 0], [5 - motion * 4.5, 0]], "#241b13", 2.4);
+  line(ctx, [[-3, -9], [-3 + motion * 4.5 - stride * .6, 0]], "#3b3026", 3.4);
+  line(ctx, [[3, -9], [3 - motion * 4.5 + stride, 0]], "#4a3c2e", 3.4);
+  line(ctx, [[-4 + motion * 4.5 - stride * .6, 0], [-1 + motion * 4.5 - stride * .6, 0]], "#241b13", 2.4);
+  line(ctx, [[2 - motion * 4.5 + stride, 0], [5 - motion * 4.5 + stride, 0]], "#241b13", 2.4);
+  ctx.save(); if (lean) ctx.transform(1, 0, lean, 1, 0, 0);
   paintHumanBody(ctx, unit);
 
   if (archer) {
@@ -3981,28 +3993,9 @@ function drawHuman(ctx, unit, time, opts = {}) {
     line(ctx, [[4, -18], [hx - .5, hy]], "#e2b083", 2.2);
     line(ctx, [[-2, -18], [pull[0], hy]], "#e2b083", 2.2);
   } else if (javelin) {
-    // Arremesso: dardo recua atrás do ombro e o braço avança.
-    const a = opts.anim;
-    const back = a < .25 ? 0 : 1;
-    const wind = opts.attacking && a < .25 ? ease(a / .25) : 0;
-    const hand = [3 - wind * 6 + (back && opts.attacking && a < .5 ? 6 : 0), -21 - wind * 2];
-    line(ctx, [[3, -18], hand], "#e2b083", 2.2);
-    if (!(opts.attacking && a >= .25 && a < 1.6)) {
-      line(ctx, [[hand[0] - 7, hand[1] + 2.5], [hand[0] + 9, hand[1] - 3]], "#9a7148", 1.4);
-      polygon(ctx, [[hand[0] + 8, hand[1] - 4.2], [hand[0] + 12, hand[1] - 4.3], [hand[0] + 8.6, hand[1] - 1.8]], "#c7ccd0");
-    }
+    drawJavelinThrower(ctx, jp, team);
   } else if (spear) {
-    // Lança longa com estocada para a frente.
-    const thrust = opts.attacking && opts.anim < .4 ? Math.sin(opts.anim / .4 * Math.PI) * 7 : 0;
-    oval(ctx, -2.5, -14, 3.6, 4.6, team.tunic, "#1f1a14", 1);
-    oval(ctx, -2.5, -14, 1, 1.2, team.trim);
-    const ang = -.32;
-    const base = [-6 + thrust, -12 + thrust * Math.sin(ang)];
-    const tip = [base[0] + Math.cos(ang) * 26, base[1] + Math.sin(ang) * 26];
-    line(ctx, [[4, -17], [6 + thrust * .6, -15]], "#e2b083", 2.3);
-    line(ctx, [base, tip], "#8a6238", 1.6);
-    const n = [Math.cos(ang), Math.sin(ang)];
-    polygon(ctx, [[tip[0] - n[1] * 1.8, tip[1] + n[0] * 1.8], [tip[0] + n[0] * 5, tip[1] + n[1] * 5], [tip[0] + n[1] * 1.8, tip[1] - n[0] * 1.8]], "#d6dade", "#5d6266", .6);
+    drawSpearThrust(ctx, sp, team);
   } else if (gunner) {
     line(ctx, [[3, -17], [7, -12]], "#e2b083", 2.2);
     line(ctx, [[2, -4], [12, -26]], "#7a5432", 1.4);
@@ -4014,6 +4007,109 @@ function drawHuman(ctx, unit, time, opts = {}) {
     oval(ctx, -2.5, -14, 1.3, 1.5, team.trim, "#3a2a18", .6);
     drawSword(ctx, opts, time, unit, [5.5, -15], 13);
   }
+  ctx.restore();
+}
+
+// ---------- V145: lanceiro e dardeiro ----------
+// Golpe em quatro tempos (anim 0..0,7 s): embalo → golpe → segura → volta.
+// O dano do lanceiro entra em 0,3 s e o dardo sai da mão em 0,22 s (combate.js).
+function spearPose(opts) {
+  if (!opts.attacking) return { push: 0, ang: -.32, lean: 0, step: 0, streak: 0, flash: 0 };
+  const a = opts.anim; let push, lean, ang, step = 0;
+  if (a < .14) { const k = ease(a / .14); push = -6 * k; lean = .07 * k; ang = -.32 - .08 * k; }
+  else if (a < .3) { const k = 1 - (1 - (a - .14) / .16) ** 3; push = -6 + 21 * k; lean = .07 - .22 * k; ang = -.4 + .32 * k; step = k; }
+  else if (a < .42) { push = 15; lean = -.15; ang = -.08; step = 1; }
+  else { const k = ease((a - .42) / .28); push = 15 * (1 - k); lean = -.15 * (1 - k); ang = -.08 - .24 * k; step = 1 - k; }
+  const streak = a > .15 && a < .4 ? Math.sin((a - .15) / .25 * Math.PI) : 0;
+  const flash = a > .24 && a < .42 ? 1 - Math.abs(a - .31) / .11 : 0;
+  return { push, ang, lean, step, streak, flash: Math.max(0, flash) };
+}
+function drawSpearThrust(ctx, sp, team) {
+  // Escudo pequeno no braço de trás; a lança corre pelas duas mãos.
+  oval(ctx, -2.5 - sp.push * .15, -14, 3.6, 4.6, team.tunic, "#1f1a14", 1);
+  oval(ctx, -2.5 - sp.push * .15, -14, 1, 1.2, team.trim);
+  const ang = sp.ang, n = [Math.cos(ang), Math.sin(ang)], L = 27;
+  const base = [-7 + sp.push, -11.5 + sp.push * n[1] * .5];
+  const tip = [base[0] + n[0] * L, base[1] + n[1] * L];
+  const at = d => [base[0] + n[0] * d, base[1] + n[1] * d];
+  // rastro da estocada: fios de vento paralelos à haste, atrás da ponta
+  if (sp.streak > .05) {
+    for (const [off, w, al] of [[-2.6, .8, .45], [0, 2.4, .5], [2.6, .8, .45]]) {
+      const back = 10 + 12 * sp.streak, from = [tip[0] - n[0] * back - n[1] * off, tip[1] - n[1] * back + n[0] * off], to = [tip[0] - n[0] * 3 - n[1] * off, tip[1] - n[1] * 3 + n[0] * off];
+      ctx.globalAlpha = al * sp.streak; line(ctx, [from, to], "#ffffff", w);
+    }
+    ctx.globalAlpha = 1;
+  }
+  line(ctx, [base, tip], "#2b1d12", 2.8);
+  line(ctx, [base, tip], "#9a6d3e", 1.7);
+  line(ctx, [at(2), at(L - 4)], "#d2a46b", .6);
+  // braços: mão de trás no fim da haste, mão da frente no meio
+  const rear = at(5), front = at(12.5);
+  line(ctx, [[-1, -18], rear], "#c79670", 2.3);
+  line(ctx, [[4, -17.5], front], "#e2b083", 2.4);
+  oval(ctx, rear[0], rear[1], 1.3, 1.3, "#e2b083"); oval(ctx, front[0], front[1], 1.4, 1.4, "#e2b083");
+  // flâmula do time logo atrás da ponta
+  const r = at(L - 6), wave = sp.streak * 2.5;
+  polygon(ctx, [r, [r[0] - n[0] * 4 + n[1] * (4 + wave), r[1] - n[1] * 4 - n[0] * (4 + wave) + 3], at(L - 9)], team.tunic, "#1f1a14", .6);
+  // ponta em folha de aço
+  polygon(ctx, [[tip[0] - n[1] * 2.2, tip[1] + n[0] * 2.2], [tip[0] + n[0] * 6.5, tip[1] + n[1] * 6.5], [tip[0] + n[1] * 2.2, tip[1] - n[0] * 2.2], [tip[0] - n[0] * 1.2, tip[1] - n[1] * 1.2]], "#dfe3e6", "#41464a", .8);
+  line(ctx, [tip, [tip[0] + n[0] * 5, tip[1] + n[1] * 5]], "#ffffff", .6);
+  if (sp.flash > 0) {
+    const e = [tip[0] + n[0] * 7, tip[1] + n[1] * 7], f = sp.flash;
+    ctx.globalAlpha = f * .55; oval(ctx, e[0], e[1], 4 + 5 * f, 3 + 3 * f, "#fff1b8");
+    ctx.globalAlpha = f; polygon(ctx, [[e[0] - 6 * f, e[1]], [e[0], e[1] - 1.6], [e[0] + 7 * f, e[1]], [e[0], e[1] + 1.6]], "#ffffff");
+    polygon(ctx, [[e[0], e[1] - 4.5 * f], [e[0] + 1.2, e[1]], [e[0], e[1] + 4.5 * f], [e[0] - 1.2, e[1]]], "#fffbe6");
+    ctx.globalAlpha = 1;
+  }
+}
+function javelinPose(opts) {
+  if (!opts.attacking) return { phase: "rest", k: 0, lean: 0 };
+  const a = opts.anim;
+  if (a < .2) { const k = ease(a / .2); return { phase: "wind", k, lean: .1 * k }; }
+  if (a < .3) { const k = (a - .2) / .1; return { phase: "throw", k, lean: .1 - .24 * k }; }
+  if (a < .5) { const k = ease((a - .3) / .2); return { phase: "follow", k, lean: -.14 + .05 * k }; }
+  const k = ease((a - .5) / .2); return { phase: "reload", k, lean: -.09 * (1 - k) };
+}
+// dardo desenhado na mão e no voo: contorno escuro, haste clara, ponta de aço, fita do time
+function drawJavelinShape(ctx, x, y, ang, team, len = 1, flutter = 0) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.scale(len, len);
+  const ribbon = team?.tunic || "#c2483a";
+  polygon(ctx, [[-13, 0], [-19, -2.6 - flutter], [-16.5, .2], [-19.5, 2.4 + flutter * .6]], ribbon, "#1f1a14", .6);
+  line(ctx, [[-14, 0], [8, 0]], "#2b1d12", 3.2);
+  line(ctx, [[-14, 0], [8, 0]], "#b98a52", 1.8);
+  line(ctx, [[-12, -.6], [6, -.6]], "#efd59c", .6);
+  line(ctx, [[5.5, -1.5], [5.5, 1.5]], "#5b3a1f", 1.3);
+  polygon(ctx, [[7, -2.5], [14, 0], [7, 2.5], [8.6, 0]], "#e3e8eb", "#3d4246", .8);
+  line(ctx, [[8.4, -.9], [12.6, -.1]], "#ffffff", .6);
+  ctx.restore();
+}
+function drawJavelinThrower(ctx, jp, team) {
+  const mix = (p, q, k) => [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k];
+  const REST = [3, -21], BACK = [-5, -30], FRONT = [10, -19], LOW = [8, -13], QUIVER = [-5, -27];
+  let hand = REST, ang = -.33, show = true, aim = null, whip = 0;
+  if (jp.phase === "wind") { hand = mix(REST, BACK, jp.k); ang = -.33 - .2 * jp.k; aim = mix([4, -17], [10, -22], jp.k); }
+  else if (jp.phase === "throw") {
+    const k = jp.k; hand = [BACK[0] + (FRONT[0] - BACK[0]) * k, BACK[1] + (FRONT[1] - BACK[1]) * k - 5 * Math.sin(Math.PI * k)];
+    ang = -.53 + .45 * k; show = k < .25; aim = mix([10, -22], [1, -14], k); whip = 1;
+  } else if (jp.phase === "follow") { hand = mix(FRONT, LOW, jp.k); show = false; aim = [1, -14]; whip = 1 - jp.k; }
+  else if (jp.phase === "reload") {
+    const k = jp.k; hand = k < .5 ? mix(LOW, QUIVER, k * 2) : mix(QUIVER, REST, (k - .5) * 2);
+    show = k > .45; ang = k < .75 ? -1.35 + (k - .45) / .3 * .6 : -.75 + (k - .75) / .25 * .42;
+  }
+  // braço de mira (o de trás aponta para o alvo no embalo)
+  if (aim) { line(ctx, [[-1, -18.5], aim], "#c79670", 2.2); oval(ctx, aim[0], aim[1], 1.2, 1.2, "#c79670"); }
+  // chicote do braço: rastro branco pelo caminho que a mão fez (de trás da cabeça para a frente)
+  if (whip > .05) {
+    const path = k => [BACK[0] + (FRONT[0] - BACK[0]) * k, BACK[1] + (FRONT[1] - BACK[1]) * k - 5 * Math.sin(Math.PI * k)];
+    const end = jp.phase === "throw" ? jp.k : 1, start = Math.max(0, end - .85), pts = [];
+    for (let i = 0; i <= 8; i++) { const q = path(start + (end - start) * i / 8); pts.push([q[0], q[1] - 3]); }
+    ctx.globalAlpha = .3 * whip; line(ctx, pts, "#ffffff", 6);
+    ctx.globalAlpha = .7 * whip; line(ctx, pts.slice(3), "#ffffff", 1.8);
+    ctx.globalAlpha = 1;
+  }
+  line(ctx, [[3, -18.5], hand], "#e2b083", 2.3);
+  if (show) drawJavelinShape(ctx, hand[0] + Math.cos(ang) * 1.5, hand[1] + Math.sin(ang) * 1.5, ang, team, .78);
+  oval(ctx, hand[0], hand[1], 1.4, 1.4, "#e2b083");
 }
 
 function drawSword(ctx, opts, time, unit, hand, length) {
@@ -4266,6 +4362,15 @@ function drawProjectile(ctx,p){
     ctx.globalAlpha=1;
     if(cannon){oval(ctx,x,y,3.2,3.2,"#29241f","#131717",.7);oval(ctx,x-1,y-1,1.1,.9,"#c8ac77");}
     else {polygon(ctx,[[x-4,y-2],[x-1,y-4.2],[x+3,y-3],[x+4.5,y+.4],[x+1,y+3.2],[x-3.5,y+2.5]],"#8d806b","#453f37",.9);line(ctx,[[x-2.5,y-1],[x,y-2.5],[x+2.2,y-1.5]],"#c3b69a",1);}
+  }else if(p.kind==="javelin"){
+    // V145: dardo grande e legível — sombra no chão (dá a altura), rastro de vento e fita do time
+    const [nx,ny]=at(Math.min(1,f+.02)),[px,py]=at(Math.max(0,f-.02)),a=Math.atan2(ny-py,nx-px);
+    const gx=p.x0+(p.x1-p.x0)*f,gy=p.y0+(p.y1-p.y0)*f,[sx,sy]=project(gx,gy,0),[g0x,g0y]=project(p.x0,p.y0,0),[g1x,g1y]=project(p.x1,p.y1,0);
+    ctx.save();ctx.globalAlpha=clamp(.42-(sy-y)/170,.12,.42);ctx.translate(sx,sy);ctx.rotate(Math.atan2(g1y-g0y,g1x-g0x));oval(ctx,0,0,10,1.8,"#1b2313");ctx.restore();
+    const [ex,ey]=at(1),[bx,by]=at(0),len=Math.max(1,Math.hypot(ex-bx,ey-by)+p.arc);
+    for(const [px2,al,w] of [[34,.14,6],[24,.26,2.8],[16,.6,1.1]]){const pts=[];for(let i=0;i<=6;i++)pts.push(at(Math.max(0,f-px2/len*i/6)));ctx.globalAlpha=al*Math.min(1,f*6);line(ctx,pts,"#fbf3d6",w);}
+    ctx.globalAlpha=1;
+    drawJavelinShape(ctx,x,y,a+Math.sin(p.t*38)*.035,TEAM_COLORS[p.team],1.4,Math.sin(p.t*30)*1.3);
   }else{
     const [nx,ny]=at(Math.min(1,f+.03)),[px,py]=at(Math.max(0,f-.03)),a=Math.atan2(ny-py,nx-px);
     ctx.translate(x,y);ctx.rotate(a);line(ctx,[[-12,0],[6,0]],"#9a7148",1.5);polygon(ctx,[[6,-1.8],[10,0],[6,1.8]],"#cfd4d8","#555",.5);
@@ -4291,6 +4396,7 @@ function drawVision(ctx, cx, cy, radius, stroke, fill, time, dash = true) {
 const BLOOD = ["#8e1b14", "#b3261c", "#6e120d", "#a01e16"];
 function spawnBloodFx(view, fx) {
   if (fx.kind === "muzzle" || fx.kind === "boom" || fx.kind === "dust") { spawnSmokeFx(view, fx); return; }
+  if (fx.kind === "stab" || fx.kind === "javelinHit" || fx.kind === "javelinLand" || fx.kind === "stamp") { spawnStrikeFx(view, fx); return; }
   const base = isFinite(fx.angle) ? fx.angle : Math.random() * Math.PI * 2;
   const death = fx.kind === "death";
   for (let i = 0; i < fx.n; i++) {
@@ -4310,6 +4416,30 @@ function spawnBloodFx(view, fx) {
     }
     view.splats.push({ x: fx.x + Math.cos(base) * .15, y: fx.y + Math.sin(base) * .15, r: 3, grow: 11 + Math.random() * 5, born: view.simTime, pool: true });
   }
+  if (view.particles.length > 900) view.particles.splice(0, view.particles.length - 900);
+}
+
+// V145: estocada (faísca + lascas + poeira do pé), dardo cravado (terra) e pisada do arremesso.
+function spawnStrikeFx(view, fx) {
+  const a = isFinite(fx.angle) ? fx.angle : 0, ax = Math.cos(a), ay = Math.sin(a), now = view.simTime;
+  const dust = (x, y, n, push, size) => { for (let i = 0; i < n; i++) view.smoke.push({ x: x + (Math.random() - .5) * .2, y: y + (Math.random() - .5) * .2, z: 1, vx: ax * push * (.4 + Math.random()) + (Math.random() - .5) * .5, vy: ay * push * (.4 + Math.random()) + (Math.random() - .5) * .5, vz: 6 + Math.random() * 8, r: size, grow: size * 2.6 + Math.random() * 4, born: now, life: .7 + Math.random() * .5, tone: 170, soft: "dust" }); };
+  if (fx.kind === "stab") {
+    const hx = fx.x - ax * .18, hy = fx.y - ay * .18;
+    view.flashes.push({ x: hx, y: hy, z: 13, born: now, life: .22, stab: true, angle: a });
+    for (let i = 0; i < 7; i++) { const b = a + Math.PI + (Math.random() - .5) * 1.8, sp = 1.2 + Math.random() * 1.8;
+      view.particles.push({ x: hx, y: hy, z: 13, vx: Math.cos(b) * sp, vy: Math.sin(b) * sp, vz: 40 + Math.random() * 90, r: .6 + Math.random() * .5, color: i < 4 ? "#fff3c2" : fx.building ? "#8a6a44" : "#d9dde0", dirt: true }); }
+    if (fx.building) dust(fx.x, fx.y, 3, .6, 3);
+    if (isFinite(fx.ux)) dust(fx.ux + ax * .25, fx.uy + ay * .25, 3, .9, 2.6);
+  } else if (fx.kind === "javelinHit") {
+    view.flashes.push({ x: fx.x, y: fx.y, z: 12, born: now, life: .16, stab: true, angle: a, small: true });
+    for (let i = 0; i < 5; i++) { const b = a + (Math.random() - .5) * 2.2, sp = .8 + Math.random() * 1.4;
+      view.particles.push({ x: fx.x, y: fx.y, z: 12, vx: Math.cos(b) * sp, vy: Math.sin(b) * sp, vz: 50 + Math.random() * 70, r: .7 + Math.random() * .6, color: ["#b98a52", "#7a5432", "#efd59c"][i % 3], dirt: true }); }
+  } else if (fx.kind === "javelinLand") {
+    dust(fx.x, fx.y, 4, .7, 3);
+    for (let i = 0; i < 7; i++) { const b = a + Math.PI + (Math.random() - .5) * 2.4, sp = .6 + Math.random() * 1.3;
+      view.particles.push({ x: fx.x, y: fx.y, z: 1, vx: Math.cos(b) * sp, vy: Math.sin(b) * sp, vz: 60 + Math.random() * 80, r: .8 + Math.random() * .9, color: ["#7b674a", "#514535", "#a18b67"][i % 3], dirt: true }); }
+  } else if (fx.kind === "stamp") dust(fx.x + ax * .2, fx.y + ay * .2, 3, .5, 2.4);
+  if (view.smoke.length > 260) view.smoke.splice(0, view.smoke.length - 260);
   if (view.particles.length > 900) view.particles.splice(0, view.particles.length - 900);
 }
 
@@ -4384,6 +4514,14 @@ function drawSplats(ctx, view) {
     const [x, y] = project(d.x, d.y);
     if(!view.effectVisible(x,y,25,25))continue;
     ctx.globalAlpha = clamp(1 - (age - 7) / 3, 0, 1);
+    if (d.javelin) {
+      // dardo cravado: inclinado para trás, tremendo no primeiro meio segundo
+      const sway = age < .6 ? Math.sin(age * 40) * (1 - age / .6) * .08 : 0;
+      const [tx, ty] = project(d.x - Math.cos(d.angle + sway) * .5, d.y - Math.sin(d.angle + sway) * .5, 17);
+      oval(ctx, x + 1, y + .5, 4, 1.6, "#3e3424aa");
+      drawJavelinShape(ctx, x + (tx - x) * .45, y + (ty - y) * .45, Math.atan2(y - ty, x - tx), TEAM_COLORS[d.team], 1.15, 0);
+      continue;
+    }
     const [ex, ey] = project(d.x - Math.cos(d.angle) * .3, d.y - Math.sin(d.angle) * .3, 9);
     line(ctx, [[x, y], [ex, ey]], "#a8875a", 1.2);
     line(ctx, [[ex, ey], [ex - 2, ey - 2]], "#f1e7cf", 1.2);
@@ -4413,6 +4551,12 @@ function drawParticles(ctx, view) {
   }
   for (const f of view.flashes) {
     const k = clamp((view.simTime - f.born) / (f.life||.18),0,1);
+    if(f.stab){const [x,y]=project(f.x,f.y,f.z);if(!view.effectVisible(x,y,30,30))continue;
+      // estrela alongada na direção do golpe + anel que abre
+      const [qx,qy]=project(f.x+Math.cos(f.angle),f.y+Math.sin(f.angle),f.z),sa=Math.atan2(qy-y,qx-x),s=f.small?.65:1,e=1-k;
+      ctx.save();ctx.translate(x,y);ctx.globalAlpha=e*.5;oval(ctx,0,0,(5+12*k)*s,(3.5+7*k)*s,null,"#fff0b0",2*e+.5);
+      ctx.rotate(sa);ctx.globalAlpha=e;polygon(ctx,[[-11*s*e-2,0],[0,-2.2*s],[13*s*e+2,0],[0,2.2*s]],"#ffffff");
+      polygon(ctx,[[0,-7*s*e-1],[1.3,0],[0,7*s*e+1],[-1.3,0]],"#fff6d0");ctx.restore();ctx.globalAlpha=1;continue;}
     if(f.kind){const [x,y]=project(f.x,f.y);if(!view.effectVisible(x,y-30,65,80))continue;ctx.globalAlpha=1;ctx.drawImage(impactSprite(f.kind,Math.min(17,Math.floor(k*18))),x-56,y-82);continue;}
     const [x, y] = project(f.x, f.y, f.z);
     if(!view.effectVisible(x,y,f.r*(1+k)+3,f.r*(1+k)+3))continue;
@@ -16889,7 +17033,7 @@ const ALQUIMIA = {
     garimpeiraOuro:{nome:"Garimpeira de pó de ouro",material:"poOuro",arte:"mina",icone:"mine"},
     garimpeiraFungo:{nome:"Garimpeira de fungo",material:"fungo",arte:"pedreira",icone:"quarry"}
   },
-  receitas:{cura:{ervas:6,fungo:3},furia:{casca:6,poOuro:3},celeridade:{ervas:4,casca:3,poOuro:2}}
+  receitas:{cura:{ervas:6,fungo:3},furia:{casca:6,poOuro:3},celeridade:{ervas:4,casca:3,poOuro:2},redemoinho:{casca:12,ervas:10,fungo:8,poOuro:8}}
 };
 for(const [kind,s] of Object.entries(ALQUIMIA.postos))BUILDINGS[kind]={name:s.nome,cost:{madeira:80,pedra:20},time:30,hp:1000,pop:0,size:2,minLevel:2,alchemy:s.material,message:s.nome+" pronta. Os coletores do Comandante trabalham aqui."};
 function alquimiaLiberada(v){return Boolean(v.jornada?.gnomosDesbloqueados||(typeof GnomosJornada!=="undefined"&&GnomosJornada.liberados()));}

@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "710bab968f185843",
+    "version": "fc44a1aac0bb5c2b",
     "dependencies": []
   },
   {
@@ -60,7 +60,7 @@
     "path": "alquimia-definicoes.js",
     "type": "other",
     "group": "engine",
-    "version": "8f5efd1d4c541d47",
+    "version": "769623917d7ea1d1",
     "dependencies": []
   },
   {
@@ -204,7 +204,7 @@
     "path": "combate-visual.js",
     "type": "other",
     "group": "engine",
-    "version": "a090588fe58e3aa5",
+    "version": "d569c749ae97b1d8",
     "dependencies": []
   },
   {
@@ -212,7 +212,7 @@
     "path": "combate.js",
     "type": "other",
     "group": "engine",
-    "version": "c0aae018455cd1c0",
+    "version": "2a5bd9f27b576ce2",
     "dependencies": []
   },
   {
@@ -824,7 +824,7 @@
     "path": "mapa.js",
     "type": "other",
     "group": "engine",
-    "version": "d338238cd9913a33",
+    "version": "bbe2e1cd88fdab94",
     "dependencies": []
   },
   {
@@ -1176,7 +1176,7 @@
     "path": "santuario.js",
     "type": "other",
     "group": "engine",
-    "version": "4321578774020659",
+    "version": "4e39829c161fe3de",
     "dependencies": []
   },
   {
@@ -2928,7 +2928,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "f271121c91e0ee9d",
+    "version": "0af6dc0a25cea1c0",
     "dependencies": []
   },
   {

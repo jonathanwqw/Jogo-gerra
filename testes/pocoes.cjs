@@ -6,7 +6,7 @@ Village.prototype.sound=()=>{};
 const v=village;if(v.ai)v.ai.update=()=>{};
 const step=s=>{for(let i=0;i<s*20;i++){v.hall.hp=v.hall.maxHp;v.navigationQueue?.().beginFrame();v.update(.05);}};
 // 1. definições
-assert.equal(BUILDINGS.santuario.name,'Santuário Arcano');assert.deepEqual(Object.keys(POCOES.tipos),['cura','furia','celeridade','redemoinho']);assert.deepEqual(pocoesPreparaveis().map(([k])=>k),['cura','furia','celeridade']);
+assert.equal(BUILDINGS.santuario.name,'Santuário Arcano');assert.deepEqual(Object.keys(POCOES.tipos),['cura','furia','celeridade','redemoinho']);assert.deepEqual(pocoesPreparaveis().map(([k])=>k),['cura','furia','celeridade','redemoinho']);
 for(const [,t] of pocoesPreparaveis())assert(t.preco>0);
 // 2. sem santuário não compra
 v.stock.ouro=1000;assert(/Construa o Santuário/.test(v.buyPotion('cura')));assert.equal(v.potionStock().cura,0);

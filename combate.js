@@ -86,7 +86,7 @@ function militaryLeash(unit,spec) {
   return spec.los * (spec.cls === "cerco" || ["besta","balista"].includes(unit.type) ? .5 : unit.stance === "defesa" ? 1 : 1.25);
 }
 function guardReset(world,u) {
-  world.cancelNavigation?.(u); u.route=[];u.goal=null;u.pending=false;u.vx=u.vy=0;
+  world.cancelNavigation?.(u); u.route=[];u.goal=null;u.pending=false;u.pendingThrow=null;u.vx=u.vy=0;
   u.repath=0;u._navFailure=null;u._navigationFailed=false;u.motionChaseBlocked=null;u.waterBlocked=false;
   u.moveIntent=null;
 }
@@ -276,7 +276,7 @@ Object.assign(Village.prototype, {
     const targets = this.blocked(tx, ty) ? this.around(tx, ty) : [[tx, ty]];
     const route = this.path(Math.floor(unit.x), Math.floor(unit.y), targets);
     unit.target = null;
-    unit.pending = false;
+    unit.pending = false; unit.pendingThrow = null;
     unit.returning = false;
     if (!route) { unit.order = null; unit.route = []; return false; }
     route.shift();
@@ -301,7 +301,7 @@ Object.assign(Village.prototype, {
 
   stopSquad(squad) {
     for (const unit of squad.members) {
-      unit.route = []; unit.goal = null; unit.target = null; unit.order = null; unit.pending = false;
+      unit.route = []; unit.goal = null; unit.target = null; unit.order = null; unit.pending = false; unit.pendingThrow = null;
     }
   },
 
@@ -354,11 +354,11 @@ Object.assign(Village.prototype, {
       }
       if (p.hit && this.isAlive(target) && this.targetDistanceSq(p.x1, p.y1, target) < 1.1 ** 2) {
         this.damage(target, p.damage, p.shooter, Math.atan2(p.y1 - p.y0, p.x1 - p.x0));
-        this.fx.push({ kind: "arrowHit", x: target.x, y: target.y, angle: Math.atan2(p.y1 - p.y0, p.x1 - p.x0) });
+        this.fx.push({ kind: p.kind === "javelin" ? "javelinHit" : "arrowHit", x: target.x, y: target.y, angle: Math.atan2(p.y1 - p.y0, p.x1 - p.x0) });
         this.sound(p.fromTower?"towerArrowImpact":"arrowHit", target.x, target.y);
       } else {
         this.sound(p.fromTower?"towerArrowImpact":"arrowLand", p.x1, p.y1);
-        this.fx.push({ kind: "arrowLand", x: p.x1, y: p.y1, angle: Math.atan2(p.y1 - p.y0, p.x1 - p.x0) });
+        this.fx.push({ kind: p.kind === "javelin" ? "javelinLand" : "arrowLand", x: p.x1, y: p.y1, angle: Math.atan2(p.y1 - p.y0, p.x1 - p.x0), team: p.team });
       }
     }
     this.projectiles = this.projectiles.filter(p => !p.done);
@@ -371,6 +371,11 @@ Object.assign(Village.prototype, {
     unit.cooldown = Math.max(0, unit.cooldown - dt);
     unit.anim += dt;
 
+    // V145: o dardeiro embala o braço e só solta o dardo em .22 s.
+    if (unit.pendingThrow && unit.anim >= .22) {
+      const t = unit.pendingThrow; unit.pendingThrow = null;
+      if (this.isAlive(t)) { this.shoot(unit, t, spec, 21); this.fx.push({ kind: "stamp", x: unit.x, y: unit.y, angle: Math.atan2(t.y - unit.y, t.x - unit.x) }); }
+    }
     // Golpe corpo a corpo: o dano entra no meio da animação.
     if (unit.pending && unit.anim >= .3) {
       unit.pending = false;
@@ -379,6 +384,7 @@ Object.assign(Village.prototype, {
         // Metal contra metal entre soldados; golpe abafado em feras e aldeões.
         const armored = !t.isWorker && !t.isBuilding && !UNIT_TYPES[t.type].beast;
         this.sound(["espadachim","bandido","cavaleiro","saqueador"].includes(unit.type)?"swordHit":spec.beast ? "flesh" : armored && Math.random() < .7 ? "clash" : "flesh", t.x, t.y,"u"+unit.id);
+        if (unit.type === "lanceiro") this.fx.push({ kind: "stab", x: t.x, y: t.y, ux: unit.x, uy: unit.y, angle: Math.atan2(t.y - unit.y, t.x - unit.x), building: Boolean(t.isBuilding) }); // V145
         this.damage(t, this.meleeHitDamage(unit, t), unit, Math.atan2(t.y - unit.y, t.x - unit.x));
       }
     }
@@ -494,6 +500,7 @@ Object.assign(Village.prototype, {
           unit.cooldown = spec.reload;
           unit.anim = 0;
           if (spec.melee) { unit.pending = true; this.sound(spec.beast ? "bite" : "swing", unit.x, unit.y, "u" + unit.id); }
+          else if (spec.projectile === "javelin") unit.pendingThrow = target; // V145: o dardo sai da mão no fim do embalo
           else this.shoot(unit, target, spec);
         }
       }

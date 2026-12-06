@@ -1,7 +1,7 @@
 "use strict";
 // =========================================================
-// V35 — Motor político de Voss · 11 · PLANO DE ESTADO
-// O que faltava para Voss pensar como um Estado de verdade:
+// V35 — Motor político de Caldrogo · 11 · PLANO DE ESTADO
+// O que faltava para Caldrogo pensar como um Estado de verdade:
 //   1. RESERVA DE CONTENÇÃO — um exército fixo na Fortaleza (5 → 15 soldados,
 //      conforme o nível do Centro). Não sai em ataque, não vira guarda de vila,
 //      não entra no grande exército. Só defende a capital.
@@ -17,11 +17,11 @@
 //   5. PLANO DE EXPANSÃO — fila de onde fundar as próximas vilas, com prazo;
 //      a Fortaleza corre até o nível 3 (quando vilas são possíveis) e, até ter
 //      2 vilas, a fundação vem antes do grande ataque.
-// Bônus de partida: Voss começa com +250 de cada recurso (o rei, com o normal).
+// Bônus de partida: Caldrogo começa com +250 de cada recurso (o rei, com o normal).
 // Nada é inventado depois disso: tudo sai do que os aldeões coletam.
 // =========================================================
 const STATE_PLAN = {
-  tick: 3, startBonus: 500, // V37: Voss começa com +500 de cada recurso
+  tick: 3, startBonus: 500, // V37: Caldrogo começa com +500 de cada recurso
   contain: { size: [0, 5, 5, 10, 12, 15], radius: 18, front: 7 },
   vault: { ouro: [0, 120, 160, 250, 350, 500] },
   granary: { comida: [0, 120, 150, 250, 300, 400], madeira: [0, 100, 150, 200, 300, 400], pedra: [0, 60, 100, 150, 200, 300] },
@@ -214,7 +214,7 @@ class StatePlan {
     this.tendContingency();
     this.tendExpansion();
     this.balanceGranary();
-    // Cofre cheio no nível atual: Voss avisa (uma vez por nível).
+    // Cofre cheio no nível atual: Caldrogo avisa (uma vez por nível).
     const gold = this.savingsTarget("ouro");
     if (gold > 0 && this.locked("ouro") >= gold && this.vaultAnnounced < this.level && this.world.time > 200) {
       this.vaultAnnounced = this.level;
@@ -344,7 +344,7 @@ class StatePlan {
   const start = Village.prototype.startRival;
   Village.prototype.startRival = function (...args) {
     const rival = start.apply(this, args);
-    // Bônus de partida de Voss: +250 de cada recurso.
+    // Bônus de partida de Caldrogo: +250 de cada recurso.
     for (const k of TYPES) rival.stock[k] = Math.min(rival.level.storage, rival.stock[k] + STATE_PLAN.startBonus);
     const P = this.ai.politics;
     P.state = new StatePlan(P);

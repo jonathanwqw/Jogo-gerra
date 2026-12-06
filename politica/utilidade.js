@@ -1,11 +1,11 @@
 "use strict";
 // =========================================================
-// V25 — Motor político de Voss · 3/5 · UTILIDADE (Utility AI)
+// V25 — Motor político de Caldrogo · 3/5 · UTILIDADE (Utility AI)
 // Cada decisão é pontuada por "considerações" normalizadas (0–1), cada uma
 // com uma curva de resposta. A nota final é o produto das considerações,
 // com o fator de compensação de Dave Mark (para que muitas considerações
 // não derrubem a nota injustamente). A melhor opção vence; empates ganham
-// um pouco de variação para Voss não ser previsível.
+// um pouco de variação para Caldrogo não ser previsível.
 // =========================================================
 const CURVES = {
   linear: (x, m = 1, b = 0) => clamp(m * x + b, 0, 1),

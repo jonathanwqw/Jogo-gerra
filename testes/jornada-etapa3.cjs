@@ -27,7 +27,7 @@ for(const prova of [false,true]){
  console.log('ETAPA 3: '+a.po+' / '+a.tempo+'s / 4 inimigos / fada livre / costa / vila independente / sem recrutamento.');
 }
 const completo=run(false,true);assert(completo.cap,JSON.stringify(completo));assert(completo.cenas.includes('cena: inicio'));assert(completo.cenas.includes('cena: voss'));
-console.log('CAPÍTULO 1 COMPLETO: início > Etapas 1, 2 e 3 > aliança / '+completo.tempo+'s / Voss ativo.');
+console.log('CAPÍTULO 1 COMPLETO: início > Etapas 1, 2 e 3 > aliança / '+completo.tempo+'s / Caldrogo ativo.');
 
 // A relação é persistente; não concede moradores ao jogador.
 const saved=new Map();app.context.localStorage={getItem:k=>saved.get(k)||null,setItem:(k,v)=>saved.set(k,String(v)),removeItem:k=>saved.delete(k)};

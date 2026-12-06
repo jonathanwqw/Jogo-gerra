@@ -19,7 +19,7 @@ const ARMY = {
   gatherTimeout: 30, contact: 9, engage: 12, calm: 5, retreatAt: .35,
   garrisonChase: 14, ambushTrigger: 7, ambushTimeout: 420
 };
-const ARMY_NAMES = ["Coluna de Ferro", "Punho da Fortaleza", "Lâminas Negras", "Guarda Cinzenta", "Lobos de Voss", "Martelo do Norte", "Sombra da Mata"];
+const ARMY_NAMES = ["Coluna de Ferro", "Punho da Fortaleza", "Lâminas Negras", "Guarda Cinzenta", "Lobos de Caldrogo", "Martelo do Norte", "Sombra da Mata"];
 
 class RivalArmies {
   constructor(world, base, commander) {
@@ -321,7 +321,7 @@ class RivalArmies {
     this.march(a, ox, oy);
   }
 
-  // Antes do choque, Voss faz a conta (lei de Lanchester): tropas, aldeões e
+  // Antes do choque, Caldrogo faz a conta (lei de Lanchester): tropas, aldeões e
   // atalaias do rei por perto contra o bloco dele. Se a conta não fecha, recua.
   badOdds(a, list, cx, cy) {
     const w = this.world, t = w.time;

@@ -141,17 +141,23 @@ const VilaGnoma=(()=>{
 })();
 
 const MercadoGnomo=(()=>{
- const panel=document.createElement("section");panel.id="gnome-market";panel.className="gnome-market";panel.hidden=true;panel.setAttribute("aria-label","Comércio com o Comandante");
- panel.innerHTML='<button type="button" id="gnome-market-close" aria-label="Fechar comércio">×</button><h2>Vila do Comandante</h2><p id="gnome-relation"></p><p id="gnome-town-info"></p><p id="gnome-your-gold"></p>'+Object.entries(GNOME_GOODS).map(([k,s])=>'<div class="gnome-trade-row">'+iconIn(ALQUIMIA.materiais[k].icone)+'<strong>'+ALQUIMIA.materiais[k].nome+'</strong><span id="gnome-stock-'+k+'"></span><button type="button" data-gnome-buy="'+k+'">Comprar 1 · '+s.price+' ouro</button></div>').join('')+'<p id="gnome-trade-note" class="note"></p>';
+ // V143: o comércio usa as mesmas peças dos painéis do jogador (retrato, estatísticas,
+ // botões de ação com ícones e divisórias), na mesma lateral.
+ const panel=document.createElement("aside");panel.id="gnome-market";panel.className="sidebar gnome-market";panel.hidden=true;panel.setAttribute("aria-label","Comércio com o Comandante");
+ const linha=([k,s])=>{const m=ALQUIMIA.materiais[k];return '<button type="button" class="action gnome-buy" data-gnome-buy="'+k+'">'+iconIn(m.icone)+'<span>'+m.nome+'<small class="gnome-stock">À venda: <b id="gnome-stock-'+k+'">0</b></small></span><span class="right">'+iconIn("ouro")+s.price+'</span></button>';};
+ panel.innerHTML='<div class="side-content">'+subject("Vila do Comandante",'<span id="gnome-relation"></span>',"hall","#5b8fd0",false).replace('</div></div>','</div><button class="icon-button subject-clear" type="button" id="gnome-market-close" title="Fechar" aria-label="Fechar comércio">'+icon("close")+'</button></div>')+
+  '<dl class="stats">'+stat("População","gnome-town-pop")+stat("Progresso","gnome-town-level")+'<div><dt>'+iconIn("ouro")+'Seu ouro</dt><dd id="gnome-your-gold"></dd></div></dl>'+
+  '<section class="panel-group"><h3>Ingredientes <small>comprar 1 por toque</small></h3>'+Object.entries(GNOME_GOODS).map(linha).join("")+'</section>'+
+  '<p id="gnome-trade-note" class="note"></p></div>';
  document.body.appendChild(panel);document.addEventListener("keydown",e=>{if(e.key==="Escape")uiWrite(panel,"hidden",true);});byId("gnome-market-close").addEventListener("click",()=>uiWrite(panel,"hidden",true));
  panel.addEventListener("click",e=>{const b=e.target.closest("button[data-gnome-buy]");if(!b)return;const g=village.gnomes;if(!g)return;const err=g.buy(village,b.dataset.gnomeBuy);showToast(err||"Ingrediente comprado.");updateInterface();});
  function refresh(){if(panel.hidden)return;const g=village.gnomes;if(!g){uiWrite(panel,"hidden",true);return;}
-  uiWrite(byId("gnome-relation"),"textContent",g.lost?"Vila perdida":g.relation==="aliados"?"Aliado · o Comandante vende o que os moradores dele coletam":"Hostil · o Comandante fechou o comércio");
-  uiWrite(byId("gnome-town-info"),"textContent","Centro nível "+g.hall.level+" · "+g.workers.length+" moradores");uiWrite(byId("gnome-your-gold"),"textContent","Seu ouro: "+Math.floor(village.stock.ouro));
+  uiWrite(byId("gnome-relation"),"textContent",g.lost?"Vila perdida":g.relation==="aliados"?"Aliado · vende o que os coletores dele trazem":"Hostil · comércio fechado");
+  uiWrite(byId("gnome-town-pop"),"textContent",g.workers.length+" moradores");uiWrite(byId("gnome-town-level"),"textContent","Centro nível "+g.hall.level);uiWrite(byId("gnome-your-gold"),"textContent",Math.floor(village.stock.ouro));
   for(const [k,s]of Object.entries(GNOME_GOODS)){const n=g.available(k);uiWrite(byId("gnome-stock-"+k),"textContent",n);uiWrite(panel.querySelector('[data-gnome-buy="'+k+'"]'),"disabled",g.lost||g.relation!=="aliados"||n<1||!village.canPay({ouro:s.price}));}
   uiWrite(byId("gnome-trade-note"),"textContent",g.lost?"Você perdeu esse fornecedor nesta partida.":g.relation!=="aliados"?"A relação depende de aceitar o pedido da senhora e curar o mensageiro do Comandante.":"Só está à venda o que os coletores do Comandante já trouxeram. Proteja a vila e o Centro dele.");
  }
- function open(){abrirPainelUnico("gnomeMarket");uiWrite(panel,"hidden",false);refresh();}
+ function open(){abrirPainelUnico("gnomeMarket");if(typeof setSelection==="function")setSelection({kind:"none"},false);uiWrite(panel,"hidden",false);refresh();}
  Ganchos.camada(globalThis,"updateInterface","gnomos:mercado",base=>function(...args){const out=base(...args);refresh();return out;});
  Ganchos.camada(VillageMap.prototype,"selectAt","gnomos:selecao",base=>function(x,y,...args){
   const hit=base.call(this,x,y,...args),g=this.village.gnomes;if(!g||g.lost)return hit;
@@ -164,7 +170,7 @@ const MercadoGnomo=(()=>{
    if(hit.gnomeHall)open();else showToast("Vila do Comandante. Negocie no Centro dele.");return;
   }}if(!panel.hidden)uiWrite(panel,"hidden",true);return base(x,y,modifier,touch);
  });
- const style=document.createElement("style");style.textContent=`.gnome-market{position:fixed;right:60px;top:65px;z-index:160;width:min(370px,calc(100vw - 120px));max-height:calc(100dvh - 85px);overflow:auto;padding:12px;background:#242c28f5;border:1px solid #667160;border-radius:7px;color:#e0e5d5;font:14px system-ui}.gnome-market[hidden]{display:none}.gnome-market h2{font-size:19px;margin:4px 0 10px}.gnome-market p{font-size:12px}#gnome-market-close{float:right;background:none;border:0;color:inherit;font-size:24px}.gnome-trade-row{display:grid;grid-template-columns:24px 1fr auto;gap:6px;align-items:center;padding:8px 0;border-top:1px solid #465142}.gnome-trade-row .panel-png{width:24px;height:24px}.gnome-trade-row button{grid-column:2/4;background:#354131;color:#e5ebdc;border:1px solid #65745a;border-radius:4px;padding:8px}.gnome-trade-row button:disabled{opacity:.4}`;(document.head||document.body).appendChild(style);
+ const style=document.createElement("style");style.textContent=`.gnome-market{position:fixed;right:0;top:0;bottom:0;width:min(340px,92%);z-index:160}.gnome-market[hidden]{display:none}.gnome-market .gnome-buy>span:not(.right):not([data-icon]){display:flex;flex-direction:column;gap:2px}.gnome-market .gnome-stock{font-weight:600;font-size:.76rem;color:var(--muted)}.gnome-market .gnome-stock b{color:var(--ink)}.gnome-market .action:disabled>[data-icon]{display:inline-block;opacity:.85}`;(document.head||document.body).appendChild(style);
  let saved=null;try{saved=localStorage.getItem("aldeia-gnomos-relacao");}catch(_){}
  if(!village.jornada&&["aliados","hostil"].includes(saved))VilaGnoma.ensure(village,null,saved);
  return {open,refresh};

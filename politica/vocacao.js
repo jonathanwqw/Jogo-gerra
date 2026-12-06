@@ -108,7 +108,7 @@ const VOCACAO = {
   // ---------- Cartas ----------
   if (typeof CARTAS_ROTEIRO !== "undefined") {
     const R = CARTAS_ROTEIRO, V = (id, when, t) => ({ id, c: "N58", o: "E", g: "RIVAL_VILA_VOCACAO", when, t, p: 70, d: [4, 10], v: 160, cd: 200 });
-    R.classesRival.N58 = "As vilas de Voss";
+    R.classesRival.N58 = "As vilas de Caldrogo";
     R.rival.push(
       V("N58_01", "mineira", "{provincia} vai cavar até o osso da terra. Ouro e pedra pra mim, Jonathan. Pra ti, buraco."),
       V("N58_02", "madeireira", "{provincia} corta mata dia e noite. Cada tronco vira lança apontada pra tua cara."),

@@ -160,6 +160,7 @@ class AIProximity {
   };
   Village.prototype.damage = function (target, amount, from, angle) {
     if (from) target.lastAttackerTeam = from.team;
+    if (from && typeof Bussolas !== "undefined") Bussolas.ataque(this, target, from); // V143: bússola vermelha
     if (target.isBuilding) {
       if (!this.isAlive(target)) return;
       target.hp -= amount;

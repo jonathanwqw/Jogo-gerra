@@ -5,7 +5,7 @@
 //    observações (influência): coletores de ouro, obras/Centro em melhoria,
 //    tropas, casas/fazendas, aldeões sem escolta. A evidência pesa 1 até
 //    60 s e some aos 10 min. Sem evidência, o plano não abre às cegas.
-// 2. RECONHECIMENTO — sem informação recente, Voss manda um batedor (de
+// 2. RECONHECIMENTO — sem informação recente, Caldrogo manda um batedor (de
 //    preferência montado) olhar a terra do rei; a observação nova alimenta
 //    a próxima escolha. Nunca consulta a posição oculta do jogador.
 // 3. MARCHA GUIADA POR PISTA — sem alvo à vista, o exército vai até o último

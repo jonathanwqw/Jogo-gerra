@@ -854,7 +854,7 @@ class VillageMap {
       } else if (building) {
         const g = building.owner?.isGnomeFaction ? building.owner : null;
         const shape = g ? PaletaComandante.desenhar(ctx, building, [building.x, building.y, building.size || 2], PaletaComandante.chave(building, g), c => drawStructure(c, gnomoBuildingArt(building))) : drawStructure(ctx, building);
-        if (["rival","gnomos"].includes(building.team)) drawOwnership(ctx, building, building.kind === "torre" && typeof ArcheryV64 !== "undefined" ? ArcheryV64.statusHeight(building) : 100);
+        // V143: só o Centro leva nome e vida; os demais prédios do rival ficam sem etiqueta.
         this.hits.push(this.hitRec(building, "building", shape));
         cover(shape, buildingDepth(building), [building.x, building.y, building.x + building.size, building.y + building.size]);
       } else if (node) {
@@ -933,9 +933,8 @@ class VillageMap {
       drawStructure(ctx, { x: px, y: py, kind, size: BUILDINGS[kind].size }, valid ? "ok" : "bad");
     }
 
-    for (; this.seenEffect < village.effects.length; this.seenEffect++) {
-      this.floaters.push({ ...village.effects[this.seenEffect], at: performance.now() });
-    }
+    // V143: sem números flutuando no mapa (+recursos, −custo, −dano). Os avisos ficam só no topo.
+    this.seenEffect = village.effects.length;
     if (village.effects.length > 30) { village.effects.splice(0, 20); this.seenEffect -= 20; }
     const now = performance.now();
     this.floaters = this.floaters.filter(f => now - f.at < 1300);

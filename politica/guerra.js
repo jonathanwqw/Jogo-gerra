@@ -1,12 +1,12 @@
 "use strict";
 // =========================================================
-// V29 — Motor político de Voss · 8 · TERRA E GUERRA
+// V29 — Motor político de Caldrogo · 8 · TERRA E GUERRA
 // 1. ONDE CONQUISTAR — o que está perto da Fortaleza (até 26 ladrilhos) e
 //    o que as tropas do rei não alcançam por terra (ilhado por água ou mata)
-//    JÁ É de Voss: não precisa de vila nem de guarda. As vilas nascem a pelo
+//    JÁ É de Caldrogo: não precisa de vila nem de guarda. As vilas nascem a pelo
 //    menos o DOBRO dessa distância (52+), do lado do rei, nas terras que ele
 //    alcança e vai disputar — sem encostar na base dele.
-// 2. PENSAMENTO MILITAR — o Estado-Maior de Voss não ataca aos pingos:
+// 2. PENSAMENTO MILITAR — o Estado-Maior de Caldrogo não ataca aos pingos:
 //      POUPAR    — junta um tesouro de guerra (para repor perdas na campanha);
 //      RECRUTAR  — produz tropas aos poucos, sem gastar o tesouro;
 //      CONCENTRAR— as vilas mandam o excedente das guarnições para um ponto
@@ -82,7 +82,7 @@ class WarCouncil {
   }
   chestFull() { const b = this.base; return Object.entries(WAR.chest).every(([k, v]) => b.stock[k] >= Math.min(v, b.level.storage * WAR.chestCap)); }
 
-  // Tropas que Voss pode juntar: as da capital + o excedente das guarnições das vilas.
+  // Tropas que Caldrogo pode juntar: as da capital + o excedente das guarnições das vilas.
   forces() {
     const w = this.world, A = this.commander.armies, G = this.engine.governors;
     // A reserva separada para guardar a próxima vila não entra na concentração.
@@ -170,7 +170,7 @@ class WarCouncil {
     const w = this.world, [mx, my] = this.muster || [0, 0];
     return w.units.filter(u => u.team === "rival" && !u.dead && !u.squad?.province && Math.hypot(u.x - mx, u.y - my) < 10).length;
   }
-  // Conta de Lanchester: a massa reunida contra o que Voss viu do rei.
+  // Conta de Lanchester: a massa reunida contra o que Caldrogo viu do rei.
   odds(f) {
     const seen = [...this.engine.influence.seen.values()].filter(s => s.kind === "tropa").map(s => ({ type: s.type, hp: UNIT_TYPES[s.type]?.hp || 40 }));
     const mine = [...f.capital, ...f.spare.map(x => x.s)].flatMap(s => s.members.filter(u => !u.dead));
@@ -186,7 +186,7 @@ class WarCouncil {
     this.setPhase("atacar", { tropas: f.units, meta: need, razao: +Math.min(ratio, 9).toFixed(1), x: this.muster?.[0], y: this.muster?.[1] });
   }
 
-  // As terras que o rei não alcança, ou que ficam na sombra da Fortaleza, já são de Voss.
+  // As terras que o rei não alcança, ou que ficam na sombra da Fortaleza, já são de Caldrogo.
   announceSafeLand() {
     if (this.safeAnnounced || this.world.time < 400) return;
     const regions = this.engine.planner?.regions() || [];
@@ -212,9 +212,9 @@ class WarCouncil {
       const r = p.score != null ? p : { ...p, score: .3, guard: 5, demand: 0 };
       r.dPlayer = Math.hypot(r.x - px, r.y - py);
       if (r.amount < 1200) continue;
-      if (r.dHome < LAND.home * LAND.factor) { r.why = "perto: já é de Voss"; continue; }
+      if (r.dHome < LAND.home * LAND.factor) { r.why = "perto: já é de Caldrogo"; continue; }
       if (r.dPlayer < LAND.minPlayer) continue;
-      if (!war.reach.regionReachable(r)) { r.why = "o rei não alcança: já é de Voss"; continue; }
+      if (!war.reach.regionReachable(r)) { r.why = "o rei não alcança: já é de Caldrogo"; continue; }
       // Para o lado do rei: quanto mais avançada (sem encostar), melhor; e guarda à altura da disputa.
       const forward = r.dHome / (r.dHome + r.dPlayer);
       r.forward = +forward.toFixed(2);

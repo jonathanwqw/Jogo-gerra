@@ -1131,7 +1131,7 @@ const TAU = Math.PI * 2, pxPhase = (v, n) => Math.floor((((v % TAU) + TAU) % TAU
 // ---------- Textos do mapa fora da grade de pixels ----------
 // Durante o desenho do mundo, os textos são guardados e escritos depois da
 // pixelização, nítidos. Os números flutuantes ganham a etiqueta das marcas
-// de Voss no mapa (caixa escura, borda colorida).
+// de Caldrogo no mapa (caixa escura, borda colorida).
 const pixelText = { queue: null, ctx: null };
 function pxTextBegin(ctx) {
   if (pixelText.queue || !ctx || typeof ctx.getTransform !== "function") return;

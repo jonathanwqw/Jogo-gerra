@@ -1,7 +1,7 @@
 "use strict";
 // =========================================================
 // V24 — BLOCO 3 · EXPANSÃO da Fortaleza de Ferro.
-// Amplia a área de Voss no mapa para proteger os mantimentos futuros do
+// Amplia a área de Caldrogo no mapa para proteger os mantimentos futuros do
 // trono: escolhe regiões de recurso, manda uma GUARNIÇÃO (exército do
 // bloco 2), declara o território como dele, ergue posto e atalaia (bloco 1
 // e governo), expulsa quem entra e abandona o que ficou caro demais.
@@ -22,7 +22,7 @@ class RivalExpansion {
   active() { return this.territories.filter(t => t.state === "reivindicando" || t.state === "held"); }
   primary() { const a = this.active(); return a.find(t => t.state === "held") || a[0] || null; }
   limit() { const l = this.base.hall.level; return l >= 5 ? 3 : l >= 4 ? 2 : l >= 2 ? 1 : 0; }
-  // O que pertence a Voss: perto da Fortaleza ou dentro de um território.
+  // O que pertence a Caldrogo: perto da Fortaleza ou dentro de um território.
   owns(x, y, margin = 0) {
     const h = this.base.hall;
     if (Math.hypot(x - h.x - 2, y - h.y - 2) < 24 + margin) return { kind: "fortaleza" };
@@ -59,7 +59,7 @@ class RivalExpansion {
       }
       return;
     }
-    // Invasão: o jogador entrou no que Voss chama de seu.
+    // Invasão: o jogador entrou no que Caldrogo chama de seu.
     if ((intruders.length || workers.length) && time - (t.invadedAt || -999) > EXPANSION.invasionCooldown) {
       t.invadedAt = time; this.stats.invasions++;
       rivalEmit(w, "RIVAL_TERRITORIO_INVADIDO", { type: t.type, x: t.x, y: t.y, tropas: intruders.length, aldeoes: workers.length, lugar: RESOURCE_PLACE[t.type] });

@@ -1,5 +1,5 @@
 "use strict";
-// V39 — Legibilidade: "Ver no mapa" nas cartas, marcas das operações de Voss,
+// V39 — Legibilidade: "Ver no mapa" nas cartas, marcas das operações de Caldrogo,
 // alerta de captura (volta a 1×), sinal cedo dos agrimensores e relatório de campanha.
 const {boot}=require('./interface.cjs');
 const app=boot();
@@ -8,7 +8,7 @@ if(village.ai?.warCommand)village.ai.warCommand.off=true; // turnos de ataque de
 
 const v=village,D=v.ai.politics.dossier,API=LEGIBILIDADE_API;
 const step=s=>{for(let i=0;i<s*20;i++){v.hall.hp=v.hall.maxHp;v.navigationQueue?.().beginFrame();v.ai?.beginFrame?.();v.update(.05);if(i%20===0)view.draw(selection);}};
-// ---------- Sinal cedo: agrimensores de Voss entre 5 e 8 min ----------
+// ---------- Sinal cedo: agrimensores de Caldrogo entre 5 e 8 min ----------
 step(500);
 assert(API.early.done,'sinal cedo avaliado até 8 min');
 if(API.early.mark)assert(Number.isFinite(API.early.mark.x),'região marcada no mapa');

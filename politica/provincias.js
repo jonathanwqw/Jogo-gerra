@@ -1,6 +1,6 @@
 "use strict";
 // =========================================================
-// V25 — Motor político de Voss · 4/5 · PROVÍNCIAS
+// V25 — Motor político de Caldrogo · 4/5 · PROVÍNCIAS
 // Cada território vira uma PROVÍNCIA com economia própria, como nos jogos
 // de grande estratégia (o Estado investe e a província rende):
 //   nível 1 — guarnição (bloco de exércitos)

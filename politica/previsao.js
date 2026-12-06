@@ -1,7 +1,7 @@
 "use strict";
 // =========================================================
-// V25 — Motor político de Voss · 2/5 · MODELO DO ADVERSÁRIO E PREVISÃO
-// Voss estima o reino de Jonathan pelo que viu (mapa de influência) e pelo
+// V25 — Motor político de Caldrogo · 2/5 · MODELO DO ADVERSÁRIO E PREVISÃO
+// Caldrogo estima o reino de Jonathan pelo que viu (mapa de influência) e pelo
 // ritmo natural do jogo, e PROJETA o crescimento: quantos aldeões, quanta
 // renda e quanto exército o rei terá daqui a alguns minutos — e quanto ele
 // mesmo precisa ter para detê-lo.
@@ -67,14 +67,14 @@ class OpponentModel {
     return { horizon: H, workers: Math.round(workers), armyPower: Math.round(armyPower), income: +(workers * .35).toFixed(1) };
   }
 
-  // Quanto Voss precisa ter para deter o rei no horizonte da previsão.
+  // Quanto Caldrogo precisa ter para deter o rei no horizonte da previsão.
   containment() {
     const f = this.forecast || this.project(FORECAST.horizon);
     const mine = this.world.units.filter(u => u.team === "rival" && !u.dead);
     const myPower = mine.reduce((s, u) => s + (UNIT_TYPES[u.type]?.attack || 2) + u.hp / 20, 0);
     const need = f.armyPower * FORECAST.margin;
     const gap = Math.max(0, need - myPower);
-    // Cada ponto de força custa ~55 recursos na mistura de tropas de Voss.
+    // Cada ponto de força custa ~55 recursos na mistura de tropas de Caldrogo.
     const cost = gap * 55;
     return { need: Math.round(need), mine: Math.round(myPower), gap: Math.round(gap), cost: Math.round(cost),
       perMinute: Math.round(cost / (f.horizon / 60)), units: Math.ceil(gap / 4.5) };

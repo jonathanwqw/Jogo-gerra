@@ -1,12 +1,12 @@
 "use strict";
 // =========================================================
-// V46 — COMANDO DE GUERRA de Voss (ataque em turnos + fúria + defesa ativa)
+// V46 — COMANDO DE GUERRA de Caldrogo (ataque em turnos + fúria + defesa ativa)
 //
 // Revisão das camadas anteriores: o Marechal desligava o relógio de ataques
 // do comandante, as incursões só começavam aos 10 min e o grande ataque aos
 // 15 min, e só com uma "massa" reunida. O cofre, o celeiro e o tesouro de
 // guerra trancavam recursos, e os soldados ficavam presos em guarnições,
-// emboscadas e reservas. Numa partida simulada de 30 min, Voss NÃO atacou.
+// emboscadas e reservas. Numa partida simulada de 30 min, Caldrogo NÃO atacou.
 //
 // Este comando passa a decidir QUANDO, COM QUANTO e CONTRA O QUÊ atacar:
 //   • TURNOS DE ATAQUE com nível crescente:
@@ -15,12 +15,12 @@
 //       nível 4+ — o Centro do rei.
 //     Cada turno pede mais soldados que o anterior.
 //   • FÚRIA (0–100): sobe quando o rei ataca, mata aldeões ou derruba obras
-//     de Voss e quando Voss perde uma batalha; desce devagar com o tempo.
+//     de Caldrogo e quando Caldrogo perde uma batalha; desce devagar com o tempo.
 //     Fúria alta = turnos mais próximos, nível maior, sai com menos tropa,
 //     não recua antes do choque e contra-ataca depois de defender.
 //   • DEFESA ATIVA: aldeões atacados fogem para o Centro e o Marechal manda
 //     tropas ao local; com fúria, ergue atalaias.
-//   • Sem trapaça: tudo é treinado com o recurso real de Voss. O cofre, o
+//   • Sem trapaça: tudo é treinado com o recurso real de Caldrogo. O cofre, o
 //     celeiro e o tesouro de guerra deixam de trancar recursos — ele se vira
 //     com o que tem, e a tropa vem antes da melhoria quando a guerra aperta.
 // Também saem: a falsa trégua (era respondida pelas cartas, que não existem
@@ -113,7 +113,7 @@ class WarCommand {
     }
     return out;
   }
-  // Soldados de Voss presos em outras funções (vila, guarda, campanha, guarnição mínima).
+  // Soldados de Caldrogo presos em outras funções (vila, guarda, campanha, guarnição mínima).
   tied() {
     let total = 0;
     for (const u of this.world.units) if (u.team === "rival" && !u.dead && !u.squad?.province) total++;
@@ -224,7 +224,7 @@ class WarCommand {
     if (kind === "contra") this.stats.counters++;
     this.note("turno " + this.turn + " · nível " + level + " · " + n + " soldados → " + (objective.isWorker ? "aldeões" : objective.isHall ? "Centro" : BUILDINGS[objective.kind]?.name || "alvo") + (this.fronts.length > 1 ? " · " + this.fronts.length + " frentes" : ""));
     if (typeof showToast === "function" && this.world.isAlive?.(this.world.hall)) {
-      try { showToast((kind === "contra" ? "Contra-ataque de Voss" : "Voss ataca") + " · onda " + this.turn + " (nível " + level + ", " + n + " soldados)"); } catch (e) { /* interface ausente */ }
+      try { showToast((kind === "contra" ? "Contra-ataque de Caldrogo" : "Caldrogo ataca") + " · onda " + this.turn + " (nível " + level + ", " + n + " soldados)"); } catch (e) { /* interface ausente */ }
     }
     return true;
   }
@@ -325,7 +325,7 @@ class WarCommand {
     }
   }
 
-  // Com fúria, Voss ergue atalaias perto do Centro (pagas com pedra real).
+  // Com fúria, Caldrogo ergue atalaias perto do Centro (pagas com pedra real).
   fortify(t) {
     if (this.fury < 40 || t - this.towerAt < 60) return;
     this.towerAt = t;
@@ -354,7 +354,7 @@ class WarCommand {
       this.base.sendToHall(a, "entregar"); a.fleeUntil = this.world.time + 10; this.stats.flee++;
     }
   }
-  // Golpe de um soldado de Voss no rei: a frente dele está progredindo.
+  // Golpe de um soldado de Caldrogo no rei: a frente dele está progredindo.
   struck(from) {
     const s = from?.squad; if (!s) return;
     for (const f of this.fronts) if (f.squads.includes(s)) { f.hitAt = this.world.time; return; }
@@ -386,7 +386,7 @@ class WarCommand {
   };
   // Sem trégua falsa (era respondida por carta) e sem emboscadas escondidas.
   GOVERN.truceAt = Infinity; GOVERN.truceLate = Infinity; GOVERN.ambushFirst = Infinity;
-  // Nada de recurso trancado: Voss se vira com o que tem.
+  // Nada de recurso trancado: Caldrogo se vira com o que tem.
   const locked = StatePlan.prototype.locked;
   const off = engine => Boolean(engine?.commander?.warCommand?.off);
   StatePlan.prototype.locked = function (k) { return this._troops && !off(this) ? 0 : locked.call(this, k); }; // tropa nunca espera o cofre

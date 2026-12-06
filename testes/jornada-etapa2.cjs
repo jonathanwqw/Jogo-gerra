@@ -46,7 +46,7 @@ for(const curou of [true,false]){
 
 const completo=run(true,true);assert(completo.fim&&completo.etapa2,JSON.stringify(completo));
 assert(completo.cenas.includes('cena: ferido'));assert(completo.cenas.includes('cena: fimEtapa2'));
-console.log('CAPÍTULO INTEGRADO: início > velha > chegada do Voss > sino > povoado > resgate > abrigo / '+Math.round(completo.tempo)+'s.');
+console.log('CAPÍTULO INTEGRADO: início > velha > chegada do Caldrogo > sino > povoado > resgate > abrigo / '+Math.round(completo.tempo)+'s.');
 app.run(`(()=>{
  const v=new Village(()=>{}),J=criarJornada(v,{auto:true,etapaMax:2});J.ir('povoado');const E=J.povoado;assert(E);
  E.artesao.hidden=false;J.ir('protegerArtesao');J.atualizar(20);assert.equal(E.progresso,0,'não abre sem tropas protegendo');

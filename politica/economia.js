@@ -1,6 +1,6 @@
 "use strict";
 // =========================================================
-// V28 — Motor político de Voss · 7 · PLANEJADOR ECONÔMICO
+// V28 — Motor político de Caldrogo · 7 · PLANEJADOR ECONÔMICO
 // Cada base (a Fortaleza e cada vila) faz as próprias contas:
 //   1. QUANTO precisa — de cada recurso, no horizonte de 5 minutos:
 //      Fortaleza: próximo nível, exército de contenção, casas, compromissos
@@ -16,7 +16,7 @@
 //   • MIGRA aldeões da Fortaleza para a vila cuja demanda subiu;
 //   • manda CARAVANAS de quem sobra para quem falta (inclusive recurso que
 //     uma base não tem como coletar);
-//   • faz PROPOSTAS de vila: os agrimensores de Voss somam as jazidas de cada
+//   • faz PROPOSTAS de vila: os agrimensores de Caldrogo somam as jazidas de cada
 //     região do mapa, comparam com a demanda futura de todas as bases e
 //     indicam onde fundar a próxima vila e quanta guarda ela precisa.
 // Nada é inventado: são contas sobre recursos que existem no mapa e no tesouro.
@@ -203,7 +203,7 @@ class EconomicPlanner {
       const from = donor.e.gov || "capital", dest = to.gov || "capital";
       if (amount < 40 || !G.caravans.send(from, dest, { [t]: amount }, "PLANO")) continue;
       this.caravanAt = w.time; this.stats.caravans++;
-      G.post.send(donor.e.gov ? donor.e.gov.name : "Lorde Voss", to.gov ? to.gov.name : "Lorde Voss", "TROCA", { governador: donor.e.gov ? donor.e.gov.name : "Lorde Voss", provincia: donor.e.name, para: to.name, at: donor.e.center(), recursos: { [t]: amount } });
+      G.post.send(donor.e.gov ? donor.e.gov.name : "Lorde Caldrogo", to.gov ? to.gov.name : "Lorde Caldrogo", "TROCA", { governador: donor.e.gov ? donor.e.gov.name : "Lorde Caldrogo", provincia: donor.e.name, para: to.name, at: donor.e.center(), recursos: { [t]: amount } });
       return;
     }
   }

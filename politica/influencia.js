@@ -1,13 +1,13 @@
 "use strict";
 // =========================================================
-// V25 — Motor político de Voss · 1/5 · MAPA DE INFLUÊNCIA
+// V25 — Motor político de Caldrogo · 1/5 · MAPA DE INFLUÊNCIA
 // Técnica clássica de RTS (usada no Age of Empires para escolher onde
 // construir): o mapa vira uma grade; cada célula guarda valores que se
 // espalham para as vizinhas (suavização em várias passadas).
-//   poder    — presença de Voss (prédios, tropas, aldeões)
+//   poder    — presença de Caldrogo (prédios, tropas, aldeões)
 //   inimigo  — presença do jogador QUE VOSS VIU (sem trapaça de visão)
 //   recurso  — riqueza restante de madeira, pedra, ouro e comida
-// controle = poder − inimigo: > 0 é de Voss, < 0 é do rei, ~0 é disputado.
+// controle = poder − inimigo: > 0 é de Caldrogo, < 0 é do rei, ~0 é disputado.
 // =========================================================
 const INFLUENCE = { cell: 8, passes: 2, keep: .55, sightRange: 12, memory: 240 };
 
@@ -18,14 +18,14 @@ class InfluenceMap {
     const z = () => new Float32Array(this.n * this.n);
     this.power = z(); this.enemy = z(); this.control = z();
     this.resource = { madeira: z(), pedra: z(), ouro: z(), comida: z() };
-    this.seen = new Map(); // o que Voss já viu do jogador: obj → {x, y, w, time}
+    this.seen = new Map(); // o que Caldrogo já viu do jogador: obj → {x, y, w, time}
     this.updatedAt = -999;
   }
   index(x, y) { const c = INFLUENCE.cell; return clamp(Math.floor(y / c), 0, this.n - 1) * this.n + clamp(Math.floor(x / c), 0, this.n - 1); }
   center(i) { const c = INFLUENCE.cell; return [(i % this.n + .5) * c, (Math.floor(i / this.n) + .5) * c]; }
   at(field, x, y) { return field[this.index(x, y)]; }
 
-  // Olhos de Voss: aldeões, tropas e prédios dele.
+  // Olhos de Caldrogo: aldeões, tropas e prédios dele.
   eyes() {
     const w = this.world, b = this.base, out = [];
     for (const u of w.units) if (u.team === "rival" && !u.dead) out.push(u);
@@ -34,7 +34,7 @@ class InfluenceMap {
     return out;
   }
 
-  // Memória do que Voss avistou (tropas, aldeões e obras do jogador).
+  // Memória do que Caldrogo avistou (tropas, aldeões e obras do jogador).
   observe() {
     const w = this.world, t = w.time, eyes = this.eyes(), R = INFLUENCE.sightRange;
     const spotted = (x, y) => eyes.some(e => distanceSq(e.x, e.y, x, y) < (e.range || R) ** 2);

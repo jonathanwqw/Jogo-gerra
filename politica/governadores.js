@@ -1,6 +1,6 @@
 "use strict";
 // =========================================================
-// V27 — Motor político de Voss · 6 · PROVÍNCIAS COMO VILAS DE VERDADE
+// V27 — Motor político de Caldrogo · 6 · PROVÍNCIAS COMO VILAS DE VERDADE
 // Uma província não é um posto de lenha. É uma VILA longe da Fortaleza,
 // com um governador (segunda IA) que a constrói e a governa:
 //   • núcleo da vila perto da riqueza que justificou a conquista;
@@ -16,7 +16,7 @@
 // Recursos viajam em CARAVANAS de verdade (um aldeão carregando a carga pelo
 // mapa, com escolta quando há tropa livre): tributo, subsídio e troca entre
 // províncias. Se o carregador morre, a carga se perde — o rei pode atacar
-// as estradas de Voss.
+// as estradas de Caldrogo.
 // =========================================================
 const GOVERNORS = {
   tick: 1, think: 5, tributeEvery: 60, tributeShare: .45, load: 150, caravanTimeout: 300,
@@ -52,17 +52,17 @@ class ProvincePost {
     const g = m.governador || "o governador", p = m.provincia || "a província";
     const list = r => Object.entries(r || {}).filter(([, v]) => v > 0).map(([k, v]) => Math.round(v) + " de " + RESOURCE[k].name.toLowerCase()).join(", ") || "um carregamento";
     switch (m.type) {
-      case "TRIBUTO": return "De " + g + ", de " + p + ", ao Lorde Voss: uma carroça segue para a Fortaleza com " + list(m.recursos) + ". A estrada é longa; mande olhos.";
-      case "SUBSIDIO": return "Do Lorde Voss a " + g + ": envio " + list(m.recursos) + " por carroça. Quero casas, moinho e quartel em " + p + " antes que o rei perceba.";
-      case "PEDIDO_REFORCO": return "De " + g + " ao Lorde Voss: os homens do rei rondam " + p + ". Preciso de reforços, ou perderemos a vila.";
-      case "PEDIDO_COLONOS": return "De " + g + " ao Lorde Voss: pago a comida de mais colonos para " + p + ". As casas estão prontas; faltam braços.";
+      case "TRIBUTO": return "De " + g + ", de " + p + ", ao Lorde Caldrogo: uma carroça segue para a Fortaleza com " + list(m.recursos) + ". A estrada é longa; mande olhos.";
+      case "SUBSIDIO": return "Do Lorde Caldrogo a " + g + ": envio " + list(m.recursos) + " por carroça. Quero casas, moinho e quartel em " + p + " antes que o rei perceba.";
+      case "PEDIDO_REFORCO": return "De " + g + " ao Lorde Caldrogo: os homens do rei rondam " + p + ". Preciso de reforços, ou perderemos a vila.";
+      case "PEDIDO_COLONOS": return "De " + g + " ao Lorde Caldrogo: pago a comida de mais colonos para " + p + ". As casas estão prontas; faltam braços.";
       case "TROCA": return "De " + g + " para " + (m.para || "outro governador") + ": uma carroça leva " + list(m.recursos) + ". Devolva o favor quando " + p + " precisar.";
       case "CARAVANA": return "Aviso de " + g + ": carroça com " + list(m.recursos) + " sai de " + p + ". Escolta pequena. Rezem.";
       case "RELATORIO_ECONOMICO": {
         const pl = m.plano || {}, names = { madeira: "na madeira", pedra: "na pedra", ouro: "no ouro", comida: "na comida" };
         const alvo = Object.entries(pl.alvos || {}).filter(([, v]) => v > 0).map(([k, v]) => v + " " + names[k]).join(", ") || "o mesmo de sempre";
         const falta = Object.entries(pl.falta || {}).filter(([, v]) => v > 40).map(([k, v]) => Math.round(v) + " de " + RESOURCE[k].name.toLowerCase()).join(", ");
-        return "Relatório de " + g + " ao Lorde Voss: " + p + " tem " + (pl.aldeoes ?? "?") + " aldeões e precisa de " + (pl.precisa ?? "?") + ". Quero " + alvo + "." + (falta ? " Faltam " + falta + " para as próximas obras." : " O celeiro está em ordem.");
+        return "Relatório de " + g + " ao Lorde Caldrogo: " + p + " tem " + (pl.aldeoes ?? "?") + " aldeões e precisa de " + (pl.precisa ?? "?") + ". Quero " + alvo + "." + (falta ? " Faltam " + falta + " para as próximas obras." : " O celeiro está em ordem.");
       }
       case "ALERTA": return "Do Marechal ao Tesoureiro: os homens do rei atacam " + (m.lugar || "uma das nossas terras") + ". Mandei " + (m.enviados || "os") + " esquadrões. Prepare a reposição das perdas.";
       case "PEDIDO_TROPAS": return "Do Marechal ao Tesoureiro: para o " + (m.plano || "próximo ataque") + " preciso de mais " + (m.tropas ?? "?") + " soldados; tenho " + (m.tenho ?? "?") + " reunidos. Pague o quartel e mande as vilas exportarem.";
@@ -131,7 +131,7 @@ class ProvincialGovernor {
   workerGoal() { return this.office.engine.focus ? GOVERNORS.workersMax : GOVERNORS.workersMin; }
   housesNeeded() { return Math.max(GOVERNORS.housesMin, Math.ceil((this.workers().length + this.soldiers() + 5) / HOUSE.pop) - 2); }
 
-  // A vila está completa? (critérios do reino de Voss)
+  // A vila está completa? (critérios do reino de Caldrogo)
   milestones() {
     const done = k => this.buildings(k).filter(s => s.done).length;
     return {
@@ -482,7 +482,7 @@ class GovernorOffice {
     const load = {};
     const want = { madeira: 250, comida: 100 };
     for (const [type, v] of Object.entries(want)) { const can = Math.min(Math.round(v * k), Math.max(0, b.stock[type] - (type === "madeira" ? 40 : 150))); if (can > 0) load[type] = can; }
-    if (Object.keys(load).length && this.caravans.send("capital", g, load, "SUBSIDIO")) { this.stats.subsidies++; this.post.send("Lorde Voss", name, "SUBSIDIO", { governador: name, provincia: t.province.name, at: [b.hall.x + 2, b.hall.y + 2], recursos: load }); }
+    if (Object.keys(load).length && this.caravans.send("capital", g, load, "SUBSIDIO")) { this.stats.subsidies++; this.post.send("Lorde Caldrogo", name, "SUBSIDIO", { governador: name, provincia: t.province.name, at: [b.hall.x + 2, b.hall.y + 2], recursos: load }); }
     return g;
   }
 
@@ -529,18 +529,18 @@ class GovernorOffice {
       const s = free[free.length - 1];
       s.province = g.t; s.armyGoal = null;
       this.stats.reinforcements++;
-      this.post.send("Lorde Voss", g.name, "REFORCO", { governador: g.name, provincia: g.province.name, at: [...g.core] });
+      this.post.send("Lorde Caldrogo", g.name, "REFORCO", { governador: g.name, provincia: g.province.name, at: [...g.core] });
     } else if (msg.type === "PEDIDO_RECURSOS") {
       if (!g) return;
       // Vila sem ponto de entrega não produz nada: o primeiro posto tem prioridade no tesouro.
       const starting = !g.buildings().some(s => s.done && BUILDINGS[s.kind].dropsite);
       const keep = starting ? 40 : this.engine.focus ? 200 : 350, load = {};
       for (const [k, v] of Object.entries(msg.recursos || {})) { const can = Math.min(v, Math.max(0, b.stock[k] - keep)); if (can > 0) load[k] = can; }
-      if (Object.keys(load).length && this.caravans.send("capital", g, load, "SUBSIDIO")) { this.stats.subsidies++; this.post.send("Lorde Voss", g.name, "SUBSIDIO", { governador: g.name, provincia: g.province.name, at: [b.hall.x + 2, b.hall.y + 2], recursos: load }); }
+      if (Object.keys(load).length && this.caravans.send("capital", g, load, "SUBSIDIO")) { this.stats.subsidies++; this.post.send("Lorde Caldrogo", g.name, "SUBSIDIO", { governador: g.name, provincia: g.province.name, at: [b.hall.x + 2, b.hall.y + 2], recursos: load }); }
     } else if (msg.type === "PEDIDO_REFORCO") {
       if (!g) return;
       const free = A.freeSquads();
-      let sent = null, from = "Lorde Voss";
+      let sent = null, from = "Lorde Caldrogo";
       if (free.length >= 2) sent = free[free.length - 1];
       else {
         const helper = this.list.filter(o => o !== g && !o.intruders().length && o.squads().length >= 2).sort((p, q) => Math.hypot(p.core[0] - g.core[0], p.core[1] - g.core[1]) - Math.hypot(q.core[0] - g.core[0], q.core[1] - g.core[1]))[0];

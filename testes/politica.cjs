@@ -1,5 +1,5 @@
 "use strict";
-// V25 — motor político de Voss: influência, previsão (Lanchester), utilidade,
+// V25 — motor político de Caldrogo: influência, previsão (Lanchester), utilidade,
 // províncias, doutrinas, recuo calculado e o roteiro das partidas longas.
 const {boot}=require('./interface.cjs');
 const app=boot();
@@ -12,8 +12,8 @@ const run=s=>{for(let i=0;i<s*20;i++)v.update(.05);};
 run(3);
 // ---------- Mapa de influência ----------
 P.influence.update();
-const I=P.influence;assert(I.at(I.control,r.hall.x+2,r.hall.y+2)>3,'perto da Fortaleza é de Voss');assert(I.at(I.control,v.hall.x+2,v.hall.y+2)<-3,'perto do rei é do rei');
-const far=v.makeUnit('espadachim','jogador',v.hall.x+6,v.hall.y+6);P.influence.observe();assert(!I.seen.has(far),'Voss não enxerga tropa longe dele (sem trapaça)');
+const I=P.influence;assert(I.at(I.control,r.hall.x+2,r.hall.y+2)>3,'perto da Fortaleza é de Caldrogo');assert(I.at(I.control,v.hall.x+2,v.hall.y+2)<-3,'perto do rei é do rei');
+const far=v.makeUnit('espadachim','jogador',v.hall.x+6,v.hall.y+6);P.influence.observe();assert(!I.seen.has(far),'Caldrogo não enxerga tropa longe dele (sem trapaça)');
 const near=v.makeUnit('espadachim','jogador',r.hall.x-4,r.hall.y+2);P.influence.observe();assert(I.seen.has(near),'tropa perto da Fortaleza é vista');
 near.hp=0;v.kill(near,0);far.hp=0;v.kill(far,0);
 // ---------- Lanchester ----------
@@ -27,7 +27,7 @@ const best=utilityPick([{id:'a',considerations:[.2,.3]},{id:'b',considerations:[
 v.time=600;P.model.update();const f1=P.model.forecast;v.time=1200;P.model.update();const f2=P.model.forecast;
 assert(f2.workers>=f1.workers&&f2.armyPower>=f1.armyPower,'previsão cresce com o tempo');
 for(const u of [...v.units])if(u.team==='rival'){u.hp=0;v.kill(u,0);}
-const c=P.model.containment();assert(c.gap>0&&c.units>0&&c.cost>0,'sem exército, Voss calcula o que falta para deter o rei');
+const c=P.model.containment();assert(c.gap>0&&c.units>0&&c.cost>0,'sem exército, Caldrogo calcula o que falta para deter o rei');
 // ---------- Doutrina ----------
 P.plan={need:100,mine:20,units:20,cost:4000};P.model.estimate.armyPower=60;P.doctrineAt=-999;P.history=[{id:'crescimento',t:0}];P.doctrine='crescimento';
 v.narrativeQueue=[];P.chooseDoctrine();assert(['contencao','guerra','expansao','engano'].includes(P.doctrine)&&P.doctrine!=='guerra','muito atrás do rei: não declara guerra ('+P.doctrine+')');
@@ -54,6 +54,6 @@ const A=ai.armies;const sq={id:7100,key:'arqueiros',name:'A',members:[]};for(let
 for(let k=0;k<12;k++)v.makeUnit('cavaleiro','jogador',63+k%4*.6,60+Math.floor(k/4)*.6);
 for(const a of A.armies)if(a.role==='emboscada')A.dissolve(a);
 const exp=A.form([sq],'expedicao',{objective:v.hall});exp.state='marchando';ai.attacking=true;ai.raidSquads=new Set([sq]);
-A.clock=0;A.update(.05);assert(exp.dead,'conta ruim: o exército recua');assert(!ai.attacking);assert(v.narrativeQueue.some(n=>n.kind==='RIVAL_RECUO_CALCULADO'),'Voss explica o recuo');
+A.clock=0;A.update(.05);assert(exp.dead,'conta ruim: o exército recua');assert(!ai.attacking);assert(v.narrativeQueue.some(n=>n.kind==='RIVAL_RECUO_CALCULADO'),'Caldrogo explica o recuo');
 console.log('POLÍTICA: influência honesta / Lanchester / utilidade / previsão e contenção / doutrina por utilidade / tesouro por envelopes / província '+prov.province.name+' nível '+prov.province.dev+' / recuo calculado OK');
 })()`);

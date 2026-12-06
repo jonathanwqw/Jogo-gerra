@@ -1,5 +1,5 @@
 "use strict";
-// V28 — planejador econômico das bases de Voss, migração, caravanas do plano,
+// V28 — planejador econômico das bases de Caldrogo, migração, caravanas do plano,
 // propostas de vila, mapa sem bandidos e tropas que enxergam feras.
 const {boot}=require('./interface.cjs');
 const app=boot();
@@ -52,7 +52,7 @@ X.territories.length=0;X.nextAt=0;P.doctrine='expansao';ai.governor.posture='exp
 for(let i=0;i<4;i++){const s={id:9300+i,key:'espadachins',name:'E',members:[]};for(let j=0;j<5;j++){const u=v.makeUnit('espadachim','rival',hx-6+i,hy-6+j*.4);u.squad=s;s.members.push(u);}v.squads.push(s);}
 v.time=Math.max(v.time,900);X.claim();
 const ev=(v.narrativeQueue||[]).find(n=>n.kind==='RIVAL_PROPOSTA_VILA');
-if(X.territories.some(t=>t.region)){assert(ev&&ev.quantidade>0&&ev.guarda>=5,'Voss anuncia a proposta com números');}
+if(X.territories.some(t=>t.region)){assert(ev&&ev.quantidade>0&&ev.guarda>=5,'Caldrogo anuncia a proposta com números');}
 // ---------- Relatório econômico interceptável ----------
 E.reportAt=-999;E.report();const rep=G.post.log.find(m=>m.type==='RELATORIO_ECONOMICO');assert(rep,'governador manda relatório econômico');
 assert(/aldeões e precisa de/.test(G.post.text(rep)),'texto do relatório com números: '+G.post.text(rep));

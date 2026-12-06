@@ -9,7 +9,7 @@ const run=s=>{for(let i=0;i<s*20;i++)v.update(.05);};
 run(3);
 const Q=()=>(v.narrativeQueue||[]).map(n=>n.kind);
 const hx=r.hall.x+2,hy=r.hall.y+2;
-// ---------- Prospecção: Voss só conhece o que viu ----------
+// ---------- Prospecção: Caldrogo só conhece o que viu ----------
 assert(T.knows(hx,hy)&&!T.knows(v.hall.x+2,v.hall.y+2),'conhece a Fortaleza, não a aldeia do rei');
 ai.strategy.surveyIn=0;for(const _ of ai.strategy.surveySteps()){}
 assert(ai.strategy.clusters.every(c=>T.knows(c.x,c.y)),'agrimensores só listam jazidas exploradas');
@@ -31,7 +31,7 @@ r.stock.comida=2000;r.stock.madeira=2000;r.stock.ouro=2000;
 for(const u of [...v.units])if(u.team==='rival'&&u!==scout){u.hp=0;v.kill(u,0);}
 const mk=(x,y,key,type,n=5)=>{const s={id:30000+v.squads.length,key,name:key,members:[]};for(let j=0;j<n;j++){const u=v.makeUnit(type,'rival',x+j%3*.5,y+Math.floor(j/3)*.5);u.squad=s;s.members.push(u);}v.squads.push(s);return s;};
 const squads=[0,1,2,3].map(i=>mk(hx-8-i*2,hy-6,'lanceiros','lanceiro'));
-// ---------- DEFESA: posto de Voss atacado ----------
+// ---------- DEFESA: posto de Caldrogo atacado ----------
 const t1={type:'madeira',x:hx-30,y:hy-10,nodes:[],state:'held',claimedAt:v.time,heldAt:v.time,id:91,military:true};X.territories.push(t1);
 const raiders=[0,1,2].map(k=>v.makeUnit('espadachim','jogador',t1.x+1+k*.5,t1.y+1));
 M.defend();

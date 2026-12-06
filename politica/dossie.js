@@ -1,7 +1,7 @@
 "use strict";
 // =========================================================
-// V36 — Motor político de Voss · 12 · O DOSSIÊ
-// Um caderno de planos que Voss abre, executa e fecha ao longo da partida.
+// V36 — Motor político de Caldrogo · 12 · O DOSSIÊ
+// Um caderno de planos que Caldrogo abre, executa e fecha ao longo da partida.
 //
 // PLANOS DE GUERRA (campanhas) — cada um tem:
 //   • um OBJETIVO que enfraquece o rei (ouro, avanços, tropas, crescimento,
@@ -22,7 +22,7 @@
 //                     investimento e devolve depois, com 15% de juros;
 //   • GRANDE EXÉRCITO — convoca vilas e tesouro para uma massa cada vez maior.
 //
-// SEM TETO: vilas, exército e população de Voss continuam crescendo enquanto
+// SEM TETO: vilas, exército e população de Caldrogo continuam crescendo enquanto
 // o rei viver (só há um freio de desempenho: DOSSIE.unitGuard unidades).
 // =========================================================
 const DOSSIE = {
@@ -43,13 +43,13 @@ const DOSSIE_GUERRA = {
     texto: "Lanceiros e dardeiros pagos com comida e madeira. Caça os grupos de soldados do rei que estão sozinhos — só briga quando a conta de Lanchester fecha." },
   fome: { nome: "Fome do Rei", objetivo: "crescimento", fontes: ["comida"], tropas: ["batedores"], meta: 9,
     texto: "Batedores pagos só com comida de um pomar dominado. Queimam casas, fazendas e moinho e matam aldeões: o rei para de crescer." },
-  correntes: { nome: "Correntes de Voss", objetivo: "captura", fontes: ["comida", "ouro"], tropas: ["cavaleiros", "espadachins"], meta: 10,
+  correntes: { nome: "Correntes de Caldrogo", objetivo: "captura", fontes: ["comida", "ouro"], tropas: ["cavaleiros", "espadachins"], meta: 10,
     texto: "Cavaleiros e espadachins pagos com comida e ouro. Não matam: cercam aldeões sem escolta e os levam para trabalhar na Fortaleza." }
 };
 const DOSSIE_POLITICA = {
-  poupanca: { nome: "Poupança", texto: "O cofre e o celeiro dobram enquanto Voss junta para um investimento grande." },
+  poupanca: { nome: "Poupança", texto: "O cofre e o celeiro dobram enquanto Caldrogo junta para um investimento grande." },
   investimento: { nome: "Investimento", texto: "Próximo nível do Centro; quartel, cavalariça ou fundição a mais quando a produção não acompanha a meta do exército." },
-  emprestimo: { nome: "Empréstimo", texto: "O que falta para o investimento é pedido às vilas, que mandam carroça com a sobra do banco. Voss devolve com 15% de juros." },
+  emprestimo: { nome: "Empréstimo", texto: "O que falta para o investimento é pedido às vilas, que mandam carroça com a sobra do banco. Caldrogo devolve com 15% de juros." },
   grande_exercito: { nome: "Grande Exército", texto: "Convoca as vilas (soldados e carroças), solta o teto do exército e aumenta a massa do grande ataque a cada campanha." }
 };
 const CAMP_OF = { madeira: "madeireira", ouro: "mina", pedra: "pedreira", comida: "moinho" };
@@ -76,7 +76,7 @@ class Dossier {
   //  GUERRA
   // =====================================================
   maxCampaigns() { return 1 + Math.floor(this.villages() / 2) + (this.base.hall.level >= 4 ? 1 : 0); }
-  // Qual plano abrir: o que mais enfraquece o rei agora (pelo que Voss viu).
+  // Qual plano abrir: o que mais enfraquece o rei agora (pelo que Caldrogo viu).
   choosePlan() {
     const w = this.world, est = this.engine.model.estimate || {}, used = new Set(this.campaigns.map(c => c.key));
     const seen = this.engine.influence.seen;
@@ -464,7 +464,7 @@ class Dossier {
     }
   }
 
-  // ---------- Captura: aldeão cercado e sem escolta vira servo de Voss ----------
+  // ---------- Captura: aldeão cercado e sem escolta vira servo de Caldrogo ----------
   tendCapture(dt) {
     const w = this.world, b = this.base;
     const capturers = w.units.filter(u => u.team === "rival" && !u.dead && u.squad?.campaign?.objetivo === "captura");
@@ -498,7 +498,7 @@ class Dossier {
     const w = this.world, b = this.base;
     const i = w.workers.indexOf(a); if (i < 0) return;
     w.workers.splice(i, 1);
-    // A carga que ele levava vai junto (ouro do rei vira ouro de Voss quando ele entregar).
+    // A carga que ele levava vai junto (ouro do rei vira ouro de Caldrogo quando ele entregar).
     a.team = "rival"; a.owner = b; a.task = null; a.target = null; a.route = []; a.state = "ocioso"; a.captureT = 0; a.captorCampaign = null; a.captured = true; a.trip = null;
     b.workers.push(a);
     try { if (typeof selection !== "undefined" && selection.kind === "workers") selection.workers = selection.workers.filter(x => x !== a); } catch (e) { void e; }
@@ -616,7 +616,7 @@ class Dossier {
       this.stats.loans++;
       slots--;
       any = true;
-      G.post.send("Lorde Voss", donor.name, "EMPRESTIMO", { governador: donor.name, provincia: donor.province.name, at: [...donor.core], recursos: { [k]: amount }, motivo, devolve: L.due });
+      G.post.send("Lorde Caldrogo", donor.name, "EMPRESTIMO", { governador: donor.name, provincia: donor.province.name, at: [...donor.core], recursos: { [k]: amount }, motivo, devolve: L.due });
     }
     return any;
   }
@@ -633,7 +633,7 @@ class Dossier {
       });
       if (!payment) continue;
       L.repaying = true;
-      G.post.send("Lorde Voss", L.g.name, "PAGAMENTO", { governador: L.g.name, provincia: L.g.province.name, at: [b.hall.x + 2, b.hall.y + 2], recursos: { [L.type]: L.due } });
+      G.post.send("Lorde Caldrogo", L.g.name, "PAGAMENTO", { governador: L.g.name, provincia: L.g.province.name, at: [b.hall.x + 2, b.hall.y + 2], recursos: { [L.type]: L.due } });
     }
     this.loans = this.loans.filter(L => (!L.paid && !L.failed) || t - L.at < 900);
   }
@@ -741,8 +741,8 @@ class Dossier {
   const text = ProvincePost.prototype.text;
   ProvincePost.prototype.text = function (m) {
     const list = r => Object.entries(r || {}).filter(([, v]) => v > 0).map(([k, v]) => Math.round(v) + " de " + RESOURCE[k].name.toLowerCase()).join(", ");
-    if (m.type === "EMPRESTIMO") return "Do Lorde Voss a " + (m.governador || "o governador") + ": mande " + list(m.recursos) + " para a Fortaleza. É para " + (m.motivo || "a guerra") + ". Devolvo " + (m.devolve || "com juros") + " quando o cofre encher.";
-    if (m.type === "PAGAMENTO") return "Do Lorde Voss a " + (m.governador || "o governador") + ": pagamento enviado — " + list(m.recursos) + " seguem de carroça. Ninguém diz que Voss não paga.";
+    if (m.type === "EMPRESTIMO") return "Do Lorde Caldrogo a " + (m.governador || "o governador") + ": mande " + list(m.recursos) + " para a Fortaleza. É para " + (m.motivo || "a guerra") + ". Devolvo " + (m.devolve || "com juros") + " quando o cofre encher.";
+    if (m.type === "PAGAMENTO") return "Do Lorde Caldrogo a " + (m.governador || "o governador") + ": pagamento enviado — " + list(m.recursos) + " seguem de carroça. Ninguém diz que Caldrogo não paga.";
     return text.call(this, m);
   };
   const intercept = ProvincePost.prototype.maybeIntercept;

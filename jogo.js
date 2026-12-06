@@ -27,8 +27,8 @@ let village = new Village(showToast);
 // V92: o rei começa com +200 de cada recurso (o Rival continua igual)
 const START_BONUS = 200;
 for (const k of Object.keys(RESOURCE)) village.stock[k] += START_BONUS;
-// V113: a JORNADA é o jogo principal (começa na névoa; o Voss chega depois, pela história).
-// ?modo=classico abre a partida antiga, direto contra o Voss (testes e comparação).
+// V113: a JORNADA é o jogo principal (começa na névoa; o Caldrogo chega depois, pela história).
+// ?modo=classico abre a partida antiga, direto contra o Caldrogo (testes e comparação).
 const MODO_JORNADA = typeof location !== "undefined" && typeof location.search === "string" && !/[?&]modo=classico\b/.test(location.search);
 if (!MODO_JORNADA) village.startRival();
 const canvas = byId("map");
@@ -547,7 +547,7 @@ function updateInterface() {
   });
   updatePlacementBanner();
   uiWrite(byId("rival-label"),"textContent","Rival · N"+(village.ai?.attackLevel||1));
-  uiWrite(byId("rival-base"),"title","Voss: "+(village.ai?.mode||"")+" — clique para ver a Fortaleza");
+  uiWrite(byId("rival-base"),"title","Caldrogo: "+(village.ai?.mode||"")+" — clique para ver a Fortaleza");
   uiWrite(byId("idle-count"), "textContent", idle);
   uiWrite(byId("idle"), "disabled", idle === 0 && !(village.jornada?.objetivo && !village.jornada.fim && !village.jornada.capituloConcluido));
   if(uiChanged("clock",[Math.floor(village.time)]))uiWrite(byId("clock"), "textContent", timeLabel(village.time));
@@ -1307,7 +1307,7 @@ document.addEventListener("click", event => {
 updateSoundButton();
 
 byId("rival-base").addEventListener("click", () => {
-  if (!village.rival) { showToast("O Voss ainda não apareceu."); return; }
+  if (!village.rival) { showToast("O Caldrogo ainda não apareceu."); return; }
   const h = village.rival.hall;
   view.centerOn(h.x + 2, h.y + 2);
   showToast("Aldeia rival — nível " + h.level + ". Destrua o Centro da Cidade para vencer.");

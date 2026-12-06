@@ -1,6 +1,6 @@
 'use strict';
 // V112/V113: Jornada · Capítulo 1 jogada do começo ao fim, sem interface.
-// V113: é o jogo principal — começa na névoa, a velha primeiro, o Voss chega depois, e só então a passagem.
+// V113: é o jogo principal — começa na névoa, a velha primeiro, o Caldrogo chega depois, e só então a passagem.
 const assert = require('assert');
 const { boot } = require('./interface.cjs'); const app = boot();
 const run = (escolhas, extra = '') => JSON.parse(app.run(`(() => {
@@ -9,7 +9,7 @@ const run = (escolhas, extra = '') => JSON.parse(app.run(`(() => {
   const pick = ${JSON.stringify(escolhas)};
   const J = criarJornada(v, { auto: true, etapaMax: 1, escolhaAuto: ops => { for (const p of pick) { const k = ops.findIndex(o => o.startsWith(p)); if (k >= 0) return k; } return 0; } });
   assert(!J.erro, J.erro);
-  assert.strictEqual(v.rival, undefined, 'o Voss ainda não chegou');
+  assert.strictEqual(v.rival, undefined, 'o Caldrogo ainda não chegou');
   assert.strictEqual(v.units.filter(u => u.team === 'jogador').length, 1, 'um soldado só');
   const L = J.lugares, casa = [L.casa[0] + 1, L.casa[1] + 1];
   assert(!J.nevoa.vista(...casa), 'a casa começa escondida na névoa');
@@ -44,9 +44,9 @@ const run = (escolhas, extra = '') => JSON.parse(app.run(`(() => {
 const a = run(['De que', 'Comprar', 'Usar']);
 assert(a.fim, 'chega ao fim da Etapa 1: ' + a.cenas.join(' > '));
 assert.deepStrictEqual(a.cenas, ['inicio', 'volta', 'acompanhar', 'casa', 'voltaVila', 'voss', 'quartel', 'pedido', 'marco', 'passagem', 'ferido', 'fimEtapa']);
-assert(a.vossVisto && a.vossEm > 40, 'o Voss chega depois da velha e passa a jogar: ' + a.vossEm);
-assert(a.fortalezaVista, 'a fortaleza do Voss aparece na névoa');
-assert(a.hallFixo && a.trabFixos, 'a chegada do Voss não mexe na sua vila (Centro e aldeões no lugar)');
+assert(a.vossVisto && a.vossEm > 40, 'o Caldrogo chega depois da velha e passa a jogar: ' + a.vossEm);
+assert(a.fortalezaVista, 'a fortaleza do Caldrogo aparece na névoa');
+assert(a.hallFixo && a.trabFixos, 'a chegada do Caldrogo não mexe na sua vila (Centro e aldeões no lugar)');
 assert(a.log.includes('escolha: De que são feitas?') && a.log.some(l => l.startsWith('senhora: Ervas')), 'pergunta sobre as poções');
 assert(a.compradas && a.ouro === 240, 'pagou 60 de ouro: ' + a.ouro);
 assert.strictEqual(a.pocoes.cura, 0, 'usou a cura no ferido'); assert.strictEqual(a.pocoes.furia, 1, 'guardou a fúria');
@@ -62,4 +62,4 @@ const c = run(['Comprar', 'Usar'], 'v.stock.ouro = 10; setTimeout = null; J._sem
 assert(!c.compradas || c.cenas.includes('voltarCasa'), 'sem ouro, volta depois');
 assert(c.cenas.includes('voltarCasa'), 'pede para voltar com ouro: ' + c.cenas.join(' > '));
 
-console.log('JORNADA V113: capítulo 1 (etapa 1) em ' + a.tempo + ' s de jogo; o Voss chega aos ' + a.vossEm + ' s; cenas ' + a.cenas.join(' > ') + '; escolhas e névoa OK');
+console.log('JORNADA V113: capítulo 1 (etapa 1) em ' + a.tempo + ' s de jogo; o Caldrogo chega aos ' + a.vossEm + ' s; cenas ' + a.cenas.join(' > ') + '; escolhas e névoa OK');

@@ -1,6 +1,6 @@
 "use strict";
 // =========================================================
-// V30 — BOT DA ECONOMIA: o TESOUREIRO de Voss
+// V30 — BOT DA ECONOMIA: o TESOUREIRO de Caldrogo
 // Conversa com o Marechal (bot de guerra) pelo correio interno:
 //   • ORÇAMENTO — parte da renda vai para a guerra (mais quando há plano de
 //     ataque ou defesa em curso); pedidos do Marechal são aprovados se o
@@ -10,7 +10,7 @@
 //   • DETECÇÃO DE FALHAS — a cada 15 s confere: aldeão parado, obra sem
 //     construtor, unidade presa na mata/sem caminho, carroça travada, vila
 //     sem comida, Centro parado por falta de casa — e corrige.
-//   • PROSPECÇÃO — Voss não sabe onde está cada jazida do mapa: começa
+//   • PROSPECÇÃO — Caldrogo não sabe onde está cada jazida do mapa: começa
 //     conhecendo o entorno da Fortaleza; batedores (ou um aldeão) exploram
 //     e registram minas de ouro, pedra e matas. Só o que foi visto entra nos
 //     planos dos agrimensores.
@@ -47,12 +47,12 @@ class Treasurer {
   }
   explored() { return this.known.reduce((s, v) => s + v, 0) / this.known.length; }
 
-  // Tudo o que é de Voss enxerga em volta; o prospector vai aonde ninguém foi.
+  // Tudo o que é de Caldrogo enxerga em volta; o prospector vai aonde ninguém foi.
   prospect() {
     const w = this.world, b = this.base, A = this.engine.commander.armies;
     for (const u of w.units) if (u.team === "rival" && !u.dead) this.reveal(u.x, u.y, TREASURY.sight);
     for (const a of b.workers) if (!a.dead) this.reveal(a.x, a.y, 7);
-    // Achados grandes: Voss conta por carta (o que ele REALMENTE descobriu).
+    // Achados grandes: Caldrogo conta por carta (o que ele REALMENTE descobriu).
     for (const c of this.engine.commander.strategy?.clusters || []) {
       if (c.type === "comida" || c.type === "madeira" || c.amount < 1500) continue;
       const key = c.type + ":" + Math.round(c.x / 8) + ":" + Math.round(c.y / 8);

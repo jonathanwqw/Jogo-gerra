@@ -724,11 +724,11 @@ class Village {
     }
     gold.forEach((at, i) => site("ouro", at, 4 + Math.floor(grand() * 3), "Mina de Ouro " + (i + 1)));
     // Pedra: uma "de cada lado" (mais perto de cada um) e duas na linha de disputa.
-    for (const p of [at(52, 40)]) { site("pedra", p, 4, "Pedreira do Rei"); site("pedra", mirror(p), 4, "Pedreira de Voss"); }
+    for (const p of [at(52, 40)]) { site("pedra", p, 4, "Pedreira do Rei"); site("pedra", mirror(p), 4, "Pedreira de Caldrogo"); }
     site("pedra", at(64, 96), 4, "Pedreira do Vau");
     site("pedra", at(96, 64), 4, "Pedreira da Garganta");
     // Comida (arbustos): um campo de cada lado e dois disputados.
-    for (const p of [at(38, 60)]) { site("comida", p, 6, "Pomar do Rei"); site("comida", mirror(p), 6, "Pomar de Voss"); }
+    for (const p of [at(38, 60)]) { site("comida", p, 6, "Pomar do Rei"); site("comida", mirror(p), 6, "Pomar de Caldrogo"); }
     site("comida", at(100, 60), 5, "Pomar do Meio");
     site("comida", at(73, 87), 5, "Pomar do Meio");
     this.mines = sites.map(s => [s.x, s.y]);
@@ -2307,7 +2307,7 @@ Object.assign(Village.prototype, {
     }
     if (target.team === "fera") this.onMessage("Lobo abatido.");
     if (target.team === "inimigo") {
-      this.onMessage(target.voss ? "Soldado do Voss derrotado." : "Bandido derrotado.");
+      this.onMessage(target.voss ? "Soldado do Caldrogo derrotado." : "Bandido derrotado.");
       if (target.camp && !this.units.some(u => u.camp === target.camp)) {
         this.stock.ouro = Math.min(this.level.storage, this.stock.ouro + 100);
         this.effect(target.camp.x, target.camp.y, "+100 ouro (saque)", RESOURCE.ouro.color);
@@ -3398,7 +3398,7 @@ class VillageMap {
       } else if (building) {
         const g = building.owner?.isGnomeFaction ? building.owner : null;
         const shape = g ? PaletaComandante.desenhar(ctx, building, [building.x, building.y, building.size || 2], PaletaComandante.chave(building, g), c => drawStructure(c, gnomoBuildingArt(building))) : drawStructure(ctx, building);
-        if (["rival","gnomos"].includes(building.team)) drawOwnership(ctx, building, building.kind === "torre" && typeof ArcheryV64 !== "undefined" ? ArcheryV64.statusHeight(building) : 100);
+        // V143: só o Centro leva nome e vida; os demais prédios do rival ficam sem etiqueta.
         this.hits.push(this.hitRec(building, "building", shape));
         cover(shape, buildingDepth(building), [building.x, building.y, building.x + building.size, building.y + building.size]);
       } else if (node) {
@@ -3477,9 +3477,8 @@ class VillageMap {
       drawStructure(ctx, { x: px, y: py, kind, size: BUILDINGS[kind].size }, valid ? "ok" : "bad");
     }
 
-    for (; this.seenEffect < village.effects.length; this.seenEffect++) {
-      this.floaters.push({ ...village.effects[this.seenEffect], at: performance.now() });
-    }
+    // V143: sem números flutuando no mapa (+recursos, −custo, −dano). Os avisos ficam só no topo.
+    this.seenEffect = village.effects.length;
     if (village.effects.length > 30) { village.effects.splice(0, 20); this.seenEffect -= 20; }
     const now = performance.now();
     this.floaters = this.floaters.filter(f => now - f.at < 1300);
@@ -6214,6 +6213,7 @@ class AIProximity {
   };
   Village.prototype.damage = function (target, amount, from, angle) {
     if (from) target.lastAttackerTeam = from.team;
+    if (from && typeof Bussolas !== "undefined") Bussolas.ataque(this, target, from); // V143: bússola vermelha
     if (target.isBuilding) {
       if (!this.isAlive(target)) return;
       target.hp -= amount;
@@ -6555,7 +6555,7 @@ class AIProximity {
 // ===== ia-estrategia.js =====
 "use strict";
 // =========================================================
-// V22/V24 — BLOCO 1 · ECONOMIA da Fortaleza de Ferro (Lorde Dário Voss).
+// V22/V24 — BLOCO 1 · ECONOMIA da Fortaleza de Ferro (Lorde Dário Caldrogo).
 // A IA rival agora tem quatro blocos:
 //   1. Economia (ia.js + este arquivo): aldeões, prédios, postos, comida.
 //   2. Exércitos (ia-exercitos.js): tropas em blocos, marchas e emboscadas.
@@ -6582,7 +6582,7 @@ const STRATEGY = {
   raidTowerAvoid: 9
 };
 
-// Acontecimentos da IA viram cartas de Voss e conselhos de Lourenço (cartas.js).
+// Acontecimentos da IA viram cartas de Caldrogo e conselhos de Lourenço (cartas.js).
 function rivalEmit(world, kind, data = {}) {
   const q = world.narrativeQueue || (world.narrativeQueue = []);
   q.push({ kind, time: world.time, ...data });
@@ -6918,7 +6918,7 @@ const ARMY = {
   gatherTimeout: 30, contact: 9, engage: 12, calm: 5, retreatAt: .35,
   garrisonChase: 14, ambushTrigger: 7, ambushTimeout: 420
 };
-const ARMY_NAMES = ["Coluna de Ferro", "Punho da Fortaleza", "Lâminas Negras", "Guarda Cinzenta", "Lobos de Voss", "Martelo do Norte", "Sombra da Mata"];
+const ARMY_NAMES = ["Coluna de Ferro", "Punho da Fortaleza", "Lâminas Negras", "Guarda Cinzenta", "Lobos de Caldrogo", "Martelo do Norte", "Sombra da Mata"];
 
 class RivalArmies {
   constructor(world, base, commander) {
@@ -7220,7 +7220,7 @@ class RivalArmies {
     this.march(a, ox, oy);
   }
 
-  // Antes do choque, Voss faz a conta (lei de Lanchester): tropas, aldeões e
+  // Antes do choque, Caldrogo faz a conta (lei de Lanchester): tropas, aldeões e
   // atalaias do rei por perto contra o bloco dele. Se a conta não fecha, recua.
   badOdds(a, list, cx, cy) {
     const w = this.world, t = w.time;
@@ -7305,7 +7305,7 @@ class RivalArmies {
 "use strict";
 // =========================================================
 // V24 — BLOCO 3 · EXPANSÃO da Fortaleza de Ferro.
-// Amplia a área de Voss no mapa para proteger os mantimentos futuros do
+// Amplia a área de Caldrogo no mapa para proteger os mantimentos futuros do
 // trono: escolhe regiões de recurso, manda uma GUARNIÇÃO (exército do
 // bloco 2), declara o território como dele, ergue posto e atalaia (bloco 1
 // e governo), expulsa quem entra e abandona o que ficou caro demais.
@@ -7326,7 +7326,7 @@ class RivalExpansion {
   active() { return this.territories.filter(t => t.state === "reivindicando" || t.state === "held"); }
   primary() { const a = this.active(); return a.find(t => t.state === "held") || a[0] || null; }
   limit() { const l = this.base.hall.level; return l >= 5 ? 3 : l >= 4 ? 2 : l >= 2 ? 1 : 0; }
-  // O que pertence a Voss: perto da Fortaleza ou dentro de um território.
+  // O que pertence a Caldrogo: perto da Fortaleza ou dentro de um território.
   owns(x, y, margin = 0) {
     const h = this.base.hall;
     if (Math.hypot(x - h.x - 2, y - h.y - 2) < 24 + margin) return { kind: "fortaleza" };
@@ -7363,7 +7363,7 @@ class RivalExpansion {
       }
       return;
     }
-    // Invasão: o jogador entrou no que Voss chama de seu.
+    // Invasão: o jogador entrou no que Caldrogo chama de seu.
     if ((intruders.length || workers.length) && time - (t.invadedAt || -999) > EXPANSION.invasionCooldown) {
       t.invadedAt = time; this.stats.invasions++;
       rivalEmit(w, "RIVAL_TERRITORIO_INVADIDO", { type: t.type, x: t.x, y: t.y, tropas: intruders.length, aldeoes: workers.length, lugar: RESOURCE_PLACE[t.type] });
@@ -7447,17 +7447,17 @@ class RivalExpansion {
 // ===== ia-governo.js =====
 "use strict";
 // =========================================================
-// V24 — BLOCO 4 · GOVERNO da Fortaleza de Ferro (a cabeça de Voss).
+// V24 — BLOCO 4 · GOVERNO da Fortaleza de Ferro (a cabeça de Caldrogo).
 // Fica por cima dos outros três blocos e decide o rumo:
 //  • Postura: crescer, expandir, fortificar, pressionar, emboscar, defender.
 //  • Muros com intenção: paliçada/muralha da Fortaleza e BLOQUEIO das
-//    passagens que as tropas do jogador mais usam perto do que é de Voss.
+//    passagens que as tropas do jogador mais usam perto do que é de Caldrogo.
 //  • Responde ao jogador: obra perto da fronteira vira alvo e ameaça;
 //    invasão de território chama a guarnição; ataque à Fortaleza gera
 //    contra-ataque; muitas atalaias do jogador → fundição para cerco.
 //  • Reviravoltas: emboscada na mata, retirada fingida, ataque duplo
 //    (isca no Centro + flanco na economia) e a FALSA TRÉGUA.
-// Tudo o que decide vira acontecimento: Voss conta, ameaça e se gaba.
+// Tudo o que decide vira acontecimento: Caldrogo conta, ameaça e se gaba.
 // =========================================================
 const GOVERN = {
   think: 6, heatCell: 5, heatEvery: 2, heatDecay: .72, blockHeat: 10, maxBlocks: 3,
@@ -7542,13 +7542,13 @@ class RivalGovernor {
     this.say("RIVAL_DECLARA_TERRITORIO", { type: t.type, x: t.x, y: t.y, lugar: RESOURCE_PLACE[t.type] });
   }
   invaded(t, units, workers) {
-    // Aldeão do jogador em terra de Voss vira alvo da próxima expedição.
+    // Aldeão do jogador em terra de Caldrogo vira alvo da próxima expedição.
     if (workers.length && !units.length) this.priorityTarget = workers[0];
     if (units.length >= 3 && this.commander.nextRaidAt > this.world.time + 40) this.commander.nextRaidAt = this.world.time + 40;
   }
   lost(t) { this.commander.nextRaidAt = Math.min(this.commander.nextRaidAt, this.world.time + 60); void t; }
 
-  // Obras do jogador encostadas no que é de Voss: ameaça e marca como alvo.
+  // Obras do jogador encostadas no que é de Caldrogo: ameaça e marca como alvo.
   frontier() {
     const w = this.world, exp = this.expansion;
     if (!exp || w.time - this.frontierAt < GOVERN.frontierGap) return;
@@ -7737,14 +7737,14 @@ class RivalGovernor {
 // ===== politica/influencia.js =====
 "use strict";
 // =========================================================
-// V25 — Motor político de Voss · 1/5 · MAPA DE INFLUÊNCIA
+// V25 — Motor político de Caldrogo · 1/5 · MAPA DE INFLUÊNCIA
 // Técnica clássica de RTS (usada no Age of Empires para escolher onde
 // construir): o mapa vira uma grade; cada célula guarda valores que se
 // espalham para as vizinhas (suavização em várias passadas).
-//   poder    — presença de Voss (prédios, tropas, aldeões)
+//   poder    — presença de Caldrogo (prédios, tropas, aldeões)
 //   inimigo  — presença do jogador QUE VOSS VIU (sem trapaça de visão)
 //   recurso  — riqueza restante de madeira, pedra, ouro e comida
-// controle = poder − inimigo: > 0 é de Voss, < 0 é do rei, ~0 é disputado.
+// controle = poder − inimigo: > 0 é de Caldrogo, < 0 é do rei, ~0 é disputado.
 // =========================================================
 const INFLUENCE = { cell: 8, passes: 2, keep: .55, sightRange: 12, memory: 240 };
 
@@ -7755,14 +7755,14 @@ class InfluenceMap {
     const z = () => new Float32Array(this.n * this.n);
     this.power = z(); this.enemy = z(); this.control = z();
     this.resource = { madeira: z(), pedra: z(), ouro: z(), comida: z() };
-    this.seen = new Map(); // o que Voss já viu do jogador: obj → {x, y, w, time}
+    this.seen = new Map(); // o que Caldrogo já viu do jogador: obj → {x, y, w, time}
     this.updatedAt = -999;
   }
   index(x, y) { const c = INFLUENCE.cell; return clamp(Math.floor(y / c), 0, this.n - 1) * this.n + clamp(Math.floor(x / c), 0, this.n - 1); }
   center(i) { const c = INFLUENCE.cell; return [(i % this.n + .5) * c, (Math.floor(i / this.n) + .5) * c]; }
   at(field, x, y) { return field[this.index(x, y)]; }
 
-  // Olhos de Voss: aldeões, tropas e prédios dele.
+  // Olhos de Caldrogo: aldeões, tropas e prédios dele.
   eyes() {
     const w = this.world, b = this.base, out = [];
     for (const u of w.units) if (u.team === "rival" && !u.dead) out.push(u);
@@ -7771,7 +7771,7 @@ class InfluenceMap {
     return out;
   }
 
-  // Memória do que Voss avistou (tropas, aldeões e obras do jogador).
+  // Memória do que Caldrogo avistou (tropas, aldeões e obras do jogador).
   observe() {
     const w = this.world, t = w.time, eyes = this.eyes(), R = INFLUENCE.sightRange;
     const spotted = (x, y) => eyes.some(e => distanceSq(e.x, e.y, x, y) < (e.range || R) ** 2);
@@ -7827,8 +7827,8 @@ class InfluenceMap {
 // ===== politica/previsao.js =====
 "use strict";
 // =========================================================
-// V25 — Motor político de Voss · 2/5 · MODELO DO ADVERSÁRIO E PREVISÃO
-// Voss estima o reino de Jonathan pelo que viu (mapa de influência) e pelo
+// V25 — Motor político de Caldrogo · 2/5 · MODELO DO ADVERSÁRIO E PREVISÃO
+// Caldrogo estima o reino de Jonathan pelo que viu (mapa de influência) e pelo
 // ritmo natural do jogo, e PROJETA o crescimento: quantos aldeões, quanta
 // renda e quanto exército o rei terá daqui a alguns minutos — e quanto ele
 // mesmo precisa ter para detê-lo.
@@ -7894,14 +7894,14 @@ class OpponentModel {
     return { horizon: H, workers: Math.round(workers), armyPower: Math.round(armyPower), income: +(workers * .35).toFixed(1) };
   }
 
-  // Quanto Voss precisa ter para deter o rei no horizonte da previsão.
+  // Quanto Caldrogo precisa ter para deter o rei no horizonte da previsão.
   containment() {
     const f = this.forecast || this.project(FORECAST.horizon);
     const mine = this.world.units.filter(u => u.team === "rival" && !u.dead);
     const myPower = mine.reduce((s, u) => s + (UNIT_TYPES[u.type]?.attack || 2) + u.hp / 20, 0);
     const need = f.armyPower * FORECAST.margin;
     const gap = Math.max(0, need - myPower);
-    // Cada ponto de força custa ~55 recursos na mistura de tropas de Voss.
+    // Cada ponto de força custa ~55 recursos na mistura de tropas de Caldrogo.
     const cost = gap * 55;
     return { need: Math.round(need), mine: Math.round(myPower), gap: Math.round(gap), cost: Math.round(cost),
       perMinute: Math.round(cost / (f.horizon / 60)), units: Math.ceil(gap / 4.5) };
@@ -7911,12 +7911,12 @@ class OpponentModel {
 // ===== politica/utilidade.js =====
 "use strict";
 // =========================================================
-// V25 — Motor político de Voss · 3/5 · UTILIDADE (Utility AI)
+// V25 — Motor político de Caldrogo · 3/5 · UTILIDADE (Utility AI)
 // Cada decisão é pontuada por "considerações" normalizadas (0–1), cada uma
 // com uma curva de resposta. A nota final é o produto das considerações,
 // com o fator de compensação de Dave Mark (para que muitas considerações
 // não derrubem a nota injustamente). A melhor opção vence; empates ganham
-// um pouco de variação para Voss não ser previsível.
+// um pouco de variação para Caldrogo não ser previsível.
 // =========================================================
 const CURVES = {
   linear: (x, m = 1, b = 0) => clamp(m * x + b, 0, 1),
@@ -7949,7 +7949,7 @@ function utilityPick(options, jitter = .04) {
 // ===== politica/provincias.js =====
 "use strict";
 // =========================================================
-// V25 — Motor político de Voss · 4/5 · PROVÍNCIAS
+// V25 — Motor político de Caldrogo · 4/5 · PROVÍNCIAS
 // Cada território vira uma PROVÍNCIA com economia própria, como nos jogos
 // de grande estratégia (o Estado investe e a província rende):
 //   nível 1 — guarnição (bloco de exércitos)
@@ -8142,14 +8142,14 @@ class ProvinceOffice {
 // ===== politica/conselho.js =====
 "use strict";
 // =========================================================
-// V25 — Motor político de Voss · 5/5 · O CONSELHO DA FORTALEZA
+// V25 — Motor político de Caldrogo · 5/5 · O CONSELHO DA FORTALEZA
 // Um governo de verdade, em camadas (como as estratégias Administrativa,
 // Política e Diplomática da Paradox):
 //   • Tesouro — divide o estoque em envelopes (economia, exército,
 //     território, defesa) conforme a doutrina; obras só saem se o envelope
 //     cobrir.
 //   • Guerra — usa a PREVISÃO do crescimento do rei para fixar quanto
-//     exército Voss precisa ter (contenção) e o ritmo das expedições.
+//     exército Caldrogo precisa ter (contenção) e o ritmo das expedições.
 //   • Território — províncias (politica/provincias.js) com cotas de aldeões.
 //   • Chancelaria — doutrina, éditos, ameaças com números, os anos do reinado.
 // Doutrinas (escolhidas por utilidade, mínimo de 3 min cada):
@@ -8241,7 +8241,7 @@ class PoliticalEngine {
   chooseDoctrine() {
     const w = this.world, t = w.time, plan = this.plan, est = this.model.estimate, b = this.base;
     if (t - this.doctrineAt < POLITICS.doctrineMin && this.history.length) return;
-    const ratio = plan.need ? plan.mine / plan.need : 1;          // < 1: o rei vai passar Voss
+    const ratio = plan.need ? plan.mine / plan.need : 1;          // < 1: o rei vai passar Caldrogo
     const provinces = this.provinces.list().length, maxP = this.provinces.maxProvinces();
     const deficitAvg = TYPES.reduce((s, k) => s + this.deficit[k], 0) / TYPES.length;
     const tr = this.commander.governor?.truce;
@@ -8345,7 +8345,7 @@ class PoliticalEngine {
 // ===== politica/governadores.js =====
 "use strict";
 // =========================================================
-// V27 — Motor político de Voss · 6 · PROVÍNCIAS COMO VILAS DE VERDADE
+// V27 — Motor político de Caldrogo · 6 · PROVÍNCIAS COMO VILAS DE VERDADE
 // Uma província não é um posto de lenha. É uma VILA longe da Fortaleza,
 // com um governador (segunda IA) que a constrói e a governa:
 //   • núcleo da vila perto da riqueza que justificou a conquista;
@@ -8361,7 +8361,7 @@ class PoliticalEngine {
 // Recursos viajam em CARAVANAS de verdade (um aldeão carregando a carga pelo
 // mapa, com escolta quando há tropa livre): tributo, subsídio e troca entre
 // províncias. Se o carregador morre, a carga se perde — o rei pode atacar
-// as estradas de Voss.
+// as estradas de Caldrogo.
 // =========================================================
 const GOVERNORS = {
   tick: 1, think: 5, tributeEvery: 60, tributeShare: .45, load: 150, caravanTimeout: 300,
@@ -8397,17 +8397,17 @@ class ProvincePost {
     const g = m.governador || "o governador", p = m.provincia || "a província";
     const list = r => Object.entries(r || {}).filter(([, v]) => v > 0).map(([k, v]) => Math.round(v) + " de " + RESOURCE[k].name.toLowerCase()).join(", ") || "um carregamento";
     switch (m.type) {
-      case "TRIBUTO": return "De " + g + ", de " + p + ", ao Lorde Voss: uma carroça segue para a Fortaleza com " + list(m.recursos) + ". A estrada é longa; mande olhos.";
-      case "SUBSIDIO": return "Do Lorde Voss a " + g + ": envio " + list(m.recursos) + " por carroça. Quero casas, moinho e quartel em " + p + " antes que o rei perceba.";
-      case "PEDIDO_REFORCO": return "De " + g + " ao Lorde Voss: os homens do rei rondam " + p + ". Preciso de reforços, ou perderemos a vila.";
-      case "PEDIDO_COLONOS": return "De " + g + " ao Lorde Voss: pago a comida de mais colonos para " + p + ". As casas estão prontas; faltam braços.";
+      case "TRIBUTO": return "De " + g + ", de " + p + ", ao Lorde Caldrogo: uma carroça segue para a Fortaleza com " + list(m.recursos) + ". A estrada é longa; mande olhos.";
+      case "SUBSIDIO": return "Do Lorde Caldrogo a " + g + ": envio " + list(m.recursos) + " por carroça. Quero casas, moinho e quartel em " + p + " antes que o rei perceba.";
+      case "PEDIDO_REFORCO": return "De " + g + " ao Lorde Caldrogo: os homens do rei rondam " + p + ". Preciso de reforços, ou perderemos a vila.";
+      case "PEDIDO_COLONOS": return "De " + g + " ao Lorde Caldrogo: pago a comida de mais colonos para " + p + ". As casas estão prontas; faltam braços.";
       case "TROCA": return "De " + g + " para " + (m.para || "outro governador") + ": uma carroça leva " + list(m.recursos) + ". Devolva o favor quando " + p + " precisar.";
       case "CARAVANA": return "Aviso de " + g + ": carroça com " + list(m.recursos) + " sai de " + p + ". Escolta pequena. Rezem.";
       case "RELATORIO_ECONOMICO": {
         const pl = m.plano || {}, names = { madeira: "na madeira", pedra: "na pedra", ouro: "no ouro", comida: "na comida" };
         const alvo = Object.entries(pl.alvos || {}).filter(([, v]) => v > 0).map(([k, v]) => v + " " + names[k]).join(", ") || "o mesmo de sempre";
         const falta = Object.entries(pl.falta || {}).filter(([, v]) => v > 40).map(([k, v]) => Math.round(v) + " de " + RESOURCE[k].name.toLowerCase()).join(", ");
-        return "Relatório de " + g + " ao Lorde Voss: " + p + " tem " + (pl.aldeoes ?? "?") + " aldeões e precisa de " + (pl.precisa ?? "?") + ". Quero " + alvo + "." + (falta ? " Faltam " + falta + " para as próximas obras." : " O celeiro está em ordem.");
+        return "Relatório de " + g + " ao Lorde Caldrogo: " + p + " tem " + (pl.aldeoes ?? "?") + " aldeões e precisa de " + (pl.precisa ?? "?") + ". Quero " + alvo + "." + (falta ? " Faltam " + falta + " para as próximas obras." : " O celeiro está em ordem.");
       }
       case "ALERTA": return "Do Marechal ao Tesoureiro: os homens do rei atacam " + (m.lugar || "uma das nossas terras") + ". Mandei " + (m.enviados || "os") + " esquadrões. Prepare a reposição das perdas.";
       case "PEDIDO_TROPAS": return "Do Marechal ao Tesoureiro: para o " + (m.plano || "próximo ataque") + " preciso de mais " + (m.tropas ?? "?") + " soldados; tenho " + (m.tenho ?? "?") + " reunidos. Pague o quartel e mande as vilas exportarem.";
@@ -8476,7 +8476,7 @@ class ProvincialGovernor {
   workerGoal() { return this.office.engine.focus ? GOVERNORS.workersMax : GOVERNORS.workersMin; }
   housesNeeded() { return Math.max(GOVERNORS.housesMin, Math.ceil((this.workers().length + this.soldiers() + 5) / HOUSE.pop) - 2); }
 
-  // A vila está completa? (critérios do reino de Voss)
+  // A vila está completa? (critérios do reino de Caldrogo)
   milestones() {
     const done = k => this.buildings(k).filter(s => s.done).length;
     return {
@@ -8827,7 +8827,7 @@ class GovernorOffice {
     const load = {};
     const want = { madeira: 250, comida: 100 };
     for (const [type, v] of Object.entries(want)) { const can = Math.min(Math.round(v * k), Math.max(0, b.stock[type] - (type === "madeira" ? 40 : 150))); if (can > 0) load[type] = can; }
-    if (Object.keys(load).length && this.caravans.send("capital", g, load, "SUBSIDIO")) { this.stats.subsidies++; this.post.send("Lorde Voss", name, "SUBSIDIO", { governador: name, provincia: t.province.name, at: [b.hall.x + 2, b.hall.y + 2], recursos: load }); }
+    if (Object.keys(load).length && this.caravans.send("capital", g, load, "SUBSIDIO")) { this.stats.subsidies++; this.post.send("Lorde Caldrogo", name, "SUBSIDIO", { governador: name, provincia: t.province.name, at: [b.hall.x + 2, b.hall.y + 2], recursos: load }); }
     return g;
   }
 
@@ -8874,18 +8874,18 @@ class GovernorOffice {
       const s = free[free.length - 1];
       s.province = g.t; s.armyGoal = null;
       this.stats.reinforcements++;
-      this.post.send("Lorde Voss", g.name, "REFORCO", { governador: g.name, provincia: g.province.name, at: [...g.core] });
+      this.post.send("Lorde Caldrogo", g.name, "REFORCO", { governador: g.name, provincia: g.province.name, at: [...g.core] });
     } else if (msg.type === "PEDIDO_RECURSOS") {
       if (!g) return;
       // Vila sem ponto de entrega não produz nada: o primeiro posto tem prioridade no tesouro.
       const starting = !g.buildings().some(s => s.done && BUILDINGS[s.kind].dropsite);
       const keep = starting ? 40 : this.engine.focus ? 200 : 350, load = {};
       for (const [k, v] of Object.entries(msg.recursos || {})) { const can = Math.min(v, Math.max(0, b.stock[k] - keep)); if (can > 0) load[k] = can; }
-      if (Object.keys(load).length && this.caravans.send("capital", g, load, "SUBSIDIO")) { this.stats.subsidies++; this.post.send("Lorde Voss", g.name, "SUBSIDIO", { governador: g.name, provincia: g.province.name, at: [b.hall.x + 2, b.hall.y + 2], recursos: load }); }
+      if (Object.keys(load).length && this.caravans.send("capital", g, load, "SUBSIDIO")) { this.stats.subsidies++; this.post.send("Lorde Caldrogo", g.name, "SUBSIDIO", { governador: g.name, provincia: g.province.name, at: [b.hall.x + 2, b.hall.y + 2], recursos: load }); }
     } else if (msg.type === "PEDIDO_REFORCO") {
       if (!g) return;
       const free = A.freeSquads();
-      let sent = null, from = "Lorde Voss";
+      let sent = null, from = "Lorde Caldrogo";
       if (free.length >= 2) sent = free[free.length - 1];
       else {
         const helper = this.list.filter(o => o !== g && !o.intruders().length && o.squads().length >= 2).sort((p, q) => Math.hypot(p.core[0] - g.core[0], p.core[1] - g.core[1]) - Math.hypot(q.core[0] - g.core[0], q.core[1] - g.core[1]))[0];
@@ -8959,7 +8959,7 @@ class GovernorOffice {
 // ===== politica/economia.js =====
 "use strict";
 // =========================================================
-// V28 — Motor político de Voss · 7 · PLANEJADOR ECONÔMICO
+// V28 — Motor político de Caldrogo · 7 · PLANEJADOR ECONÔMICO
 // Cada base (a Fortaleza e cada vila) faz as próprias contas:
 //   1. QUANTO precisa — de cada recurso, no horizonte de 5 minutos:
 //      Fortaleza: próximo nível, exército de contenção, casas, compromissos
@@ -8975,7 +8975,7 @@ class GovernorOffice {
 //   • MIGRA aldeões da Fortaleza para a vila cuja demanda subiu;
 //   • manda CARAVANAS de quem sobra para quem falta (inclusive recurso que
 //     uma base não tem como coletar);
-//   • faz PROPOSTAS de vila: os agrimensores de Voss somam as jazidas de cada
+//   • faz PROPOSTAS de vila: os agrimensores de Caldrogo somam as jazidas de cada
 //     região do mapa, comparam com a demanda futura de todas as bases e
 //     indicam onde fundar a próxima vila e quanta guarda ela precisa.
 // Nada é inventado: são contas sobre recursos que existem no mapa e no tesouro.
@@ -9162,7 +9162,7 @@ class EconomicPlanner {
       const from = donor.e.gov || "capital", dest = to.gov || "capital";
       if (amount < 40 || !G.caravans.send(from, dest, { [t]: amount }, "PLANO")) continue;
       this.caravanAt = w.time; this.stats.caravans++;
-      G.post.send(donor.e.gov ? donor.e.gov.name : "Lorde Voss", to.gov ? to.gov.name : "Lorde Voss", "TROCA", { governador: donor.e.gov ? donor.e.gov.name : "Lorde Voss", provincia: donor.e.name, para: to.name, at: donor.e.center(), recursos: { [t]: amount } });
+      G.post.send(donor.e.gov ? donor.e.gov.name : "Lorde Caldrogo", to.gov ? to.gov.name : "Lorde Caldrogo", "TROCA", { governador: donor.e.gov ? donor.e.gov.name : "Lorde Caldrogo", provincia: donor.e.name, para: to.name, at: donor.e.center(), recursos: { [t]: amount } });
       return;
     }
   }
@@ -9271,13 +9271,13 @@ class EconomicPlanner {
 // ===== politica/guerra.js =====
 "use strict";
 // =========================================================
-// V29 — Motor político de Voss · 8 · TERRA E GUERRA
+// V29 — Motor político de Caldrogo · 8 · TERRA E GUERRA
 // 1. ONDE CONQUISTAR — o que está perto da Fortaleza (até 26 ladrilhos) e
 //    o que as tropas do rei não alcançam por terra (ilhado por água ou mata)
-//    JÁ É de Voss: não precisa de vila nem de guarda. As vilas nascem a pelo
+//    JÁ É de Caldrogo: não precisa de vila nem de guarda. As vilas nascem a pelo
 //    menos o DOBRO dessa distância (52+), do lado do rei, nas terras que ele
 //    alcança e vai disputar — sem encostar na base dele.
-// 2. PENSAMENTO MILITAR — o Estado-Maior de Voss não ataca aos pingos:
+// 2. PENSAMENTO MILITAR — o Estado-Maior de Caldrogo não ataca aos pingos:
 //      POUPAR    — junta um tesouro de guerra (para repor perdas na campanha);
 //      RECRUTAR  — produz tropas aos poucos, sem gastar o tesouro;
 //      CONCENTRAR— as vilas mandam o excedente das guarnições para um ponto
@@ -9353,7 +9353,7 @@ class WarCouncil {
   }
   chestFull() { const b = this.base; return Object.entries(WAR.chest).every(([k, v]) => b.stock[k] >= Math.min(v, b.level.storage * WAR.chestCap)); }
 
-  // Tropas que Voss pode juntar: as da capital + o excedente das guarnições das vilas.
+  // Tropas que Caldrogo pode juntar: as da capital + o excedente das guarnições das vilas.
   forces() {
     const w = this.world, A = this.commander.armies, G = this.engine.governors;
     // A reserva separada para guardar a próxima vila não entra na concentração.
@@ -9441,7 +9441,7 @@ class WarCouncil {
     const w = this.world, [mx, my] = this.muster || [0, 0];
     return w.units.filter(u => u.team === "rival" && !u.dead && !u.squad?.province && Math.hypot(u.x - mx, u.y - my) < 10).length;
   }
-  // Conta de Lanchester: a massa reunida contra o que Voss viu do rei.
+  // Conta de Lanchester: a massa reunida contra o que Caldrogo viu do rei.
   odds(f) {
     const seen = [...this.engine.influence.seen.values()].filter(s => s.kind === "tropa").map(s => ({ type: s.type, hp: UNIT_TYPES[s.type]?.hp || 40 }));
     const mine = [...f.capital, ...f.spare.map(x => x.s)].flatMap(s => s.members.filter(u => !u.dead));
@@ -9457,7 +9457,7 @@ class WarCouncil {
     this.setPhase("atacar", { tropas: f.units, meta: need, razao: +Math.min(ratio, 9).toFixed(1), x: this.muster?.[0], y: this.muster?.[1] });
   }
 
-  // As terras que o rei não alcança, ou que ficam na sombra da Fortaleza, já são de Voss.
+  // As terras que o rei não alcança, ou que ficam na sombra da Fortaleza, já são de Caldrogo.
   announceSafeLand() {
     if (this.safeAnnounced || this.world.time < 400) return;
     const regions = this.engine.planner?.regions() || [];
@@ -9483,9 +9483,9 @@ class WarCouncil {
       const r = p.score != null ? p : { ...p, score: .3, guard: 5, demand: 0 };
       r.dPlayer = Math.hypot(r.x - px, r.y - py);
       if (r.amount < 1200) continue;
-      if (r.dHome < LAND.home * LAND.factor) { r.why = "perto: já é de Voss"; continue; }
+      if (r.dHome < LAND.home * LAND.factor) { r.why = "perto: já é de Caldrogo"; continue; }
       if (r.dPlayer < LAND.minPlayer) continue;
-      if (!war.reach.regionReachable(r)) { r.why = "o rei não alcança: já é de Voss"; continue; }
+      if (!war.reach.regionReachable(r)) { r.why = "o rei não alcança: já é de Caldrogo"; continue; }
       // Para o lado do rei: quanto mais avançada (sem encostar), melhor; e guarda à altura da disputa.
       const forward = r.dHome / (r.dHome + r.dPlayer);
       r.forward = +forward.toFixed(2);
@@ -9521,7 +9521,7 @@ class WarCouncil {
 // ===== politica/tesoureiro.js =====
 "use strict";
 // =========================================================
-// V30 — BOT DA ECONOMIA: o TESOUREIRO de Voss
+// V30 — BOT DA ECONOMIA: o TESOUREIRO de Caldrogo
 // Conversa com o Marechal (bot de guerra) pelo correio interno:
 //   • ORÇAMENTO — parte da renda vai para a guerra (mais quando há plano de
 //     ataque ou defesa em curso); pedidos do Marechal são aprovados se o
@@ -9531,7 +9531,7 @@ class WarCouncil {
 //   • DETECÇÃO DE FALHAS — a cada 15 s confere: aldeão parado, obra sem
 //     construtor, unidade presa na mata/sem caminho, carroça travada, vila
 //     sem comida, Centro parado por falta de casa — e corrige.
-//   • PROSPECÇÃO — Voss não sabe onde está cada jazida do mapa: começa
+//   • PROSPECÇÃO — Caldrogo não sabe onde está cada jazida do mapa: começa
 //     conhecendo o entorno da Fortaleza; batedores (ou um aldeão) exploram
 //     e registram minas de ouro, pedra e matas. Só o que foi visto entra nos
 //     planos dos agrimensores.
@@ -9568,12 +9568,12 @@ class Treasurer {
   }
   explored() { return this.known.reduce((s, v) => s + v, 0) / this.known.length; }
 
-  // Tudo o que é de Voss enxerga em volta; o prospector vai aonde ninguém foi.
+  // Tudo o que é de Caldrogo enxerga em volta; o prospector vai aonde ninguém foi.
   prospect() {
     const w = this.world, b = this.base, A = this.engine.commander.armies;
     for (const u of w.units) if (u.team === "rival" && !u.dead) this.reveal(u.x, u.y, TREASURY.sight);
     for (const a of b.workers) if (!a.dead) this.reveal(a.x, a.y, 7);
-    // Achados grandes: Voss conta por carta (o que ele REALMENTE descobriu).
+    // Achados grandes: Caldrogo conta por carta (o que ele REALMENTE descobriu).
     for (const c of this.engine.commander.strategy?.clusters || []) {
       if (c.type === "comida" || c.type === "madeira" || c.amount < 1500) continue;
       const key = c.type + ":" + Math.round(c.x / 8) + ":" + Math.round(c.y / 8);
@@ -9734,14 +9734,14 @@ class Treasurer {
 // ===== politica/marechal.js =====
 "use strict";
 // =========================================================
-// V30 — BOT DE GUERRA: o MARECHAL de Voss
+// V30 — BOT DE GUERRA: o MARECHAL de Caldrogo
 // Inspirado na estrutura dos bots de RTS de código aberto (0 A.D. "Petra":
 // gerente de defesa + planos de ataque Rush/Raid/Attack/HugeAttack com fase
 // de preparação e ponto de reunião; AoE2: grupos de ataque que juntam e
 // soltam todos de uma vez; OpenRA: esquadrões de ataque, rush e proteção).
 // O Marechal mantém PLANOS, cada um com objetivo, tropas e prazo:
 //   DEFESA   (prioridade máxima) — qualquer base, vila, carroça ou aldeão de
-//            Voss atacado: calcula pela lei de Lanchester quanto precisa e
+//            Caldrogo atacado: calcula pela lei de Lanchester quanto precisa e
 //            puxa os grupos mais próximos (reserva → massa → vilas vizinhas).
 //   INCURSÃO — poucos e rápidos contra aldeões/postos expostos do rei, para
 //            desgastar enquanto o grande exército se junta (a partir de ~10 min).
@@ -9792,7 +9792,7 @@ class Marshal {
   }
   centerOf(list) { return [list.reduce((s, u) => s + u.x, 0) / list.length, list.reduce((s, u) => s + u.y, 0) / list.length]; }
 
-  // ---------- DEFESA: tudo o que é de Voss sob ataque ----------
+  // ---------- DEFESA: tudo o que é de Caldrogo sob ataque ----------
   assets() {
     const w = this.world, b = this.base, out = [];
     out.push({ x: b.hall.x + 2, y: b.hall.y + 2, name: "a Fortaleza" });
@@ -9935,7 +9935,7 @@ class Marshal {
   }
   hugeTarget() {
     const w = this.world, b = this.base, [hx, hy] = [b.hall.x + 2, b.hall.y + 2];
-    // A obra do rei mais exposta (mais longe das atalaias dele e mais perto de Voss); senão o Centro.
+    // A obra do rei mais exposta (mais longe das atalaias dele e mais perto de Caldrogo); senão o Centro.
     const towers = w.buildings.filter(s => s.kind === "torre" && s.done && !s.dead);
     const exposed = w.buildings.filter(s => !s.dead && !BUILDINGS[s.kind]?.wall && !towers.some(tw => Math.hypot(tw.x + tw.size / 2 - (s.x + s.size / 2), tw.y + tw.size / 2 - (s.y + s.size / 2)) < 9));
     const pick = exposed.sort((p, q) => Math.hypot(p.x - hx, p.y - hy) - Math.hypot(q.x - hx, q.y - hy))[0];
@@ -10040,8 +10040,8 @@ class Marshal {
 // ===== politica/estado.js =====
 "use strict";
 // =========================================================
-// V35 — Motor político de Voss · 11 · PLANO DE ESTADO
-// O que faltava para Voss pensar como um Estado de verdade:
+// V35 — Motor político de Caldrogo · 11 · PLANO DE ESTADO
+// O que faltava para Caldrogo pensar como um Estado de verdade:
 //   1. RESERVA DE CONTENÇÃO — um exército fixo na Fortaleza (5 → 15 soldados,
 //      conforme o nível do Centro). Não sai em ataque, não vira guarda de vila,
 //      não entra no grande exército. Só defende a capital.
@@ -10057,11 +10057,11 @@ class Marshal {
 //   5. PLANO DE EXPANSÃO — fila de onde fundar as próximas vilas, com prazo;
 //      a Fortaleza corre até o nível 3 (quando vilas são possíveis) e, até ter
 //      2 vilas, a fundação vem antes do grande ataque.
-// Bônus de partida: Voss começa com +250 de cada recurso (o rei, com o normal).
+// Bônus de partida: Caldrogo começa com +250 de cada recurso (o rei, com o normal).
 // Nada é inventado depois disso: tudo sai do que os aldeões coletam.
 // =========================================================
 const STATE_PLAN = {
-  tick: 3, startBonus: 500, // V37: Voss começa com +500 de cada recurso
+  tick: 3, startBonus: 500, // V37: Caldrogo começa com +500 de cada recurso
   contain: { size: [0, 5, 5, 10, 12, 15], radius: 18, front: 7 },
   vault: { ouro: [0, 120, 160, 250, 350, 500] },
   granary: { comida: [0, 120, 150, 250, 300, 400], madeira: [0, 100, 150, 200, 300, 400], pedra: [0, 60, 100, 150, 200, 300] },
@@ -10254,7 +10254,7 @@ class StatePlan {
     this.tendContingency();
     this.tendExpansion();
     this.balanceGranary();
-    // Cofre cheio no nível atual: Voss avisa (uma vez por nível).
+    // Cofre cheio no nível atual: Caldrogo avisa (uma vez por nível).
     const gold = this.savingsTarget("ouro");
     if (gold > 0 && this.locked("ouro") >= gold && this.vaultAnnounced < this.level && this.world.time > 200) {
       this.vaultAnnounced = this.level;
@@ -10384,7 +10384,7 @@ class StatePlan {
   const start = Village.prototype.startRival;
   Village.prototype.startRival = function (...args) {
     const rival = start.apply(this, args);
-    // Bônus de partida de Voss: +250 de cada recurso.
+    // Bônus de partida de Caldrogo: +250 de cada recurso.
     for (const k of TYPES) rival.stock[k] = Math.min(rival.level.storage, rival.stock[k] + STATE_PLAN.startBonus);
     const P = this.ai.politics;
     P.state = new StatePlan(P);
@@ -10399,8 +10399,8 @@ class StatePlan {
 // ===== politica/dossie.js =====
 "use strict";
 // =========================================================
-// V36 — Motor político de Voss · 12 · O DOSSIÊ
-// Um caderno de planos que Voss abre, executa e fecha ao longo da partida.
+// V36 — Motor político de Caldrogo · 12 · O DOSSIÊ
+// Um caderno de planos que Caldrogo abre, executa e fecha ao longo da partida.
 //
 // PLANOS DE GUERRA (campanhas) — cada um tem:
 //   • um OBJETIVO que enfraquece o rei (ouro, avanços, tropas, crescimento,
@@ -10421,7 +10421,7 @@ class StatePlan {
 //                     investimento e devolve depois, com 15% de juros;
 //   • GRANDE EXÉRCITO — convoca vilas e tesouro para uma massa cada vez maior.
 //
-// SEM TETO: vilas, exército e população de Voss continuam crescendo enquanto
+// SEM TETO: vilas, exército e população de Caldrogo continuam crescendo enquanto
 // o rei viver (só há um freio de desempenho: DOSSIE.unitGuard unidades).
 // =========================================================
 const DOSSIE = {
@@ -10442,13 +10442,13 @@ const DOSSIE_GUERRA = {
     texto: "Lanceiros e dardeiros pagos com comida e madeira. Caça os grupos de soldados do rei que estão sozinhos — só briga quando a conta de Lanchester fecha." },
   fome: { nome: "Fome do Rei", objetivo: "crescimento", fontes: ["comida"], tropas: ["batedores"], meta: 9,
     texto: "Batedores pagos só com comida de um pomar dominado. Queimam casas, fazendas e moinho e matam aldeões: o rei para de crescer." },
-  correntes: { nome: "Correntes de Voss", objetivo: "captura", fontes: ["comida", "ouro"], tropas: ["cavaleiros", "espadachins"], meta: 10,
+  correntes: { nome: "Correntes de Caldrogo", objetivo: "captura", fontes: ["comida", "ouro"], tropas: ["cavaleiros", "espadachins"], meta: 10,
     texto: "Cavaleiros e espadachins pagos com comida e ouro. Não matam: cercam aldeões sem escolta e os levam para trabalhar na Fortaleza." }
 };
 const DOSSIE_POLITICA = {
-  poupanca: { nome: "Poupança", texto: "O cofre e o celeiro dobram enquanto Voss junta para um investimento grande." },
+  poupanca: { nome: "Poupança", texto: "O cofre e o celeiro dobram enquanto Caldrogo junta para um investimento grande." },
   investimento: { nome: "Investimento", texto: "Próximo nível do Centro; quartel, cavalariça ou fundição a mais quando a produção não acompanha a meta do exército." },
-  emprestimo: { nome: "Empréstimo", texto: "O que falta para o investimento é pedido às vilas, que mandam carroça com a sobra do banco. Voss devolve com 15% de juros." },
+  emprestimo: { nome: "Empréstimo", texto: "O que falta para o investimento é pedido às vilas, que mandam carroça com a sobra do banco. Caldrogo devolve com 15% de juros." },
   grande_exercito: { nome: "Grande Exército", texto: "Convoca as vilas (soldados e carroças), solta o teto do exército e aumenta a massa do grande ataque a cada campanha." }
 };
 const CAMP_OF = { madeira: "madeireira", ouro: "mina", pedra: "pedreira", comida: "moinho" };
@@ -10475,7 +10475,7 @@ class Dossier {
   //  GUERRA
   // =====================================================
   maxCampaigns() { return 1 + Math.floor(this.villages() / 2) + (this.base.hall.level >= 4 ? 1 : 0); }
-  // Qual plano abrir: o que mais enfraquece o rei agora (pelo que Voss viu).
+  // Qual plano abrir: o que mais enfraquece o rei agora (pelo que Caldrogo viu).
   choosePlan() {
     const w = this.world, est = this.engine.model.estimate || {}, used = new Set(this.campaigns.map(c => c.key));
     const seen = this.engine.influence.seen;
@@ -10863,7 +10863,7 @@ class Dossier {
     }
   }
 
-  // ---------- Captura: aldeão cercado e sem escolta vira servo de Voss ----------
+  // ---------- Captura: aldeão cercado e sem escolta vira servo de Caldrogo ----------
   tendCapture(dt) {
     const w = this.world, b = this.base;
     const capturers = w.units.filter(u => u.team === "rival" && !u.dead && u.squad?.campaign?.objetivo === "captura");
@@ -10897,7 +10897,7 @@ class Dossier {
     const w = this.world, b = this.base;
     const i = w.workers.indexOf(a); if (i < 0) return;
     w.workers.splice(i, 1);
-    // A carga que ele levava vai junto (ouro do rei vira ouro de Voss quando ele entregar).
+    // A carga que ele levava vai junto (ouro do rei vira ouro de Caldrogo quando ele entregar).
     a.team = "rival"; a.owner = b; a.task = null; a.target = null; a.route = []; a.state = "ocioso"; a.captureT = 0; a.captorCampaign = null; a.captured = true; a.trip = null;
     b.workers.push(a);
     try { if (typeof selection !== "undefined" && selection.kind === "workers") selection.workers = selection.workers.filter(x => x !== a); } catch (e) { void e; }
@@ -11015,7 +11015,7 @@ class Dossier {
       this.stats.loans++;
       slots--;
       any = true;
-      G.post.send("Lorde Voss", donor.name, "EMPRESTIMO", { governador: donor.name, provincia: donor.province.name, at: [...donor.core], recursos: { [k]: amount }, motivo, devolve: L.due });
+      G.post.send("Lorde Caldrogo", donor.name, "EMPRESTIMO", { governador: donor.name, provincia: donor.province.name, at: [...donor.core], recursos: { [k]: amount }, motivo, devolve: L.due });
     }
     return any;
   }
@@ -11032,7 +11032,7 @@ class Dossier {
       });
       if (!payment) continue;
       L.repaying = true;
-      G.post.send("Lorde Voss", L.g.name, "PAGAMENTO", { governador: L.g.name, provincia: L.g.province.name, at: [b.hall.x + 2, b.hall.y + 2], recursos: { [L.type]: L.due } });
+      G.post.send("Lorde Caldrogo", L.g.name, "PAGAMENTO", { governador: L.g.name, provincia: L.g.province.name, at: [b.hall.x + 2, b.hall.y + 2], recursos: { [L.type]: L.due } });
     }
     this.loans = this.loans.filter(L => (!L.paid && !L.failed) || t - L.at < 900);
   }
@@ -11140,8 +11140,8 @@ class Dossier {
   const text = ProvincePost.prototype.text;
   ProvincePost.prototype.text = function (m) {
     const list = r => Object.entries(r || {}).filter(([, v]) => v > 0).map(([k, v]) => Math.round(v) + " de " + RESOURCE[k].name.toLowerCase()).join(", ");
-    if (m.type === "EMPRESTIMO") return "Do Lorde Voss a " + (m.governador || "o governador") + ": mande " + list(m.recursos) + " para a Fortaleza. É para " + (m.motivo || "a guerra") + ". Devolvo " + (m.devolve || "com juros") + " quando o cofre encher.";
-    if (m.type === "PAGAMENTO") return "Do Lorde Voss a " + (m.governador || "o governador") + ": pagamento enviado — " + list(m.recursos) + " seguem de carroça. Ninguém diz que Voss não paga.";
+    if (m.type === "EMPRESTIMO") return "Do Lorde Caldrogo a " + (m.governador || "o governador") + ": mande " + list(m.recursos) + " para a Fortaleza. É para " + (m.motivo || "a guerra") + ". Devolvo " + (m.devolve || "com juros") + " quando o cofre encher.";
+    if (m.type === "PAGAMENTO") return "Do Lorde Caldrogo a " + (m.governador || "o governador") + ": pagamento enviado — " + list(m.recursos) + " seguem de carroça. Ninguém diz que Caldrogo não paga.";
     return text.call(this, m);
   };
   const intercept = ProvincePost.prototype.maybeIntercept;
@@ -11201,7 +11201,7 @@ class Dossier {
 //    observações (influência): coletores de ouro, obras/Centro em melhoria,
 //    tropas, casas/fazendas, aldeões sem escolta. A evidência pesa 1 até
 //    60 s e some aos 10 min. Sem evidência, o plano não abre às cegas.
-// 2. RECONHECIMENTO — sem informação recente, Voss manda um batedor (de
+// 2. RECONHECIMENTO — sem informação recente, Caldrogo manda um batedor (de
 //    preferência montado) olhar a terra do rei; a observação nova alimenta
 //    a próxima escolha. Nunca consulta a posição oculta do jogador.
 // 3. MARCHA GUIADA POR PISTA — sem alvo à vista, o exército vai até o último
@@ -11868,7 +11868,7 @@ const VOCACAO = {
   // ---------- Cartas ----------
   if (typeof CARTAS_ROTEIRO !== "undefined") {
     const R = CARTAS_ROTEIRO, V = (id, when, t) => ({ id, c: "N58", o: "E", g: "RIVAL_VILA_VOCACAO", when, t, p: 70, d: [4, 10], v: 160, cd: 200 });
-    R.classesRival.N58 = "As vilas de Voss";
+    R.classesRival.N58 = "As vilas de Caldrogo";
     R.rival.push(
       V("N58_01", "mineira", "{provincia} vai cavar até o osso da terra. Ouro e pedra pra mim, Jonathan. Pra ti, buraco."),
       V("N58_02", "madeireira", "{provincia} corta mata dia e noite. Cada tronco vira lança apontada pra tua cara."),
@@ -11895,13 +11895,13 @@ const VOCACAO = {
 // ===== ia-comando.js =====
 "use strict";
 // =========================================================
-// V46 — COMANDO DE GUERRA de Voss (ataque em turnos + fúria + defesa ativa)
+// V46 — COMANDO DE GUERRA de Caldrogo (ataque em turnos + fúria + defesa ativa)
 //
 // Revisão das camadas anteriores: o Marechal desligava o relógio de ataques
 // do comandante, as incursões só começavam aos 10 min e o grande ataque aos
 // 15 min, e só com uma "massa" reunida. O cofre, o celeiro e o tesouro de
 // guerra trancavam recursos, e os soldados ficavam presos em guarnições,
-// emboscadas e reservas. Numa partida simulada de 30 min, Voss NÃO atacou.
+// emboscadas e reservas. Numa partida simulada de 30 min, Caldrogo NÃO atacou.
 //
 // Este comando passa a decidir QUANDO, COM QUANTO e CONTRA O QUÊ atacar:
 //   • TURNOS DE ATAQUE com nível crescente:
@@ -11910,12 +11910,12 @@ const VOCACAO = {
 //       nível 4+ — o Centro do rei.
 //     Cada turno pede mais soldados que o anterior.
 //   • FÚRIA (0–100): sobe quando o rei ataca, mata aldeões ou derruba obras
-//     de Voss e quando Voss perde uma batalha; desce devagar com o tempo.
+//     de Caldrogo e quando Caldrogo perde uma batalha; desce devagar com o tempo.
 //     Fúria alta = turnos mais próximos, nível maior, sai com menos tropa,
 //     não recua antes do choque e contra-ataca depois de defender.
 //   • DEFESA ATIVA: aldeões atacados fogem para o Centro e o Marechal manda
 //     tropas ao local; com fúria, ergue atalaias.
-//   • Sem trapaça: tudo é treinado com o recurso real de Voss. O cofre, o
+//   • Sem trapaça: tudo é treinado com o recurso real de Caldrogo. O cofre, o
 //     celeiro e o tesouro de guerra deixam de trancar recursos — ele se vira
 //     com o que tem, e a tropa vem antes da melhoria quando a guerra aperta.
 // Também saem: a falsa trégua (era respondida pelas cartas, que não existem
@@ -12008,7 +12008,7 @@ class WarCommand {
     }
     return out;
   }
-  // Soldados de Voss presos em outras funções (vila, guarda, campanha, guarnição mínima).
+  // Soldados de Caldrogo presos em outras funções (vila, guarda, campanha, guarnição mínima).
   tied() {
     let total = 0;
     for (const u of this.world.units) if (u.team === "rival" && !u.dead && !u.squad?.province) total++;
@@ -12119,7 +12119,7 @@ class WarCommand {
     if (kind === "contra") this.stats.counters++;
     this.note("turno " + this.turn + " · nível " + level + " · " + n + " soldados → " + (objective.isWorker ? "aldeões" : objective.isHall ? "Centro" : BUILDINGS[objective.kind]?.name || "alvo") + (this.fronts.length > 1 ? " · " + this.fronts.length + " frentes" : ""));
     if (typeof showToast === "function" && this.world.isAlive?.(this.world.hall)) {
-      try { showToast((kind === "contra" ? "Contra-ataque de Voss" : "Voss ataca") + " · onda " + this.turn + " (nível " + level + ", " + n + " soldados)"); } catch (e) { /* interface ausente */ }
+      try { showToast((kind === "contra" ? "Contra-ataque de Caldrogo" : "Caldrogo ataca") + " · onda " + this.turn + " (nível " + level + ", " + n + " soldados)"); } catch (e) { /* interface ausente */ }
     }
     return true;
   }
@@ -12220,7 +12220,7 @@ class WarCommand {
     }
   }
 
-  // Com fúria, Voss ergue atalaias perto do Centro (pagas com pedra real).
+  // Com fúria, Caldrogo ergue atalaias perto do Centro (pagas com pedra real).
   fortify(t) {
     if (this.fury < 40 || t - this.towerAt < 60) return;
     this.towerAt = t;
@@ -12249,7 +12249,7 @@ class WarCommand {
       this.base.sendToHall(a, "entregar"); a.fleeUntil = this.world.time + 10; this.stats.flee++;
     }
   }
-  // Golpe de um soldado de Voss no rei: a frente dele está progredindo.
+  // Golpe de um soldado de Caldrogo no rei: a frente dele está progredindo.
   struck(from) {
     const s = from?.squad; if (!s) return;
     for (const f of this.fronts) if (f.squads.includes(s)) { f.hitAt = this.world.time; return; }
@@ -12281,7 +12281,7 @@ class WarCommand {
   };
   // Sem trégua falsa (era respondida por carta) e sem emboscadas escondidas.
   GOVERN.truceAt = Infinity; GOVERN.truceLate = Infinity; GOVERN.ambushFirst = Infinity;
-  // Nada de recurso trancado: Voss se vira com o que tem.
+  // Nada de recurso trancado: Caldrogo se vira com o que tem.
   const locked = StatePlan.prototype.locked;
   const off = engine => Boolean(engine?.commander?.warCommand?.off);
   StatePlan.prototype.locked = function (k) { return this._troops && !off(this) ? 0 : locked.call(this, k); }; // tropa nunca espera o cofre
@@ -12357,7 +12357,7 @@ class WarCommand {
 // ===== legibilidade.js =====
 "use strict";
 // =========================================================
-// V39 — LEGIBILIDADE: o jogador enxerga o plano de Voss a tempo de agir.
+// V39 — LEGIBILIDADE: o jogador enxerga o plano de Caldrogo a tempo de agir.
 //   1. MARCAS NO MAPA — a região dominada por uma campanha ganha um contorno
 //      tracejado e uma etiqueta (plano, recurso, quanto do caixa já juntou).
 //      O posto de entrega da campanha e o exército em marcha também.
@@ -12366,7 +12366,7 @@ class WarCommand {
 //      sobe um aviso com botão "Ver" e o jogo volta para 1× (se estava
 //      acelerado), para dar tempo de reagir.
 //   3. SINAL CEDO — entre 5 e 8 minutos, Lourenço avisa onde os agrimensores
-//      de Voss estão medindo terra (a região que ele de fato quer).
+//      de Caldrogo estão medindo terra (a região que ele de fato quer).
 //   4. RELATÓRIO — ao fim de cada campanha, Lourenço conta o efeito:
 //      quantos soldados saíram contra a meta, quanto do caixa ele juntou,
 //      postos derrubados, mortos, capturados.
@@ -12383,9 +12383,9 @@ const LEGIBILIDADE = { earlyFrom: 300, earlyTo: 480, earlyMark: 180, alertGap: 8
   // ---------- Cartas de Lourenço (sinal cedo e relatório) ----------
   // As cartas foram removidas: o roteiro vira uma lista local sem efeito.
   const R = typeof CARTAS_ROTEIRO !== "undefined" ? CARTAS_ROTEIRO : { classesMao: {}, mao: [] };
-  Object.assign(R.classesMao, { M35: "De olho em Voss" });
+  Object.assign(R.classesMao, { M35: "De olho em Caldrogo" });
   R.mao.push(
-    { id: "M35_01", c: "M35", g: "AVISO_AGRIMENSORES", t: "Majestade, homens de Voss foram vistos medindo a {lugar} {direcao}. Não é passeio: ele quer fundar ali.", r: "", p: 100, v: 160, it: 0, sob: false }
+    { id: "M35_01", c: "M35", g: "AVISO_AGRIMENSORES", t: "Majestade, homens de Caldrogo foram vistos medindo a {lugar} {direcao}. Não é passeio: ele quer fundar ali.", r: "", p: 100, v: 160, it: 0, sob: false }
   );
   // Relatório: cada campanha gera uma fala própria (o texto vem dos números reais dela).
   let reportId = 0;
@@ -12402,7 +12402,7 @@ const LEGIBILIDADE = { earlyFrom: 300, earlyTo: 480, earlyMark: 180, alertGap: 8
     const quota = c.fontes.reduce((s, f) => s + (f.quota || 0), 0);
     const r = c.results || {};
     const parts = [];
-    if (c.how === "sem guarnição") parts.push("Voss desistiu da campanha " + c.nome + ": não conseguiu nem guardar a região.");
+    if (c.how === "sem guarnição") parts.push("Caldrogo desistiu da campanha " + c.nome + ": não conseguiu nem guardar a região.");
     else if (!c.launched) parts.push("A campanha " + c.nome + " morreu antes de marchar: juntou " + got + " de " + quota + " no caixa e não formou tropa.");
     else if (formed < meta * .6) parts.push("A campanha " + c.nome + " saiu manca: " + formed + " soldados de " + meta + ". O caixa dele ficou em " + got + " de " + quota + ".");
     else parts.push("A campanha " + c.nome + " saiu completa: " + formed + " soldados.");
@@ -12448,7 +12448,7 @@ const LEGIBILIDADE = { earlyFrom: 300, earlyTo: 480, earlyMark: 180, alertGap: 8
     return r;
   };
 
-  // ---------- Sinal cedo: agrimensores de Voss ----------
+  // ---------- Sinal cedo: agrimensores de Caldrogo ----------
   const early = { done: false, mark: null };
   function tendEarly() {
     const w = village, t = w?.time || 0;
@@ -12458,7 +12458,7 @@ const LEGIBILIDADE = { earlyFrom: 300, earlyTo: 480, earlyMark: 180, alertGap: 8
     if (!q && t < LEGIBILIDADE.earlyTo) return;
     early.done = true;
     if (!q) return;
-    early.mark = { x: q.x, y: q.y, until: t + LEGIBILIDADE.earlyMark, label: "Agrimensores de Voss" };
+    early.mark = { x: q.x, y: q.y, until: t + LEGIBILIDADE.earlyMark, label: "Agrimensores de Caldrogo" };
     L()?.event("AVISO_AGRIMENSORES", { x: q.x, y: q.y, lugar: RESOURCE_PLACE[q.type] || "região" });
   }
 
@@ -12492,7 +12492,7 @@ const LEGIBILIDADE = { earlyFrom: 300, earlyTo: 480, earlyMark: 180, alertGap: 8
       const fresh = ![...alerted.values()].some(at => t - at < LEGIBILIDADE.alertGap);
       alerted.set(a, t);
       if (!fresh) continue;
-      alert("Voss está cercando um aldeão seu!", [a.x, a.y]);
+      alert("Caldrogo está cercando um aldeão seu!", [a.x, a.y]);
       village.sound?.("alarm", a.x, a.y);
       if (LEGIBILIDADE.autoSlow && typeof speed !== "undefined" && speed > 1 && typeof changeSpeed === "function") changeSpeed(1);
     }
@@ -12525,7 +12525,7 @@ const LEGIBILIDADE = { earlyFrom: 300, earlyTo: 480, earlyMark: 180, alertGap: 8
       for (const f of c.fontes) {
         const got = Math.round((c.fund?.[f.type] || 0) + (c.paid?.[f.type] || 0));
         world.push([f.region.x, f.region.y, 6.5]);
-        labels.push([f.region.x, f.region.y, "Voss · " + c.nome + " · " + RESOURCE[f.type].name.toLowerCase() + " " + Math.min(got, f.quota) + "/" + f.quota]);
+        labels.push([f.region.x, f.region.y, "Caldrogo · " + c.nome + " · " + RESOURCE[f.type].name.toLowerCase() + " " + Math.min(got, f.quota) + "/" + f.quota]);
         const camp = f.camp?.isBuilding && !f.camp.dead ? f.camp : null;
         if (camp) labels.push([camp.x + camp.size / 2, camp.y + camp.size / 2, "Posto da campanha"]);
       }
@@ -12545,7 +12545,8 @@ const LEGIBILIDADE = { earlyFrom: 300, earlyTo: 480, earlyMark: 180, alertGap: 8
     ctx.restore();
     ctx.save();
     ctx.setTransform(v.dpr, 0, 0, v.dpr, 0, 0);
-    for (const [x, y, text] of labels) label(ctx, v, x, y, text, CAMP_COLOR);
+    // V143: sem etiquetas de texto sobre o território do rival; os anéis bastam.
+    void labels;
     for (const a of threatened) {
       const [sx, sy] = screenOf(v, a.x, a.y, 34);
       ctx.font = "700 18px system-ui"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
@@ -16275,7 +16276,7 @@ const TAU = Math.PI * 2, pxPhase = (v, n) => Math.floor((((v % TAU) + TAU) % TAU
 // ---------- Textos do mapa fora da grade de pixels ----------
 // Durante o desenho do mundo, os textos são guardados e escritos depois da
 // pixelização, nítidos. Os números flutuantes ganham a etiqueta das marcas
-// de Voss no mapa (caixa escura, borda colorida).
+// de Caldrogo no mapa (caixa escura, borda colorida).
 const pixelText = { queue: null, ctx: null };
 function pxTextBegin(ctx) {
   if (pixelText.queue || !ctx || typeof ctx.getTransform !== "function") return;
@@ -17401,8 +17402,8 @@ let village = new Village(showToast);
 // V92: o rei começa com +200 de cada recurso (o Rival continua igual)
 const START_BONUS = 200;
 for (const k of Object.keys(RESOURCE)) village.stock[k] += START_BONUS;
-// V113: a JORNADA é o jogo principal (começa na névoa; o Voss chega depois, pela história).
-// ?modo=classico abre a partida antiga, direto contra o Voss (testes e comparação).
+// V113: a JORNADA é o jogo principal (começa na névoa; o Caldrogo chega depois, pela história).
+// ?modo=classico abre a partida antiga, direto contra o Caldrogo (testes e comparação).
 const MODO_JORNADA = typeof location !== "undefined" && typeof location.search === "string" && !/[?&]modo=classico\b/.test(location.search);
 if (!MODO_JORNADA) village.startRival();
 const canvas = byId("map");
@@ -17921,7 +17922,7 @@ function updateInterface() {
   });
   updatePlacementBanner();
   uiWrite(byId("rival-label"),"textContent","Rival · N"+(village.ai?.attackLevel||1));
-  uiWrite(byId("rival-base"),"title","Voss: "+(village.ai?.mode||"")+" — clique para ver a Fortaleza");
+  uiWrite(byId("rival-base"),"title","Caldrogo: "+(village.ai?.mode||"")+" — clique para ver a Fortaleza");
   uiWrite(byId("idle-count"), "textContent", idle);
   uiWrite(byId("idle"), "disabled", idle === 0 && !(village.jornada?.objetivo && !village.jornada.fim && !village.jornada.capituloConcluido));
   if(uiChanged("clock",[Math.floor(village.time)]))uiWrite(byId("clock"), "textContent", timeLabel(village.time));
@@ -18681,7 +18682,7 @@ document.addEventListener("click", event => {
 updateSoundButton();
 
 byId("rival-base").addEventListener("click", () => {
-  if (!village.rival) { showToast("O Voss ainda não apareceu."); return; }
+  if (!village.rival) { showToast("O Caldrogo ainda não apareceu."); return; }
   const h = village.rival.hall;
   view.centerOn(h.x + 2, h.y + 2);
   showToast("Aldeia rival — nível " + h.level + ". Destrua o Centro da Cidade para vencer.");
@@ -22736,12 +22737,12 @@ function criarCenasEtapa3(J){
 "use strict";
 // =========================================================
 // Aldeia CC — V112/V113: JORNADA · Capítulo 1 "O Preço Além das Montanhas"
-// V113: é o JOGO PRINCIPAL — toda partida começa na névoa, com a velha; o Voss chega depois.
-// (index.html?modo=classico abre a partida antiga, direto contra o Voss — para testes.)
-// Ordem: névoa e rotina → o aldeão e a casa da velha (poções e o pedido) → o Voss chega
+// V113: é o JOGO PRINCIPAL — toda partida começa na névoa, com a velha; o Caldrogo chega depois.
+// (index.html?modo=classico abre a partida antiga, direto contra o Caldrogo — para testes.)
+// Ordem: névoa e rotina → o aldeão e a casa da velha (poções e o pedido) → o Caldrogo chega
 // (a fortaleza aparece na névoa; daí em diante ele joga de verdade) → construir um Quartel →
 // o pedido da velha: o marco de pedra, a passagem, o ferido e o sino.
-// - Vila pequena, um soldado só; a Mão do Rei fica calada até o Voss chegar.
+// - Vila pequena, um soldado só; a Mão do Rei fica calada até o Caldrogo chegar.
 // - NÉVOA BRANCA sobre tudo o que ainda não foi visto; abre em volta das suas unidades e do guia.
 // - Motor de cenas: objetivo na tela com marcador no mapa, diálogos com retrato (tocar para
 //   avançar, escolhas), jogo pausado durante a conversa.
@@ -22753,7 +22754,7 @@ function criarCenasEtapa3(J){
 // =========================================================
 const JORNADA = {
   retratos: ["governante", "conselheiro", "soldado", "aldeao", "senhora", "morador", "voss", "comandante", "artesao", "neta", "bruxa", "fada"],
-  nomes: { governante: "Você", conselheiro: "Conselheiro", soldado: "Soldado", aldeao: "Aldeão", senhora: "Senhora", morador: "Mensageiro ferido", voss: "Voss", comandante: "Comandante", artesao: "Artesão", neta: "Neta da senhora", bruxa: "Bruxa do sino", fada: "Fada" },
+  nomes: { governante: "Você", conselheiro: "Conselheiro", soldado: "Soldado", aldeao: "Aldeão", senhora: "Senhora", morador: "Mensageiro ferido", voss: "Caldrogo", comandante: "Comandante", artesao: "Artesão", neta: "Neta da senhora", bruxa: "Bruxa do sino", fada: "Fada" },
   preco: { ouro: 60 }, espera: 40
 };
 
@@ -22918,8 +22919,8 @@ function criarJornada(v, opts = {}) {
     etapaMax: opts.etapaMax || 3, gnomosDesbloqueados: GnomosJornada.liberados(), auto: Boolean(opts.auto), escolhaAuto: opts.escolhaAuto || ((opcoes) => 0), ui: opts.ui || null, t0: v.time };
   v.jornada = J;
   v.decos = v.decos || [];
-  // ---- o mapa da partida é o mesmo da clássica (você num canto, o Voss no outro): o startRival
-  // monta as duas bases agora; o Voss fica "dormindo" (fora do jogo) até a hora da história
+  // ---- o mapa da partida é o mesmo da clássica (você num canto, o Caldrogo no outro): o startRival
+  // monta as duas bases agora; o Caldrogo fica "dormindo" (fora do jogo) até a hora da história
   if (!v.rival && typeof v.startRival === "function") {
     v.startRival();
     J.vossDormindo = { rival: v.rival, ai: v.ai };
@@ -23064,7 +23065,7 @@ function criarJornada(v, opts = {}) {
         if (J.saiu && perto) J.ir("casa");     // saiu e voltou: a senhora conversa de novo
       }
     },
-    // ---- de volta à vila; o Voss chega
+    // ---- de volta à vila; o Caldrogo chega
     voltaVila: {
       entrar() { J.objetivar("Volte para a vila", () => [H[0], H[1]]); J.desde = v.time; },
       tick() { if (J.grupoPerto(H[0], H[1], 13) || v.time - J.desde > 45) J.ir("voss"); }
@@ -23086,7 +23087,7 @@ function criarJornada(v, opts = {}) {
       }
     },
     quartel: {
-      entrar() { J.objetivar("Prepare a vila contra Voss: construa um Quartel e treine tropas"); },
+      entrar() { J.objetivar("Prepare a vila contra Caldrogo: construa um Quartel e treine tropas"); },
       tick() { if (v.buildings.some(b => b.kind === "quartel" && b.done && !b.dead)) J.ir("pedido"); }
     },
     // ---- o pedido da velha: o aldeão espera no marco de pedra
@@ -23152,7 +23153,7 @@ function criarJornada(v, opts = {}) {
     for (const n of Object.values(J.npcs)) if (!J.npcGerenciado?.(n) && !n.hidden) n.passo(dt, n === J.npcs.guia && (J.cena === "acompanhar" || J.cena === "passagem"));
     const c = cenas[J.cena]; if (c && c.tick) c.tick(dt);
   };
-  // o Voss começa a jogar agora; a fortaleza aparece na névoa e a Mão do Rei volta a aconselhar
+  // o Caldrogo começa a jogar agora; a fortaleza aparece na névoa e a Mão do Rei volta a aconselhar
   J.chegaVoss = () => {
     const d = J.vossDormindo;
     if (d && !v.rival) { v.rival = d.rival; v.ai = d.ai; v.opponent = d.rival; J.vossDormindo = null; }
@@ -23264,7 +23265,7 @@ function jornadaUI() {
     olhar(x, y) { if (typeof view !== "undefined") view.centerOn(x, y); },
     fimEtapa(etapa = 1) {
       const d = document.createElement("div"); d.id = "jornada-fim";
-      d.innerHTML = typeof etapa === "object" ? '<div><h2>' + etapa.titulo + '</h2><p>' + etapa.texto + '</p><button type="button" data-a="ficar">Continuar</button></div>' : '<div><h2>Fim da Etapa ' + etapa + '</h2><p>' + (etapa === 3 ? 'Capítulo 1 concluído! A vila do Comandante agora fica ao lado da sua: ele coleta os ingredientes e vende no Centro dele. A Floresta das Fadas espera além da névoa.' : etapa === 2 ? 'O povo do Comandante está a salvo.' : 'A passagem foi descoberta.') + '</p><p>A vila continua: resista a Voss.</p>'
+      d.innerHTML = typeof etapa === "object" ? '<div><h2>' + etapa.titulo + '</h2><p>' + etapa.texto + '</p><button type="button" data-a="ficar">Continuar</button></div>' : '<div><h2>Fim da Etapa ' + etapa + '</h2><p>' + (etapa === 3 ? 'Capítulo 1 concluído! A vila do Comandante agora fica ao lado da sua: ele coleta os ingredientes e vende no Centro dele. A Floresta das Fadas espera além da névoa.' : etapa === 2 ? 'O povo do Comandante está a salvo.' : 'A passagem foi descoberta.') + '</p><p>A vila continua: resista a Caldrogo.</p>'
         + '<button type="button" data-a="ficar">Continuar</button></div>';
       d.addEventListener("click", e => { if (e.target.closest("button")) d.remove(); });
       document.body.append(d);
@@ -23286,7 +23287,7 @@ Ganchos.camada(globalThis, "drawParticles", "historia:nevoa", base => function (
   const alvo = typeof J.alvo === "function" ? J.alvo() : J.alvo;
   if (alvo && !J.dialogo) {
     const [x, y] = project(alvo[0], alvo[1]), b = Math.sin(view.village.time * 4) * 3;
-    ctx.save(); ctx.fillStyle = "#e9c44a"; ctx.strokeStyle = "#3a2a1a"; ctx.lineWidth = 2;
+    ctx.save(); ctx.fillStyle = "#f08a24"; ctx.strokeStyle = "#3a2a1a"; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(x, y - 46 + b); ctx.lineTo(x - 8, y - 60 + b); ctx.lineTo(x + 8, y - 60 + b); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
   }
 });
@@ -24015,17 +24016,23 @@ const VilaGnoma=(()=>{
 })();
 
 const MercadoGnomo=(()=>{
- const panel=document.createElement("section");panel.id="gnome-market";panel.className="gnome-market";panel.hidden=true;panel.setAttribute("aria-label","Comércio com o Comandante");
- panel.innerHTML='<button type="button" id="gnome-market-close" aria-label="Fechar comércio">×</button><h2>Vila do Comandante</h2><p id="gnome-relation"></p><p id="gnome-town-info"></p><p id="gnome-your-gold"></p>'+Object.entries(GNOME_GOODS).map(([k,s])=>'<div class="gnome-trade-row">'+iconIn(ALQUIMIA.materiais[k].icone)+'<strong>'+ALQUIMIA.materiais[k].nome+'</strong><span id="gnome-stock-'+k+'"></span><button type="button" data-gnome-buy="'+k+'">Comprar 1 · '+s.price+' ouro</button></div>').join('')+'<p id="gnome-trade-note" class="note"></p>';
+ // V143: o comércio usa as mesmas peças dos painéis do jogador (retrato, estatísticas,
+ // botões de ação com ícones e divisórias), na mesma lateral.
+ const panel=document.createElement("aside");panel.id="gnome-market";panel.className="sidebar gnome-market";panel.hidden=true;panel.setAttribute("aria-label","Comércio com o Comandante");
+ const linha=([k,s])=>{const m=ALQUIMIA.materiais[k];return '<button type="button" class="action gnome-buy" data-gnome-buy="'+k+'">'+iconIn(m.icone)+'<span>'+m.nome+'<small class="gnome-stock">À venda: <b id="gnome-stock-'+k+'">0</b></small></span><span class="right">'+iconIn("ouro")+s.price+'</span></button>';};
+ panel.innerHTML='<div class="side-content">'+subject("Vila do Comandante",'<span id="gnome-relation"></span>',"hall","#5b8fd0",false).replace('</div></div>','</div><button class="icon-button subject-clear" type="button" id="gnome-market-close" title="Fechar" aria-label="Fechar comércio">'+icon("close")+'</button></div>')+
+  '<dl class="stats">'+stat("População","gnome-town-pop")+stat("Progresso","gnome-town-level")+'<div><dt>'+iconIn("ouro")+'Seu ouro</dt><dd id="gnome-your-gold"></dd></div></dl>'+
+  '<section class="panel-group"><h3>Ingredientes <small>comprar 1 por toque</small></h3>'+Object.entries(GNOME_GOODS).map(linha).join("")+'</section>'+
+  '<p id="gnome-trade-note" class="note"></p></div>';
  document.body.appendChild(panel);document.addEventListener("keydown",e=>{if(e.key==="Escape")uiWrite(panel,"hidden",true);});byId("gnome-market-close").addEventListener("click",()=>uiWrite(panel,"hidden",true));
  panel.addEventListener("click",e=>{const b=e.target.closest("button[data-gnome-buy]");if(!b)return;const g=village.gnomes;if(!g)return;const err=g.buy(village,b.dataset.gnomeBuy);showToast(err||"Ingrediente comprado.");updateInterface();});
  function refresh(){if(panel.hidden)return;const g=village.gnomes;if(!g){uiWrite(panel,"hidden",true);return;}
-  uiWrite(byId("gnome-relation"),"textContent",g.lost?"Vila perdida":g.relation==="aliados"?"Aliado · o Comandante vende o que os moradores dele coletam":"Hostil · o Comandante fechou o comércio");
-  uiWrite(byId("gnome-town-info"),"textContent","Centro nível "+g.hall.level+" · "+g.workers.length+" moradores");uiWrite(byId("gnome-your-gold"),"textContent","Seu ouro: "+Math.floor(village.stock.ouro));
+  uiWrite(byId("gnome-relation"),"textContent",g.lost?"Vila perdida":g.relation==="aliados"?"Aliado · vende o que os coletores dele trazem":"Hostil · comércio fechado");
+  uiWrite(byId("gnome-town-pop"),"textContent",g.workers.length+" moradores");uiWrite(byId("gnome-town-level"),"textContent","Centro nível "+g.hall.level);uiWrite(byId("gnome-your-gold"),"textContent",Math.floor(village.stock.ouro));
   for(const [k,s]of Object.entries(GNOME_GOODS)){const n=g.available(k);uiWrite(byId("gnome-stock-"+k),"textContent",n);uiWrite(panel.querySelector('[data-gnome-buy="'+k+'"]'),"disabled",g.lost||g.relation!=="aliados"||n<1||!village.canPay({ouro:s.price}));}
   uiWrite(byId("gnome-trade-note"),"textContent",g.lost?"Você perdeu esse fornecedor nesta partida.":g.relation!=="aliados"?"A relação depende de aceitar o pedido da senhora e curar o mensageiro do Comandante.":"Só está à venda o que os coletores do Comandante já trouxeram. Proteja a vila e o Centro dele.");
  }
- function open(){abrirPainelUnico("gnomeMarket");uiWrite(panel,"hidden",false);refresh();}
+ function open(){abrirPainelUnico("gnomeMarket");if(typeof setSelection==="function")setSelection({kind:"none"},false);uiWrite(panel,"hidden",false);refresh();}
  Ganchos.camada(globalThis,"updateInterface","gnomos:mercado",base=>function(...args){const out=base(...args);refresh();return out;});
  Ganchos.camada(VillageMap.prototype,"selectAt","gnomos:selecao",base=>function(x,y,...args){
   const hit=base.call(this,x,y,...args),g=this.village.gnomes;if(!g||g.lost)return hit;
@@ -24038,7 +24045,7 @@ const MercadoGnomo=(()=>{
    if(hit.gnomeHall)open();else showToast("Vila do Comandante. Negocie no Centro dele.");return;
   }}if(!panel.hidden)uiWrite(panel,"hidden",true);return base(x,y,modifier,touch);
  });
- const style=document.createElement("style");style.textContent=`.gnome-market{position:fixed;right:60px;top:65px;z-index:160;width:min(370px,calc(100vw - 120px));max-height:calc(100dvh - 85px);overflow:auto;padding:12px;background:#242c28f5;border:1px solid #667160;border-radius:7px;color:#e0e5d5;font:14px system-ui}.gnome-market[hidden]{display:none}.gnome-market h2{font-size:19px;margin:4px 0 10px}.gnome-market p{font-size:12px}#gnome-market-close{float:right;background:none;border:0;color:inherit;font-size:24px}.gnome-trade-row{display:grid;grid-template-columns:24px 1fr auto;gap:6px;align-items:center;padding:8px 0;border-top:1px solid #465142}.gnome-trade-row .panel-png{width:24px;height:24px}.gnome-trade-row button{grid-column:2/4;background:#354131;color:#e5ebdc;border:1px solid #65745a;border-radius:4px;padding:8px}.gnome-trade-row button:disabled{opacity:.4}`;(document.head||document.body).appendChild(style);
+ const style=document.createElement("style");style.textContent=`.gnome-market{position:fixed;right:0;top:0;bottom:0;width:min(340px,92%);z-index:160}.gnome-market[hidden]{display:none}.gnome-market .gnome-buy>span:not(.right):not([data-icon]){display:flex;flex-direction:column;gap:2px}.gnome-market .gnome-stock{font-weight:600;font-size:.76rem;color:var(--muted)}.gnome-market .gnome-stock b{color:var(--ink)}.gnome-market .action:disabled>[data-icon]{display:inline-block;opacity:.85}`;(document.head||document.body).appendChild(style);
  let saved=null;try{saved=localStorage.getItem("aldeia-gnomos-relacao");}catch(_){}
  if(!village.jornada&&["aliados","hostil"].includes(saved))VilaGnoma.ensure(village,null,saved);
  return {open,refresh};
@@ -24289,4 +24296,99 @@ Ganchos.camada(globalThis, "drawParticles", "nevoa-camadas:borda", base => funct
   base(ctx, view);
   const w = view?.village; if (!w || w.jornada || typeof document === "undefined") return;
   try { NevoaCamadas.desenhar(ctx, view, NevoaCamadas.fonteBorda); } catch (e) { /* camada visual: nunca interrompe o quadro */ }
+});
+
+// ===== bussolas.js =====
+"use strict";
+// V143 — Bússolas na borda da tela. Quando o lugar de um aviso está fora da vista, um
+// ícone em pixel art fica preso na borda, apontando para ele. Tocar no ícone leva a câmera.
+//   laranja  (!) missão principal — o objetivo atual da Jornada
+//   vermelho (X) ataque — algo seu (ou da vila do Comandante) está sendo atacado
+//   amarelo  (?) missão secundária — Bussolas.secundaria(id, [x, y]) abre; (id, null) fecha
+const Bussolas = (() => {
+  const TIPOS = { missao: 0, ataque: 1, secundaria: 2 };
+  const ATAQUE_DURA = 10, ATAQUE_JUNTA = 10;   // segundos visíveis; raio (em quadros) para juntar ataques
+  const ataques = [], secundarias = new Map();
+  let img = null, alvosDesenhados = [];
+
+  function imagem() {
+    if (img || typeof Image !== "function") return img;
+    img = new Image(); img.decoding = "async"; img.src = "sprites/ui/bussolas-v143.png";
+    return img;
+  }
+  // Chamado pelo dano (ia.js). Só registra o que é do jogador ou do Comandante.
+  function ataque(mundo, alvo, de) {
+    if (!alvo || !de || typeof village === "undefined") return;
+    const w = mundo.world || mundo;
+    if (w !== village) return;
+    const meu = alvo.team === "jogador" || alvo === w.hall || alvo.owner === w || alvo.owner?.isGnomeFaction;
+    const hostil = de.team === "rival" || de.team === "inimigo";
+    if (!meu || !hostil || alvo.team === "rival") return;
+    const x = alvo.x + (alvo.size ? alvo.size / 2 : 0), y = alvo.y + (alvo.size ? alvo.size / 2 : 0), t = w.time;
+    const perto = ataques.find(a => Math.hypot(a.x - x, a.y - y) < ATAQUE_JUNTA);
+    if (perto) { perto.t = t; perto.x = x; perto.y = y; return; }
+    ataques.push({ x, y, t, desde: t });
+    if (ataques.length > 6) ataques.shift();
+  }
+  function secundaria(id, alvo) { if (alvo) secundarias.set(id, alvo); else secundarias.delete(id); }
+
+  function lista(v) {
+    const out = [], w = v.village, t = w.time;
+    const J = w.jornada;
+    if (J && !J.fim && !J.dialogo) {
+      const a = typeof J.alvo === "function" ? J.alvo() : J.alvo;
+      if (a) out.push({ tipo: "missao", x: a[0], y: a[1] });
+    }
+    for (let i = ataques.length - 1; i >= 0; i--) if (t - ataques[i].t > ATAQUE_DURA || ataques[i].t > t) ataques.splice(i, 1);
+    for (const a of ataques) out.push({ tipo: "ataque", x: a.x, y: a.y });
+    for (const [, a] of secundarias) { const p = typeof a === "function" ? a() : a; if (p) out.push({ tipo: "secundaria", x: p[0], y: p[1] }); }
+    return out;
+  }
+
+  function desenhar(v) {
+    alvosDesenhados = [];
+    const marcas = lista(v); if (!marcas.length) return;
+    const im = imagem(); if (!im || !im.complete || !im.naturalWidth) return;
+    const ctx = v.ctx, W = v.width, H = v.height;
+    // margens: botões da esquerda/direita, barra de objetivo em cima, avisos embaixo
+    const L = 78, R = W - 78, T = 76, B = H - 70, cx = W / 2, cy = H / 2, S = 40;
+    const agora = performance.now() / 1000;
+    ctx.save(); ctx.setTransform(v.dpr, 0, 0, v.dpr, 0, 0); ctx.imageSmoothingEnabled = false;
+    for (const m of marcas) {
+      const [px, py] = project(m.x, m.y);
+      const sx = v.rect.x + (px - v.camera.x) * v.scale, sy = v.rect.y + (py - v.camera.y) * v.scale;
+      if (sx > L && sx < R && sy > T && sy < B) continue;        // à vista: o mapa já mostra
+      const dx = sx - cx, dy = sy - cy, kx = Math.abs(dx) < 1e-6 ? Infinity : (dx > 0 ? R - cx : L - cx) / dx, ky = Math.abs(dy) < 1e-6 ? Infinity : (dy > 0 ? B - cy : T - cy) / dy, k = Math.min(kx, ky);
+      const ex = cx + dx * k, ey = cy + dy * k, ang = Math.atan2(dy, dx);
+      const pulso = m.tipo === "ataque" ? 1 + .12 * Math.max(0, Math.sin(agora * 9)) : m.tipo === "missao" ? 1 + .05 * Math.sin(agora * 3) : 1;
+      const s = Math.round(S * pulso);
+      // ponteiro em degraus, por fora do ícone
+      ctx.save(); ctx.translate(Math.round(ex), Math.round(ey)); ctx.rotate(ang);
+      const cor = m.tipo === "ataque" ? "#d33a2c" : m.tipo === "missao" ? "#f08a24" : "#e9c44a";
+      ctx.fillStyle = "#1f1712"; ctx.fillRect(S / 2 - 2, -7, 4, 14); ctx.fillRect(S / 2 + 2, -5, 4, 10); ctx.fillRect(S / 2 + 6, -3, 4, 6);
+      ctx.fillStyle = cor; ctx.fillRect(S / 2 - 1, -5, 3, 10); ctx.fillRect(S / 2 + 2, -3, 4, 6); ctx.fillRect(S / 2 + 6, -1, 2, 2);
+      ctx.restore();
+      ctx.drawImage(im, TIPOS[m.tipo] * 64, 0, 64, 64, Math.round(ex - s / 2), Math.round(ey - s / 2), s, s);
+      alvosDesenhados.push({ x: ex, y: ey, r: S / 2 + 6, alvo: [m.x, m.y], tipo: m.tipo });
+    }
+    ctx.restore();
+  }
+  function tocar(x, y) {
+    const v = typeof view !== "undefined" ? view : null; if (!v) return false;
+    const h = alvosDesenhados.find(a => Math.hypot(a.x - x, a.y - y) <= a.r);
+    if (!h) return false;
+    v.centerOn(h.alvo[0], h.alvo[1]); if (typeof v.showDestination === "function") v.showDestination(h.alvo[0], h.alvo[1]);
+    return true;
+  }
+  return Object.freeze({ ataque, secundaria, desenhar, tocar, lista, ataques, secundarias, get desenhados() { return alvosDesenhados.slice(); } });
+})();
+
+if (typeof VillageMap !== "undefined") Ganchos.camada(VillageMap.prototype, "draw", "bussolas:borda", draw => function (selection) {
+  const r = draw.call(this, selection);
+  if (typeof village !== "undefined" && this.village === village && typeof document !== "undefined") { try { Bussolas.desenhar(this); } catch (e) { if (!this.bussolaErro) { this.bussolaErro = true; console.error(e); } } }
+  return r;
+});
+if (typeof useMap === "function") Ganchos.camada(globalThis, "useMap", "bussolas:toque", base => function (x, y, modifier, touch) {
+  if (Bussolas.tocar(x, y)) return;
+  return base(x, y, modifier, touch);
 });

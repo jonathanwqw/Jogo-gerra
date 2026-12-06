@@ -1,12 +1,12 @@
 "use strict";
-// V35 — Plano de Estado de Voss: bônus de partida, reserva de contenção, cofre/celeiro,
+// V35 — Plano de Estado de Caldrogo: bônus de partida, reserva de contenção, cofre/celeiro,
 // plano de expansão, planos de contingência e matas em grupos.
 const {boot}=require('./interface.cjs');
 const app=boot();
 app.run(`(()=>{
 const v=village,r=v.rival,P=v.ai.politics,S=P.state;
-// ---------- Bônus de partida: só Voss ----------
-for(const k of TYPES)assert.equal(r.stock[k],Math.min(r.level.storage,RESOURCE[k].initial+500),'V37: Voss começa com +500 de '+k);
+// ---------- Bônus de partida: só Caldrogo ----------
+for(const k of TYPES)assert.equal(r.stock[k],Math.min(r.level.storage,RESOURCE[k].initial+500),'V37: Caldrogo começa com +500 de '+k);
 for(const k of TYPES)assert.equal(v.stock[k],RESOURCE[k].initial+START_BONUS,'V92: o rei começa com +200: '+k);assert.equal(START_BONUS,200);
 // ---------- Matas: grupos perto de cada base, espelhados ----------
 const trees=(x,y,R)=>{let n=0;for(let yy=y-R;yy<=y+R;yy++)for(let xx=x-R;xx<=x+R;xx++){const q=inside(xx,yy)&&v.nodes.get(indexOfTile(xx,yy));if(q&&q.type==='madeira'&&Math.hypot(xx-x,yy-y)<=R)n++;}return n;};

@@ -693,7 +693,7 @@ Object.assign(Village.prototype, {
     }
     if (target.team === "fera") this.onMessage("Lobo abatido.");
     if (target.team === "inimigo") {
-      this.onMessage(target.voss ? "Soldado do Voss derrotado." : "Bandido derrotado.");
+      this.onMessage(target.voss ? "Soldado do Caldrogo derrotado." : "Bandido derrotado.");
       if (target.camp && !this.units.some(u => u.camp === target.camp)) {
         this.stock.ouro = Math.min(this.level.storage, this.stock.ouro + 100);
         this.effect(target.camp.x, target.camp.y, "+100 ouro (saque)", RESOURCE.ouro.color);

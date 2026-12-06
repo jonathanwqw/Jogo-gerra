@@ -1,12 +1,12 @@
 "use strict";
 // =========================================================
 // Aldeia CC — V112/V113: JORNADA · Capítulo 1 "O Preço Além das Montanhas"
-// V113: é o JOGO PRINCIPAL — toda partida começa na névoa, com a velha; o Voss chega depois.
-// (index.html?modo=classico abre a partida antiga, direto contra o Voss — para testes.)
-// Ordem: névoa e rotina → o aldeão e a casa da velha (poções e o pedido) → o Voss chega
+// V113: é o JOGO PRINCIPAL — toda partida começa na névoa, com a velha; o Caldrogo chega depois.
+// (index.html?modo=classico abre a partida antiga, direto contra o Caldrogo — para testes.)
+// Ordem: névoa e rotina → o aldeão e a casa da velha (poções e o pedido) → o Caldrogo chega
 // (a fortaleza aparece na névoa; daí em diante ele joga de verdade) → construir um Quartel →
 // o pedido da velha: o marco de pedra, a passagem, o ferido e o sino.
-// - Vila pequena, um soldado só; a Mão do Rei fica calada até o Voss chegar.
+// - Vila pequena, um soldado só; a Mão do Rei fica calada até o Caldrogo chegar.
 // - NÉVOA BRANCA sobre tudo o que ainda não foi visto; abre em volta das suas unidades e do guia.
 // - Motor de cenas: objetivo na tela com marcador no mapa, diálogos com retrato (tocar para
 //   avançar, escolhas), jogo pausado durante a conversa.
@@ -18,7 +18,7 @@
 // =========================================================
 const JORNADA = {
   retratos: ["governante", "conselheiro", "soldado", "aldeao", "senhora", "morador", "voss", "comandante", "artesao", "neta", "bruxa", "fada"],
-  nomes: { governante: "Você", conselheiro: "Conselheiro", soldado: "Soldado", aldeao: "Aldeão", senhora: "Senhora", morador: "Mensageiro ferido", voss: "Voss", comandante: "Comandante", artesao: "Artesão", neta: "Neta da senhora", bruxa: "Bruxa do sino", fada: "Fada" },
+  nomes: { governante: "Você", conselheiro: "Conselheiro", soldado: "Soldado", aldeao: "Aldeão", senhora: "Senhora", morador: "Mensageiro ferido", voss: "Caldrogo", comandante: "Comandante", artesao: "Artesão", neta: "Neta da senhora", bruxa: "Bruxa do sino", fada: "Fada" },
   preco: { ouro: 60 }, espera: 40
 };
 
@@ -183,8 +183,8 @@ function criarJornada(v, opts = {}) {
     etapaMax: opts.etapaMax || 3, gnomosDesbloqueados: GnomosJornada.liberados(), auto: Boolean(opts.auto), escolhaAuto: opts.escolhaAuto || ((opcoes) => 0), ui: opts.ui || null, t0: v.time };
   v.jornada = J;
   v.decos = v.decos || [];
-  // ---- o mapa da partida é o mesmo da clássica (você num canto, o Voss no outro): o startRival
-  // monta as duas bases agora; o Voss fica "dormindo" (fora do jogo) até a hora da história
+  // ---- o mapa da partida é o mesmo da clássica (você num canto, o Caldrogo no outro): o startRival
+  // monta as duas bases agora; o Caldrogo fica "dormindo" (fora do jogo) até a hora da história
   if (!v.rival && typeof v.startRival === "function") {
     v.startRival();
     J.vossDormindo = { rival: v.rival, ai: v.ai };
@@ -329,7 +329,7 @@ function criarJornada(v, opts = {}) {
         if (J.saiu && perto) J.ir("casa");     // saiu e voltou: a senhora conversa de novo
       }
     },
-    // ---- de volta à vila; o Voss chega
+    // ---- de volta à vila; o Caldrogo chega
     voltaVila: {
       entrar() { J.objetivar("Volte para a vila", () => [H[0], H[1]]); J.desde = v.time; },
       tick() { if (J.grupoPerto(H[0], H[1], 13) || v.time - J.desde > 45) J.ir("voss"); }
@@ -351,7 +351,7 @@ function criarJornada(v, opts = {}) {
       }
     },
     quartel: {
-      entrar() { J.objetivar("Prepare a vila contra Voss: construa um Quartel e treine tropas"); },
+      entrar() { J.objetivar("Prepare a vila contra Caldrogo: construa um Quartel e treine tropas"); },
       tick() { if (v.buildings.some(b => b.kind === "quartel" && b.done && !b.dead)) J.ir("pedido"); }
     },
     // ---- o pedido da velha: o aldeão espera no marco de pedra
@@ -417,7 +417,7 @@ function criarJornada(v, opts = {}) {
     for (const n of Object.values(J.npcs)) if (!J.npcGerenciado?.(n) && !n.hidden) n.passo(dt, n === J.npcs.guia && (J.cena === "acompanhar" || J.cena === "passagem"));
     const c = cenas[J.cena]; if (c && c.tick) c.tick(dt);
   };
-  // o Voss começa a jogar agora; a fortaleza aparece na névoa e a Mão do Rei volta a aconselhar
+  // o Caldrogo começa a jogar agora; a fortaleza aparece na névoa e a Mão do Rei volta a aconselhar
   J.chegaVoss = () => {
     const d = J.vossDormindo;
     if (d && !v.rival) { v.rival = d.rival; v.ai = d.ai; v.opponent = d.rival; J.vossDormindo = null; }
@@ -529,7 +529,7 @@ function jornadaUI() {
     olhar(x, y) { if (typeof view !== "undefined") view.centerOn(x, y); },
     fimEtapa(etapa = 1) {
       const d = document.createElement("div"); d.id = "jornada-fim";
-      d.innerHTML = typeof etapa === "object" ? '<div><h2>' + etapa.titulo + '</h2><p>' + etapa.texto + '</p><button type="button" data-a="ficar">Continuar</button></div>' : '<div><h2>Fim da Etapa ' + etapa + '</h2><p>' + (etapa === 3 ? 'Capítulo 1 concluído! A vila do Comandante agora fica ao lado da sua: ele coleta os ingredientes e vende no Centro dele. A Floresta das Fadas espera além da névoa.' : etapa === 2 ? 'O povo do Comandante está a salvo.' : 'A passagem foi descoberta.') + '</p><p>A vila continua: resista a Voss.</p>'
+      d.innerHTML = typeof etapa === "object" ? '<div><h2>' + etapa.titulo + '</h2><p>' + etapa.texto + '</p><button type="button" data-a="ficar">Continuar</button></div>' : '<div><h2>Fim da Etapa ' + etapa + '</h2><p>' + (etapa === 3 ? 'Capítulo 1 concluído! A vila do Comandante agora fica ao lado da sua: ele coleta os ingredientes e vende no Centro dele. A Floresta das Fadas espera além da névoa.' : etapa === 2 ? 'O povo do Comandante está a salvo.' : 'A passagem foi descoberta.') + '</p><p>A vila continua: resista a Caldrogo.</p>'
         + '<button type="button" data-a="ficar">Continuar</button></div>';
       d.addEventListener("click", e => { if (e.target.closest("button")) d.remove(); });
       document.body.append(d);
@@ -551,7 +551,7 @@ Ganchos.camada(globalThis, "drawParticles", "historia:nevoa", base => function (
   const alvo = typeof J.alvo === "function" ? J.alvo() : J.alvo;
   if (alvo && !J.dialogo) {
     const [x, y] = project(alvo[0], alvo[1]), b = Math.sin(view.village.time * 4) * 3;
-    ctx.save(); ctx.fillStyle = "#e9c44a"; ctx.strokeStyle = "#3a2a1a"; ctx.lineWidth = 2;
+    ctx.save(); ctx.fillStyle = "#f08a24"; ctx.strokeStyle = "#3a2a1a"; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(x, y - 46 + b); ctx.lineTo(x - 8, y - 60 + b); ctx.lineTo(x + 8, y - 60 + b); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
   }
 });

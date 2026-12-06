@@ -1,13 +1,13 @@
 "use strict";
 // =========================================================
-// V30 — BOT DE GUERRA: o MARECHAL de Voss
+// V30 — BOT DE GUERRA: o MARECHAL de Caldrogo
 // Inspirado na estrutura dos bots de RTS de código aberto (0 A.D. "Petra":
 // gerente de defesa + planos de ataque Rush/Raid/Attack/HugeAttack com fase
 // de preparação e ponto de reunião; AoE2: grupos de ataque que juntam e
 // soltam todos de uma vez; OpenRA: esquadrões de ataque, rush e proteção).
 // O Marechal mantém PLANOS, cada um com objetivo, tropas e prazo:
 //   DEFESA   (prioridade máxima) — qualquer base, vila, carroça ou aldeão de
-//            Voss atacado: calcula pela lei de Lanchester quanto precisa e
+//            Caldrogo atacado: calcula pela lei de Lanchester quanto precisa e
 //            puxa os grupos mais próximos (reserva → massa → vilas vizinhas).
 //   INCURSÃO — poucos e rápidos contra aldeões/postos expostos do rei, para
 //            desgastar enquanto o grande exército se junta (a partir de ~10 min).
@@ -58,7 +58,7 @@ class Marshal {
   }
   centerOf(list) { return [list.reduce((s, u) => s + u.x, 0) / list.length, list.reduce((s, u) => s + u.y, 0) / list.length]; }
 
-  // ---------- DEFESA: tudo o que é de Voss sob ataque ----------
+  // ---------- DEFESA: tudo o que é de Caldrogo sob ataque ----------
   assets() {
     const w = this.world, b = this.base, out = [];
     out.push({ x: b.hall.x + 2, y: b.hall.y + 2, name: "a Fortaleza" });
@@ -201,7 +201,7 @@ class Marshal {
   }
   hugeTarget() {
     const w = this.world, b = this.base, [hx, hy] = [b.hall.x + 2, b.hall.y + 2];
-    // A obra do rei mais exposta (mais longe das atalaias dele e mais perto de Voss); senão o Centro.
+    // A obra do rei mais exposta (mais longe das atalaias dele e mais perto de Caldrogo); senão o Centro.
     const towers = w.buildings.filter(s => s.kind === "torre" && s.done && !s.dead);
     const exposed = w.buildings.filter(s => !s.dead && !BUILDINGS[s.kind]?.wall && !towers.some(tw => Math.hypot(tw.x + tw.size / 2 - (s.x + s.size / 2), tw.y + tw.size / 2 - (s.y + s.size / 2)) < 9));
     const pick = exposed.sort((p, q) => Math.hypot(p.x - hx, p.y - hy) - Math.hypot(q.x - hx, q.y - hy))[0];

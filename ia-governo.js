@@ -1,16 +1,16 @@
 "use strict";
 // =========================================================
-// V24 — BLOCO 4 · GOVERNO da Fortaleza de Ferro (a cabeça de Voss).
+// V24 — BLOCO 4 · GOVERNO da Fortaleza de Ferro (a cabeça de Caldrogo).
 // Fica por cima dos outros três blocos e decide o rumo:
 //  • Postura: crescer, expandir, fortificar, pressionar, emboscar, defender.
 //  • Muros com intenção: paliçada/muralha da Fortaleza e BLOQUEIO das
-//    passagens que as tropas do jogador mais usam perto do que é de Voss.
+//    passagens que as tropas do jogador mais usam perto do que é de Caldrogo.
 //  • Responde ao jogador: obra perto da fronteira vira alvo e ameaça;
 //    invasão de território chama a guarnição; ataque à Fortaleza gera
 //    contra-ataque; muitas atalaias do jogador → fundição para cerco.
 //  • Reviravoltas: emboscada na mata, retirada fingida, ataque duplo
 //    (isca no Centro + flanco na economia) e a FALSA TRÉGUA.
-// Tudo o que decide vira acontecimento: Voss conta, ameaça e se gaba.
+// Tudo o que decide vira acontecimento: Caldrogo conta, ameaça e se gaba.
 // =========================================================
 const GOVERN = {
   think: 6, heatCell: 5, heatEvery: 2, heatDecay: .72, blockHeat: 10, maxBlocks: 3,
@@ -95,13 +95,13 @@ class RivalGovernor {
     this.say("RIVAL_DECLARA_TERRITORIO", { type: t.type, x: t.x, y: t.y, lugar: RESOURCE_PLACE[t.type] });
   }
   invaded(t, units, workers) {
-    // Aldeão do jogador em terra de Voss vira alvo da próxima expedição.
+    // Aldeão do jogador em terra de Caldrogo vira alvo da próxima expedição.
     if (workers.length && !units.length) this.priorityTarget = workers[0];
     if (units.length >= 3 && this.commander.nextRaidAt > this.world.time + 40) this.commander.nextRaidAt = this.world.time + 40;
   }
   lost(t) { this.commander.nextRaidAt = Math.min(this.commander.nextRaidAt, this.world.time + 60); void t; }
 
-  // Obras do jogador encostadas no que é de Voss: ameaça e marca como alvo.
+  // Obras do jogador encostadas no que é de Caldrogo: ameaça e marca como alvo.
   frontier() {
     const w = this.world, exp = this.expansion;
     if (!exp || w.time - this.frontierAt < GOVERN.frontierGap) return;

@@ -1,13 +1,13 @@
 "use strict";
 // =========================================================
-// V25 — Motor político de Voss · 5/5 · O CONSELHO DA FORTALEZA
+// V25 — Motor político de Caldrogo · 5/5 · O CONSELHO DA FORTALEZA
 // Um governo de verdade, em camadas (como as estratégias Administrativa,
 // Política e Diplomática da Paradox):
 //   • Tesouro — divide o estoque em envelopes (economia, exército,
 //     território, defesa) conforme a doutrina; obras só saem se o envelope
 //     cobrir.
 //   • Guerra — usa a PREVISÃO do crescimento do rei para fixar quanto
-//     exército Voss precisa ter (contenção) e o ritmo das expedições.
+//     exército Caldrogo precisa ter (contenção) e o ritmo das expedições.
 //   • Território — províncias (politica/provincias.js) com cotas de aldeões.
 //   • Chancelaria — doutrina, éditos, ameaças com números, os anos do reinado.
 // Doutrinas (escolhidas por utilidade, mínimo de 3 min cada):
@@ -99,7 +99,7 @@ class PoliticalEngine {
   chooseDoctrine() {
     const w = this.world, t = w.time, plan = this.plan, est = this.model.estimate, b = this.base;
     if (t - this.doctrineAt < POLITICS.doctrineMin && this.history.length) return;
-    const ratio = plan.need ? plan.mine / plan.need : 1;          // < 1: o rei vai passar Voss
+    const ratio = plan.need ? plan.mine / plan.need : 1;          // < 1: o rei vai passar Caldrogo
     const provinces = this.provinces.list().length, maxP = this.provinces.maxProvinces();
     const deficitAvg = TYPES.reduce((s, k) => s + this.deficit[k], 0) / TYPES.length;
     const tr = this.commander.governor?.truce;

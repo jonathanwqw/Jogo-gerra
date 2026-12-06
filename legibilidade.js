@@ -1,6 +1,6 @@
 "use strict";
 // =========================================================
-// V39 — LEGIBILIDADE: o jogador enxerga o plano de Voss a tempo de agir.
+// V39 — LEGIBILIDADE: o jogador enxerga o plano de Caldrogo a tempo de agir.
 //   1. MARCAS NO MAPA — a região dominada por uma campanha ganha um contorno
 //      tracejado e uma etiqueta (plano, recurso, quanto do caixa já juntou).
 //      O posto de entrega da campanha e o exército em marcha também.
@@ -9,7 +9,7 @@
 //      sobe um aviso com botão "Ver" e o jogo volta para 1× (se estava
 //      acelerado), para dar tempo de reagir.
 //   3. SINAL CEDO — entre 5 e 8 minutos, Lourenço avisa onde os agrimensores
-//      de Voss estão medindo terra (a região que ele de fato quer).
+//      de Caldrogo estão medindo terra (a região que ele de fato quer).
 //   4. RELATÓRIO — ao fim de cada campanha, Lourenço conta o efeito:
 //      quantos soldados saíram contra a meta, quanto do caixa ele juntou,
 //      postos derrubados, mortos, capturados.
@@ -26,9 +26,9 @@ const LEGIBILIDADE = { earlyFrom: 300, earlyTo: 480, earlyMark: 180, alertGap: 8
   // ---------- Cartas de Lourenço (sinal cedo e relatório) ----------
   // As cartas foram removidas: o roteiro vira uma lista local sem efeito.
   const R = typeof CARTAS_ROTEIRO !== "undefined" ? CARTAS_ROTEIRO : { classesMao: {}, mao: [] };
-  Object.assign(R.classesMao, { M35: "De olho em Voss" });
+  Object.assign(R.classesMao, { M35: "De olho em Caldrogo" });
   R.mao.push(
-    { id: "M35_01", c: "M35", g: "AVISO_AGRIMENSORES", t: "Majestade, homens de Voss foram vistos medindo a {lugar} {direcao}. Não é passeio: ele quer fundar ali.", r: "", p: 100, v: 160, it: 0, sob: false }
+    { id: "M35_01", c: "M35", g: "AVISO_AGRIMENSORES", t: "Majestade, homens de Caldrogo foram vistos medindo a {lugar} {direcao}. Não é passeio: ele quer fundar ali.", r: "", p: 100, v: 160, it: 0, sob: false }
   );
   // Relatório: cada campanha gera uma fala própria (o texto vem dos números reais dela).
   let reportId = 0;
@@ -45,7 +45,7 @@ const LEGIBILIDADE = { earlyFrom: 300, earlyTo: 480, earlyMark: 180, alertGap: 8
     const quota = c.fontes.reduce((s, f) => s + (f.quota || 0), 0);
     const r = c.results || {};
     const parts = [];
-    if (c.how === "sem guarnição") parts.push("Voss desistiu da campanha " + c.nome + ": não conseguiu nem guardar a região.");
+    if (c.how === "sem guarnição") parts.push("Caldrogo desistiu da campanha " + c.nome + ": não conseguiu nem guardar a região.");
     else if (!c.launched) parts.push("A campanha " + c.nome + " morreu antes de marchar: juntou " + got + " de " + quota + " no caixa e não formou tropa.");
     else if (formed < meta * .6) parts.push("A campanha " + c.nome + " saiu manca: " + formed + " soldados de " + meta + ". O caixa dele ficou em " + got + " de " + quota + ".");
     else parts.push("A campanha " + c.nome + " saiu completa: " + formed + " soldados.");
@@ -91,7 +91,7 @@ const LEGIBILIDADE = { earlyFrom: 300, earlyTo: 480, earlyMark: 180, alertGap: 8
     return r;
   };
 
-  // ---------- Sinal cedo: agrimensores de Voss ----------
+  // ---------- Sinal cedo: agrimensores de Caldrogo ----------
   const early = { done: false, mark: null };
   function tendEarly() {
     const w = village, t = w?.time || 0;
@@ -101,7 +101,7 @@ const LEGIBILIDADE = { earlyFrom: 300, earlyTo: 480, earlyMark: 180, alertGap: 8
     if (!q && t < LEGIBILIDADE.earlyTo) return;
     early.done = true;
     if (!q) return;
-    early.mark = { x: q.x, y: q.y, until: t + LEGIBILIDADE.earlyMark, label: "Agrimensores de Voss" };
+    early.mark = { x: q.x, y: q.y, until: t + LEGIBILIDADE.earlyMark, label: "Agrimensores de Caldrogo" };
     L()?.event("AVISO_AGRIMENSORES", { x: q.x, y: q.y, lugar: RESOURCE_PLACE[q.type] || "região" });
   }
 
@@ -135,7 +135,7 @@ const LEGIBILIDADE = { earlyFrom: 300, earlyTo: 480, earlyMark: 180, alertGap: 8
       const fresh = ![...alerted.values()].some(at => t - at < LEGIBILIDADE.alertGap);
       alerted.set(a, t);
       if (!fresh) continue;
-      alert("Voss está cercando um aldeão seu!", [a.x, a.y]);
+      alert("Caldrogo está cercando um aldeão seu!", [a.x, a.y]);
       village.sound?.("alarm", a.x, a.y);
       if (LEGIBILIDADE.autoSlow && typeof speed !== "undefined" && speed > 1 && typeof changeSpeed === "function") changeSpeed(1);
     }
@@ -168,7 +168,7 @@ const LEGIBILIDADE = { earlyFrom: 300, earlyTo: 480, earlyMark: 180, alertGap: 8
       for (const f of c.fontes) {
         const got = Math.round((c.fund?.[f.type] || 0) + (c.paid?.[f.type] || 0));
         world.push([f.region.x, f.region.y, 6.5]);
-        labels.push([f.region.x, f.region.y, "Voss · " + c.nome + " · " + RESOURCE[f.type].name.toLowerCase() + " " + Math.min(got, f.quota) + "/" + f.quota]);
+        labels.push([f.region.x, f.region.y, "Caldrogo · " + c.nome + " · " + RESOURCE[f.type].name.toLowerCase() + " " + Math.min(got, f.quota) + "/" + f.quota]);
         const camp = f.camp?.isBuilding && !f.camp.dead ? f.camp : null;
         if (camp) labels.push([camp.x + camp.size / 2, camp.y + camp.size / 2, "Posto da campanha"]);
       }
@@ -188,7 +188,8 @@ const LEGIBILIDADE = { earlyFrom: 300, earlyTo: 480, earlyMark: 180, alertGap: 8
     ctx.restore();
     ctx.save();
     ctx.setTransform(v.dpr, 0, 0, v.dpr, 0, 0);
-    for (const [x, y, text] of labels) label(ctx, v, x, y, text, CAMP_COLOR);
+    // V143: sem etiquetas de texto sobre o território do rival; os anéis bastam.
+    void labels;
     for (const a of threatened) {
       const [sx, sy] = screenOf(v, a.x, a.y, 34);
       ctx.font = "700 18px system-ui"; ctx.textAlign = "center"; ctx.textBaseline = "middle";

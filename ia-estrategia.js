@@ -1,6 +1,6 @@
 "use strict";
 // =========================================================
-// V22/V24 — BLOCO 1 · ECONOMIA da Fortaleza de Ferro (Lorde Dário Voss).
+// V22/V24 — BLOCO 1 · ECONOMIA da Fortaleza de Ferro (Lorde Dário Caldrogo).
 // A IA rival agora tem quatro blocos:
 //   1. Economia (ia.js + este arquivo): aldeões, prédios, postos, comida.
 //   2. Exércitos (ia-exercitos.js): tropas em blocos, marchas e emboscadas.
@@ -27,7 +27,7 @@ const STRATEGY = {
   raidTowerAvoid: 9
 };
 
-// Acontecimentos da IA viram cartas de Voss e conselhos de Lourenço (cartas.js).
+// Acontecimentos da IA viram cartas de Caldrogo e conselhos de Lourenço (cartas.js).
 function rivalEmit(world, kind, data = {}) {
   const q = world.narrativeQueue || (world.narrativeQueue = []);
   q.push({ kind, time: world.time, ...data });

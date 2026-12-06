@@ -276,11 +276,11 @@ class Village {
     }
     gold.forEach((at, i) => site("ouro", at, 4 + Math.floor(grand() * 3), "Mina de Ouro " + (i + 1)));
     // Pedra: uma "de cada lado" (mais perto de cada um) e duas na linha de disputa.
-    for (const p of [at(52, 40)]) { site("pedra", p, 4, "Pedreira do Rei"); site("pedra", mirror(p), 4, "Pedreira de Voss"); }
+    for (const p of [at(52, 40)]) { site("pedra", p, 4, "Pedreira do Rei"); site("pedra", mirror(p), 4, "Pedreira de Caldrogo"); }
     site("pedra", at(64, 96), 4, "Pedreira do Vau");
     site("pedra", at(96, 64), 4, "Pedreira da Garganta");
     // Comida (arbustos): um campo de cada lado e dois disputados.
-    for (const p of [at(38, 60)]) { site("comida", p, 6, "Pomar do Rei"); site("comida", mirror(p), 6, "Pomar de Voss"); }
+    for (const p of [at(38, 60)]) { site("comida", p, 6, "Pomar do Rei"); site("comida", mirror(p), 6, "Pomar de Caldrogo"); }
     site("comida", at(100, 60), 5, "Pomar do Meio");
     site("comida", at(73, 87), 5, "Pomar do Meio");
     this.mines = sites.map(s => [s.x, s.y]);

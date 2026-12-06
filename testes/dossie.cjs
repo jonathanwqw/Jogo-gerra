@@ -1,5 +1,5 @@
 "use strict";
-// V36 — Dossiê de Voss: campanhas com região dominada e caixa próprio, captura,
+// V36 — Dossiê de Caldrogo: campanhas com região dominada e caixa próprio, captura,
 // poupança/investimento/empréstimo, grande exército e crescimento sem teto.
 const {boot}=require('./interface.cjs');
 const app=boot();
@@ -35,17 +35,17 @@ assert(A.owns(sq),'soldado de campanha não entra em incursão/massa');
 c.state='recrutar';c.meta=sq.members.length;D.tendCampaign(c);
 assert.equal(c.state,'marchar','campanha marcha com a meta cumprida');assert(c.army&&c.army.role==='campanha');
 const gw=v.workers.find(a=>!a.dead);gw.cargoType='ouro';
-const [cx,cy]=A.center(c.army);assert.strictEqual(D.targetFor(c,cx,cy),null,'campanha não mira aldeão que Voss não viu');
+const [cx,cy]=A.center(c.army);assert.strictEqual(D.targetFor(c,cx,cy),null,'campanha não mira aldeão que Caldrogo não viu');
 const eye=r.workers[0];eye.x=gw.x+1;eye.y=gw.y;P.influence.observe();
 assert.strictEqual(D.targetFor(c,cx,cy),gw,'Garra no Ouro mira coletor avistado');
 D.close(c,'cumprida');assert(!D.campaigns.includes(c),'campanha fecha');
 // ---------- Captura ----------
-const cc=D.open('correntes')||{nome:'Correntes de Voss',objetivo:'captura',results:{capturados:0,mortos:0,derrubados:0},fund:{comida:0,madeira:0,ouro:0,pedra:0},fontes:[],squads:new Set(),state:'marchar'};
+const cc=D.open('correntes')||{nome:'Correntes de Caldrogo',objetivo:'captura',results:{capturados:0,mortos:0,derrubados:0},fund:{comida:0,madeira:0,ouro:0,pedra:0},fontes:[],squads:new Set(),state:'marchar'};
 const victim=v.workers.find(a=>!a.dead);for(const u of v.units)if(u.team==='jogador')v.kill(u,0);
 const fake={members:[],campaign:cc};for(let i=0;i<2;i++){const u=v.makeUnit('cavaleiro','rival',victim.x+.3,victim.y+.3*i);u.squad=fake;fake.members.push(u);}
 const n0=v.workers.length,r0=r.workers.length;
 for(let i=0;i<40;i++){for(const u of fake.members){u.x=victim.x+.3;u.y=victim.y;}D.tendCapture(.1);}
-assert(!v.workers.includes(victim)&&r.workers.includes(victim)&&victim.team==='rival','aldeão cercado vira servo de Voss');
+assert(!v.workers.includes(victim)&&r.workers.includes(victim)&&victim.team==='rival','aldeão cercado vira servo de Caldrogo');
 assert(v.workers.length<=n0-1&&r.workers.length-r0===n0-v.workers.length,'a conta de aldeões fecha');
 assert((v.narrativeQueue||[]).some(n=>n.kind==='RIVAL_CAPTURA'),'carta de captura');
 // ---------- Política: poupança trava o investimento; empréstimo usa carroça ----------
@@ -53,7 +53,7 @@ D.policy.investment={id:'quartel',nome:'Quartel a mais',cost:{madeira:175},since
 r.stock.madeira=300;assert(S.locked('madeira')>=175,'poupança guarda o valor do investimento');
 D.policy.investment=null;
 // ---------- Sem teto ----------
-assert(r.popCap<=DOSSIE.popMax&&DOSSIE.popMax>POP_MAX,'população de Voss passa de '+POP_MAX);
+assert(r.popCap<=DOSSIE.popMax&&DOSSIE.popMax>POP_MAX,'população de Caldrogo passa de '+POP_MAX);
 assert(MARSHAL.maxMass>=DOSSIE.maxMassNoCap,'massa do grande ataque sem o teto antigo');
 console.log('DOSSIE V36 OK',JSON.stringify(D.summary().stats));
 })()`);

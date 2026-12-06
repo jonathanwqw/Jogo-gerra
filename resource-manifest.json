@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "73d971105defbe56",
+    "version": "0dd7ee0da718566b",
     "dependencies": []
   },
   {
@@ -144,6 +144,14 @@
     "dependencies": []
   },
   {
+    "id": "file:bussolas.js",
+    "path": "bussolas.js",
+    "type": "other",
+    "group": "engine",
+    "version": "2412f763c40cd015",
+    "dependencies": []
+  },
+  {
     "id": "file:casas-v60.js",
     "path": "casas-v60.js",
     "type": "other",
@@ -204,7 +212,7 @@
     "path": "combate.js",
     "type": "other",
     "group": "engine",
-    "version": "4dd4fdc799082438",
+    "version": "c0aae018455cd1c0",
     "dependencies": []
   },
   {
@@ -457,7 +465,7 @@
     "path": "historia.js",
     "type": "other",
     "group": "engine",
-    "version": "f68e580fb7dc558f",
+    "version": "44fc871c306c699e",
     "dependencies": []
   },
   {
@@ -465,7 +473,7 @@
     "path": "ia-comando.js",
     "type": "other",
     "group": "engine",
-    "version": "f9a3c87808d632b2",
+    "version": "61633d515267f33b",
     "dependencies": []
   },
   {
@@ -473,7 +481,7 @@
     "path": "ia-estrategia.js",
     "type": "other",
     "group": "engine",
-    "version": "522894182cc9a30a",
+    "version": "a93b71a26bf3b269",
     "dependencies": []
   },
   {
@@ -481,7 +489,7 @@
     "path": "ia-exercitos.js",
     "type": "other",
     "group": "engine",
-    "version": "6997d81af9f93edf",
+    "version": "3d117ca42bf7eec8",
     "dependencies": []
   },
   {
@@ -489,7 +497,7 @@
     "path": "ia-expansao.js",
     "type": "other",
     "group": "engine",
-    "version": "1f3a0cde9c9cd0c1",
+    "version": "5cc12da7b6a6d28d",
     "dependencies": []
   },
   {
@@ -497,7 +505,7 @@
     "path": "ia-governo.js",
     "type": "other",
     "group": "engine",
-    "version": "7b327504f9cb7d30",
+    "version": "f501cbd6150c1885",
     "dependencies": []
   },
   {
@@ -505,7 +513,7 @@
     "path": "ia.js",
     "type": "other",
     "group": "engine",
-    "version": "85a683264e9fc895",
+    "version": "4f001a90a562b4ff",
     "dependencies": []
   },
   {
@@ -577,7 +585,7 @@
     "path": "index-dev.html",
     "type": "other",
     "group": "engine",
-    "version": "2105c6001a79e625",
+    "version": "ae9d2041b0ee96e9",
     "dependencies": [
       "file:manifest.webmanifest",
       "file:icones/icone.svg",
@@ -694,7 +702,8 @@
       "file:limpa-tela.js",
       "file:alquimia.js",
       "file:vila-gnoma.js",
-      "file:nevoa-camadas.js"
+      "file:nevoa-camadas.js",
+      "file:bussolas.js"
     ]
   },
   {
@@ -702,7 +711,7 @@
     "path": "index.html",
     "type": "other",
     "group": "engine",
-    "version": "46ae1bf06f0dcccd",
+    "version": "51b9d863038ba8a1",
     "dependencies": [
       "file:manifest.webmanifest",
       "file:icones/icone.svg",
@@ -737,7 +746,7 @@
     "path": "jogo.js",
     "type": "other",
     "group": "engine",
-    "version": "a68338a3baad3f12",
+    "version": "e15e82506579dc1a",
     "dependencies": []
   },
   {
@@ -769,7 +778,7 @@
     "path": "legibilidade.js",
     "type": "other",
     "group": "engine",
-    "version": "5ee9b1ac45f9abba",
+    "version": "e58301f138dadf84",
     "dependencies": []
   },
   {
@@ -814,7 +823,7 @@
     "path": "mapa.js",
     "type": "other",
     "group": "engine",
-    "version": "95adb97920cc60bc",
+    "version": "d338238cd9913a33",
     "dependencies": []
   },
   {
@@ -846,7 +855,7 @@
     "path": "mundo.js",
     "type": "other",
     "group": "engine",
-    "version": "d46a6f55c00d4d0a",
+    "version": "740239fa8f271335",
     "dependencies": []
   },
   {
@@ -942,7 +951,7 @@
     "path": "pixel-arte.js",
     "type": "other",
     "group": "engine",
-    "version": "98e9645866c6d400",
+    "version": "c3399406cddad7f3",
     "dependencies": []
   },
   {
@@ -966,7 +975,7 @@
     "path": "politica/conselho.js",
     "type": "other",
     "group": "politica",
-    "version": "90c307b804e0460e",
+    "version": "6b465d35dadded5b",
     "dependencies": []
   },
   {
@@ -982,7 +991,7 @@
     "path": "politica/dossie.js",
     "type": "other",
     "group": "politica",
-    "version": "949e1e8ec65458b6",
+    "version": "893aa224d7cc019b",
     "dependencies": []
   },
   {
@@ -990,7 +999,7 @@
     "path": "politica/economia.js",
     "type": "other",
     "group": "politica",
-    "version": "5042408e4879820b",
+    "version": "0944d49d1f3b7823",
     "dependencies": []
   },
   {
@@ -998,7 +1007,7 @@
     "path": "politica/estado.js",
     "type": "other",
     "group": "politica",
-    "version": "1a3a5f868cba5a82",
+    "version": "dc9c547b91550760",
     "dependencies": []
   },
   {
@@ -1006,7 +1015,7 @@
     "path": "politica/governadores.js",
     "type": "other",
     "group": "politica",
-    "version": "82a6544b545d81dc",
+    "version": "a90876ec991b947e",
     "dependencies": []
   },
   {
@@ -1014,7 +1023,7 @@
     "path": "politica/guerra.js",
     "type": "other",
     "group": "politica",
-    "version": "1ad4c2f76e9a915e",
+    "version": "6be7ab29ee966c52",
     "dependencies": []
   },
   {
@@ -1022,7 +1031,7 @@
     "path": "politica/influencia.js",
     "type": "other",
     "group": "politica",
-    "version": "b21f87a903a384ce",
+    "version": "eb79b57d59fc6f41",
     "dependencies": []
   },
   {
@@ -1030,7 +1039,7 @@
     "path": "politica/marechal.js",
     "type": "other",
     "group": "politica",
-    "version": "42d400fdc6312cb4",
+    "version": "4f19e7aaf31a72f1",
     "dependencies": []
   },
   {
@@ -1038,7 +1047,7 @@
     "path": "politica/memoria.js",
     "type": "other",
     "group": "politica",
-    "version": "cee4b1932ad8a102",
+    "version": "11977c2b7458b0d6",
     "dependencies": []
   },
   {
@@ -1046,7 +1055,7 @@
     "path": "politica/previsao.js",
     "type": "other",
     "group": "politica",
-    "version": "d72d7d0ef669735e",
+    "version": "424cd4731468070d",
     "dependencies": []
   },
   {
@@ -1054,7 +1063,7 @@
     "path": "politica/provincias.js",
     "type": "other",
     "group": "politica",
-    "version": "0ba5575d493a4184",
+    "version": "4e31ce1344a00527",
     "dependencies": []
   },
   {
@@ -1062,7 +1071,7 @@
     "path": "politica/tesoureiro.js",
     "type": "other",
     "group": "politica",
-    "version": "56b572932402932f",
+    "version": "b31800ba42e4cda2",
     "dependencies": []
   },
   {
@@ -1070,7 +1079,7 @@
     "path": "politica/utilidade.js",
     "type": "other",
     "group": "politica",
-    "version": "74e976d173facb1d",
+    "version": "f08de3f061aa7d9c",
     "dependencies": []
   },
   {
@@ -1078,7 +1087,7 @@
     "path": "politica/vocacao.js",
     "type": "other",
     "group": "politica",
-    "version": "0aefadae7d245a24",
+    "version": "a00deb2072f1aa25",
     "dependencies": []
   },
   {
@@ -2850,6 +2859,14 @@
     "dependencies": []
   },
   {
+    "id": "file:sprites/ui/bussolas-v143.png",
+    "path": "sprites/ui/bussolas-v143.png",
+    "type": "image",
+    "group": "sprites",
+    "version": "ca27913ee4e527c2",
+    "dependencies": []
+  },
+  {
     "id": "file:sprites/ui/cadeado-v138.png",
     "path": "sprites/ui/cadeado-v138.png",
     "type": "image",
@@ -2902,7 +2919,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "c0a2e48bdb1e4441",
+    "version": "e350cffa35628bce",
     "dependencies": []
   },
   {
@@ -2960,7 +2977,7 @@
     "path": "vila-gnoma.js",
     "type": "other",
     "group": "engine",
-    "version": "2d80783a49d26bbb",
+    "version": "cc688cbc12d8b249",
     "dependencies": []
   }
 ]

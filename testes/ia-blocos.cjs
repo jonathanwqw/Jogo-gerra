@@ -46,7 +46,7 @@ const chaser=v.makeUnit('cavaleiro','jogador',hx-23,hy-25);
 A.clock=0;A.update(.05);assert.equal(fe.state,'fingindo','força reduzida recua fingindo: '+fe.state+' trap '+trap.state+' dead '+fe.dead+' '+JSON.stringify(A.center(fe)));assert.equal(trap.bait,fe,'puxando o inimigo para a emboscada');
 chaser.x=spot[0]+2;chaser.y=spot[1];chaser.order=null;chaser.target=null;chaser.route=[];
 A.clock=0;A.update(.05);
-assert.equal(trap.state,'atacando','emboscada salta sobre quem chega');assert(Q().includes('RIVAL_RETIRADA_FINGIDA'),'Voss conta que a retirada era isca');
+assert.equal(trap.state,'atacando','emboscada salta sobre quem chega');assert(Q().includes('RIVAL_RETIRADA_FINGIDA'),'Caldrogo conta que a retirada era isca');
 assert(amb.members.some(u=>u.target===chaser),'emboscada ataca');
 chaser.hp=0;v.kill(chaser,0);
 // ---------- TRÉGUA: removida na V46 (era respondida pelas cartas) ----------

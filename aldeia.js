@@ -5911,10 +5911,12 @@ const SOUND_SAMPLES={
   pocaoGelo:{variants:[405],fallback:'crack',gain:.9},
   pocaoVeneno:{variants:[406],fallback:'crack',gain:.85},     // pantano.ogg: ao quebrar e borbulhando de tempo em tempo
   pocaoAreia:{variants:[407],fallback:'crack',gain:.85},
-  raioCai:{variants:[408],fallback:'explode',gain:.95}
+  raioCai:{variants:[409],fallback:'explode',gain:.95},          // V152: raio.mp3 — o estalo do raio batendo no chão
+  raioTrovoada:{variants:[410],fallback:'explode',gain:.7},      // V152: trovoada depois do raio (vai sumindo sozinha)
+  raioCorrente:{variants:[408],fallback:'clash',gain:.6}         // V151 raio_ao_cair.ogg: agora é o chiado da corrente pulando
 };
 Object.assign(SOUND_RULES,{purchase:{gap:.12,max:2},towerArrowImpact:{gap:.09,max:3},constructionPlace:{gap:.2,max:2},workerSelect:{gap:.12,max:2},swordHit:{gap:.1,max:4,src:.3},woodDeposit:{gap:.1,max:3},troopBow:{gap:.1,max:4,src:.3},warriorDie:{gap:.14,max:3},catapultBreak:{gap:.2,max:2},
-  pocaoFuria:{gap:.3,max:2},pocaoCura:{gap:.3,max:2},pocaoCuraLoop:{gap:.5,max:2},pocaoGelo:{gap:.3,max:2},pocaoVeneno:{gap:.25,max:3},pocaoAreia:{gap:.3,max:2},raioCai:{gap:.3,max:2}});
+  pocaoFuria:{gap:.3,max:2},pocaoCura:{gap:.3,max:2},pocaoCuraLoop:{gap:.5,max:2},pocaoGelo:{gap:.3,max:2},pocaoVeneno:{gap:.25,max:3},pocaoAreia:{gap:.3,max:2},raioCai:{gap:.3,max:2},raioTrovoada:{gap:1,max:2},raioCorrente:{gap:.3,max:2}});
 function sampleFile(number){return typeof ResourceCatalog !== 'undefined' ? ResourceCatalog.path('audio:'+number) : 'sons/audio_'+String(number).padStart(3,'0')+'.ogg';}
 Object.assign(SoundEngine.prototype,{
   initSamples(){
@@ -25145,7 +25147,7 @@ const PocoesV146 = (() => {
   function passoRaio(v, r, dt) {
     const t = v.time, idade = t - r.t0;
     if (!r.golpe && idade >= RAIO.carga) {
-      r.golpe = true; r.eventos.push("golpe"); v.sound?.("raioCai", r.x, r.y); // V151: som gravado do raio caindo
+      r.golpe = true; r.eventos.push("golpe"); v.sound?.("raioCai", r.x, r.y); r.trovao = t + .7; // V152: estalo agora, trovoada logo depois
       for (const alvo of Redemoinho.inimigos(v, true)) {
         const d = alvo.isBuilding ? Redemoinho.distArea(alvo, r.x, r.y) : Math.hypot(alvo.x - r.x, alvo.y - r.y);
         if (d <= RAIO.golpeRaio) Redemoinho.ferir(v, alvo, RAIO.golpeDano * (alvo.isBuilding ? 1 : 1 - .4 * d / RAIO.golpeRaio), r.x, r.y);
@@ -25158,9 +25160,10 @@ const PocoesV146 = (() => {
         if (r.presos.some(p => p.u === u) || Math.hypot(u.x - r.x, u.y - r.y) > RAIO.campo) continue;
         const d = Math.hypot(u.x - r.ultimo[0], u.y - r.ultimo[1]); if (d < d0) { d0 = d; melhor = u; }
       }
-      if (melhor) { r.presos.push({ u: melhor, de: r.ultimo.slice(), desde: t, ate: t + RAIO.eletriza }); r.ultimo = [melhor.x, melhor.y]; r.proximo = t + RAIO.intervalo; r.eventos.push("salto"); v.sound?.("clash", melhor.x, melhor.y); }
+      if (melhor) { r.presos.push({ u: melhor, de: r.ultimo.slice(), desde: t, ate: t + RAIO.eletriza }); r.ultimo = [melhor.x, melhor.y]; r.proximo = t + RAIO.intervalo; r.eventos.push("salto"); if (r.presos.length === 1) v.sound?.("raioCorrente", melhor.x, melhor.y); else v.sound?.("clash", melhor.x, melhor.y, null, { gain: .5 }); } // V152: o chiado elétrico começa no 1º salto
       else r.semAlvo = true;
     }
+    if (r.trovao && t >= r.trovao) { r.trovao = null; v.sound?.("raioTrovoada", r.x, r.y); }
     for (const p of r.presos) {
       if (t >= p.ate) continue;
       if (vivo(v, p.u)) { p.u._shock = Math.max(p.u._shock || 0, p.ate); p.u.cooldown = Math.max(p.u.cooldown || 0, .15); Redemoinho.ferir(v, p.u, RAIO.dps * dt, p.u.x, p.u.y); p.x = p.u.x; p.y = p.u.y; }

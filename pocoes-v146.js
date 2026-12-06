@@ -57,7 +57,7 @@ const PocoesV146 = (() => {
   function passoRaio(v, r, dt) {
     const t = v.time, idade = t - r.t0;
     if (!r.golpe && idade >= RAIO.carga) {
-      r.golpe = true; r.eventos.push("golpe"); v.sound?.("raioCai", r.x, r.y); // V151: som gravado do raio caindo
+      r.golpe = true; r.eventos.push("golpe"); v.sound?.("raioCai", r.x, r.y); r.trovao = t + .7; // V152: estalo agora, trovoada logo depois
       for (const alvo of Redemoinho.inimigos(v, true)) {
         const d = alvo.isBuilding ? Redemoinho.distArea(alvo, r.x, r.y) : Math.hypot(alvo.x - r.x, alvo.y - r.y);
         if (d <= RAIO.golpeRaio) Redemoinho.ferir(v, alvo, RAIO.golpeDano * (alvo.isBuilding ? 1 : 1 - .4 * d / RAIO.golpeRaio), r.x, r.y);
@@ -70,9 +70,10 @@ const PocoesV146 = (() => {
         if (r.presos.some(p => p.u === u) || Math.hypot(u.x - r.x, u.y - r.y) > RAIO.campo) continue;
         const d = Math.hypot(u.x - r.ultimo[0], u.y - r.ultimo[1]); if (d < d0) { d0 = d; melhor = u; }
       }
-      if (melhor) { r.presos.push({ u: melhor, de: r.ultimo.slice(), desde: t, ate: t + RAIO.eletriza }); r.ultimo = [melhor.x, melhor.y]; r.proximo = t + RAIO.intervalo; r.eventos.push("salto"); v.sound?.("clash", melhor.x, melhor.y); }
+      if (melhor) { r.presos.push({ u: melhor, de: r.ultimo.slice(), desde: t, ate: t + RAIO.eletriza }); r.ultimo = [melhor.x, melhor.y]; r.proximo = t + RAIO.intervalo; r.eventos.push("salto"); if (r.presos.length === 1) v.sound?.("raioCorrente", melhor.x, melhor.y); else v.sound?.("clash", melhor.x, melhor.y, null, { gain: .5 }); } // V152: o chiado elétrico começa no 1º salto
       else r.semAlvo = true;
     }
+    if (r.trovao && t >= r.trovao) { r.trovao = null; v.sound?.("raioTrovoada", r.x, r.y); }
     for (const p of r.presos) {
       if (t >= p.ate) continue;
       if (vivo(v, p.u)) { p.u._shock = Math.max(p.u._shock || 0, p.ate); p.u.cooldown = Math.max(p.u.cooldown || 0, .15); Redemoinho.ferir(v, p.u, RAIO.dps * dt, p.u.x, p.u.y); p.x = p.u.x; p.y = p.u.y; }

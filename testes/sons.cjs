@@ -7,7 +7,7 @@ await app.run(`(async()=>{
 const param=()=>({value:0,setTargetAtTime(v){this.value=v;}}),node=()=>({connect(){},disconnect(){},gain:param(),pan:param()}),sources=[];
 const ctx={state:'running',currentTime:0,createGain:node,createStereoPanner:node,createBufferSource(){const s={...node(),buffer:null,onended:null,start(){sources.push(this);},stop(){}};return s;},async decodeAudioData(bytes){return {id:new Uint16Array(bytes)[0],duration:.5};}};
 sound.ctx=ctx;sound.bus={ui:node(),sfx:node()};sound.master=node();sound.settings.muted=false;view.centerOn(20,20);view.scale=1;
-sound.unlock();await Promise.all([...sound.sampleLoads.values()]);assert.equal(sound.sampleStats.decoded,35);assert(sound.sampleStats.peakLoading<=2);sound.preloadSamples();await Promise.all([...sound.sampleLoads.values()]);assert.equal(sound.sampleStats.loads,35,'decode once');
+sound.unlock();await Promise.all([...sound.sampleLoads.values()]);assert.equal(sound.sampleStats.decoded,37);assert(sound.sampleStats.peakLoading<=2);sound.preloadSamples();await Promise.all([...sound.sampleLoads.values()]);assert.equal(sound.sampleStats.loads,37,'decode once');
 const point=[20,20],finish=()=>{const s=sources.at(-1);ctx.currentTime+=2;if(s.onended)s.onended();};
 const play=key=>{ctx.currentTime+=2;sound.play(key,...point);return sources.at(-1).buffer.id;};
 assert.equal(play('purchase'),35);finish();assert.equal(play('cannon'),36);finish();assert.equal(play('towerArrowImpact'),32);finish();assert.equal(play('workerSelect'),41);finish();assert.equal(play('woodDeposit'),46);finish();assert.equal(play('troopBow'),51);finish();assert.equal(play('catapultBreak'),39);finish();assert.equal(play('warriorDie'),70);finish();
@@ -19,7 +19,7 @@ play('cannon');view.centerOn(138,138);ctx.currentTime+=.2;sound.tickSamples();as
 play('constructionPlace');const departing=sources.at(-1);view.centerOn(138,138);const beforePart=sources.length;departing.onended();assert.equal(sources.length,beforePart,'continuation rechecks proximity');assert.equal(sound.sampleVoices.size,0);view.centerOn(20,20);
 play('troopBow');sound.settings.muted=true;sound.tickSamples();assert.equal(sound.sampleVoices.size,0);sound.settings.muted=false;
 for(let i=0;i<80;i++){ctx.currentTime+=.2;sound.play(i%2?'swordHit':'troopBow',20,20,'u'+i);}assert(sound.sampleVoices.size<=12);assert(sound.total<=MAX_VOICES);for(const voice of [...sound.sampleVoices])sound.finishSample(voice);assert.equal(sound.total,0);
-console.log('ÁUDIO: 35 buffers (14 + 13 da natureza + 8 das poções) / duas decodificações simultâneas / mapeamento / alternância / sequência 33→34 / proximidade / visão geral / câmera em movimento / mute / limite e limpeza de vozes OK');
+console.log('ÁUDIO: 37 buffers (14 + 13 da natureza + 10 das poções) / duas decodificações simultâneas / mapeamento / alternância / sequência 33→34 / proximidade / visão geral / câmera em movimento / mute / limite e limpeza de vozes OK');
 // Eventos reais da simulação, sem tocar som nem mudar a economia.
 const w=new Village();w.waterSeed=42;w.startRival();w.sfx.length=0;const original=w.stock.madeira;w.pay({madeira:1});assert.equal(w.stock.madeira,original-1);assert(w.sfx.some(e=>e.k==='purchase'));w.sfx.length=0;w.pay({madeira:1},true);assert.equal(w.stock.madeira,original);assert(!w.sfx.some(e=>e.k==='purchase'));
 w.sfx.length=0;w.hall.queue=0;w.train();assert(w.sfx.some(e=>e.k==='purchase'));
@@ -31,5 +31,5 @@ const sword=w.makeUnit('espadachim','jogador',27.5,26);sword.target=victim;sword
 w.sfx.length=0;w.kill(sword,0);assert(w.sfx.some(e=>e.k==='warriorDie'));const cat=w.makeUnit('catapulta','jogador',26,26);w.sfx.length=0;w.kill(cat,0);assert(w.sfx.some(e=>e.k==='catapultBreak'));assert(!w.sfx.some(e=>e.k==='warriorDie'));
 console.log('EVENTOS: compra e reembolso / entrega de madeira / disparo do arqueiro / impacto da torre / espadada / morte de guerreiro / quebra da catapulta OK');
 })()`);
-if(requests.length!==35)throw Error('Only the 35 selected files may be fetched');
+if(requests.length!==37)throw Error('Only the 37 selected files may be fetched');
 })().catch(e=>{console.error(e);process.exitCode=1;});

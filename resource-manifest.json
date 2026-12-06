@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "6f1a2a5d0c0915c7",
+    "version": "7014c0666e3a8c72",
     "dependencies": []
   },
   {
@@ -100,7 +100,7 @@
     "path": "audio-arquivos.js",
     "type": "other",
     "group": "engine",
-    "version": "0c1f07643d2cd608",
+    "version": "ab2df03026461926",
     "dependencies": []
   },
   {
@@ -979,7 +979,7 @@
     "path": "pocoes-v146.js",
     "type": "other",
     "group": "engine",
-    "version": "1a42d727e88da61b",
+    "version": "5776f6909619e36b",
     "dependencies": []
   },
   {
@@ -1484,6 +1484,22 @@
     "type": "audio",
     "group": "sons",
     "version": "35f19697fd2355e8",
+    "dependencies": []
+  },
+  {
+    "id": "audio:409",
+    "path": "sons/audio_409.ogg",
+    "type": "audio",
+    "group": "sons",
+    "version": "e76ade126e135ffd",
+    "dependencies": []
+  },
+  {
+    "id": "audio:410",
+    "path": "sons/audio_410.ogg",
+    "type": "audio",
+    "group": "sons",
+    "version": "4c9f99574344c782",
     "dependencies": []
   },
   {
@@ -3019,7 +3035,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "ae1765d51c1c574f",
+    "version": "517c051cf35ba5ae",
     "dependencies": []
   },
   {

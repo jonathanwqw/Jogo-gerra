@@ -407,7 +407,7 @@ const KingsVoice = (() => {
   const P = Village.prototype;
   Ganchos.camada(Village.prototype, "update", "mao-do-rei:conselhos", update => function (dt) {
     const out = update.call(this, dt);
-    if (this.world || this.team === "rival" || this.expeditionIsland) return out; // só a vila do jogador (V140: a ilha da expedição tem as falas do capítulo)
+    if (this.world || this.team === "rival") return out; // só a vila do jogador
     const hand = this.kingsHand || (this.kingsHand = new KingsHand());
     if (!hand.busy && this === (typeof village !== "undefined" ? village : null)) hand.busy = () => Boolean(KingsVoice.speaking);
     hand.acc = (hand.acc || 0) + dt;

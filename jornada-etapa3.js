@@ -143,7 +143,7 @@ const ETAPA3_FALAS = [
     "id": "livre-7",
     "quem": "fada",
     "tags": "[tired]",
-    "texto": "Para o mar. Os barcos voltavam vazios e saíam carregados."
+    "texto": "Para a névoa. Homens vinham buscar as caixas e sumiam nela."
   },
   {
     "id": "livre-8",
@@ -263,37 +263,37 @@ const ETAPA3_FALAS = [
     "id": "mapa-3",
     "quem": "neta",
     "tags": "[serious]",
-    "texto": "Foi por ali que levaram as outras caixas. Eu ouvi os homens falando da maré."
+    "texto": "Foi por ali que levaram as outras caixas. Eu ouvi os homens falando da névoa."
   },
   {
     "id": "mapa-4",
     "quem": "conselheiro",
     "tags": "[measured]",
-    "texto": "Vamos conferir a costa. A vila precisa saber de onde esses barcos vêm."
+    "texto": "Vamos conferir a costa. A vila precisa saber para onde essas caixas vão."
   },
   {
     "id": "mar-1",
     "quem": "aldeao",
     "tags": "[whispers]",
-    "texto": "Senhor… um barco. Lá adiante."
+    "texto": "Senhor… caixas abertas na areia. E marcas de arrasto."
   },
   {
     "id": "mar-2",
     "quem": "conselheiro",
     "tags": "[grave]",
-    "texto": "Sem bandeira. E longe o bastante para não enxergarmos quem está a bordo."
+    "texto": "As marcas entram na névoa. Quem levou essas caixas conhece um caminho que nós não enxergamos."
   },
   {
     "id": "mar-3",
     "quem": "aldeao",
     "tags": "[uneasy]",
-    "texto": "Eles estão esperando outra remessa?"
+    "texto": "Eles vão voltar para buscar outra remessa?"
   },
   {
     "id": "mar-4",
     "quem": "conselheiro",
     "tags": "[firm]",
-    "texto": "Hoje não vão recebê-la."
+    "texto": "Se voltarem, não vão encontrar nada."
   },
   {
     "id": "mar-5",
@@ -303,9 +303,9 @@ const ETAPA3_FALAS = [
   },
   {
     "id": "fim-1",
-    "quem": "artesao",
+    "quem": "comandante",
     "tags": "[grateful] [determined]",
-    "texto": "Nós ficamos. Quem quiser aprender nosso ofício vai ter com quem contar."
+    "texto": "Minha vila vai se reerguer ao lado da sua. Meus coletores voltam ao trabalho, e o que trouxerem eu vendo primeiro para vocês."
   },
   {
     "id": "fim-2",
@@ -317,7 +317,7 @@ const ETAPA3_FALAS = [
     "id": "fim-3",
     "quem": "conselheiro",
     "tags": "[warm] [serious]",
-    "texto": "A vila cresceu, senhor. E agora temos mais gente para defender. Vamos cuidar dela."
+    "texto": "Agora temos um vizinho, senhor. Se protegermos a vila do Comandante, não vai faltar ingrediente para as poções."
   }
 ];
 const GnomosJornada = {
@@ -330,7 +330,8 @@ const GnomosJornada = {
     try{localStorage.setItem("aldeia-gnomos-relacao",relation);localStorage.setItem("aldeia-jornada-cap1","concluido");localStorage.removeItem?.("aldeia-gnomos-desbloqueados");}catch(_){}
     if(typeof VilaGnoma!=="undefined")VilaGnoma.ensure(J.v,J,relation);
     if(J.v.gnomes&&!J.v.gnomes.lost)J.v.gnomes.relation=relation;
-    for(const n of (J.povoado?.refugiados||[]))if(["gnoma","gnomo"].includes(n.tipo)){n.hidden=true;n.convertido=false;}
+    // O povo do Comandante volta para a vila dele; a neta fica com o jogador.
+    for(const n of (J.povoado?.refugiados||[]))if(["vizinha","vizinho","crianca"].includes(n.tipo)){n.hidden=true;n.convertido=false;}
     J.refugiadosAbrigados=0;
   }
 };
@@ -452,12 +453,13 @@ function criarCenasEtapa3(J){
     }},
     costaRemessas:{entrar(){const p=S.costa.terra;
       J.objetivar("Investigue a enseada indicada no mapa",()=>p);
-      if(!S.navio){S.navio=true;const mar=S.costa.mar;v.decos.push({x:mar[0],y:mar[1],depth:mar[0]+mar[1],draw(ctx){if(!J.nevoa.vista(...mar))return null;const [x,y]=project(...mar);ctx.save();ctx.translate(x,y+Math.sin(v.time)*1.2);polygon(ctx,[[-24,-3],[24,-3],[13,7],[-13,7]],"#342f32","#22272b",2);line(ctx,[[0,-4],[0,-42]],"#473e35",2);polygon(ctx,[[2,-39],[21,-9],[2,-9]],"#b9b2a0","#6f706c",1);ctx.restore();return null;}});}
+      // V142: sem barco. Só caixas abertas na areia e o rastro que entra na névoa.
+      if(!S.caixas){S.caixas=true;const t=p;v.decos.push({x:t[0],y:t[1],depth:t[0]+t[1],draw(ctx){if(!J.nevoa.vista(...t))return null;const [x,y]=project(...t);ctx.save();ctx.translate(x,y);for(const [dx,dy] of [[-14,2],[6,-4],[16,6]]){polygon(ctx,[[dx-7,dy],[dx,dy-4],[dx+7,dy],[dx,dy+4]],"#8a6a42","#3b2a1c",1);polygon(ctx,[[dx-7,dy],[dx,dy+4],[dx,dy+9],[dx-7,dy+5]],"#6b4f30","#3b2a1c",1);polygon(ctx,[[dx,dy+4],[dx+7,dy],[dx+7,dy+5],[dx,dy+9]],"#57401f","#3b2a1c",1);}ctx.fillStyle="#cfe7c066";ctx.fillRect(-3,-2,2,2);ctx.restore();return null;}});}
     },tick(){if(!perto(S.costa.terra,5))return;J.nevoa.revelar(...S.costa.terra,8);falar(contar("mar",5),()=>J.ir("retornoCapitulo"));}},
-    retornoCapitulo:{entrar(){J.objetivar("Volte à vila para selar a aliança com os gnomos",()=>S.chegadaVila);},tick(){if(perto([v.hall.x+2,v.hall.y+2],9))falar(contar("fim",3),()=>J.ir("fimCapitulo1"));}},
+    retornoCapitulo:{entrar(){J.objetivar("Volte à vila para selar a aliança com o Comandante",()=>S.chegadaVila);},tick(){if(perto([v.hall.x+2,v.hall.y+2],9))falar(contar("fim",3),()=>J.ir("fimCapitulo1"));}},
     fimCapitulo1:{entrar(){
       J.capituloConcluido=true;J.etapa3Concluida=true;J.fim=true;GnomosJornada.liberar(J);
-      J.objetivar(J.v.gnomes?.lost?"Capítulo 1 concluído. A vila gnoma foi perdida.":J.relacaoGnoma==="aliados"?"Capítulo 1 concluído. Visite o Centro da vila gnoma para comprar ingredientes e proteja seus moradores.":"Capítulo 1 concluído. Suas escolhas deixaram os gnomos hostis; eles não negociam com você.");J.ui?.fimEtapa(3);
+      J.objetivar(J.v.gnomes?.lost?"Capítulo 1 concluído. A vila do Comandante foi perdida.":J.relacaoGnoma==="aliados"?"Capítulo 1 concluído. Compre ingredientes no Centro do Comandante e proteja a vila dele.":"Capítulo 1 concluído. Suas escolhas deixaram o Comandante hostil; ele não negocia com você.");J.ui?.fimEtapa(3);
     }}
   };
 }

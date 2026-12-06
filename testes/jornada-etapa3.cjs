@@ -8,14 +8,14 @@ function run(prova=false,integrado=false){return JSON.parse(app.run(`(()=>{
  for(let i=0;i<30*60*12&&!J.fim;i++){
    v.update(1/30);
    if(i%30===0){
-     const enemies=v.units.filter(u=>u.jornadaGrupo&&!u.dead),battle=['entradaGnomo','protegerArtesao','escoltaGnomo','batalhaSino'].includes(J.cena)&&enemies.length;
+     const enemies=v.units.filter(u=>u.jornadaGrupo&&!u.dead),battle=['entradaVila','protegerArtesao','escoltaVila','batalhaSino'].includes(J.cena)&&enemies.length;
      for(const u of army.filter(u=>!u.dead)){
        if(battle){const t=enemies.slice().sort((a,b)=>Math.hypot(u.x-a.x,u.y-a.y)-Math.hypot(u.x-b.x,u.y-b.y))[0];v.attackWith({members:[u]},t);}
        else if(J.alvo){const p=typeof J.alvo==='function'?J.alvo():J.alvo;if(Math.hypot(u.x-p[0],u.y-p[1])>2.5)v.orderMove(u,...p);}
      }
    }
    if(J.cena==='quartel'&&!v.buildings.some(b=>b.kind==='quartel')){v.stock.madeira=3000;v.stock.pedra=3000;build('quartel');}
-   if(J.cena==='abrigoGnomo'){v.stock.madeira=3000;v.stock.pedra=3000;while(v.houses<2||v.popCap-v.population<4)if(!build('casa'))break;}
+   if(J.cena==='abrigoVila'){v.stock.madeira=3000;v.stock.pedra=3000;while(v.houses<2||v.popCap-v.population<4)if(!build('casa'))break;}
  }
  const S=J.sinoCasa;return JSON.stringify({fim:J.fim,cena:J.cena,erro:J.erroEtapa3,cap:J.capituloConcluido,livre:J.fadaLibertada,po:J.destinoPo,mapa:J.mapaObtido,relation:v.gnomes?.relation,unlock:J.gnomosDesbloqueados,workers:v.workers.filter(w=>w.gnomo).length,pop:v.population,ref:J.refugiadosAbrigados,
  tempo:Math.round(v.time),progresso:S?.progresso,front:S?.frente,neta:J.povoado?.refugiados.filter(n=>n.tipo==='neta').map(n=>({x:n.x,y:n.y,rota:n.rota.length})),costa:S?.costa,guards:S?.guardas.map(u=>({dead:u.dead,hp:u.hp})),cenas:J.log.filter(l=>l.startsWith('cena:')),log:J.log,alive:army.filter(u=>!u.dead).length,army:army.map(u=>({x:u.x,y:u.y,route:u.route.length,goal:u.goal,target:u.target?.type}))});
@@ -42,4 +42,4 @@ reload.run(`(()=>{
  const wet=new Uint8Array(SIZE*SIZE);wet[indexOfTile(60,60)]=1;
  const fake={hall:{x:18,y:18},around:()=>[[22,22]],water:{wet},blocked:()=>false};assert.equal(costaDasRemessas({v:fake}),null);
 })()`);
-console.log('GNOMOS: relação persistente / nenhum recrutamento ou morador grátis / vila independente / costa sem confundir lago OK.');
+console.log('COMANDANTE: relação persistente / nenhum recrutamento ou morador grátis / vila independente / costa sem confundir lago OK.');

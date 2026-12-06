@@ -186,7 +186,7 @@ function paintArchitecture(ctx, sprite, x, y) {
     worker(ctx, w, time, selected, outlineOnly);
     if (outlineOnly) return;
     const scale = activeVisualView?.scale || 1;
-    if (w.team !== "rival") {
+    if (w.team !== "rival" && w.team !== "gnomos") {
       const [x, y] = project(w.x, w.y), radius = Math.max(15, 22 / scale);
       ctx.save(); ctx.lineWidth = (selected ? 1.8 : .9) / scale;
       ctx.setLineDash(selected ? [] : [3 / scale, 4 / scale]);

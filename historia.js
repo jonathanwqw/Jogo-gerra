@@ -14,11 +14,11 @@
 // - Cena 2: a senhora vende duas poções (cura e fúria) e pede um serviço.
 // - Cena 3: o aldeão guia pela passagem; sinais de um povo pequeno; um morador ferido
 //   (usar a poção ou guardar); o sino toca ao longe.
-// - V117: o sino leva diretamente ao povoado gnomo, resgate, escolta e abrigo (Etapa 2).
+// - V117: o sino leva diretamente ao povoado (V142: vila do Comandante), resgate, escolta e abrigo (Etapa 2).
 // =========================================================
 const JORNADA = {
-  retratos: ["governante", "conselheiro", "soldado", "aldeao", "senhora", "morador", "voss", "gnomo", "artesao", "neta", "bruxa", "fada"],
-  nomes: { governante: "Você", conselheiro: "Conselheiro", soldado: "Soldado", aldeao: "Aldeão", senhora: "Senhora", morador: "Morador ferido", voss: "Voss", gnomo: "Morador gnomo", artesao: "Artesão gnomo", neta: "Neta da senhora", bruxa: "Bruxa do sino", fada: "Fada" },
+  retratos: ["governante", "conselheiro", "soldado", "aldeao", "senhora", "morador", "voss", "comandante", "artesao", "neta", "bruxa", "fada"],
+  nomes: { governante: "Você", conselheiro: "Conselheiro", soldado: "Soldado", aldeao: "Aldeão", senhora: "Senhora", morador: "Mensageiro ferido", voss: "Voss", comandante: "Comandante", artesao: "Artesão", neta: "Neta da senhora", bruxa: "Bruxa do sino", fada: "Fada" },
   preco: { ouro: 60 }, espera: 40
 };
 
@@ -307,7 +307,7 @@ function criarJornada(v, opts = {}) {
                 ["senhora", "Agora, a outra parte."], ["governante", "Já recebeu o que pediu."],
                 ["senhora", "Recebi pelas garrafas. Preciso também de um serviço."], ["conselheiro", "A senhora devia ter dito isso antes."],
                 ["senhora", "Devia. Mas vocês teriam ido embora."],
-                ["senhora", "Existe um povoado além da passagem. Há dias ninguém traz notícias de lá."],
+                ["senhora", "Além da passagem fica a vila de um Comandante. Há dias ninguém traz notícias de lá."],
                 ["senhora", "Descubram o que aconteceu. Depois decidimos se ainda me devem alguma coisa."],
                 {quem:"governante",texto:"Aceitar o pedido da senhora?",escolha:[
                   {texto:"Aceitar o pedido",faz:()=>{J.aceitouPedido=true;}},
@@ -358,7 +358,7 @@ function criarJornada(v, opts = {}) {
     pedido: {
       entrar() {
         const m = L.props[0][1], g = J.npcs.guia; g.revela = 4; g.irPara(m[0] + .5, m[1] + .8);
-        J.objetivar("A senhora pediu notícias do povoado além da passagem: leve o soldado ao marco de pedra", () => m);
+        J.objetivar("A senhora pediu notícias da vila do Comandante, além da passagem: leve o soldado ao marco de pedra", () => m);
       },
       tick() { const m = L.props[0][1]; if (J.npcs.guia.chegou && J.grupoPerto(m[0], m[1], 5)) J.ir("marco"); }
     },
@@ -387,6 +387,7 @@ function criarJornada(v, opts = {}) {
         J.npcs.ferido.balao = null;
         J.falar([
           ["morador", "Não entrem pela estrada… Eles estão esperando na estrada."],
+          ["morador", "O Comandante me mandou buscar ajuda. Tomaram a vila dele."],
           { quem: "governante", texto: "O homem está muito ferido.", escolha: [
             { texto: "Usar a poção de cura nele", se: () => v.potionStock().cura > 0, faz: D => { v.potionStock().cura--; J.curou = true; J.inserir(D, [
               ["morador", "…Onde conseguiram isso?"], ["governante", "Com uma senhora, na floresta."]]); } },
@@ -408,7 +409,6 @@ function criarJornada(v, opts = {}) {
     }
   };
   Object.assign(cenas, criarCenasEtapa2(J), criarCenasEtapa3(J));
-  if (typeof criarCenasCapitulo2 === "function") Object.assign(cenas, criarCenasCapitulo2(J, cenas));   // V140: A Ilha das Remessas
   J.ir = id => { J.cena = id; J.log.push("cena: " + id); const c = cenas[id]; if (c.entrar) c.entrar(); };
   J.atualizar = dt => {
     if (J.dialogo) return;
@@ -529,7 +529,7 @@ function jornadaUI() {
     olhar(x, y) { if (typeof view !== "undefined") view.centerOn(x, y); },
     fimEtapa(etapa = 1) {
       const d = document.createElement("div"); d.id = "jornada-fim";
-      d.innerHTML = typeof etapa === "object" ? '<div><h2>' + etapa.titulo + '</h2><p>' + etapa.texto + '</p><button type="button" data-a="ficar">Continuar</button></div>' : '<div><h2>Fim da Etapa ' + etapa + '</h2><p>' + (etapa === 3 ? 'Capítulo 1 concluído! Gnomos desbloqueados no Centro. A Floresta das Fadas espera além do mar.' : etapa === 2 ? 'Os moradores estão a salvo.' : 'A passagem foi descoberta.') + '</p><p>A vila continua: resista a Voss.</p>'
+      d.innerHTML = typeof etapa === "object" ? '<div><h2>' + etapa.titulo + '</h2><p>' + etapa.texto + '</p><button type="button" data-a="ficar">Continuar</button></div>' : '<div><h2>Fim da Etapa ' + etapa + '</h2><p>' + (etapa === 3 ? 'Capítulo 1 concluído! A vila do Comandante agora fica ao lado da sua: ele coleta os ingredientes e vende no Centro dele. A Floresta das Fadas espera além da névoa.' : etapa === 2 ? 'O povo do Comandante está a salvo.' : 'A passagem foi descoberta.') + '</p><p>A vila continua: resista a Voss.</p>'
         + '<button type="button" data-a="ficar">Continuar</button></div>';
       d.addEventListener("click", e => { if (e.target.closest("button")) d.remove(); });
       document.body.append(d);

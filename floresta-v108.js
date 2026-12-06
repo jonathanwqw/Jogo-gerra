@@ -63,7 +63,7 @@ const FLORESTA = { on: true, stats: { bosques: 0, arvores: 0, soltas: 0, refeito
       key: "", canvas: null, cover: null, village: v };
   }
   FLORESTA.groveFor = function (v, node) {
-    if (!FLORESTA.on || !atlasOk || !node || node.type !== "madeira" || v.expeditionIsland) return null; // V134: na ilha, árvores soltas
+    if (!FLORESTA.on || !atlasOk || !node || node.type !== "madeira") return null;
     if (!groves.has(v)) groves.set(v, partition(v));
     return groveOf.get(node) || null;
   };

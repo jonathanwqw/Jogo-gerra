@@ -636,7 +636,6 @@ function syncSidebar(){
 
 // V123: todo painel de configuração passa por este ponto antes de abrir.
 function abrirPainelUnico(tipo){
-  if(tipo!=="navio"&&byId("navio-panel"))uiWrite(byId("navio-panel"),"hidden",true);
   if(tipo!=="gnomeMarket"&&byId("gnome-market"))uiWrite(byId("gnome-market"),"hidden",true);
   for(const [key,id]of [["help","instructions"],["audit","audit-panel"]]){const p=byId(id);if(tipo!==key&&p?.open&&typeof p.close==="function")p.close();}
   const fechar=(painel,botao)=>{const p=byId(painel);if(p)uiWrite(p,"hidden",true);const b=byId(botao);if(b){uiAttr(b,"aria-expanded","false");uiClass(b,"active",false);}};
@@ -1216,7 +1215,6 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 function frameBody(now) {
-  if(typeof NavegacaoV133!=="undefined"&&NavegacaoV133.inTransit){NavegacaoV133.frame(now);lastFrame=now;gameClock.reset(now);return;}
   const audit=AuditBot.active, auditStart=audit?performance.now():0;
   if(!paused&&document.visibilityState!=="hidden")view.observeRenderFrame((now-lastFrame)/1000);
   const hidden=document.visibilityState==="hidden";
@@ -1309,7 +1307,7 @@ document.addEventListener("click", event => {
 updateSoundButton();
 
 byId("rival-base").addEventListener("click", () => {
-  if (!village.rival) { showToast("Esta ilha tem moradores neutros. O Voss está na ilha original."); return; }
+  if (!village.rival) { showToast("O Voss ainda não apareceu."); return; }
   const h = village.rival.hall;
   view.centerOn(h.x + 2, h.y + 2);
   showToast("Aldeia rival — nível " + h.level + ". Destrua o Centro da Cidade para vencer.");

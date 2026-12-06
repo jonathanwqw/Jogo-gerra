@@ -1331,7 +1331,7 @@ class Village {
     orders[this.hall.queue] = { ...order, paidCost: {...cost}, account: order?.account || null };
     this.hall.queue++;
     this.sound("purchase",this.hall.x+2,this.hall.y+2);
-    this.onMessage((kind === "gnomo" ? "Gnomo" : "Aldeão") + " adicionado à fila.");
+    this.onMessage((kind === "gnomo" ? "Coletor" : "Aldeão") + " adicionado à fila.");
     return true;
   }
 
@@ -3212,8 +3212,6 @@ class VillageMap {
   pan(dx, dy) { this.centerWorld(this.camera.x - dx / this.scale, this.camera.y - dy / this.scale); }
 
   centerWorld(x, y) {
-    // V135: durante a travessia a câmera acompanha o navio para fora do mapa
-    if (this.cameraLivre) { this.camera.x = x; this.camera.y = y; return; }
     this.camera.x = clamp(x, -MAP_WIDTH, MAP_WIDTH);
     this.camera.y = clamp(y, 0, MAP_HEIGHT);
   }
@@ -3392,12 +3390,14 @@ class VillageMap {
         this.hits.push(this.hitRec(this, "hall", hallShape, undefined, undefined, true));
         cover(hallShape, hall.x + hall.y + 6.5, [hall.x, hall.y, hall.x + (hall.size || HALL_SIZE), hall.y + (hall.size || HALL_SIZE)]);
       } else if (enemyHall) {
-        const shape = drawHall(ctx, enemyHall.owner?.isGnomeFaction ? gnomoHallArt(enemyHall.owner) : village.rival);
+        const g = enemyHall.owner?.isGnomeFaction ? enemyHall.owner : null;
+        const shape = g ? PaletaComandante.desenhar(ctx, g.hall, [enemyHall.x, enemyHall.y, HALL_SIZE], "hall," + PaletaComandante.chave(enemyHall, g), c => drawHall(c, gnomoHallArt(g))) : drawHall(ctx, village.rival);
         this.hits.push(this.hitRec(enemyHall, "enemyTarget", shape));
         cover(shape, enemyHall.x + enemyHall.y + 6.5, [enemyHall.x, enemyHall.y, enemyHall.x + (enemyHall.size || HALL_SIZE), enemyHall.y + (enemyHall.size || HALL_SIZE)]);
         drawOwnership(ctx, enemyHall, 140);
       } else if (building) {
-        const shape = drawStructure(ctx, building.owner?.isGnomeFaction ? gnomoBuildingArt(building) : building);
+        const g = building.owner?.isGnomeFaction ? building.owner : null;
+        const shape = g ? PaletaComandante.desenhar(ctx, building, [building.x, building.y, building.size || 2], PaletaComandante.chave(building, g), c => drawStructure(c, gnomoBuildingArt(building))) : drawStructure(ctx, building);
         if (["rival","gnomos"].includes(building.team)) drawOwnership(ctx, building, building.kind === "torre" && typeof ArcheryV64 !== "undefined" ? ArcheryV64.statusHeight(building) : 100);
         this.hits.push(this.hitRec(building, "building", shape));
         cover(shape, buildingDepth(building), [building.x, building.y, building.x + building.size, building.y + building.size]);
@@ -3788,12 +3788,12 @@ class VillageMap {
       const rivalHall = this.village.rival.hall;
       polygon(ctx, diamond(rivalHall.x, rivalHall.y, 4), "#ff4a3a", "#ffb2a0", 8);
     }
-    if(this.village.gnomes&&!this.village.gnomes.lost){const h=this.village.gnomes.hall;polygon(ctx,diamond(h.x,h.y,HALL_SIZE),"#b85c4f","#e0aa91",8);}
+    if(this.village.gnomes&&!this.village.gnomes.lost){const h=this.village.gnomes.hall;polygon(ctx,diamond(h.x,h.y,HALL_SIZE),"#3d6a9e","#e6e2d6",8);}
     for (const b of [...this.village.buildings, ...(this.village.rival?.buildings || []),...(this.village.gnomes?.buildings || [])]) {
-      const color = ["rival","gnomos"].includes(b.team) ? "#e95349" : b.kind === "fazenda" ? (b.exhausted ? "#8a6a42" : "#d9c25a") : BUILDINGS[b.kind].wall ? "#cfc8b4" : b.done ? "#e9b56c" : "#a08a5e";
+      const color = b.team === "gnomos" ? "#5b8fd0" : b.team === "rival" ? "#e95349" : b.kind === "fazenda" ? (b.exhausted ? "#8a6a42" : "#d9c25a") : BUILDINGS[b.kind].wall ? "#cfc8b4" : b.done ? "#e9b56c" : "#a08a5e";
       polygon(ctx, diamond(b.x, b.y, b.size), color, BUILDINGS[b.kind].wall ? null : "#f6d797", 4);
     }
-    for (const worker of [...this.village.workers, ...(this.village.rival?.workers || []),...(this.village.gnomes?.workers || [])]) oval(ctx, ...project(worker.x, worker.y), dot, dot * .75, ["rival","gnomos"].includes(worker.team) ? "#ff7866" : "#8fe3ff", "#0b2a33", dot * .25);
+    for (const worker of [...this.village.workers, ...(this.village.rival?.workers || []),...(this.village.gnomes?.workers || [])]) oval(ctx, ...project(worker.x, worker.y), dot, dot * .75, worker.team === "gnomos" ? "#e6e2d6" : worker.team === "rival" ? "#ff7866" : "#8fe3ff", "#0b2a33", dot * .25);
     if (typeof drawFishingMinimap === "function") drawFishingMinimap(this);
     const [left, top] = this.worldAt(0, 0);
     ctx.strokeStyle = "#fbebba";
@@ -3816,10 +3816,11 @@ function drawOwnership(ctx, b, z) {
   ctx.textAlign = "center";
   ctx.font = "bold 12px system-ui";
   ctx.lineWidth = 3; ctx.strokeStyle = "#251610";
-  const label = b.owner?.isGnomeFaction ? (b.isHall ? "VILA GNOMA · NÍVEL " + b.level : "GNOMOS") : b.isHall ? "ALDEIA RIVAL · NÍVEL " + b.level : "RIVAL";
-  ctx.strokeText(label, x, y - 8); ctx.fillStyle = "#ffb7a4"; ctx.fillText(label, x, y - 8);
-  ctx.fillStyle = "#351c17"; ctx.fillRect(x - 25, y, 50, 5);
-  ctx.fillStyle = "#e75b4b"; ctx.fillRect(x - 25, y, 50 * clamp(b.hp / b.maxHp, 0, 1), 5);
+  const label = b.owner?.isGnomeFaction ? (b.isHall ? "VILA DO COMANDANTE · NÍVEL " + b.level : "COMANDANTE") : b.isHall ? "ALDEIA RIVAL · NÍVEL " + b.level : "RIVAL";
+  const vizinho = Boolean(b.owner?.isGnomeFaction); // V142: a vila do Comandante aparece em azul
+  ctx.strokeText(label, x, y - 8); ctx.fillStyle = vizinho ? "#bcd6f5" : "#ffb7a4"; ctx.fillText(label, x, y - 8);
+  ctx.fillStyle = vizinho ? "#17263a" : "#351c17"; ctx.fillRect(x - 25, y, 50, 5);
+  ctx.fillStyle = vizinho ? "#5b8fd0" : "#e75b4b"; ctx.fillRect(x - 25, y, 50 * clamp(b.hp / b.maxHp, 0, 1), 5);
 }
 
 // ===== combate-visual.js =====
@@ -13319,7 +13320,7 @@ function paintArchitecture(ctx, sprite, x, y) {
     worker(ctx, w, time, selected, outlineOnly);
     if (outlineOnly) return;
     const scale = activeVisualView?.scale || 1;
-    if (w.team !== "rival") {
+    if (w.team !== "rival" && w.team !== "gnomos") {
       const [x, y] = project(w.x, w.y), radius = Math.max(15, 22 / scale);
       ctx.save(); ctx.lineWidth = (selected ? 1.8 : .9) / scale;
       ctx.setLineDash(selected ? [] : [3 / scale, 4 / scale]);
@@ -15784,10 +15785,11 @@ function workerSprite(coat, hat, pose, frame, tool, cargo, face) {
     if (next) { const [nx] = project(next[0], next[1]); if (Math.abs(nx - x) > 1) face = nx > x ? 1 : -1; }
     else if (worker.target && worker.target.x !== undefined) { const [tx] = project(worker.target.x + .5, worker.target.y + .5); if (Math.abs(tx - x) > 2) face = tx > x ? 1 : -1; }
     pixelFacing.set(worker, face);
-    const rival = worker.team === "rival";
-    const coat = rival ? "#b8423a" : worker.task === "construir" ? "#c89a4a" : worker.task === "cultivar" ? "#a98f3e"
+    const rival = worker.team === "rival", vizinho = worker.team === "gnomos";
+    // V142: a vila do Comandante usa casaco azul e chapéu branco.
+    const coat = rival ? "#b8423a" : vizinho ? ["#3d6a9e", "#2f5684", "#4a78ab"][worker.id % 3] : worker.task === "construir" ? "#c89a4a" : worker.task === "cultivar" ? "#a98f3e"
       : worker.target?.type && RESOURCE[worker.target.type] ? RESOURCE[worker.target.type].color : ["#5f8fa8", "#6f9a7f", "#8a7aa8"][worker.id % 3];
-    const hat = rival ? "#6b6f75" : worker.task === "construir" ? "#8a5a32" : "#d2ad5c";
+    const hat = rival ? "#6b6f75" : vizinho ? "#e6e2d6" : worker.task === "construir" ? "#8a5a32" : "#d2ad5c";
     let pose = "idle", frame = 0, tool = "";
     if (walking) { pose = "walk"; frame = Math.floor((((phase % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) / (Math.PI / 2)) % 4; }
     else if (worker.state === "cultivando" && !worker.fieldGoal) {
@@ -15805,20 +15807,9 @@ function workerSprite(coat, hat, pose, frame, tool, cargo, face) {
     ctx.fillStyle = "#0a0f0770"; ctx.fillRect(x - 4, floor - 1, 12, 3);
     ctx.fillStyle = "#05080399"; ctx.fillRect(x - 3, floor, 6, 1.5);
     if (selected) oval(ctx, x, floor, 14, 7, "#e9bc5629", "#f9de9b", 2);
-    const gnomoAtual = worker.gnomo && typeof GnomosV129 !== "undefined" && GnomosV129.drawWorker(ctx,worker,time,x,floor);
-    if(!gnomoAtual){
     const sprite = workerSprite(coat, hat, pose, frame, tool, cargo, face);
     if (pose !== "idle") { const next=(frame+1)%4, args=[coat,hat,pose,next,tool,cargo,face]; const k=args.join("|"); if (!pixelWorkerSprites.has(k)) SpriteParallel.schedule("w:"+k,args); }
-    if (worker.gnomo && typeof PersonagensV125 !== "undefined" && PersonagensV125.draw(ctx,worker.gnomoTipo||"gnomo",x,floor,frame,face)) {
-      PersonagensV125.trabalho(ctx,x,floor,face,frame,tool,cargo);
-      // Mantém indicadores de carga, seleção e iluminação abaixo.
-    } else if (worker.gnomo) {
-      const k=.76;
-      ctx.drawImage(sprite.canvas, x-sprite.ox*k, floor-sprite.oy*k, sprite.w*k, sprite.h*k);
-      polygon(ctx,[[x-6,floor-24],[x,floor-35],[x+6,floor-24]],"#6b8b50","#303b29",1);
-      polygon(ctx,[[x-3,floor-18],[x+4,floor-18],[x+2,floor-12]],"#dbdccb","#838574",1);
-    } else ctx.drawImage(sprite.canvas, x - sprite.ox, floor - sprite.oy, sprite.w, sprite.h);
-    }
+    ctx.drawImage(sprite.canvas, x - sprite.ox, floor - sprite.oy, sprite.w, sprite.h);
     const y = floor - (walking && frame % 2 ? 2 : 0);
     if (worker.cargo > 0) {
       ctx.fillStyle = "#24271c";
@@ -15836,7 +15827,7 @@ function workerSprite(coat, hat, pose, frame, tool, cargo, face) {
     }
     // anel de seleção e lampião (mesmo comportamento da camada de ambiente)
     const scale = activeVisualView?.scale || 1;
-    if (!rival) {
+    if (!rival && !vizinho) {
       const radius = Math.max(15, 22 / scale);
       ctx.save(); ctx.lineWidth = (selected ? 1.8 : .9) / scale;
       ctx.setLineDash(selected ? [] : [3 / scale, 4 / scale]);
@@ -16397,129 +16388,6 @@ function pxFramePixelate(view) {
   });
 })();
 
-// ===== gnomos-v130.js =====
-"use strict";
-// V130: gnoma com avental e tranças; criança com altura corporal dos aldeões.
-// Mesmo PixelGrid dos aldeões; células de 4 px na pose 96x96, exibidas a 50%.
-const GnomosV129=(()=>{
- const W=96,H=96,AX=48,AY=92,G=4,INK="#1a110b",LIMIT=192;
- const directions=["L","SE","S","SO","O","NO","N","NE"];
- const actions=["idle","walk","casca","ervas","poOuro","fungo","carryCasca","carryErvas","carryPoOuro","carryFungo","build"];
- const styles={
-  gnomo:{coat:["#2b3d32","#435b45","#697e5d","#91a37a"],hat:["#3d442a","#636c3d","#899151"],beard:["#70756b","#b2b4a2","#dfdfc9"]},
-  gnoma:{coat:["#3f3645","#66536b","#907a91","#afa0ab"],hat:["#443444","#725570","#987590"],braid:true},
-  artesao:{coat:["#3e3028","#76573d","#9a7850","#b69a70"],hat:["#303936","#505b50","#75816b"],beard:["#716c5e","#b2aa92","#ddd3b6"]},
-  crianca:{coat:["#334143","#536d69","#819588","#a2b39a"],hat:["#4a4432","#7a7148","#a39761"],child:true}
- };
- const cache=new Map();let builds=0;
- function paint(ctx,variant="gnomo",dir=2,action="idle",poseIndex=0){
-  const st=styles[variant]||styles.gnomo,grid=new PixelGrid(W,H,G);dir=(dir%8+8)%8;poseIndex=(poseIndex%4+4)%4;
-  const flip=[3,4,5].includes(dir)?-1:1,back=[5,6,7].includes(dir),profile=dir===0||dir===4,front=dir===2;
-  const carrying=action.startsWith("carry"),walking=action==="walk"||carrying;
-  const working=["casca","ervas","poOuro","fungo","build"].includes(action);
-  const step=walking?[0,1,0,-1][poseIndex]:0,bob=walking&&poseIndex%2?-1:action==="idle"&&poseIndex===2?-1:0;
-  const crouch=action==="ervas"||action==="fungo",kneel=crouch?[0,1,2,1][poseIndex]:0,child=st.child?1:0;
-  const set=(x,y,c)=>grid.set(12+(st.child?Math.round(x*.6):x)*flip,y,c,1,INK);
-  const rect=(x,y,w,h,c)=>{for(let yy=y;yy<y+h;yy++)for(let xx=x;xx<x+w;xx++)set(xx,yy,c);};
-  const line=(x,y,xx,yy,c)=>{let dx=Math.abs(xx-x),sx=x<xx?1:-1,dy=-Math.abs(yy-y),sy=y<yy?1:-1,e=dx+dy;for(;;){set(x,y,c);if(x===xx&&y===yy)break;const q=2*e;if(q>=dy){e+=dy;x+=sx;}if(q<=dx){e+=dx;y+=sy;}}};
-  // Costas da carga: o cesto aparece na frente do desenho ao virar de costas.
-  function basket(){
-   const bx=back?-2:-6,by=13+bob;
-   rect(bx,by,4,6,"#55432d");rect(bx+1,by+1,3,4,"#977953");line(bx,by+3,bx+3,by+3,"#bf9c67");
-   const mat=action.slice(5);if(mat==="Ervas"){set(bx,by-1,"#536f3c");set(bx+1,by-2,"#8aab65");set(bx+2,by-1,"#678b4a");set(bx+3,by-2,"#9abb72");}
-   else if(mat==="PoOuro"){set(bx+1,by,"#ceb66b");set(bx+2,by-1,"#e6cf84");set(bx+3,by,"#af9149");}
-   else if(mat==="Fungo"){rect(bx,by-1,2,1,"#a89db5");rect(bx+2,by-2,2,1,"#c1b5c7");set(bx+2,by-1,"#d5cbbd");}
-   else{rect(bx,by-1,1,3,"#9b7551");rect(bx+2,by-2,1,3,"#c09b6e");}
-  }
-  if(carrying&&!back)basket();
-  // Passada: pernas opostas e sola plana, sem deslocar a âncora dos pés.
-  const left=front||dir===6?-1:step,right=-left;
-  rect(-3+step,21-Math.max(0,step),3,2,"#392b22");rect(1-step,21-Math.max(0,-step),3,2,"#30251e");
-  rect(-3,18+kneel,3,3-kneel,"#635342");rect(1,18+kneel,3,3-kneel,"#4b4135");
-  set(-3+step,22-Math.max(0,step),"#8b785d");set(2-step,22-Math.max(0,-step),"#695740");
-  // Túnica, cinto e braços usam a mesma construção por células dos aldeões.
-  const top=(st.child?16:12)+Math.min(1,kneel)+bob,belt=(st.child?19:17)+Math.min(1,kneel)+bob;
-  for(let y=top;y<=belt+1;y++)for(let x=-4;x<=4;x++)set(x,y,st.coat[x<-1?2:x>2?0:1]);
-  rect(-4,belt,9,1,"#382b20");if(!back)set(1,belt,"#b69c5b");else set(-1,belt,"#706047");
-  const swing=walking?step:0;
-  rect(-5,top+1,2,3,st.coat[2]);set(-5,top+4+Math.max(0,swing),"#d6a273");
-  if(!working){rect(4,top+1,2,3,st.coat[0]);set(5,top+4+Math.max(0,-swing),"#bd885f");}
-  if(st.braid){
-   // Saia curta de trabalho e avental; as botas e a ferramenta continuam livres.
-   for(let yy=belt+1;yy<=Math.min(20+bob,belt+3);yy++)for(let xx=-5;xx<=5;xx++)set(xx,yy,st.coat[xx<-1?2:xx>2?0:1]);
-   if(!back){rect(-2,top+2,5,Math.max(1,Math.min(20+bob,belt+2)-(top+2)+1),"#a49378");
-   rect(-1,top+2,3,1,"#c5b99a");set(0,belt,"#d0bd88");}else{set(-1,belt,"#a49378");set(1,belt,"#a49378");}
-  }
-  // Cabeça, orelhas e chapéu: frente, perfil, três quartos e costas distintos.
-  const head=(st.child?13:8)+Math.min(1,kneel)+bob;
-  rect(-2,head,5,5,back?"#775d43":"#d6a071");rect(-1,head+1,3,3,back?"#8c7050":"#e8b486");
-  set(-3,head+2,"#ba865e");if(!profile)set(3,head+2,"#d4a077");
-  if(back){rect(-2,head+2,5,2,"#66503a");set(-2,head+4,"#927754");set(2,head+4,"#554132");}
-  else if(profile){set(2,head+1,"#241c15");set(3,head+2,"#edbd8a");set(4,head+2,"#d8a374");}
-  else if(front){set(-1,head+1,"#271c14");set(1,head+1,"#271c14");set(0,head+2,"#f0bd8c");}
-  else{set(0,head+1,"#291d15");set(2,head+1,"#291d15");set(2,head+2,"#eebc88");set(3,head+2,"#d7a273");}
-  if(st.beard&&!back){for(let r=0;r<4;r++)for(let x=-2+Math.floor(r/2);x<=2-Math.floor(r/2);x++)set(x,head+4+r,st.beard[x<0?2:x>0?0:1]);set(0,head+7,st.beard[2]);if(profile){set(3,head+4,st.beard[1]);set(2,head+6,st.beard[2]);}}
-  if(st.braid){
-   for(const bx of (profile?[-3]:[-3,3]))for(let yy=head+2;yy<=head+7;yy++){
-    set(bx+(yy%2?0:1),yy,back?(yy%2?"#92754d":"#b99a69"):(yy%2?"#ae8b5b":"#d7bc87"));
-   }
-  }
-  const tip=back?(dir===6?0:2):profile?2:1,hatTop=(st.child?9:2)+Math.min(1,kneel)+bob;
-  for(let y=hatTop;y<head;y++){
-   const width=Math.min(4,Math.floor((y-hatTop)/1.2));for(let x=tip-width;x<=tip+width;x++)set(x,y,st.hat[x<tip?2:x===tip?1:0]);
-  }
-  for(let x=-5;x<=5;x++)set(x,head,st.hat[x<0?2:0]);
-  if(back){set(dir===6?0:2,head-2,st.hat[0]);set(dir===6?0:2,head-1,"#a79b66");}
-  // Coleta anima o corpo e as mãos; ferramentas não ficam balançando sobre um PNG parado.
-  if(working){
-   const handX=4,handY=top+3,angles={poOuro:[-2.4,-1.7,-.7,.15],build:[-2.2,-1.4,-.4,.2],casca:[-.6,-.1,.3,-.1],ervas:[.1,.5,.8,.4],fungo:[-.4,.2,.7,.2]};
-   const a=angles[action][poseIndex],len=action==="poOuro"?4:action==="build"?4:3;
-   const ex=Math.round(handX+Math.cos(a)*len),ey=Math.round(handY+Math.sin(a)*len);
-   rect(4,top+1,2,2,st.coat[0]);line(5,top+2,handX,handY,"#d7a374");
-   if(action==="ervas"){
-    line(handX,handY,ex,ey,"#d7a374");set(ex,ey+1,"#627f45");set(ex-1,ey,"#94ae68");set(ex+1,ey,"#4b6937");
-   }else{
-    line(handX,handY,ex,ey,"#8b6a42");set(ex,ey,"#c1c7bb");
-    if(action==="poOuro"){line(ex-2,ey,ex+2,ey,"#a9b2ad");set(ex+2,ey+1,"#d2d6c6");}
-    else if(action==="build"){rect(ex-1,ey-1,3,2,"#929a91");set(ex+1,ey-1,"#c6c9b9");}
-    else if(action==="casca"){set(ex,ey-1,"#d9ded0");set(ex-1,ey+1,"#a7845e");}
-    else{set(ex+1,ey,"#c0b2c8");set(ex+1,ey+1,"#dad0bc");}
-   }
-   set(handX,handY,"#e3ae7e");
-  }
-  if(carrying&&back)basket();
-  grid.paint(ctx,INK);return grid;
- }
- function frameCanvas(variant,dir,action,poseIndex){
-  const key=[variant,dir,action,poseIndex].join(":"),hit=cache.get(key);if(hit){cache.delete(key);cache.set(key,hit);return hit;}
-  if(typeof document==="undefined")return null;
-  const c=document.createElement("canvas");c.width=W;c.height=H;paint(c.getContext("2d"),variant,dir,action,poseIndex);cache.set(key,c);builds++;
-  while(cache.size>LIMIT)cache.delete(cache.keys().next().value);return c;
- }
- function direction(dx,dy,last=2){if(Math.hypot(dx,dy)<1e-5)return last;return (Math.round(Math.atan2(dy,dx)/(Math.PI/4))+8)%8;}
- function worldDirection(dx,dy,last){return direction((dx-dy)*TILE_X,(dx+dy)*TILE_Y,last);}
- const materialOf=w=>w.target?.material||w.alchemyJob?.material||w.alchemyBag?.material||({madeira:"casca",comida:"ervas",ouro:"poOuro",pedra:"fungo"}[w.cargoType||w.target?.type]);
- const carryOf=mat=>({casca:"carryCasca",ervas:"carryErvas",poOuro:"carryPoOuro",fungo:"carryFungo"}[mat]||"carryCasca");
- function state(w,time){
-  let dir=w._gnomeDirection??2,moving=Boolean(w.motionMoving!==false&&w.route?.length),next=w.route?.find(p=>Math.hypot(p[0]-w.x,p[1]-w.y)>.02);
-  if(next)dir=worldDirection(next[0]-w.x,next[1]-w.y,dir);
-  else if(moving&&Number.isFinite(w.motionHeading))dir=worldDirection(Math.cos(w.motionHeading),Math.sin(w.motionHeading),dir);
-  else if(w.target?.x!==undefined)dir=worldDirection(w.target.x+.5-w.x,w.target.y+.5-w.y,dir);
-  w._gnomeDirection=dir;
-  const material=materialOf(w);let action="idle",poseIndex=Math.floor(time*2+(w.id||0)*.31)%4;
-  if(moving){action=(w.cargo>0||w.alchemyBag?.amount>0)?carryOf(material):"walk";poseIndex=Math.floor((((w.walkPhase??time*8)%(Math.PI*2))+Math.PI*2)%(Math.PI*2)/(Math.PI/2))%4;}
-  else if(w.state==="construindo"){action="build";poseIndex=Math.floor(time*6+(w.id||0))%4;}
-  else if(["coletando","alquimia_coletando","cultivando"].includes(w.state)){action=material||"ervas";poseIndex=Math.floor(time*6+(w.id||0))%4;}
-  else if(w.cargo>0||w.alchemyBag?.amount>0){action=carryOf(material);poseIndex=0;}
-  const variant=styles[w.gnomoTipo]?w.gnomoTipo:["gnomo","gnoma","artesao"][Math.abs(w.id||0)%3];
-  return {dir,action,poseIndex,variant};
- }
- function draw(ctx,variant,dir,action,poseIndex,x,y,scale=.5){const c=frameCanvas(variant,dir,action,poseIndex);if(!c)return false;ctx.save();ctx.imageSmoothingEnabled=false;ctx.drawImage(c,Math.round(x-AX*scale),Math.round(y-AY*scale),W*scale,H*scale);ctx.restore();return true;}
- function drawWorker(ctx,w,time,x,y){const s=state(w,time);return draw(ctx,s.variant,s.dir,s.action,s.poseIndex,x,y);}
- function drawNPC(ctx,n,time){if(!styles[n.tipo])return false;const route=n.rota||[],next=route.find(p=>Math.hypot(p[0]-n.x,p[1]-n.y)>.02);let dir=n._gnomeDirection??2;if(next)dir=worldDirection(next[0]-n.x,next[1]-n.y,dir);n._gnomeDirection=dir;const [x,y]=project(n.x,n.y);return draw(ctx,n.tipo,dir,next?"walk":"idle",Math.floor(time*(next?6:2))%4,x,y);}
- return Object.freeze({W,H,AX,AY,G,actions,directions,styles,paint,draw,drawWorker,drawNPC,state,direction,worldDirection,stats:()=>({cached:cache.size,builds,limit:LIMIT,bytes:cache.size*W*H*4})});
-})();
-
 // ===== costa-suave.js =====
 "use strict";
 // =========================================================
@@ -17017,10 +16885,10 @@ const ALQUIMIA = {
   },
   receitas:{cura:{ervas:6,fungo:3},furia:{casca:6,poOuro:3},celeridade:{ervas:4,casca:3,poOuro:2}}
 };
-for(const [kind,s] of Object.entries(ALQUIMIA.postos))BUILDINGS[kind]={name:s.nome,cost:{madeira:80,pedra:20},time:30,hp:1000,pop:0,size:2,minLevel:2,alchemy:s.material,message:s.nome+" pronta. Designe gnomos para coletar ingredientes."};
+for(const [kind,s] of Object.entries(ALQUIMIA.postos))BUILDINGS[kind]={name:s.nome,cost:{madeira:80,pedra:20},time:30,hp:1000,pop:0,size:2,minLevel:2,alchemy:s.material,message:s.nome+" pronta. Os coletores do Comandante trabalham aqui."};
 function alquimiaLiberada(v){return Boolean(v.jornada?.gnomosDesbloqueados||(typeof GnomosJornada!=="undefined"&&GnomosJornada.liberados()));}
 POCOES.pack=1;
-BUILDINGS.santuario.message="Santuário Arcano pronto! Prepare poções com os ingredientes coletados pelos gnomos.";
+BUILDINGS.santuario.message="Santuário Arcano pronto! Prepare poções com os ingredientes comprados do Comandante.";
 
 // ===== content-definitions.js =====
 "use strict";
@@ -18142,7 +18010,6 @@ function syncSidebar(){
 
 // V123: todo painel de configuração passa por este ponto antes de abrir.
 function abrirPainelUnico(tipo){
-  if(tipo!=="navio"&&byId("navio-panel"))uiWrite(byId("navio-panel"),"hidden",true);
   if(tipo!=="gnomeMarket"&&byId("gnome-market"))uiWrite(byId("gnome-market"),"hidden",true);
   for(const [key,id]of [["help","instructions"],["audit","audit-panel"]]){const p=byId(id);if(tipo!==key&&p?.open&&typeof p.close==="function")p.close();}
   const fechar=(painel,botao)=>{const p=byId(painel);if(p)uiWrite(p,"hidden",true);const b=byId(botao);if(b){uiAttr(b,"aria-expanded","false");uiClass(b,"active",false);}};
@@ -18722,7 +18589,6 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 function frameBody(now) {
-  if(typeof NavegacaoV133!=="undefined"&&NavegacaoV133.inTransit){NavegacaoV133.frame(now);lastFrame=now;gameClock.reset(now);return;}
   const audit=AuditBot.active, auditStart=audit?performance.now():0;
   if(!paused&&document.visibilityState!=="hidden")view.observeRenderFrame((now-lastFrame)/1000);
   const hidden=document.visibilityState==="hidden";
@@ -18815,7 +18681,7 @@ document.addEventListener("click", event => {
 updateSoundButton();
 
 byId("rival-base").addEventListener("click", () => {
-  if (!village.rival) { showToast("Esta ilha tem moradores neutros. O Voss está na ilha original."); return; }
+  if (!village.rival) { showToast("O Voss ainda não apareceu."); return; }
   const h = village.rival.hall;
   view.centerOn(h.x + 2, h.y + 2);
   showToast("Aldeia rival — nível " + h.level + ". Destrua o Centro da Cidade para vencer.");
@@ -21074,7 +20940,7 @@ const KingsVoice = (() => {
   const P = Village.prototype;
   Ganchos.camada(Village.prototype, "update", "mao-do-rei:conselhos", update => function (dt) {
     const out = update.call(this, dt);
-    if (this.world || this.team === "rival" || this.expeditionIsland) return out; // só a vila do jogador (V140: a ilha da expedição tem as falas do capítulo)
+    if (this.world || this.team === "rival") return out; // só a vila do jogador
     const hand = this.kingsHand || (this.kingsHand = new KingsHand());
     if (!hand.busy && this === (typeof village !== "undefined" ? village : null)) hand.busy = () => Boolean(KingsVoice.speaking);
     hand.acc = (hand.acc || 0) + dt;
@@ -22249,46 +22115,31 @@ Ganchos.camada(SoundEngine.prototype, "apply", "historia:volume-vozes", base => 
 
 // ===== jornada-etapa2.js =====
 "use strict";
-// V117 — povoado gnomo, combate em dois trechos, resgate, escolta e abrigo.
+// V117 — povoado além da passagem, combate em dois trechos, resgate, escolta e abrigo.
+// V142 — o povoado é a vila do Comandante (humanos); não há mais gnomos.
 // Textos estáveis por personagem: as gravações futuras entram pelo mesmo par quem/texto.
-function desenharMoradorGnomo(ctx, npc, time, selected = false) {
+// V142: os moradores além da passagem são humanos da vila do Comandante.
+// Casaco azul e chapéu branco; o artesão de avental marrom; a criança menor.
+const ROUPA_VIZINHO={comandante:["#2f5684","#e6e2d6"],vizinho:["#3d6a9e","#e6e2d6"],vizinha:["#4a78ab","#d9d4c4"],crianca:["#5f8fc0","#e6e2d6"],artesao:["#7a4e2a","#b0392f"]};
+function desenharMoradorVizinho(ctx, npc, time, selected = false) {
   const [x, y] = project(npc.x, npc.y), andando = Boolean(npc.rota?.length), frame = andando ? Math.floor(time * 6) % 4 : 0;
-  if (typeof GnomosV129 !== "undefined") {
-    if(selected)oval(ctx,x,y,13,6,"#d6d39644","#e9c44a",1);
-    if(GnomosV129.drawNPC(ctx,npc,time))return [[x-20,y+4],[x-20,y-44],[x+20,y-44],[x+20,y+4]];
-  }
-  if (typeof PersonagensV125 !== "undefined") {
-    if (selected) oval(ctx,x,y,13,6,"#d6d39644","#e9c44a",1);
-    if (PersonagensV125.draw(ctx,npc.tipo,x,y,frame,npc.face||1))
-      return [[x-10,y+4],[x-10,y-32],[x+10,y-32],[x+10,y+4]];
-  }
-  ctx.save(); ctx.translate(x, y); const k=npc.tipo === "crianca" ? .57 : .78; ctx.scale(k, k);
+  const [coat,hat]=ROUPA_VIZINHO[npc.tipo]||ROUPA_VIZINHO.vizinho;
+  ctx.save(); ctx.translate(x, y); const k=npc.tipo === "crianca" ? .66 : 1; ctx.scale(k, k);
   if (selected) oval(ctx, 0, 0, 13, 6, "#d6d39644", "#e9c44a", 1);
-  const s = workerSprite(npc.tipo === "artesao" ? "#926b3f" : "#50775a", "#607146", andando ? "walk" : "idle", frame, "", "", npc.face || 1);
+  const s = workerSprite(coat, hat, andando ? "walk" : "idle", frame, "", "", npc.face || 1);
   ctx.drawImage(s.canvas, -s.ox, -s.oy, s.w, s.h);
-  polygon(ctx, [[-7,-27],[0,-40],[7,-27]], npc.tipo === "artesao" ? "#a76c38" : npc.tipo === "gnoma" ? "#9b738d" : "#6d8d58", "#302d24", 1);
-  if(npc.tipo!=="crianca"&&npc.tipo!=="gnoma")polygon(ctx, [[-4,-21],[5,-21],[3,-13],[0,-11]], "#e2ded0", "#8d897c", 1);
-  ctx.restore(); return [[x-10,y+4],[x-10,y-32],[x+10,y-32],[x+10,y+4]];
+  if(npc.tipo==="comandante"){ctx.fillStyle="#e6c35a";ctx.fillRect(-7,-24,3,2);ctx.fillRect(4,-24,3,2);}
+  ctx.restore(); const h=npc.tipo==="crianca"?24:36;return [[x-10,y+4],[x-10,y-h],[x+10,y-h],[x+10,y+4]];
 }
-function desenharCasaGnomo(ctx, b, estado, clock=0) {
-  const [x,y] = project(b.x+1,b.y+1);
-  ctx.save(); ctx.translate(x,y);
-  oval(ctx,0,8,57,20,"#14251d55");
-  polygon(ctx,[[-48,-3],[0,20],[0,-17],[-48,-40]],"#aa8860","#3d3024",2);
-  polygon(ctx,[[0,20],[48,-3],[48,-40],[0,-17]],"#806347","#3d3024",2);
-  polygon(ctx,[[-55,-40],[0,-69],[55,-40],[0,-12]],"#566b42","#2a3c29",2);
-  polygon(ctx,[[-55,-40],[0,-69],[0,-61],[-44,-36]],"#83915c",null,0);
-  for(let i=0;i<4;i++) line(ctx,[[-39+i*11,-44-i*5],[-2+i*11,-26-i*5]],"#384f35",2);
-  const door=estado?.aberto ? "#241d16" : "#64462e";
-  polygon(ctx,[[10,12],[27,4],[27,-21],[18,-25],[10,-18]],door,"#36281c",2);
-  if(!estado?.aberto) { line(ctx,[[8,-5],[29,-15]],"#b59c71",3); }
-  oval(ctx,-25,-22,8,9,"#eacb78","#4d402b",2);
-  line(ctx,[[-32,-22],[-18,-22]],"#6a5131",1);
-  for(const p of [[-46,5],[-39,9],[39,3]]) { ctx.fillStyle="#9eb57a";ctx.fillRect(p[0],p[1],3,4); }
-  if(estado?.progresso>0 && !estado.aberto){ctx.fillStyle="#241d16";ctx.fillRect(-25,-82,50,5);ctx.fillStyle="#d6bd75";ctx.fillRect(-24,-81,48*Math.min(1,estado.progresso/18),3);}
-  ctx.restore(); return [[x-48,y-3],[x,y+20],[x+48,y-3],[x,y-26]];
+// As casas do povoado são as mesmas do jogador, na paleta do Comandante.
+function desenharCasaVizinha(ctx, b, estado, v) {
+  const art=b._arteCasa||(b._arteCasa={...b,kind:"casa",team:"jogador",done:true,progress:1,owner:v});
+  const chave="casa-jornada,"+(estado?.aberto?1:0)+","+(v?.hall?.level||1)+","+(typeof daylightState==="function"?Math.round(daylightState(v.time).darkness*6):0);
+  const shape=typeof PaletaComandante!=="undefined"?PaletaComandante.desenhar(ctx,b,[b.x,b.y,2],chave,c=>drawHouse(c,art)):drawHouse(ctx,art);
+  if(estado?.progresso>0 && !estado.aberto){const [x,y]=project(b.x+1,b.y+1);ctx.fillStyle="#241d16";ctx.fillRect(x-25,y-112,50,5);ctx.fillStyle="#d6bd75";ctx.fillRect(x-24,y-111,48*Math.min(1,estado.progresso/18),3);}
+  return shape;
 }
-function planejarPovoadoGnomo(J) {
+function planejarPovoadoVizinho(J) {
   const v=J.v,F=J.lugares.ferido,H=[v.hall.x+2,v.hall.y+2];
   const seco=(x,y)=>inside(x,y)&&x>3&&y>3&&x<SIZE-4&&y<SIZE-4&&!v.water?.wet?.[indexOfTile(x,y)]&&!v.occ.has(indexOfTile(x,y))&&(!v.nodes.get(indexOfTile(x,y))||v.nodes.get(indexOfTile(x,y)).type==="madeira");
   // Uma busca no solo seco permite abrir trilhas na mata sem atravessar água ou jazidas.
@@ -22297,7 +22148,7 @@ function planejarPovoadoGnomo(J) {
   for(let h=0;h<queue.length;h++){const i=queue[h],x=i%SIZE,y=Math.floor(i/SIZE);for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const xx=x+dx,yy=y+dy;if(!seco(xx,yy))continue;const k=indexOfTile(xx,yy);if(parent[k]!==-2)continue;parent[k]=i;queue.push(k);}}
   const ang=Math.atan2(F[1]-H[1],F[0]-H[0]),candidatos=[];
   for(let r=8;r<=26;r+=3)for(let k=0;k<24;k++){const a=ang+k*Math.PI/12,x=Math.round(F[0]+Math.cos(a)*r),y=Math.round(F[1]+Math.sin(a)*r);if(!seco(x,y))continue;
-    const casas=[[-5,-3],[3,-3],[-5,4],[3,4]].map(([dx,dy],i)=>({x:x+dx,y:y+dy,size:2,kind:"casa",team:"neutro",npc:true,done:true,gnomoModelo:i,deposito:i===3}));
+    const casas=[[-5,-3],[3,-3],[-5,4],[3,4]].map(([dx,dy],i)=>({x:x+dx,y:y+dy,size:2,kind:"casa",team:"neutro",npc:true,done:true,modelo:i,deposito:i===3}));
     if(casas.some(b=>{for(let yy=b.y;yy<b.y+2;yy++)for(let xx=b.x;xx<b.x+2;xx++)if(!seco(xx,yy))return true;return false;}))continue;
     const pontos=[[x+.5,y+.5],...casas.map(b=>[b.x+.5,b.y+2.5])];
     if(pontos.some(([px,py])=>parent[indexOfTile(Math.floor(px),Math.floor(py))]===-2))continue;
@@ -22321,7 +22172,7 @@ function criarCenasEtapa2(J) {
   const falas=(a,next)=>J.falar(a,next),perto=(p,r=5)=>J.grupoPerto(p[0],p[1],r);
   function morador(id,tipo,p) {
     const n=new NpcJornada(J,tipo,p[0],p[1]);n.revela=4;
-    if(["gnomo","artesao","gnoma","crianca"].includes(tipo))n.draw=function(ctx){if(!J.nevoa.vista(this.x,this.y))return null;return desenharMoradorGnomo(ctx,this,v.time);};
+    if(ROUPA_VIZINHO[tipo])n.draw=function(ctx){if(!J.nevoa.vista(this.x,this.y))return null;return desenharMoradorVizinho(ctx,this,v.time);};
     if(tipo==="neta")n.draw=function(ctx){if(!J.nevoa.vista(this.x,this.y))return null;const [x,y]=project(this.x,this.y),s=workerSprite("#637ba1","#6d4933",this.rota.length?"walk":"idle",this.rota.length?Math.floor(v.time*6)%4:0,"","",this.face);ctx.drawImage(s.canvas,x-s.ox,y-s.oy,s.w,s.h);return [[x-10,y+4],[x-10,y-34],[x+10,y-34],[x+10,y+4]];};
     // Nunca usa a marcha em linha reta quando uma construção bloqueia a rota.
     n.irPara=function(tx,ty){this.destino=[tx,ty];const x=Math.floor(tx),y=Math.floor(ty),targets=v.blocked(x,y)?v.around(x,y):[[x,y]],r=v.path(Math.floor(this.x),Math.floor(this.y),targets);this.rota=r?r.slice(1):[];return Boolean(r);};
@@ -22332,19 +22183,19 @@ function criarCenasEtapa2(J) {
   function apoio(){} // Os moradores dependem da proteção do jogador.
   function iniciar(){
     if(E)return true;
-    E=planejarPovoadoGnomo(J);if(!E)return false;J.povoado=E;J.etapa=2;
-    for(const b of E.casas)v.decos.push({x:b.x+1,y:b.y+1,depth:b.x+b.y+2,cover:true,area:[b.x,b.y,b.x+2,b.y+2],draw:ctx=>J.nevoa.vista(b.x+1,b.y+1)?desenharCasaGnomo(ctx,b,b.deposito?E:null,v.time):null});
+    E=planejarPovoadoVizinho(J);if(!E)return false;J.povoado=E;J.etapa=2;
+    for(const b of E.casas)v.decos.push({x:b.x+1,y:b.y+1,depth:b.x+b.y+2,cover:true,area:[b.x,b.y,b.x+2,b.y+2],draw:ctx=>J.nevoa.vista(b.x+1,b.y+1)?desenharCasaVizinha(ctx,b,b.deposito?E:null,v):null});
     const torre=[E.centro[0]+1,E.centro[1]-5];
     v.decos.push({x:torre[0],y:torre[1],depth:torre[0]+torre[1],cover:true,draw(ctx){
       if(!J.nevoa.vista(...torre))return null;const [x,y]=project(...torre);ctx.save();ctx.translate(x,y);
       for(const dx of [-13,13]){line(ctx,[[dx,2],[dx,-63]],"#3a2b1e",5);line(ctx,[[dx+1,1],[dx+1,-62]],"#997b50",2);}
       line(ctx,[[-13,-3],[13,-54]],"#62492c",3);line(ctx,[[13,-3],[-13,-54]],"#62492c",3);
       polygon(ctx,[[-22,-58],[0,-47],[22,-58],[0,-70]],"#ac8c59","#3c2b1e",2);
-      polygon(ctx,[[-23,-83],[0,-99],[23,-83],[0,-72]],"#546742","#293b29",2);
+      polygon(ctx,[[-23,-83],[0,-99],[23,-83],[0,-72]],"#3d6a9e","#1f3555",2);
       line(ctx,[[-20,-60],[-20,-81]],"#725337",3);line(ctx,[[20,-60],[20,-81]],"#725337",3);
-      ctx.fillStyle="#773b3b";ctx.fillRect(21,-87,13,8);ctx.restore();return null;
+      ctx.fillStyle="#e6e2d6";ctx.fillRect(21,-87,13,8);ctx.restore();return null;
     }});
-    const n=morador("gnomo","gnomo",E.centro);n.revela=0;
+    const n=morador("comandante","comandante",E.centro);n.revela=0;
     E.artesao=morador("artesao","artesao",[E.porta[0]-1,E.porta[1]]);E.artesao.hidden=true;
     E.guardas=[];E.reforcos=[];E.refugiados=[];
     return true;
@@ -22366,24 +22217,24 @@ function criarCenasEtapa2(J) {
       if(!iniciar()){J.objetivar("Não foi possível abrir o povoado neste mapa. A vila continua em jogo.");J.erroEtapa2="sem terreno conectado para o povoado";return;}
       J.objetivar("Investigue a luz além da passagem",()=>E.entrada);
     },tick(){if(!E||!perto(E.entrada,6))return;
-      J.nevoa.revelar(...E.centro,8);J.npcs.gnomo.revela=5;
-      const ramo=J.curou?[["aldeao","Está vivo. Tratamos os ferimentos dele."],["gnomo","Então vocês já fizeram mais por nós do que muita gente que prometeu ajudar."]]:[["aldeao","Está vivo, mas precisa de ajuda."],["gnomo","Lina! Pegue os panos e vá pela trilha do fundo. Depressa!"]];
-      if(!J.curou){const lina=morador("lina","gnomo",E.centro);lina.irPara(...J.lugares.ferido);}
-      falas([["aldeao","Senhor… tem alguém naquela janela. Está fazendo sinal para a gente abaixar."],["gnomo","Saiam da estrada! Eles enxergam a passagem da torre."],["conselheiro","Foi você que tocou o sino?"],["gnomo","A gente não toca mais aquele sino. Agora ele avisa quando chega alguém que eles podem prender."],["aldeao","Encontramos um homem ferido no caminho."],["gnomo","O Tomé? Ele conseguiu sair?"],...ramo,["conselheiro","Quantos homens estão aqui?"],["gnomo","Alguns na entrada. Outros guardam o depósito. A mulher que manda neles foi para a casa do sino."],["conselheiro","Podemos começar pelos da entrada. Mas precisamos tirar os moradores do caminho."],["gnomo","Nós conhecemos os quintais. Vocês chamam a atenção deles… nós abrimos uma passagem."]],()=>J.ir("entradaGnomo"));
+      J.nevoa.revelar(...E.centro,8);J.npcs.comandante.revela=5;
+      const ramo=J.curou?[["aldeao","Está vivo. Tratamos os ferimentos dele."],["comandante","Então vocês já fizeram mais pela minha gente do que muita vila que prometeu ajudar."]]:[["aldeao","Está vivo, mas precisa de ajuda."],["comandante","Lina! Pegue os panos e vá pela trilha do fundo. Depressa!"]];
+      if(!J.curou){const lina=morador("lina","vizinha",E.centro);lina.irPara(...J.lugares.ferido);}
+      falas([["aldeao","Senhor… tem alguém naquela janela. Está fazendo sinal para a gente abaixar."],["comandante","Saiam da estrada! Eles enxergam a passagem da torre."],["conselheiro","Foi você que tocou o sino?"],["comandante","Não toco aquele sino desde que tomaram minha vila. Agora ele só avisa quando chega alguém que eles podem prender."],["aldeao","Encontramos um homem ferido no caminho."],["comandante","O Tomé? Fui eu que mandei ele buscar ajuda. Ele conseguiu sair?"],...ramo,["conselheiro","O senhor comanda este lugar?"],["comandante","Comandava. Meus coletores buscavam ervas, cascas, fungos e pó de ouro para vender. Agora trabalham presos para a mulher do sino."],["conselheiro","Quantos homens estão aqui?"],["comandante","Dois na entrada. Outros guardam o depósito. A mulher que manda neles foi para a casa do sino."],["conselheiro","Podemos começar pelos da entrada. Mas precisamos tirar os moradores do caminho."],["comandante","Minha gente conhece os quintais. Vocês chamam a atenção deles… nós abrimos uma passagem."]],()=>J.ir("entradaVila"));
     }},
-    entradaGnomo:{entrar(){E.guardas=grupoGuardas(E.centro,2,"entrada");J.objetivar("Derrote os 2 guardas da entrada; proteja os moradores",()=>E.centro);},tick(){apoio();if(!vivos(E.guardas).length)J.ir("depositoGnomo");}},
-    depositoGnomo:{entrar(){E.artesao.hidden=false;J.objetivar("Acompanhe o artesão até a porta do depósito",()=>E.porta);},tick(){if(!perto(E.porta))return;falas([["artesao","Não atirem. Eu só quero chegar àquela porta."],["aldeao","Tem gente presa lá dentro?"],["artesao","Minha mulher. Meu menino. Quem deixou de trabalhar foi trancado junto com eles."],["artesao","Consigo abrir. Preciso que me deem um pouco de tempo."],["conselheiro","Senhor, posicione os soldados. Se vierem pelo depósito, vão encontrar esse homem de costas."]],()=>J.ir("protegerArtesao"));}},
+    entradaVila:{entrar(){E.guardas=grupoGuardas(E.centro,2,"entrada");J.objetivar("Derrote os 2 guardas da entrada; proteja os moradores",()=>E.centro);},tick(){apoio();if(!vivos(E.guardas).length)J.ir("depositoVila");}},
+    depositoVila:{entrar(){E.artesao.hidden=false;J.objetivar("Acompanhe o artesão até a porta do depósito",()=>E.porta);},tick(){if(!perto(E.porta))return;falas([["artesao","Não atirem. Eu só quero chegar àquela porta."],["aldeao","Tem gente presa lá dentro?"],["artesao","Minha mulher. Meu menino. Quem deixou de trabalhar foi trancado junto com eles."],["artesao","Consigo abrir. Preciso que me deem um pouco de tempo."],["conselheiro","Senhor, posicione os soldados. Se vierem pelo depósito, vão encontrar esse homem de costas."]],()=>J.ir("protegerArtesao"));}},
     protegerArtesao:{entrar(){E.artesao.irPara(...E.porta);E.reforcos=grupoGuardas(E.centro,3,"deposito");E.progresso=0;E.aviso=false;J.objetivar("Proteja o artesão: elimine os guardas e mantenha uma tropa junto à porta",()=>E.porta);},tick(dt){apoio();
       if(E.artesao.chegou&&perto(E.porta,7)&&!vivos(E.reforcos).some(u=>Math.hypot(u.x-E.porta[0],u.y-E.porta[1])<4))E.progresso+=dt;
       if(E.progresso>=9&&!E.aviso){E.aviso=true;falas([["artesao","A trava está presa… Só mais um pouco!"]],()=>{});}
-      if(E.progresso>=18&&!vivos(E.reforcos).length)J.ir("resgateGnomo");
+      if(E.progresso>=18&&!vivos(E.reforcos).length)J.ir("resgateVila");
     }},
-    resgateGnomo:{entrar(){E.aberto=true;
-      for(const [i,tipo] of ["gnoma","gnomo","crianca","neta"].entries()){const n=morador("refugiado"+i,tipo,[E.porta[0]+(i%2)*.7,E.porta[1]+Math.floor(i/2)*.7]);n.vel=tipo==="neta"?1:.85;E.refugiados.push(n);}
-      J.objetivar("Os moradores foram libertados",()=>E.porta);
-      falas([["neta","Ainda tem uma menina no fundo! Ela se escondeu quando ouviu a luta."],["aldeao","Pronto. Pode abrir os olhos. Já estamos lá fora."],["neta","Essas garrafas… Onde vocês conseguiram?"],["conselheiro","Com uma senhora que mora na floresta."],["neta","Ela… ainda está naquela casa?"],["aldeao","Você conhece a senhora?"],["neta","Sou neta dela."],["conselheiro","Ela nos pediu notícias deste lugar."],["neta","Pediu notícias…?"],["neta","Depois conversamos. Primeiro precisamos levar essas pessoas para longe daqui."]],()=>J.ir("escoltaGnomo"));
+    resgateVila:{entrar(){E.aberto=true;
+      for(const [i,tipo] of ["vizinha","vizinho","crianca","neta"].entries()){const n=morador("refugiado"+i,tipo,[E.porta[0]+(i%2)*.7,E.porta[1]+Math.floor(i/2)*.7]);n.vel=tipo==="neta"?1:.85;E.refugiados.push(n);}
+      J.objetivar("O povo do Comandante foi libertado",()=>E.porta);
+      falas([["neta","Ainda tem uma menina no fundo! Ela se escondeu quando ouviu a luta."],["aldeao","Pronto. Pode abrir os olhos. Já estamos lá fora."],["neta","Essas garrafas… Onde vocês conseguiram?"],["conselheiro","Com uma senhora que mora na floresta."],["neta","Ela… ainda está naquela casa?"],["aldeao","Você conhece a senhora?"],["neta","Sou neta dela."],["conselheiro","Ela nos pediu notícias deste lugar."],["neta","Pediu notícias…?"],["neta","Depois conversamos. Primeiro precisamos levar essas pessoas para longe daqui."]],()=>J.ir("escoltaVila"));
     }},
-    escoltaGnomo:{entrar(){
+    escoltaVila:{entrar(){
       const H=[v.hall.x+2,v.hall.y+2],slots=v.around(v.hall.x,v.hall.y,HALL_SIZE).filter(p=>v.path(Math.floor(E.porta[0]),Math.floor(E.porta[1]),[p]));E.destinos=slots.slice(0,4).map(p=>[p[0]+.5,p[1]+.5]);
       if(E.destinos.length<4){E.repetirSaidaEm=v.time+2;J.objetivar("Abra espaço junto ao Centro para receber os moradores",()=>H);E.semSaida=true;return;}
       E.semSaida=false;
@@ -22393,24 +22244,24 @@ function criarCenasEtapa2(J) {
       J.objetivar("Escolte os 4 moradores até a vila; fique perto e proteja a retaguarda",()=>{const H=[v.hall.x+2,v.hall.y+2],n=E.refugiados.slice().sort((a,b)=>Math.hypot(b.x-H[0],b.y-H[1])-Math.hypot(a.x-H[0],a.y-H[1]))[0];return [n.x,n.y];});
       falas([["aldeao","Por aqui! Fiquem juntos. A passagem já está perto."],["artesao","Nós não temos como pagar por abrigo."],["conselheiro","Primeiro cheguem vivos. O resto se conversa na vila."]],()=>{});
       E.emboscada=[];E.emboscou=false;
-    },tick(dt){if(E.semSaida){if(v.time>=E.repetirSaidaEm)cenas.escoltaGnomo.entrar();return;}E.dt=dt;dirigirEscolta();
+    },tick(dt){if(E.semSaida){if(v.time>=E.repetirSaidaEm)cenas.escoltaVila.entrar();return;}E.dt=dt;dirigirEscolta();
       const lider=E.refugiados[0];
       if(!E.emboscou&&Math.hypot(lider.x-E.porta[0],lider.y-E.porta[1])>6){E.emboscou=true;const p=[lider.x+2,lider.y+2];E.emboscada=grupoGuardas(p,2,"retaguarda");}
       const textoEscolta=vivos(E.emboscada||[]).length?"Elimine os perseguidores para a escolta continuar":E.emboscou?"Acompanhe todos os moradores até a vila":J.objetivo;
       if(J.objetivo!==textoEscolta){J.objetivo=textoEscolta;J.ui?.objetivo(J.objetivo);}
-      if(E.refugiados.every(n=>Math.hypot(n.x-(v.hall.x+2),n.y-(v.hall.y+2))<9)&&!vivos(E.emboscada||[]).length)J.ir("abrigoGnomo");
+      if(E.refugiados.every(n=>Math.hypot(n.x-(v.hall.x+2),n.y-(v.hall.y+2))<9)&&!vivos(E.emboscada||[]).length)J.ir("abrigoVila");
     }},
-    abrigoGnomo:{entrar(){J.objetivar("Prepare abrigo: 2 casas concluídas e 4 vagas livres na vila",()=>[v.hall.x+2,v.hall.y+2]);falas([["conselheiro","Senhor, eles precisam de um teto. Vamos preparar moradias antes que escureça."]],()=>{});},tick(){
+    abrigoVila:{entrar(){J.objetivar("Prepare abrigo: 2 casas concluídas e 4 vagas livres na vila",()=>[v.hall.x+2,v.hall.y+2]);falas([["conselheiro","Senhor, eles precisam de um teto. Vamos preparar moradias antes que escureça."]],()=>{});},tick(){
       const casas=v.buildings.filter(b=>b.kind==="casa"&&b.done&&!b.dead);
       if(casas.length<2||v.popCap-v.population<4)return;
       J.refugiadosAbrigados=4;E.abrigados=true;
       E.refugiados.forEach((n,i)=>{const b=casas[i%casas.length],p=v.around(b.x,b.y,b.size).find(p=>v.path(Math.floor(n.x),Math.floor(n.y),[p]));if(p)n.irPara(p[0]+.5,p[1]+.5);});
       falas([["artesao","Deixe as ferramentas comigo. Posso ajudar a levantar o que faltar."],["neta","Há uma coisa que vocês precisam saber antes de voltar à floresta."],["conselheiro","Sobre sua avó?"],["neta","Sobre o que ficou na casa do sino."]],()=>{J.sino();falas([["neta","Ela percebeu que nós saímos."]],()=>J.ir("fimEtapa2"));});
     }},
-    fimEtapa2:{entrar(){J.etapa2Concluida=true;if(J.etapaMax!==2){J.ir("relatoSino");return;}J.fim=true;J.objetivar("Moradores a salvo. A casa do sino aguarda a próxima etapa. Cuide da vila!");try{localStorage.setItem("aldeia-jornada-cap1","etapa2");}catch(_){}J.ui?.fimEtapa(2);}}
+    fimEtapa2:{entrar(){J.etapa2Concluida=true;if(J.etapaMax!==2){J.ir("relatoSino");return;}J.fim=true;J.objetivar("O povo do Comandante está a salvo. A casa do sino aguarda a próxima etapa. Cuide da vila!");try{localStorage.setItem("aldeia-jornada-cap1","etapa2");}catch(_){}J.ui?.fimEtapa(2);}}
   };
   // Os refugiados são atualizados pela escolta; o laço geral não os movimenta duas vezes.
-  J.npcGerenciado=n=>J.cena==="escoltaGnomo"&&Boolean(E?.refugiados.includes(n));
+  J.npcGerenciado=n=>J.cena==="escoltaVila"&&Boolean(E?.refugiados.includes(n));
   return cenas;
 }
 
@@ -22560,7 +22411,7 @@ const ETAPA3_FALAS = [
     "id": "livre-7",
     "quem": "fada",
     "tags": "[tired]",
-    "texto": "Para o mar. Os barcos voltavam vazios e saíam carregados."
+    "texto": "Para a névoa. Homens vinham buscar as caixas e sumiam nela."
   },
   {
     "id": "livre-8",
@@ -22680,37 +22531,37 @@ const ETAPA3_FALAS = [
     "id": "mapa-3",
     "quem": "neta",
     "tags": "[serious]",
-    "texto": "Foi por ali que levaram as outras caixas. Eu ouvi os homens falando da maré."
+    "texto": "Foi por ali que levaram as outras caixas. Eu ouvi os homens falando da névoa."
   },
   {
     "id": "mapa-4",
     "quem": "conselheiro",
     "tags": "[measured]",
-    "texto": "Vamos conferir a costa. A vila precisa saber de onde esses barcos vêm."
+    "texto": "Vamos conferir a costa. A vila precisa saber para onde essas caixas vão."
   },
   {
     "id": "mar-1",
     "quem": "aldeao",
     "tags": "[whispers]",
-    "texto": "Senhor… um barco. Lá adiante."
+    "texto": "Senhor… caixas abertas na areia. E marcas de arrasto."
   },
   {
     "id": "mar-2",
     "quem": "conselheiro",
     "tags": "[grave]",
-    "texto": "Sem bandeira. E longe o bastante para não enxergarmos quem está a bordo."
+    "texto": "As marcas entram na névoa. Quem levou essas caixas conhece um caminho que nós não enxergamos."
   },
   {
     "id": "mar-3",
     "quem": "aldeao",
     "tags": "[uneasy]",
-    "texto": "Eles estão esperando outra remessa?"
+    "texto": "Eles vão voltar para buscar outra remessa?"
   },
   {
     "id": "mar-4",
     "quem": "conselheiro",
     "tags": "[firm]",
-    "texto": "Hoje não vão recebê-la."
+    "texto": "Se voltarem, não vão encontrar nada."
   },
   {
     "id": "mar-5",
@@ -22720,9 +22571,9 @@ const ETAPA3_FALAS = [
   },
   {
     "id": "fim-1",
-    "quem": "artesao",
+    "quem": "comandante",
     "tags": "[grateful] [determined]",
-    "texto": "Nós ficamos. Quem quiser aprender nosso ofício vai ter com quem contar."
+    "texto": "Minha vila vai se reerguer ao lado da sua. Meus coletores voltam ao trabalho, e o que trouxerem eu vendo primeiro para vocês."
   },
   {
     "id": "fim-2",
@@ -22734,7 +22585,7 @@ const ETAPA3_FALAS = [
     "id": "fim-3",
     "quem": "conselheiro",
     "tags": "[warm] [serious]",
-    "texto": "A vila cresceu, senhor. E agora temos mais gente para defender. Vamos cuidar dela."
+    "texto": "Agora temos um vizinho, senhor. Se protegermos a vila do Comandante, não vai faltar ingrediente para as poções."
   }
 ];
 const GnomosJornada = {
@@ -22747,7 +22598,8 @@ const GnomosJornada = {
     try{localStorage.setItem("aldeia-gnomos-relacao",relation);localStorage.setItem("aldeia-jornada-cap1","concluido");localStorage.removeItem?.("aldeia-gnomos-desbloqueados");}catch(_){}
     if(typeof VilaGnoma!=="undefined")VilaGnoma.ensure(J.v,J,relation);
     if(J.v.gnomes&&!J.v.gnomes.lost)J.v.gnomes.relation=relation;
-    for(const n of (J.povoado?.refugiados||[]))if(["gnoma","gnomo"].includes(n.tipo)){n.hidden=true;n.convertido=false;}
+    // O povo do Comandante volta para a vila dele; a neta fica com o jogador.
+    for(const n of (J.povoado?.refugiados||[]))if(["vizinha","vizinho","crianca"].includes(n.tipo)){n.hidden=true;n.convertido=false;}
     J.refugiadosAbrigados=0;
   }
 };
@@ -22869,336 +22721,16 @@ function criarCenasEtapa3(J){
     }},
     costaRemessas:{entrar(){const p=S.costa.terra;
       J.objetivar("Investigue a enseada indicada no mapa",()=>p);
-      if(!S.navio){S.navio=true;const mar=S.costa.mar;v.decos.push({x:mar[0],y:mar[1],depth:mar[0]+mar[1],draw(ctx){if(!J.nevoa.vista(...mar))return null;const [x,y]=project(...mar);ctx.save();ctx.translate(x,y+Math.sin(v.time)*1.2);polygon(ctx,[[-24,-3],[24,-3],[13,7],[-13,7]],"#342f32","#22272b",2);line(ctx,[[0,-4],[0,-42]],"#473e35",2);polygon(ctx,[[2,-39],[21,-9],[2,-9]],"#b9b2a0","#6f706c",1);ctx.restore();return null;}});}
+      // V142: sem barco. Só caixas abertas na areia e o rastro que entra na névoa.
+      if(!S.caixas){S.caixas=true;const t=p;v.decos.push({x:t[0],y:t[1],depth:t[0]+t[1],draw(ctx){if(!J.nevoa.vista(...t))return null;const [x,y]=project(...t);ctx.save();ctx.translate(x,y);for(const [dx,dy] of [[-14,2],[6,-4],[16,6]]){polygon(ctx,[[dx-7,dy],[dx,dy-4],[dx+7,dy],[dx,dy+4]],"#8a6a42","#3b2a1c",1);polygon(ctx,[[dx-7,dy],[dx,dy+4],[dx,dy+9],[dx-7,dy+5]],"#6b4f30","#3b2a1c",1);polygon(ctx,[[dx,dy+4],[dx+7,dy],[dx+7,dy+5],[dx,dy+9]],"#57401f","#3b2a1c",1);}ctx.fillStyle="#cfe7c066";ctx.fillRect(-3,-2,2,2);ctx.restore();return null;}});}
     },tick(){if(!perto(S.costa.terra,5))return;J.nevoa.revelar(...S.costa.terra,8);falar(contar("mar",5),()=>J.ir("retornoCapitulo"));}},
-    retornoCapitulo:{entrar(){J.objetivar("Volte à vila para selar a aliança com os gnomos",()=>S.chegadaVila);},tick(){if(perto([v.hall.x+2,v.hall.y+2],9))falar(contar("fim",3),()=>J.ir("fimCapitulo1"));}},
+    retornoCapitulo:{entrar(){J.objetivar("Volte à vila para selar a aliança com o Comandante",()=>S.chegadaVila);},tick(){if(perto([v.hall.x+2,v.hall.y+2],9))falar(contar("fim",3),()=>J.ir("fimCapitulo1"));}},
     fimCapitulo1:{entrar(){
       J.capituloConcluido=true;J.etapa3Concluida=true;J.fim=true;GnomosJornada.liberar(J);
-      J.objetivar(J.v.gnomes?.lost?"Capítulo 1 concluído. A vila gnoma foi perdida.":J.relacaoGnoma==="aliados"?"Capítulo 1 concluído. Visite o Centro da vila gnoma para comprar ingredientes e proteja seus moradores.":"Capítulo 1 concluído. Suas escolhas deixaram os gnomos hostis; eles não negociam com você.");J.ui?.fimEtapa(3);
+      J.objetivar(J.v.gnomes?.lost?"Capítulo 1 concluído. A vila do Comandante foi perdida.":J.relacaoGnoma==="aliados"?"Capítulo 1 concluído. Compre ingredientes no Centro do Comandante e proteja a vila dele.":"Capítulo 1 concluído. Suas escolhas deixaram o Comandante hostil; ele não negocia com você.");J.ui?.fimEtapa(3);
     }}
   };
 }
-
-// ===== jornada-capitulo2.js =====
-"use strict";
-// =========================================================
-// Aldeia CC — V140: JORNADA · Capítulo 2 "A Ilha das Remessas"
-// Continua depois do fim do Capítulo 1 (a descoberta das remessas de pó de fada).
-// - Até aqui o navio NÃO aparece: não há atalho, nem casco no porto, nem embarque.
-// - Cena 1: o navio surge na praia; a Mão do Rei pede vinte soldados.
-// - Cena 2: com os vinte a bordo, as amarras são soltas e a travessia começa sozinha
-//   (o navio entra na névoa, a câmera também, e ele ressurge no outro mar).
-// - Cena 3: ao se aproximar, um soldado avista o navio do Voss, de bandeiras vermelhas.
-// - Cena 4: o desembarque; um morador conta da ocupação (vinte homens do Voss).
-// - Cena 5: a patrulha perto das primeiras casas; depois, o resto se junta no navio.
-// - Cena 6: a praia vermelha, a última defesa diante das caixas.
-// - Cena 7: a ilha retomada; as bandeiras vermelhas caem.
-// - Cena 8: o registro das viagens; a volta fica livre.
-// A ilha é um mapa separado (a travessia troca o mundo ativo): a Jornada continua guardada no
-// mapa de origem e estas cenas recebem o tempo da ilha por um gancho próprio.
-// =========================================================
-const CAPITULO2_FALAS = {
-  praia: [
-    ["maoDoRei", "As remessas passavam por aquela ilha antes de chegar aqui."],
-    ["governante", "E quem controla a passagem?"],
-    ["maoDoRei", "Os homens que vimos partir levavam as cores do Voss. Desde então, nenhum barco voltou."],
-    ["governante", "Então vamos descobrir o que ele deixou por lá."],
-    ["maoDoRei", "Precisamos de vinte soldados, senhor. Se ele tomou aquela praia, não será uma visita."]
-  ],
-  partida: [
-    ["maoDoRei", "Deixamos muita coisa para defender aqui."],
-    ["governante", "E alguém do outro lado também deve estar esperando ajuda."],
-    ["maoDoRei", "Espero que ainda estejamos a tempo."]
-  ],
-  embarcacoes: [
-    ["soldado", "Senhor! Há outro navio."],
-    ["maoDoRei", "Chegaram antes de nós."],
-    ["governante", "Procurem uma praia livre. Vamos desembarcar."],
-    ["maoDoRei", "E mantenham o grupo unido. Ainda não sabemos quantos são."]
-  ],
-  ocupada: [
-    ["ilheu", "Vocês vieram com eles?"],
-    ["governante", "Viemos atrás deles."],
-    ["ilheu", "Então falem baixo. Há uma patrulha logo adiante."],
-    ["maoDoRei", "Quantos homens?"],
-    ["ilheu", "Vinte. Vi os vinte descerem daquele navio. Espadas, lanças… arqueiros também."],
-    ["governante", "O que querem aqui?"],
-    ["ilheu", "Tomaram a passagem e começaram a levar as remessas. Disseram que a ilha agora respondia ao Voss."],
-    ["ilheu", "Esta ilha pertence às fadas. Nós moramos aqui com a permissão delas. Aqueles homens não pediram nada a ninguém."],
-    ["governante", "Leve os moradores para um lugar seguro."],
-    ["maoDoRei", "Nós vamos abrir o caminho."]
-  ],
-  confronto: [
-    ["soldadoVoss", "Voltem para o barco. Esta passagem está fechada."],
-    ["governante", "Para os moradores também?"],
-    ["soldadoVoss", "Ordem do Voss."],
-    ["governante", "Então leve uma resposta: vamos atravessar."]
-  ],
-  depoisPatrulha: [
-    ["maoDoRei", "Os outros ouviram. Estão se reunindo perto do navio."],
-    ["governante", "Confiram os feridos. Avançamos juntos."]
-  ],
-  praiaVermelha: [
-    ["maoDoRei", "Estavam preparando outra partida."],
-    ["governante", "Nenhuma remessa sai daqui."],
-    ["soldadoVoss", "Mesmo que vençam, ele vai mandar outros."],
-    ["governante", "Hoje, ele perde estes."]
-  ],
-  retomada: [
-    ["ilheu", "Esta saiu daqui há três dias. Trouxeram de volta para juntar com as outras."],
-    ["maoDoRei", "Vamos deixar tudo onde os donos possam encontrar."],
-    ["ilheu", "Então vocês não vão levar?"],
-    ["governante", "Viemos devolver a ilha."],
-    ["ilheu", "Pode começar por aquelas."]
-  ],
-  registro: [
-    ["governante", "O que encontrou?"],
-    ["maoDoRei", "O registro das remessas. Aqui estão a nossa costa e esta ilha."],
-    ["governante", "E nas outras páginas?"],
-    ["maoDoRei", "Outros portos."]
-  ],
-  derrota: [
-    ["maoDoRei", "Perdemos a expedição, senhor. O navio volta vazio."],
-    ["governante", "Então voltamos com outros vinte."]
-  ]
-};
-const CAPITULO2 = { soldados: 20 };
-
-function criarCenasCapitulo2(J, cenas) {
-  const v = J.v;
-  if (typeof JORNADA !== "undefined") {
-    JORNADA.alias = Object.assign(JORNADA.alias || {}, { maoDoRei: "conselheiro", soldadoVoss: "voss", ilheu: "morador" });
-    Object.assign(JORNADA.nomes, { maoDoRei: "Mão do Rei", soldadoVoss: "Soldado do Voss", ilheu: "Morador da ilha" });
-  }
-  const C = J.cap2 = { ilha: null, ligado: false, avistou: false, desembarcou: false };
-  const nav = () => typeof NavegacaoV133 !== "undefined" ? NavegacaoV133 : null;
-  const doJogo = () => nav()?.states?.get("origem")?.world === v;        // esta Jornada é a do mapa com o navio
-  const ilhaAtiva = () => C.ilha && typeof village !== "undefined" && village === C.ilha.w;
-  const vivos = w => w.units.filter(u => u.team === "jogador" && !u.dead && u.hp > 0 && !u.embarked);
-  const grupoPerto = (w, p, r) => vivos(w).some(u => Math.hypot(u.x - p[0], u.y - p[1]) <= r);
-  const objetivoIlha = (texto, alvo) => { J.objetivar(texto, alvo); J.alvoIlha = true; };
-
-  // ---------- trava do navio (até o capítulo começar) e as regras da expedição ----------
-  function ligar() {
-    if (C.ligado || !doJogo()) return; C.ligado = true;
-    const N = nav();
-    N.travar((acao, info = {}) => {
-      if (!J.capitulo2) return "O navio ainda não está pronto.";
-      if (J.capitulo2Concluido || acao !== "navegar") return null;
-      if (info.de === "origem" && info.a_bordo < CAPITULO2.soldados) return "A Mão do Rei pede vinte soldados a bordo antes de partir.";
-      if (info.de === "enseada" && !C.derrota) return "A ilha ainda está ocupada. Não vamos partir agora.";
-      return null;
-    });
-    N.ouvir((evento, d) => {
-      if (!J.capitulo2 || J.capitulo2Concluido) return;
-      if (evento === "troca" && d.para === "enseada") prepararIlha();
-      if (evento === "aproximando" && d.para === "enseada" && d.fase === "chegada" && !C.avistou && d.dist < 10 && !J.dialogo) {
-        C.avistou = true; J.log.push("cena: c2Embarcacoes");
-        J.falar(CAPITULO2_FALAS.embarcacoes);
-      }
-      if (evento === "chegada" && d.em === "enseada") chegouNaIlha();
-      if (evento === "chegada" && d.em === "origem" && C.derrota) { C.derrota = false; J.ir("c2Reunir"); }
-    });
-    if (typeof updateInterface === "function" && typeof document !== "undefined") updateInterface();
-  }
-  C.ligar = ligar;
-  C.cena = (J, dt) => cenas[J.cena]?.ilha?.(dt);
-
-  // ---------- a ilha ocupada ----------
-  function prepararIlha() {
-    const st = nav()?.states?.get("enseada"); if (!st || C.ilha) return C.ilha;
-    const w = st.world, ix = 32;
-    let yAgua = 60; for (let y = 40; y < 64; y++) if (w.water.waterAt(ix, y)) { yAgua = y; break; }
-    const praia = [ix + .5, yAgua - 3.5], navio = [ix + .5, yAgua + 5.5];
-    const I = C.ilha = { w, praia, navio, bandeiras: true, patrulha: [], caminho: [], praiaVossa: [], caixas: [], fumaca: [[23.6, 36.4], [35.2, 38.6]] };
-    // o navio do Voss, do mesmo porte, com bandeiras vermelhas
-    w.decos.push({ x: navio[0] - 4, y: navio[1] - 4, depth: navio[0] + navio[1], cover: true, vossShip: true,
-      draw: ctx => nav().desenharNavio(ctx, navio[0], navio[1], w.time, I.bandeiras ? "voss" : "arriado") });
-    // caixas das remessas perto da prancha
-    for (const [dx, dy, h] of [[-2.2, .6, 0], [-1.3, 1.2, 0], [-1.7, .9, 1], [1.6, .8, 0], [2.4, .3, 0], [2, .5, 1], [.2, 1.6, 0]]) {
-      const c = [praia[0] + dx, praia[1] + dy, h]; I.caixas.push(c);
-      w.decos.push({ x: c[0], y: c[1], depth: c[0] + c[1], draw: ctx => desenharCaixa(ctx, c, I) });
-    }
-    // uma canoa abandonada na areia, a oeste do porto
-    let canoa = null;
-    for (let x = 6; x < 26 && !canoa; x++) for (let y = 16; y < 34; y++) if (!w.water.waterAt(x, y) && w.water.waterAt(x - 1, y) && !w.occ.has(indexOfTile(x, y))) { canoa = [x + .3, y + .5]; break; }
-    if (canoa) w.decos.push({ x: canoa[0], y: canoa[1], depth: canoa[0] + canoa[1], draw: ctx => desenharCanoa(ctx, canoa) });
-    // fumaça perto das casas
-    for (const f of I.fumaca) w.decos.push({ x: f[0], y: f[1], depth: f[0] + f[1] + 2, draw: ctx => desenharFumaca(ctx, f, w.time) });
-    // os vinte homens do Voss: uma patrulha perto das primeiras casas, alguns no caminho, o resto na praia
-    const tropa = (lista, tipo, x, y, grupo) => {
-      const p = w.blocked(Math.floor(x), Math.floor(y)) ? w.around(Math.floor(x), Math.floor(y))[0] : [Math.floor(x), Math.floor(y)];
-      if (!p) return;
-      const u = w.makeUnit(tipo, "inimigo", p[0] + (x % 1 || .5), p[1] + (y % 1 || .5)); u.home = [u.x, u.y]; u.jornadaGrupo = grupo; u.voss = true; lista.push(u);
-    };
-    [["espadachim", 31.2, 26.4], ["espadachim", 33.6, 26.6], ["espadachim", 32.4, 27.6], ["lanceiro", 30.6, 28], ["lanceiro", 34.2, 28.2], ["arqueiro", 32.5, 29.6]]
-      .forEach(([t, x, y]) => tropa(I.patrulha, t, x, y, "c2patrulha"));
-    [["lanceiro", 31.4, 39.5], ["lanceiro", 33.6, 39.8], ["arqueiro", 30.4, 42.4], ["arqueiro", 34.6, 42.6]]
-      .forEach(([t, x, y]) => tropa(I.caminho, t, x, y, "c2caminho"));
-    const P = praia;
-    [["espadachim", -2.6, -2.2], ["espadachim", -.8, -2.6], ["espadachim", 1, -2.6], ["espadachim", 2.8, -2.2], ["lanceiro", -1.8, -1.2], ["lanceiro", 0, -1.4], ["lanceiro", 1.8, -1.2],
-      ["arqueiro", -1.2, -.1], ["arqueiro", .6, -.1], ["arqueiro", 2.4, .2]].forEach(([t, dx, dy]) => tropa(I.praiaVossa, t, P[0] + dx, P[1] + dy, "c2praia"));
-    I.todos = [...I.patrulha, ...I.caminho, ...I.praiaVossa];
-    // a patrulha não sai correndo atrás de quem acabou de desembarcar: espera perto das casas
-    for (const u of I.todos) u.guardPoint = [u.x, u.y];
-    J.log.push("ilha ocupada: " + I.todos.length + " homens do Voss");
-    return I;
-  }
-  const morador = () => C.ilha?.w.neutralResidents?.[1] || C.ilha?.w.neutralResidents?.[0];
-  function chegouNaIlha() {
-    if (!C.ilha) prepararIlha();
-    J.ui?.objetivo(J.objetivo);
-    if (!C.desembarcou) { C.desembarcou = true; J.ir("c2Desembarque"); }
-    else if (C.voltar) { const c = C.voltar; C.voltar = null; J.ir(c); }
-  }
-  const mortos = lista => lista.every(u => u.dead || u.hp <= 0);
-  // sem nenhum soldado vivo na ilha: o navio volta vazio e a expedição recomeça do porto
-  function conferirDerrota() {
-    const I = C.ilha; if (!I || C.derrota || vivos(I.w).length || nav()?.inTransit) return false;
-    C.derrota = true; C.voltar = J.cena; J.log.push("expedição derrotada");
-    J.falar(CAPITULO2_FALAS.derrota, () => { const e = nav()?.depart?.(true); if (e) showToast(e); });
-    return true;
-  }
-
-  // ---------- as cenas ----------
-  const fim1 = cenas.fimCapitulo1, prontoEm = { t: null };
-  cenas.fimCapitulo1 = Object.assign({}, fim1, {
-    tick() {
-      ligar();
-      if (!doJogo()) return;                                        // só na partida com o porto (não nos testes de etapa)
-      if (prontoEm.t === null) prontoEm.t = v.time + 6;
-      const tela = typeof document !== "undefined" && document.getElementById?.("jornada-fim");
-      if (v.time >= prontoEm.t && !tela) J.ir("c2Praia");
-    }
-  });
-  const contagem = () => { const N = nav(); return (N?.cargo?.length || 0); };
-  const textoReunir = () => "Reúna vinte soldados no navio (" + Math.min(CAPITULO2.soldados, contagem()) + "/" + CAPITULO2.soldados + " a bordo)";
-  return {
-    c2Praia: { entrar() {
-      J.capitulo2 = true; J.fim = false; J.etapa = 4; ligar();
-      const st = nav()?.active, port = st?.port; if (!port) { J.objetivar("O porto do norte não foi encontrado."); return; }
-      J.nevoa.revelar(port.land[0], port.land[1], 9); J.nevoa.revelar(port.water[0], port.water[1], 6);
-      if (typeof updateInterface === "function") updateInterface();
-      J.ui?.olhar(port.land[0], port.land[1]);
-      J.falar(CAPITULO2_FALAS.praia, () => J.ir("c2Reunir"));
-    } },
-    c2Reunir: { entrar() { J.alvoIlha = false; const port = nav()?.states?.get("origem")?.port; J.objetivar(textoReunir(), port ? () => port.land : null); C.contou = -1; },
-      tick() {
-        const n = contagem(); if (n !== C.contou) { C.contou = n; J.objetivo = textoReunir(); J.ui?.objetivo(J.objetivo); }
-        if (n >= CAPITULO2.soldados && !nav()?.inTransit) J.ir("c2Partida");
-      } },
-    c2Partida: { entrar() {
-      J.objetivar("A travessia até a ilha das remessas");
-      J.falar(CAPITULO2_FALAS.partida, () => { const e = nav()?.depart(); if (e) { showToast(e); J.ir("c2Reunir"); } else J.log.push("partida"); });
-    } },
-    c2Desembarque: { entrar() {
-      const I = C.ilha, m = morador(); if (!I) return;
-      objetivoIlha("Desembarque e fale com o morador da ilha", m ? () => [m.x, m.y] : null);
-      if (m) { m.nextWalk = 1e12; const p = nav().states.get("enseada").port.land; m.irPara(p[0] + 1.5, p[1] + 2.5); }
-    }, ilha(dt) {
-      const m = morador(), p = nav().states.get("enseada").port.land;
-      if (m && !m.rota.length && Math.hypot(m.x - p[0], m.y - p[1]) > 4 && C.ilha.w.time >= (C.reverEm || 0)) { m.irPara(p[0] + 1.5, p[1] + 2.5); C.reverEm = C.ilha.w.time + 2; }
-      if (!m || Math.hypot(m.x - p[0], m.y - p[1]) < 5 || (C.esperaMorador = (C.esperaMorador || 0) + dt) > 20)
-        J.falar(CAPITULO2_FALAS.ocupada, () => { if (m) { const [hx, hy] = m.home; m.irPara(hx, hy); m.nextWalk = C.ilha.w.time + 30; } J.ir("c2Patrulha"); });
-    } },
-    c2Patrulha: { entrar() {
-      const I = C.ilha; objetivoIlha("Abra o caminho: enfrente a patrulha do Voss perto das primeiras casas", () => centro(I.patrulha) || [32.5, 27]);
-    }, ilha() {
-      const I = C.ilha; if (conferirDerrota()) return;
-      if (!C.confrontou && grupoPerto(I.w, centro(I.patrulha) || [32.5, 27], 7.5)) { C.confrontou = true; J.log.push("cena: c2Confronto"); J.falar(CAPITULO2_FALAS.confronto); return; }
-      if (mortos(I.patrulha)) J.falar(CAPITULO2_FALAS.depoisPatrulha, () => J.ir("c2Avanco"));
-    } },
-    c2Avanco: { entrar() {
-      const I = C.ilha;
-      // os do caminho correm para perto do navio: a última defesa diante das caixas
-      for (const [k, u] of I.caminho.entries()) if (!u.dead) { const p = [I.praia[0] - 1.5 + k, I.praia[1] - 3.6]; I.w.orderMove(u, ...p); u.home = p; u.guardPoint = p; }
-      objetivoIlha("Avancem juntos até a praia vermelha, onde o navio do Voss está atracado", () => I.praia);
-    }, ilha() {
-      const I = C.ilha; if (conferirDerrota()) return;
-      if (grupoPerto(I.w, I.praia, 10)) { J.log.push("cena: c2PraiaVermelha"); J.falar(CAPITULO2_FALAS.praiaVermelha, () => J.ir("c2Batalha")); }
-    } },
-    c2Batalha: { entrar() {
-      const I = C.ilha;
-      objetivoIlha("Derrote os homens do Voss na praia (" + I.todos.filter(u => !u.dead).length + " restantes)", () => centro(I.todos) || I.praia);
-    }, ilha() {
-      const I = C.ilha; if (conferirDerrota()) return;
-      const resto = I.todos.filter(u => !u.dead && u.hp > 0);
-      const txt = "Derrote os homens do Voss na praia (" + resto.length + " restantes)"; if (J.objetivo !== txt) { J.objetivo = txt; J.ui?.objetivo(txt); }
-      // os que sobram não ficam parados: vão ao encontro dos invasores mais próximos
-      if (I.w.time >= (C.empurrarEm || 0)) { C.empurrarEm = I.w.time + 2; const alvos = vivos(I.w); for (const u of resto) if (!u.target && alvos.length) { const t = alvos.reduce((a, b) => Math.hypot(u.x - a.x, u.y - a.y) < Math.hypot(u.x - b.x, u.y - b.y) ? a : b); if (Math.hypot(u.x - t.x, u.y - t.y) < 16) I.w.attackWith({ members: [u] }, t); } }
-      if (!resto.length) { C.silencio = I.w.time + 2.5; J.objetivo = "A praia fica em silêncio."; J.ui?.objetivo(J.objetivo); J.alvo = null; J.ir("c2Silencio"); }
-    } },
-    c2Silencio: { ilha() {
-      const I = C.ilha, m = morador();
-      if (I.w.time < C.silencio) return;
-      if (m && !C.chamou) { C.chamou = true; m.nextWalk = 1e12; m.irPara(I.praia[0] + 1, I.praia[1] - .5); for (const n of I.w.neutralResidents) if (n !== m) n.nextWalk = I.w.time + 1; }
-      objetivoIlha("Os moradores deixam os esconderijos", m ? () => [m.x, m.y] : null);
-      if (!m || (!m.rota.length && Math.hypot(m.x - I.praia[0], m.y - I.praia[1]) < 3.5) || I.w.time > C.silencio + 25) J.ir("c2Retomada");
-    } },
-    c2Retomada: { entrar() {
-      J.falar(CAPITULO2_FALAS.retomada, () => { C.ilha.bandeiras = false; J.log.push("bandeiras arriadas"); J.ir("c2Registro"); });
-    } },
-    c2Registro: { entrar() {
-      J.falar(CAPITULO2_FALAS.registro, () => J.ir("fimCapitulo2"));
-    } },
-    fimCapitulo2: { entrar() {
-      J.capitulo2Concluido = true; J.fim = true; J.registroRemessas = true; J.alvo = null; J.alvoIlha = false;
-      for (const n of C.ilha?.w.neutralResidents || []) n.nextWalk = (C.ilha.w.time || 0) + 4;
-      J.objetivar("Capítulo 2 concluído. A ilha está livre; o registro aponta outros portos.");
-      J.ui?.fimEtapa({ titulo: "Fim do Capítulo 2", texto: "A Ilha das Remessas foi retomada. O navio está pronto para voltar; o do Voss ficou em silêncio, sem suas bandeiras." });
-    } }
-  };
-}
-function centro(lista) {
-  const vivos = (lista || []).filter(u => !u.dead && u.hp > 0); if (!vivos.length) return null;
-  return [vivos.reduce((s, u) => s + u.x, 0) / vivos.length, vivos.reduce((s, u) => s + u.y, 0) / vivos.length];
-}
-// ---------- desenhos da ilha ocupada ----------
-function desenharCaixa(ctx, c, I) {
-  const [x, y] = project(c[0], c[1]), z = c[2] * 13; ctx.save(); ctx.translate(Math.round(x), Math.round(y - z));
-  polygon(ctx, [[-11, -6], [0, -12], [11, -6], [0, 0]], "#a8783e", "#2a1a0e", 2);
-  polygon(ctx, [[-11, -6], [0, 0], [0, 12], [-11, 6]], "#7a5228", "#2a1a0e", 2);
-  polygon(ctx, [[0, 0], [11, -6], [11, 6], [0, 12]], "#5e3c1c", "#2a1a0e", 2);
-  ctx.fillStyle = "#2a1a0e"; ctx.fillRect(-7, 1, 5, 1); ctx.fillRect(3, 1, 5, 1);
-  ctx.fillStyle = I.bandeiras ? "#8a1f1f" : "#c9b27a"; ctx.fillRect(-7, -1, 3, 3);        // a marca das remessas
-  ctx.restore(); return null;
-}
-function desenharCanoa(ctx, p) {
-  const [x, y] = project(p[0], p[1]); ctx.save(); ctx.translate(Math.round(x), Math.round(y));
-  polygon(ctx, [[-22, -2], [-14, -7], [16, -9], [24, -5], [16, 3], [-14, 4]], "#5b3a22", "#1e120a", 2);
-  polygon(ctx, [[-13, -4], [15, -6], [14, 0], [-12, 1]], "#2c1c10");
-  line(ctx, [[-4, -3], [10, 6]], "#8a6238", 2);                      // um remo largado
-  ctx.restore(); return null;
-}
-function desenharFumaca(ctx, p, time) {
-  const [x, y] = project(p[0], p[1]); ctx.save();
-  for (let k = 0; k < 6; k++) {
-    const f = (time * .18 + k / 6) % 1, px = x + Math.sin(f * 5 + k) * 6 + f * 10, py = y - 30 - f * 70, r = 5 + f * 11;
-    ctx.globalAlpha = (1 - f) * .45; ctx.fillStyle = f < .3 ? "#4a4440" : "#6e6a66";
-    ctx.fillRect(Math.round(px - r), Math.round(py - r * .7), Math.round(r * 2), Math.round(r * 1.4));
-  }
-  ctx.restore(); return null;
-}
-// a ilha tem tempo próprio: as cenas do capítulo recebem o passo do mapa ativo
-Ganchos.camada(Village.prototype, "update", "capitulo2:ilha", base => function (dt) {
-  const r = base.call(this, dt);
-  if (this.jornada?.cap2 && !this.jornada.cap2.ligado && !this.world) this.jornada.cap2.ligar();
-  if (this.expeditionIsland && !this.world && typeof NavegacaoV133 !== "undefined") {
-    const J = NavegacaoV133.states?.get("origem")?.world?.jornada;
-    if (J?.cap2?.ilha?.w === this && !J.dialogo && this._travelState?.active !== false) J.cap2.cena?.(J, dt);
-  }
-  return r;
-});
-// marcador do objetivo também na ilha (a névoa da Jornada é só do mapa de origem)
-Ganchos.camada(globalThis, "drawParticles", "capitulo2:marcador", base => function (ctx, view) {
-  base(ctx, view);
-  const w = view?.village; if (!w?.expeditionIsland || typeof NavegacaoV133 === "undefined") return;
-  const J = NavegacaoV133.states?.get("origem")?.world?.jornada; if (!J?.alvoIlha || J.dialogo || NavegacaoV133.inTransit) return;
-  const alvo = typeof J.alvo === "function" ? J.alvo() : J.alvo; if (!alvo) return;
-  const [x, y] = project(alvo[0], alvo[1]), b = Math.sin(w.time * 4) * 3;
-  ctx.save(); ctx.fillStyle = "#e9c44a"; ctx.strokeStyle = "#3a2a1a"; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(x, y - 46 + b); ctx.lineTo(x - 8, y - 60 + b); ctx.lineTo(x + 8, y - 60 + b); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
-});
 
 // ===== historia.js =====
 "use strict";
@@ -23217,11 +22749,11 @@ Ganchos.camada(globalThis, "drawParticles", "capitulo2:marcador", base => functi
 // - Cena 2: a senhora vende duas poções (cura e fúria) e pede um serviço.
 // - Cena 3: o aldeão guia pela passagem; sinais de um povo pequeno; um morador ferido
 //   (usar a poção ou guardar); o sino toca ao longe.
-// - V117: o sino leva diretamente ao povoado gnomo, resgate, escolta e abrigo (Etapa 2).
+// - V117: o sino leva diretamente ao povoado (V142: vila do Comandante), resgate, escolta e abrigo (Etapa 2).
 // =========================================================
 const JORNADA = {
-  retratos: ["governante", "conselheiro", "soldado", "aldeao", "senhora", "morador", "voss", "gnomo", "artesao", "neta", "bruxa", "fada"],
-  nomes: { governante: "Você", conselheiro: "Conselheiro", soldado: "Soldado", aldeao: "Aldeão", senhora: "Senhora", morador: "Morador ferido", voss: "Voss", gnomo: "Morador gnomo", artesao: "Artesão gnomo", neta: "Neta da senhora", bruxa: "Bruxa do sino", fada: "Fada" },
+  retratos: ["governante", "conselheiro", "soldado", "aldeao", "senhora", "morador", "voss", "comandante", "artesao", "neta", "bruxa", "fada"],
+  nomes: { governante: "Você", conselheiro: "Conselheiro", soldado: "Soldado", aldeao: "Aldeão", senhora: "Senhora", morador: "Mensageiro ferido", voss: "Voss", comandante: "Comandante", artesao: "Artesão", neta: "Neta da senhora", bruxa: "Bruxa do sino", fada: "Fada" },
   preco: { ouro: 60 }, espera: 40
 };
 
@@ -23510,7 +23042,7 @@ function criarJornada(v, opts = {}) {
                 ["senhora", "Agora, a outra parte."], ["governante", "Já recebeu o que pediu."],
                 ["senhora", "Recebi pelas garrafas. Preciso também de um serviço."], ["conselheiro", "A senhora devia ter dito isso antes."],
                 ["senhora", "Devia. Mas vocês teriam ido embora."],
-                ["senhora", "Existe um povoado além da passagem. Há dias ninguém traz notícias de lá."],
+                ["senhora", "Além da passagem fica a vila de um Comandante. Há dias ninguém traz notícias de lá."],
                 ["senhora", "Descubram o que aconteceu. Depois decidimos se ainda me devem alguma coisa."],
                 {quem:"governante",texto:"Aceitar o pedido da senhora?",escolha:[
                   {texto:"Aceitar o pedido",faz:()=>{J.aceitouPedido=true;}},
@@ -23561,7 +23093,7 @@ function criarJornada(v, opts = {}) {
     pedido: {
       entrar() {
         const m = L.props[0][1], g = J.npcs.guia; g.revela = 4; g.irPara(m[0] + .5, m[1] + .8);
-        J.objetivar("A senhora pediu notícias do povoado além da passagem: leve o soldado ao marco de pedra", () => m);
+        J.objetivar("A senhora pediu notícias da vila do Comandante, além da passagem: leve o soldado ao marco de pedra", () => m);
       },
       tick() { const m = L.props[0][1]; if (J.npcs.guia.chegou && J.grupoPerto(m[0], m[1], 5)) J.ir("marco"); }
     },
@@ -23590,6 +23122,7 @@ function criarJornada(v, opts = {}) {
         J.npcs.ferido.balao = null;
         J.falar([
           ["morador", "Não entrem pela estrada… Eles estão esperando na estrada."],
+          ["morador", "O Comandante me mandou buscar ajuda. Tomaram a vila dele."],
           { quem: "governante", texto: "O homem está muito ferido.", escolha: [
             { texto: "Usar a poção de cura nele", se: () => v.potionStock().cura > 0, faz: D => { v.potionStock().cura--; J.curou = true; J.inserir(D, [
               ["morador", "…Onde conseguiram isso?"], ["governante", "Com uma senhora, na floresta."]]); } },
@@ -23611,7 +23144,6 @@ function criarJornada(v, opts = {}) {
     }
   };
   Object.assign(cenas, criarCenasEtapa2(J), criarCenasEtapa3(J));
-  if (typeof criarCenasCapitulo2 === "function") Object.assign(cenas, criarCenasCapitulo2(J, cenas));   // V140: A Ilha das Remessas
   J.ir = id => { J.cena = id; J.log.push("cena: " + id); const c = cenas[id]; if (c.entrar) c.entrar(); };
   J.atualizar = dt => {
     if (J.dialogo) return;
@@ -23732,7 +23264,7 @@ function jornadaUI() {
     olhar(x, y) { if (typeof view !== "undefined") view.centerOn(x, y); },
     fimEtapa(etapa = 1) {
       const d = document.createElement("div"); d.id = "jornada-fim";
-      d.innerHTML = typeof etapa === "object" ? '<div><h2>' + etapa.titulo + '</h2><p>' + etapa.texto + '</p><button type="button" data-a="ficar">Continuar</button></div>' : '<div><h2>Fim da Etapa ' + etapa + '</h2><p>' + (etapa === 3 ? 'Capítulo 1 concluído! Gnomos desbloqueados no Centro. A Floresta das Fadas espera além do mar.' : etapa === 2 ? 'Os moradores estão a salvo.' : 'A passagem foi descoberta.') + '</p><p>A vila continua: resista a Voss.</p>'
+      d.innerHTML = typeof etapa === "object" ? '<div><h2>' + etapa.titulo + '</h2><p>' + etapa.texto + '</p><button type="button" data-a="ficar">Continuar</button></div>' : '<div><h2>Fim da Etapa ' + etapa + '</h2><p>' + (etapa === 3 ? 'Capítulo 1 concluído! A vila do Comandante agora fica ao lado da sua: ele coleta os ingredientes e vende no Centro dele. A Floresta das Fadas espera além da névoa.' : etapa === 2 ? 'O povo do Comandante está a salvo.' : 'A passagem foi descoberta.') + '</p><p>A vila continua: resista a Voss.</p>'
         + '<button type="button" data-a="ficar">Continuar</button></div>';
       d.addEventListener("click", e => { if (e.target.closest("button")) d.remove(); });
       document.body.append(d);
@@ -23833,7 +23365,7 @@ const FLORESTA = { on: true, stats: { bosques: 0, arvores: 0, soltas: 0, refeito
       key: "", canvas: null, cover: null, village: v };
   }
   FLORESTA.groveFor = function (v, node) {
-    if (!FLORESTA.on || !atlasOk || !node || node.type !== "madeira" || v.expeditionIsland) return null; // V134: na ilha, árvores soltas
+    if (!FLORESTA.on || !atlasOk || !node || node.type !== "madeira") return null;
     if (!groves.has(v)) groves.set(v, partition(v));
     return groveOf.get(node) || null;
   };
@@ -24175,7 +23707,7 @@ var LimpaTela = (() => {
 
 // ===== alquimia.js =====
 "use strict";
-// Coleta física: gnomo anda até a fonte, recolhe a carga e volta ao posto.
+// Coleta física: o coletor do Comandante anda até a fonte, recolhe a carga e volta ao posto.
 (() => {
  const P=Village.prototype;
  Object.assign(P,{alchemyStock:function(){return this.ingredients||(this.ingredients={casca:0,ervas:0,poOuro:0,fungo:0});}});
@@ -24188,7 +23720,7 @@ var LimpaTela = (() => {
   return missing.length?"Faltam ingredientes: "+missing.map(([k,n])=>(n-Math.floor(stock[k]))+" "+ALQUIMIA.materiais[k].nome).join(" · ")+".":null;
  }});
  Ganchos.camada(P,"buildRequirement","alquimia:desbloqueio",base=>function(kind){
-  if(ALQUIMIA.postos[kind]&&!this.isGnomeFaction)return "Compre ingredientes no Centro da vila gnoma.";
+  if(ALQUIMIA.postos[kind]&&!this.isGnomeFaction)return "Compre ingredientes no Centro da vila do Comandante.";
   return base.call(this,kind);
  });
  const remaining=(n,k)=>n.alchemyRemaining?.[k]??ALQUIMIA.materiais[k].reserva;
@@ -24211,13 +23743,13 @@ var LimpaTela = (() => {
   w.state="alquimia_esperando";j.retry=v.time+3;return false;
  }
  Object.assign(P,{assignAlchemy:function(w,b,node=null){
-  if(!this.isGnomeFaction)return "A coleta de ingredientes pertence à vila gnoma.";
-  if(!alquimiaLiberada(this))return "Desbloqueie os gnomos na Jornada.";
-  if(!w||w.dead||!this.workers.includes(w)||!w.gnomo)return "Somente gnomos podem coletar ingredientes.";
+  if(!this.isGnomeFaction)return "A coleta de ingredientes pertence à vila do Comandante.";
+  if(!alquimiaLiberada(this))return "Conheça o Comandante na Jornada.";
+  if(!w||w.dead||!this.workers.includes(w)||!w.gnomo)return "Somente os coletores do Comandante coletam ingredientes.";
   if(!this.alchemyPostAlive(b))return "Conclua um posto de ingredientes primeiro.";
-  if(this.alchemyWorkers(b).filter(a=>a!==w).length>=ALQUIMIA.slots)return "Este posto já tem três gnomos.";
+  if(this.alchemyWorkers(b).filter(a=>a!==w).length>=ALQUIMIA.slots)return "Este posto já tem três coletores.";
   if(w.cargo>0)return "Entregue a carga de recursos antes de trocar de trabalho.";
-  if(w.refugeDanger)return "O gnomo precisa se abrigar do perigo.";
+  if(w.refugeDanger)return "O coletor precisa se abrigar do perigo.";
   if(w.refuge){w.refuge=false;w.refugeSlot=null;}
   this.clear(w);w.profession=null;w.alchemyJob={post:b,material:ALQUIMIA.postos[b.kind].material,preferred:node};w.task="alquimia";
   if(w.alchemyBag?.amount>0)deliver(this,w);else seek(this,w);
@@ -24225,7 +23757,7 @@ var LimpaTela = (() => {
  }});
  Ganchos.camada(P,"gather","alquimia:fonte-gnoma",base=>function(w,node){
   if(this.isGnomeFaction||!w.gnomo||!["madeira","ouro","pedra"].includes(node?.type))return base.call(this,w,node);
-  if(!alquimiaLiberada(this)){this.gatherNote="Desbloqueie os gnomos na Jornada.";return false;}
+  if(!alquimiaLiberada(this)){this.gatherNote="Conheça o Comandante na Jornada.";return false;}
   const posts=this.buildings.filter(b=>this.alchemyPostAlive(b)&&ALQUIMIA.materiais[ALQUIMIA.postos[b.kind].material].fonte===node.type&&distanceSq(b.x+1,b.y+1,node.x,node.y)<=ALQUIMIA.raio**2&&this.alchemyWorkers(b).filter(a=>a!==w).length<ALQUIMIA.slots);
   posts.sort((a,b)=>(a===w.alchemyJob?.post?-1:b===w.alchemyJob?.post?1:distanceSq(a.x,a.y,node.x,node.y)-distanceSq(b.x,b.y,node.x,node.y)));
   if(!posts.length){this.gatherNote="Construa um posto de ingredientes com vaga perto desta fonte.";this.onMessage?.(this.gatherNote);return false;}
@@ -24283,7 +23815,7 @@ const AlquimiaUI=(()=>{
  Ganchos.camada(globalThis,"buildingMarkup","alquimia:painel",markup=>function(b){
   if(b.kind==="santuario"&&b.done)return subject("Santuário Arcano","","sanctuary")+stockMarkup()+Object.entries(POCOES.tipos).map(([k,t])=>'<section class="panel-group"><div class="alchemy-potion"><img src="'+pocaoURL(k)+'" width="48" height="48" alt=""><strong>'+t.nome+'</strong><span id="pc-n-'+k+'"></span></div><p class="alchemy-recipe">'+recipeMarkup(k)+'</p>'+action("pot-buy-"+k,"Preparar 1","sanctuary")+'</section>').join("")+action("demolish","Demolir santuário","trash","action-sub");
   const spec=ALQUIMIA.postos[b.kind];if(!spec||!b.done)return markup(b);
-  return subject(spec.nome,"",spec.icone)+stockMarkup()+'<section class="panel-group"><h3>Gnomos <span id="alchemy-assigned"></span></h3>'+action("alchemy-add","Designar gnomo","person")+action("alchemy-remove","Retirar gnomo","stop")+'<p id="alchemy-note" class="note"></p></section>'+action("demolish","Demolir posto","trash","action-sub");
+  return subject(spec.nome,"",spec.icone)+stockMarkup()+'<section class="panel-group"><h3>Coletores <span id="alchemy-assigned"></span></h3>'+action("alchemy-add","Designar coletor","person")+action("alchemy-remove","Retirar coletor","stop")+'<p id="alchemy-note" class="note"></p></section>'+action("demolish","Demolir posto","trash","action-sub");
  });
  Ganchos.camada(globalThis,"updateBuildingPanel","alquimia:atualizar-painel",update=>function(b){
   const spec=ALQUIMIA.postos[b.kind];if(!(b.done&&(spec||b.kind==="santuario")))return update(b);
@@ -24293,20 +23825,20 @@ const AlquimiaUI=(()=>{
   }else{
    const ws=village.alchemyWorkers(b);uiWrite(byId("alchemy-assigned"),"textContent",ws.length+"/"+ALQUIMIA.slots);
    uiWrite(byId("action-alchemy-add"),"disabled",!available(b)||ws.length>=ALQUIMIA.slots||!alquimiaLiberada(village));uiWrite(byId("action-alchemy-remove"),"disabled",!ws.length);
-   uiWrite(byId("alchemy-note"),"textContent",!alquimiaLiberada(village)?"Desbloqueie os gnomos na Jornada.":ws.some(w=>w.state==="alquimia_esperando")?"Aguardando fonte ou caminho livre.":!village.workers.some(w=>w.gnomo&&!w.dead)?"Recrute gnomos no Centro da Vila.":"");
+   uiWrite(byId("alchemy-note"),"textContent",!alquimiaLiberada(village)?"Conheça o Comandante na Jornada.":ws.some(w=>w.state==="alquimia_esperando")?"Aguardando fonte ou caminho livre.":!village.workers.some(w=>w.gnomo&&!w.dead)?"Recrute coletores no Centro da Vila.":"");
   }
  });
  function available(b){return village.workers.find(w=>w.gnomo&&!w.dead&&w.state==="ocioso"&&!w.task&&!w.transport&&!(w.cargo>0)&&!w.refugeDanger&&!w.alchemyJob);}
- panelActions["alchemy-add"]=()=>{const b=selection.building,w=available(b);const err=w?village.assignAlchemy(w,b):"Nenhum gnomo ocioso disponível.";if(err)showToast(err);updateInterface();};
+ panelActions["alchemy-add"]=()=>{const b=selection.building,w=available(b);const err=w?village.assignAlchemy(w,b):"Nenhum coletor ocioso disponível.";if(err)showToast(err);updateInterface();};
  panelActions["alchemy-remove"]=()=>{village.removeAlchemyWorker(selection.building);updateInterface();};
  for(const k of Object.keys(POCOES.tipos))panelActions["pot-buy-"+k]=()=>{const err=village.buyPotion(k);showToast(err||"+1 "+POCOES.tipos[k].nome);Pocoes.render?.();updateInterface();};
- // Seleção de gnomos + toque num posto também emite a ordem diretamente.
+ // Seleção de coletores + toque num posto também emite a ordem diretamente.
  Ganchos.camada(globalThis,"useMap","alquimia:designar",base=>function(x,y,modifier,touch){
   if(!Pocoes.armed&&!placing&&selection.kind==="workers"){
    const hit=view.selectAt(x,y,false,touch),b=hit.building;
    if(village.alchemyPostAlive(b)){
-    let count=0,error="Selecione um gnomo.";for(const w of selection.workers){const e=village.assignAlchemy(w,b);if(!e)count++;else error=e;}
-    showToast(count?count+" gnomo(s) designado(s).":error);setSelection({kind:"none"},false);updateInterface();return;
+    let count=0,error="Selecione um coletor.";for(const w of selection.workers){const e=village.assignAlchemy(w,b);if(!e)count++;else error=e;}
+    showToast(count?count+" coletor(es) designado(s).":error);setSelection({kind:"none"},false);updateInterface();return;
    }
   }
   return base(x,y,modifier,touch);
@@ -24342,9 +23874,52 @@ const AlquimiaUI=(()=>{
 // ===== vila-gnoma.js =====
 "use strict";
 // V128: sociedade independente; as chaves econômicas internas representam ingredientes.
+// V142: deixou de ser gnoma. É a vila do Comandante: humanos, as mesmas casas do jogador
+// pintadas de azul, branco e madeira escura. Os nomes internos (gnomes, "gnomos") ficam
+// para não quebrar saves e testes; tudo que o jogador lê fala do Comandante.
 const GNOME_GOODS={casca:{account:"madeira",price:2},ervas:{account:"comida",price:2},poOuro:{account:"ouro",price:6},fungo:{account:"pedra",price:4}};
-function gnomoBuildingArt(b){const art=b._gnomeArt||(b._gnomeArt={});Object.assign(art,b,{team:"rival"});return art;}
-function gnomoHallArt(g){const art=g._hallArt||(g._hallArt=Object.create(g));art.team="rival";art.hall=gnomoBuildingArt(g.hall);return art;}
+function gnomoBuildingArt(b){const art=b._gnomeArt||(b._gnomeArt={});Object.assign(art,b,{team:"jogador"});return art;}
+function gnomoHallArt(g){const art=g._hallArt||(g._hallArt=Object.create(g));art.team="jogador";art.hall=gnomoBuildingArt(g.hall);return art;}
+// Paleta da vila do Comandante: telhados laranja/vermelhos viram azul, reboco claro vira
+// branco e a madeira escurece para marrom quase preto. Feito por pixel numa imagem
+// guardada por prédio (sem ctx.filter, que o Safari ignora).
+const PaletaComandante=(()=>{
+ const cache=new WeakMap();
+ function hsl(r,g,b){r/=255;g/=255;b/=255;const M=Math.max(r,g,b),m=Math.min(r,g,b),l=(M+m)/2;if(M===m)return [0,0,l];const d=M-m,s=l>.5?d/(2-M-m):d/(M+m);let h=M===r?(g-b)/d+(g<b?6:0):M===g?(b-r)/d+2:(r-g)/d+4;return [h*60,s,l];}
+ function rgb(h,s,l){const f=n=>{const k=(n+h/30)%12,a=s*Math.min(l,1-l);return Math.round(255*(l-a*Math.max(-1,Math.min(k-3,9-k,1))));};return [f(0),f(8),f(4)];}
+ function cor(r,g,b){
+  const [h,s,l]=hsl(r,g,b);
+  if(s>.4&&(h<=22||h>=340)&&l>.3&&l<.75)return rgb(214,Math.min(.6,s),l*.9);                 // telhas e bandeira: azul
+  if(h>=33&&h<=52&&s>=.3&&l>=.3&&l<.72)return rgb(214,Math.min(.55,s*.85),l*.86);              // palha do telhado: azul
+  if(h>=18&&h<=62&&l>=.55)return rgb(h,s*.1,Math.min(.94,l*1.1));                              // reboco: branco
+  if(h>=15&&h<=62&&s>.15)return rgb(h,s*.75,l*.7);                                             // madeira: marrom escuro
+  return [r,g,b];
+ }
+ function recolorir(c,W,H){
+  const im=c.getImageData(0,0,W,H),d=im.data,memo=new Map();
+  for(let i=0;i<d.length;i+=4){if(d[i+3]<8)continue;const k=(d[i]<<16)|(d[i+1]<<8)|d[i+2];let o=memo.get(k);if(!o){o=cor(d[i],d[i+1],d[i+2]);memo.set(k,o);}d[i]=o[0];d[i+1]=o[1];d[i+2]=o[2];}
+  c.putImageData(im,0,0);
+ }
+ // dono: objeto guardado no cache; area: [x0,y0,tamanho]; chave: o que muda o desenho.
+ function desenhar(ctx,dono,area,chave,pintar){
+  if(typeof document==="undefined"||typeof ctx.getTransform!=="function")return pintar(ctx);
+  const T=ctx.getTransform(),k=Math.hypot(T.a,T.b);if(!(k>0)||Math.abs(T.b)>1e-6)return pintar(ctx);
+  const [x,y,s]=area,PX=70,PT=s>=4?260:170,PB=40;
+  const left=(x-(y+s))*TILE_X-PX,right=((x+s)-y)*TILE_X+PX,top=(x+y)*TILE_Y-PT,bottom=(x+y+2*s)*TILE_Y+PB;
+  const Bx=Math.floor(left*k)-1,By=Math.floor(top*k)-1,W=Math.max(1,Math.ceil(right*k)-Bx+2),H=Math.max(1,Math.ceil(bottom*k)-By+2);
+  const fullKey=chave+"|"+k.toFixed(3)+"|"+x+","+y;
+  let e=cache.get(dono);
+  if(!e||e.key!==fullKey){
+   e=e||{};const c=e.canvas||(e.canvas=document.createElement("canvas"));if(c.width!==W||c.height!==H){c.width=W;c.height=H;}
+   const g=c.getContext("2d",{willReadFrequently:true});g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,W,H);g.setTransform(k,0,0,k,-Bx,-By);
+   e.shape=pintar(g);try{recolorir(g,W,H);}catch(_){}e.key=fullKey;e.Bx=Bx;e.By=By;cache.set(dono,e);
+  }
+  ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(e.canvas,e.Bx+Math.round(T.e),e.By+Math.round(T.f));ctx.restore();
+  return e.shape;
+ }
+ function chave(b,owner){const dark=typeof daylightState==="function"&&owner?.world?Math.round(daylightState(owner.world.time).darkness*6):0;return [b.kind,b.done?1:0,b.done?0:Math.round((b.progress||0)*20),owner?.hall?.level||1,b.level||0,b.stage||0,dark].join(",");}
+ return Object.freeze({desenhar,chave,cor});
+})();
 class GnomeVillage extends Village {
  constructor(world,x,y,relation){
   super(()=>{}, {empty:true});this.isGnomeFaction=true;this.world=world;this.team="gnomos";this.relation=relation;this.lost=false;this.coins=0;
@@ -24360,8 +23935,8 @@ class GnomeVillage extends Village {
  get population(){return this.workers.filter(w=>!w.dead).length;}
  spawn(p){const w=super.spawn(p);w.gnomo=true;w.team="gnomos";w.owner=this;return w;}
  train(order){if(this.lost)return false;const before={...this.stock},ok=super.train(order);if(ok)this.recordSpending(before);return ok;}
- trainSquad(){return "Os gnomos não possuem defesa militar.";}
- trainFishingBoat(){return "Os gnomos coletam seus ingredientes em terra.";}
+ trainSquad(){return "A vila do Comandante não treina tropas.";}
+ trainFishingBoat(){return "O Comandante coleta seus ingredientes em terra.";}
  updateCombat(){}
  updateHerds(){}
  shoot(){}
@@ -24383,9 +23958,9 @@ class GnomeVillage extends Village {
  available(material){const type=GNOME_GOODS[material]?.account;return type?Math.max(0,Math.floor(Math.min(this.stock[type],this.saleStock[type])+1e-6)):0;}
  buy(buyer,material,count=1){
   const spec=GNOME_GOODS[material];if(!spec||!Number.isSafeInteger(count)||count<=0)return "Quantidade inválida.";
-  if(this.lost||this.hall.dead||!this.workers.some(w=>!w.dead))return "A vila gnoma foi perdida. Não há mais comércio.";
-  if(this.relation!=="aliados")return "Os gnomos são hostis e não negociam com você.";
-  if(this.available(material)<count)return "Os gnomos ainda não coletaram e entregaram essa quantidade.";
+  if(this.lost||this.hall.dead||!this.workers.some(w=>!w.dead))return "A vila do Comandante foi perdida. Não há mais comércio.";
+  if(this.relation!=="aliados")return "O Comandante é hostil e não negocia com você.";
+  if(this.available(material)<count)return "Os moradores do Comandante ainda não coletaram e entregaram essa quantidade.";
   const cost={ouro:spec.price*count};if(!buyer.canPay(cost))return "Ouro insuficiente.";
   buyer.pay(cost);this.stock[spec.account]-=count;this.saleStock[spec.account]-=count;this.sold[spec.account]+=count;this.coins+=cost.ouro;
   buyer.alchemyStock()[material]+=count;return null;
@@ -24394,7 +23969,7 @@ class GnomeVillage extends Village {
   if(this.lost)return;this.lost=true;this.relation="perdidos";this.hall.dead=true;this.hall.hp=0;this.hall.queue=0;this.hall.workerOrders=[];this.job=null;
   for(const w of this.workers){this.clear(w);w.dead=true;w.hp=0;}this.workers=[];
   for(const b of this.buildings){b.dead=true;b.hp=0;this.world.occupy(b,false);}this.buildings=[];this.world.occupy(this.hall,false);
-  this.world.onMessage("A vila gnoma foi perdida.");
+  this.world.onMessage("A vila do Comandante foi perdida.");
  }
  tick(dt){
   if(this.lost)return;
@@ -24428,7 +24003,7 @@ const VilaGnoma=(()=>{
  }
  function ensure(world,J=world.jornada,relation=relationship(J)){
   if(world.gnomes)return world.gnomes;
-  const p=plot(world,J?.povoado?.centro);if(!p){world.gnomeSetupError="Sem terreno conectado para a vila gnoma.";return null;}
+  const p=plot(world,J?.povoado?.centro);if(!p){world.gnomeSetupError="Sem terreno conectado para a vila do Comandante.";return null;}
   world.gnomes=new GnomeVillage(world,...p,relation);return world.gnomes;
  }
  Ganchos.camada(Village.prototype,"update","gnomos:vila",base=>function(dt){
@@ -24440,15 +24015,15 @@ const VilaGnoma=(()=>{
 })();
 
 const MercadoGnomo=(()=>{
- const panel=document.createElement("section");panel.id="gnome-market";panel.className="gnome-market";panel.hidden=true;panel.setAttribute("aria-label","Comércio da vila gnoma");
- panel.innerHTML='<button type="button" id="gnome-market-close" aria-label="Fechar comércio">×</button><h2>Vila gnoma</h2><p id="gnome-relation"></p><p id="gnome-town-info"></p><p id="gnome-your-gold"></p>'+Object.entries(GNOME_GOODS).map(([k,s])=>'<div class="gnome-trade-row">'+iconIn(ALQUIMIA.materiais[k].icone)+'<strong>'+ALQUIMIA.materiais[k].nome+'</strong><span id="gnome-stock-'+k+'"></span><button type="button" data-gnome-buy="'+k+'">Comprar 1 · '+s.price+' ouro</button></div>').join('')+'<p id="gnome-trade-note" class="note"></p>';
+ const panel=document.createElement("section");panel.id="gnome-market";panel.className="gnome-market";panel.hidden=true;panel.setAttribute("aria-label","Comércio com o Comandante");
+ panel.innerHTML='<button type="button" id="gnome-market-close" aria-label="Fechar comércio">×</button><h2>Vila do Comandante</h2><p id="gnome-relation"></p><p id="gnome-town-info"></p><p id="gnome-your-gold"></p>'+Object.entries(GNOME_GOODS).map(([k,s])=>'<div class="gnome-trade-row">'+iconIn(ALQUIMIA.materiais[k].icone)+'<strong>'+ALQUIMIA.materiais[k].nome+'</strong><span id="gnome-stock-'+k+'"></span><button type="button" data-gnome-buy="'+k+'">Comprar 1 · '+s.price+' ouro</button></div>').join('')+'<p id="gnome-trade-note" class="note"></p>';
  document.body.appendChild(panel);document.addEventListener("keydown",e=>{if(e.key==="Escape")uiWrite(panel,"hidden",true);});byId("gnome-market-close").addEventListener("click",()=>uiWrite(panel,"hidden",true));
  panel.addEventListener("click",e=>{const b=e.target.closest("button[data-gnome-buy]");if(!b)return;const g=village.gnomes;if(!g)return;const err=g.buy(village,b.dataset.gnomeBuy);showToast(err||"Ingrediente comprado.");updateInterface();});
  function refresh(){if(panel.hidden)return;const g=village.gnomes;if(!g){uiWrite(panel,"hidden",true);return;}
-  uiWrite(byId("gnome-relation"),"textContent",g.lost?"Vila perdida":g.relation==="aliados"?"Aliados · precisam da sua proteção":"Hostis · comércio fechado");
+  uiWrite(byId("gnome-relation"),"textContent",g.lost?"Vila perdida":g.relation==="aliados"?"Aliado · o Comandante vende o que os moradores dele coletam":"Hostil · o Comandante fechou o comércio");
   uiWrite(byId("gnome-town-info"),"textContent","Centro nível "+g.hall.level+" · "+g.workers.length+" moradores");uiWrite(byId("gnome-your-gold"),"textContent","Seu ouro: "+Math.floor(village.stock.ouro));
   for(const [k,s]of Object.entries(GNOME_GOODS)){const n=g.available(k);uiWrite(byId("gnome-stock-"+k),"textContent",n);uiWrite(panel.querySelector('[data-gnome-buy="'+k+'"]'),"disabled",g.lost||g.relation!=="aliados"||n<1||!village.canPay({ouro:s.price}));}
-  uiWrite(byId("gnome-trade-note"),"textContent",g.lost?"Você perdeu esse fornecedor nesta partida.":g.relation!=="aliados"?"A relação depende de aceitar o pedido da senhora e curar o morador.":"Somente ingredientes coletados e entregues estão à venda. Proteja os moradores e o Centro.");
+  uiWrite(byId("gnome-trade-note"),"textContent",g.lost?"Você perdeu esse fornecedor nesta partida.":g.relation!=="aliados"?"A relação depende de aceitar o pedido da senhora e curar o mensageiro do Comandante.":"Só está à venda o que os coletores do Comandante já trouxeram. Proteja a vila e o Centro dele.");
  }
  function open(){abrirPainelUnico("gnomeMarket");uiWrite(panel,"hidden",false);refresh();}
  Ganchos.camada(globalThis,"updateInterface","gnomos:mercado",base=>function(...args){const out=base(...args);refresh();return out;});
@@ -24460,7 +24035,7 @@ const MercadoGnomo=(()=>{
  Ganchos.camada(globalThis,"useMap","gnomos:comercio",base=>function(x,y,modifier,touch){
   if(!placing&&!Pocoes.armed){const hit=view.selectAt(x,y,false,touch);if(hit.gnomeEntity){
    if(village.gnomes.relation==="hostil"&&["squad","unit"].includes(selection.kind))return base(x,y,modifier,touch);
-   if(hit.gnomeHall)open();else showToast("Construção ou morador da vila gnoma. Negocie no Centro deles.");return;
+   if(hit.gnomeHall)open();else showToast("Vila do Comandante. Negocie no Centro dele.");return;
   }}if(!panel.hidden)uiWrite(panel,"hidden",true);return base(x,y,modifier,touch);
  });
  const style=document.createElement("style");style.textContent=`.gnome-market{position:fixed;right:60px;top:65px;z-index:160;width:min(370px,calc(100vw - 120px));max-height:calc(100dvh - 85px);overflow:auto;padding:12px;background:#242c28f5;border:1px solid #667160;border-radius:7px;color:#e0e5d5;font:14px system-ui}.gnome-market[hidden]{display:none}.gnome-market h2{font-size:19px;margin:4px 0 10px}.gnome-market p{font-size:12px}#gnome-market-close{float:right;background:none;border:0;color:inherit;font-size:24px}.gnome-trade-row{display:grid;grid-template-columns:24px 1fr auto;gap:6px;align-items:center;padding:8px 0;border-top:1px solid #465142}.gnome-trade-row .panel-png{width:24px;height:24px}.gnome-trade-row button{grid-column:2/4;background:#354131;color:#e5ebdc;border:1px solid #65745a;border-radius:4px;padding:8px}.gnome-trade-row button:disabled{opacity:.4}`;(document.head||document.body).appendChild(style);
@@ -24473,8 +24048,8 @@ const MercadoGnomo=(()=>{
 "use strict";
 // =========================================================
 // Aldeia CC — V137: NÉVOA EM CAMADAS
-// Um único desenhista para toda névoa do jogo (a da Jornada, a da borda do mapa e a da ilha da
-// Enseada), para que ela nunca fique "quebrada" em pedaços que não se encaixam.
+// Um único desenhista para toda névoa do jogo (a da Jornada e a da borda do mapa), para que ela
+// nunca fique "quebrada" em pedaços que não se encaixam.
 // - Densidade: um campo em coordenadas de tile (baixa resolução, ~1 célula por tile), calculado só
 //   na área visível e amaciado ao ser ampliado. Cada mundo informa a sua "base" (0..1).
 // - Clareira: durante a travessia o navio abre a névoa à sua volta e ela se reconstitui devagar
@@ -24691,11 +24266,7 @@ const NevoaCamadas = (() => {
     versao: () => 0,
     base: (wx, wy) => { const fora = foraDoMapa(wx, wy), dentro = Math.min(wx, wy, SIZE - wx, SIZE - wy); return sstep(0, 1, ((fora > 0 ? fora : -dentro) + 1.5) / (largura(wx, wy) - 1)); }
   };
-  const fonteIlha = {    // ilha da Enseada: a névoa acompanha o contorno redondo (um anel de mar, depois a bruma)
-    versao: () => 0,
-    base: (wx, wy) => { const ex = (wx - 32) / 25, ey = (wy - 32) / 21; return sstep(0, 1, ((Math.hypot(ex, ey) - 1) * 23 - 10) / (7 + 1.4 * Math.sin(wx * .23 + wy * .17))); }
-  };
-  return Object.freeze({ desenhar, definirClareira, densidade, fonteJornada, fonteBorda, fonteIlha, camadas: CAMADAS });
+  return Object.freeze({ desenhar, definirClareira, densidade, fonteJornada, fonteBorda, camadas: CAMADAS });
 })();
 
 // a névoa da Jornada passa a usar o desenhista em camadas
@@ -24713,500 +24284,9 @@ if (typeof NevoaJornada === "function") {
   });
 }
 
-// ===== navegacao-v133.js =====
-"use strict";
-// V133: uma rota de ida e volta; só o mapa ativo simula e desenha.
-const NavegacaoV133=(()=>{
- const CAP=20,DURATION=5,states=new Map(),passengers=[],pending=new Map();
- const S={active:null,transit:null,error:null,arrivals:0};
- const shipImage=typeof Image==="function"?new Image():null;if(shipImage)shipImage.src="sprites/navio-v133/navio-animado.png";
- const dimensions=size=>{SIZE=size;OFF=(size-40)/2;MAP_WIDTH=size*TILE_X;MAP_HEIGHT=2*size*TILE_Y;};
- function inSize(size,fn){const old=SIZE;dimensions(size);try{return fn();}finally{dimensions(old);}}
- // V136: o casco é recortado na LINHA D'ÁGUA (a parte de baixo fica afundada, tingida de mar) e o
- // navio é desenhado espelhado, com a proa para a direita/baixo: é a direção em que ele navega,
- // então nunca mais anda "de ré". A linha d'água (por coluna do quadro) é o lugar das espumas.
- const NAVIO={frames:null,wl:null,a:0,b:0,falhou:false};
- const AX=256,AY=430,ESPELHO=true;
- function prepararNavio(){
-  if(NAVIO.frames||NAVIO.falhou)return NAVIO.frames;
-  if(typeof document==="undefined"||!shipImage?.complete||shipImage.naturalWidth!==1024)return null;
-  try{
-   const frames=[],wl=new Float32Array(512).fill(NaN);
-   for(let f=0;f<4;f++){
-    const c=document.createElement("canvas");c.width=512;c.height=512;const g=c.getContext("2d",{willReadFrequently:true});
-    g.drawImage(shipImage,(f%2)*512,Math.floor(f/2)*512,512,512,0,0,512,512);
-    const img=g.getImageData(0,0,512,512),d=img.data;
-    if(f===0){
-     // fundo do casco por coluna e uma curva suave (quadrática) ajustada a ele: a linha d'água fica 18 px acima
-     const bot=new Int16Array(512).fill(-1);for(let x=0;x<512;x++)for(let y=511;y>=0;y--)if(d[(y*512+x)*4+3]>128){bot[x]=y;break;}
-     let n=0,sx=0,sx2=0,sx3=0,sx4=0,sy=0,sxy=0,sx2y=0;
-     for(let x=96;x<=432;x++)if(bot[x]>250){const u=(x-256)/256,v=bot[x];n++;sx+=u;sx2+=u*u;sx3+=u*u*u;sx4+=u*u*u*u;sy+=v;sxy+=u*v;sx2y+=u*u*v;}
-     const det=(m)=>m[0]*(m[4]*m[8]-m[5]*m[7])-m[1]*(m[3]*m[8]-m[5]*m[6])+m[2]*(m[3]*m[7]-m[4]*m[6]);
-     const M=[n,sx,sx2,sx,sx2,sx3,sx2,sx3,sx4],D=det(M),col=(i,b)=>{const m=M.slice();m[i]=b[0];m[i+3]=b[1];m[i+6]=b[2];return det(m)/D;};
-     const B=[sy,sxy,sx2y],c0=col(0,B),c1=col(1,B),c2=col(2,B);
-     let a=-1,b=-1;
-     for(let x=0;x<512;x++){const u=(x-256)/256,w=c0+c1*u+c2*u*u-18;if(bot[x]>w+2){wl[x]=w;if(a<0)a=x;b=x;}}
-     NAVIO.wl=wl;NAVIO.a=a;NAVIO.b=b;
-    }
-    for(let x=0;x<512;x++){const w=wl[x];if(!(w>=0))continue;
-     for(let y=Math.max(0,Math.floor(w));y<512;y++){const k=(y*512+x)*4;if(!d[k+3])continue;
-      const fundo=Math.max(0,y-w),tinta=Math.min(1,fundo/8)*.72,some=1-Math.min(1,fundo/26)*.92;
-      d[k]=d[k]+(36-d[k])*tinta;d[k+1]=d[k+1]+(98-d[k+1])*tinta;d[k+2]=d[k+2]+(112-d[k+2])*tinta;d[k+3]=d[k+3]*some;}
-    }
-    g.putImageData(img,0,0);frames.push(c);
-   }
-   NAVIO.frames=frames;return frames;
-  }catch(e){NAVIO.falhou=true;return null;}
- }
- // ponto do quadro (u,v) -> coordenadas do mundo desenhado (espelhado)
- const pontoNavio=(x,y,u,v,s)=>[x+(ESPELHO?-1:1)*(u-AX)*s,y+(v-AY)*s];
- const balanco=(time)=>Math.sin(time*1.7)*1.6;
- // V140: o navio do Voss é o mesmo casco com as flâmulas azuis tingidas de vermelho; "arriado" = sem cor
- const VARIANTES={};
- function framesVariante(nome){
-  if(VARIANTES[nome])return VARIANTES[nome];const base=prepararNavio();if(!base)return null;
-  VARIANTES[nome]=base.map(src=>{const c=document.createElement("canvas");c.width=512;c.height=512;const g=c.getContext("2d",{willReadFrequently:true});g.drawImage(src,0,0);
-   const img=g.getImageData(0,0,512,512),d=img.data;
-   for(let k=0;k<d.length;k+=4){const r=d[k],gg=d[k+1],b=d[k+2];if(!d[k+3]||b<r+22||b<gg+8)continue;   // azul das bandeiras
-    const l=(r+gg+b)/3;if(nome==="voss"){d[k]=Math.min(255,b*1.12+18);d[k+1]=Math.round(gg*.35);d[k+2]=Math.round(r*.45);}else{d[k]=d[k+1]=d[k+2]=Math.round(l*.55+18);d[k+3]=Math.round(d[k+3]*.35);}}
-   g.putImageData(img,0,0);return c;});
-  return VARIANTES[nome];
- }
- function ship(ctx,x,y,time,scale=1,variante=null){
-  y+=balanco(time)*scale;
-  const frames=variante?framesVariante(variante):prepararNavio(),f=Math.floor(time*3)%4;
-  if(frames||(shipImage?.complete&&shipImage.naturalWidth===1024)){
-   ctx.save();ctx.imageSmoothingEnabled=false;ctx.translate(x,y);if(ESPELHO)ctx.scale(-1,1);
-   if(frames)ctx.drawImage(frames[f],-AX*scale,-AY*scale,512*scale,512*scale);
-   else ctx.drawImage(shipImage,(f%2)*512,Math.floor(f/2)*512,512,512,-AX*scale,-AY*scale,512*scale,512*scale);
-   ctx.restore();
-  }
-  else {ctx.save();ctx.fillStyle="#654a32";ctx.fillRect(x-150*scale,y-60*scale,300*scale,70*scale);ctx.fillStyle="#d9d0af";for(let i=-1;i<=1;i++){ctx.fillRect(x+i*86*scale,y-230*scale,4*scale,190*scale);ctx.fillRect(x+i*86*scale-65*scale,y-205*scale,62*scale,105*scale);}ctx.restore();}
- }
- // V136: a borda de espuma colada no casco, exatamente na linha d'água (parado: marolinha batendo;
- // navegando: espuma batida, mais forte na proa). Sem estado: pisca por hash e relógio.
- function bordaEspuma(ctx,x,y,time,s,nivel=0){
-  const wl=NAVIO.wl;if(!wl)return;y+=balanco(time)*s;const A=NAVIO.a,B=NAVIO.b,q=Math.max(2,Math.round(3*s)),tick=Math.floor(time*(6+8*nivel));
-  ctx.save();const ga=ctx.globalAlpha;
-  for(let u=A;u<=B;u+=4){
-   const proa=Math.max(0,1-(u-A)/((B-A)*.22)),h=hash(u,tick),h2=hash(u+91,tick);
-   const forca=nivel?(.35+.65*nivel)*(.55+.45*h)+proa*nivel*.6:Math.max(0,Math.sin(time*1.6+hash(u,17)*6.3))*.8;
-   if(forca<.12||h2<.18)continue;
-   const [px,py]=pontoNavio(x,y,u,wl[u],s);
-   ctx.globalAlpha=ga*Math.min(1,forca);ctx.fillStyle=h<.5?"#ffffff":"#e2f4f6";
-   ctx.fillRect(Math.round(px-q/2),Math.round(py-q*.3+h2*2*s),q,q);
-   if(forca>.6&&h>.45){ctx.globalAlpha=ga*forca*.55;ctx.fillRect(Math.round(px+(h-.5)*8*s),Math.round(py+(3+h2*5)*s),q,q);}
-   if(proa>0&&nivel>.1){ctx.globalAlpha=ga*Math.min(1,proa*nivel*1.2);ctx.fillRect(Math.round(px+(h2-.5)*6*s),Math.round(py-(2+h*5)*s),q+1,q);}
-  }
-  ctx.restore();
- }
- function findPort(w){
-  if(!w.water)return null;
-  const xs=[];for(let d=0;d<Math.floor(SIZE/2)-10;d++)for(const sign of d?[1,-1]:[1])xs.push(Math.floor(SIZE/2)+d*sign);
-  const start=w.around(w.hall.x,w.hall.y,HALL_SIZE)[0];if(!start)return null;
-  for(const x of xs)for(let y=5;y<17;y++){
-   if(w.water.waterAt(x,y)||!w.water.waterAt(x,y-2))continue;
-   let valid=true;const removed=[];
-   for(let yy=y;yy<y+5&&valid;yy++)for(let xx=x-3;xx<=x+3;xx++){const n=w.nodes.get(indexOfTile(xx,yy));if(w.water.waterAt(xx,yy)||w.occ.has(indexOfTile(xx,yy))||(n&&n.type!=="madeira")){valid=false;break;}}
-   if(!valid)continue;
-   for(let yy=y;yy<y+5;yy++)for(let xx=x-3;xx<=x+3;xx++){const i=indexOfTile(xx,yy),n=w.nodes.get(i);if(n){removed.push(n);w.nodes.delete(i);}}
-   if(w.path(...start,[[x,y+2]])){w.navigationRevision=(w.navigationRevision||0)+1;return {land:[x+.5,y+2.5],water:[x+.5,y-3],name:"Porto do Norte"};}
-   for(const n of removed)w.nodes.set(indexOfTile(n.x,n.y),n);
-  }
-  return null;
- }
- function addPort(state){
-  const w=state.world,p=state.port;w.decos||=[];
-  const d={x:p.water[0]-4,y:p.water[1]-4,depth:p.water[0]+p.water[1],hit:true,transportShip:true,state,cover:true,draw(ctx){
-   const [x,y]=project(...p.water),time=w.time;ship(ctx,x,y,time,1.05);bordaEspuma(ctx,x,y,time,1.05,0);
-   ctx.save();ctx.font="bold 12px system-ui";ctx.textAlign="center";ctx.fillStyle="#e6e6c7";ctx.fillText("NAVIO · "+passengers.length+"/20",x,y+28);ctx.restore();
-   const k=ESPELHO?-1:1;return [[x-245*k,y-155],[x+225*k,y-235],[x+250*k,y-55],[x-185*k,y+45]];
-  }};
-  w.decos.push(d);state.ship=d;   // V136: sem a escadinha no cais
- }
- function createOrigin(){
-  const port=findPort(village);if(!port){S.error="Não foi encontrado um porto acessível na costa norte.";return null;}
-  const state={id:"origem",name:"Ilha original",size:SIZE,world:village,map:view,port,active:true};state.world._travelState=state;state.world.mapSize=SIZE;states.set(state.id,state);S.active=state;addPort(state);return state;
- }
- // V134: três lagoas no interior da ilha, longe do porto, das casas, das estradas e dos recursos
- const ILHA_LAGOS=[[14.5,26.5,2.6],[47.5,45.5,3],[26.5,47.5,2.6]];
- function makeIsland(){return inSize(64,()=>{
-  const w=new Village(showToast,{empty:true});w.team="jogador";w.mapSize=64;w.expeditionIsland=true;Object.assign(w.hall,{x:35,y:18,size:HALL_SIZE,team:"jogador",isBuilding:true,isHall:true,maxHp:w.level.hp});
-  // Uma única conta de recursos do jogador: não há cópia nem bônus de início de partida.
-  const home=states.get("origem").world;w.stock=home.stock;w.potions=home.potionStock();w.ingredients=home.alchemyStock();
-  Object.defineProperty(w,"popCap",{get(){return Math.min(POP_MAX,20+this.level.pop+this.houses*housePopulationForLevel(this.hall.level));}});
-  w.waterSeed=133;w.water=new Hydrology(133,[w.hall]);
-  for(let y=0;y<SIZE;y++)for(let x=0;x<SIZE;x++){const dx=(x+.5-32)/25,dy=(y+.5-32)/21;let f=(1-dx*dx-dy*dy)*10;for(const [lx,ly,lr]of ILHA_LAGOS){const d=Math.hypot(x+.5-lx,y+.5-ly)/lr;if(d<1.6)f=Math.min(f,(d-1)*6);}w.water.field[indexOfTile(x,y)]=f;}
-  // V136: a geração padrão (ilha quadrada de 64×64) já tinha criado a costa; sem apagar, os segmentos
-  // antigos desenhavam uma praia em losango na borda do mapa, ao redor da ilha
-  w.water.segments=[];w.water.shoreSectors=new Map();w.water.lakes=[];w.water.streams=[];
-  w.water.syncWet();w.water.lakeMask.fill(0);
-  for(let y=0;y<SIZE;y++)for(let x=0;x<SIZE;x++)if(w.water.wet[indexOfTile(x,y)]&&ILHA_LAGOS.some(([lx,ly,lr])=>Math.hypot(x+.5-lx,y+.5-ly)<lr*1.7))w.water.lakeMask[indexOfTile(x,y)]=1;
-  w.water.computeDistances();w.water.buildShore();w.setupFishing();w.time=home.time;w.nextUnitId=home.nextUnitId;w.decos=[];w.neutralResidents=[];
-  const houses=[[22,25],[29,28],[39,29],[23,37],[34,39],[43,37]],townOwner={hall:{level:1},team:"neutro"};
-  for(const [i,[x,y]]of houses.entries()){
-   const b={id:20000+i,kind:"casa",x,y,size:2,done:true,progress:1,hp:HOUSE.hp,maxHp:HOUSE.hp,team:"neutro",owner:townOwner};w.occupy(b);
-   w.decos.push({x:x+1,y:y+1,depth:buildingDepth(b),hit:true,cover:true,area:[x,y,x+2,y+2],neutralTownHouse:true,draw:ctx=>drawStructure(ctx,b)});
-   const n=new NpcJornada({v:w,nevoa:{vista:()=>true}},"aldeao",x+.5,y+2.7);n.fake.team="neutro";n.hit=true;n.neutralResident=true;n.home=[n.x,n.y];n.vel=.45;n.nextWalk=i*2+3;w.neutralResidents.push(n);w.decos.push(n);
-  }
-  const road=(x,y)=>Math.abs(x-32)<3||Math.abs(y-32)<3||(x>=32&&x<=42&&y>=15&&y<=25)||houses.some(([hx,hy])=>Math.abs(x-hx)<4&&Math.abs(y-hy)<4);
-  for(let y=13;y<54;y++)for(let x=9;x<56;x++)if(!w.water.waterAt(x,y)&&!w.inHall(x,y)&&!w.occ.has(indexOfTile(x,y))&&!road(x,y)&&hash(x+133,y)>.57){w.nodes.set(indexOfTile(x,y),{type:"madeira",x,y,amount:RESOURCE.madeira.amount});w.forest[indexOfTile(x,y)]=.7;}
-  for(const [type,x0,y0,count]of [["comida",23,20,6],["comida",40,42,6],["ouro",16,33,4],["pedra",48,34,4]])for(let i=0;i<count;i++){
-   const x=x0+i%2,y=y0+Math.floor(i/2);if(!w.water.waterAt(x,y)&&!w.occ.has(indexOfTile(x,y)))w.nodes.set(indexOfTile(x,y),{type,x,y,amount:RESOURCE[type].amount});
-  }
-  const state={id:"enseada",name:"Ilha da Enseada",size:64,world:w,map:null,port:{land:[32.5,15.5],water:[32.5,8],name:"Porto da Enseada"},active:false};w._travelState=state;addPort(state);
-  architectureOf(w).bus.subscribe("entidade.removida",()=>{selectionDirtyV49=true;});
-  state.map=new VillageMap(canvas,byId("minimap"),w);state.map.resize();state.map.centerOn(32.5,19);return state;
- });}
- function queueBoard(units){
-  if(S.transit)return "A travessia já começou.";if(!S.active)return S.error||"Porto indisponível.";{const tr=S.trava?.("embarcar");if(tr)return tr;}
-  const w=S.active.world,land=S.active.port.land;let added=0;
-  for(const u of units){
-   if(passengers.length+pending.size>=CAP)break;
-   if(!u||u.dead||u.hp<=0||u.team!=="jogador"||u.isWorker||u.embarked||!w.units.includes(u)||pending.has(u))continue;
-   if(w.orderMove(u,...land)){pending.set(u,{world:w});added++;}
-  }
-  refresh();return added?null:"Selecione soldados ou aproxime uma tropa do porto. O navio comporta 20 soldados.";
- }
- function boardArrivals(){
-  if(!S.active||S.transit)return;const w=S.active.world,p=S.active.port.land;
-  for(const [u,entry]of pending){
-   if(entry.world!==w||u.dead||u.hp<=0||!w.units.includes(u)){pending.delete(u);continue;}
-   if(u._navMove&&distanceSq(...u._navMove,...p)>4){pending.delete(u);continue;}
-   if(distanceSq(u.x,u.y,...p)>3.2**2)continue;
-   if(passengers.length>=CAP){pending.delete(u);continue;}
-   let lineage=u.squad?._travelLineage||u.squad;
-   if(lineage&&!lineage._travelHome)lineage._travelHome=w;
-   const squad=u.squad;if(squad){squad.members=squad.members.filter(a=>a!==u);if(!squad.members.length){const i=w.squads.indexOf(squad);if(i>=0)w.squads.splice(i,1);}}
-   w.cancelNavigation?.(u);w.units.splice(w.units.indexOf(u),1);u.embarked=true;u.route=[];u.goal=null;u.target=null;u.order=null;u.formation=null;u.moveIntent=null;u.guardReturning=false;
-   passengers.push({unit:u,lineage,time:w.time});pending.delete(u);
-  }
- }
- function landingSpots(state,n){
-  const w=state.world,[x,y]=state.port.land,out=[],used=new Set(w.units.filter(u=>!u.dead).map(u=>Math.floor(u.x)+","+Math.floor(u.y)));
-  for(let r=0;r<12&&out.length<n;r++)for(let yy=Math.floor(y)-r;yy<=y+r&&out.length<n;yy++)for(let xx=Math.floor(x)-r;xx<=x+r&&out.length<n;xx++){
-   const key=xx+","+yy;if(used.has(key)||!inside(xx,yy)||w.blocked(xx,yy))continue;used.add(key);out.push([xx+.5,yy+.5]);
-  }
-  return out;
- }
- function unload(){
-  if(S.transit||!S.active)return "Aguarde a chegada.";
-  const state=S.active,w=state.world,spots=landingSpots(state,passengers.length);if(spots.length<passengers.length)return "Não há espaço livre para desembarcar. Libere a margem.";
-  for(const [i,p]of passengers.entries()){
-   const u=p.unit,delta=w.time-p.time;for(const k of ["_fury","_haste","_healAt","_inHeal","hitAt","shotAt","threatAt"])if(Number.isFinite(u[k]))u[k]+=delta;
-   if(w.units.some(a=>a.id===u.id))u.id=w.nextUnitId++;
-   w.nextUnitId=Math.max(w.nextUnitId,u.id+1);u.embarked=false;u.owner=w;[u.x,u.y]=spots[i];u.route=[];u.goal=null;u.target=null;u.order=null;u.formation=null;u._navigationPending=false;u._navMove=null;u.walkIntent=null;u.moveIntent=null;u.guardPoint=[u.x,u.y];u.guardReturning=false;u.guardEngaged=false;u.motionMoving=false;
-   if(p.lineage){let squad=w.squads.find(s=>s===p.lineage||s._travelLineage===p.lineage);if(!squad){squad=p.lineage._travelHome===w?p.lineage:{id:Math.max(0,...w.squads.map(s=>s.id))+1,key:p.lineage.key,name:p.lineage.name,members:[],_travelLineage:p.lineage};if(!squad.members)squad.members=[];w.squads.push(squad);}u.squad=squad;if(!squad.members.includes(u))squad.members.push(u);}else u.squad=null;
-   w.units.push(u);
-  }
-  const n=passengers.length;passengers.length=0;refresh();return n;
- }
- function activate(state){
-  if(S.active){S.active.active=false;if(S.active.map.gpuChao?.canvas)S.active.map.gpuChao.canvas.style.display="none";}
-  dimensions(state.size);S.active=state;state.active=true;village=state.world;view=state.map;view.width=0;view.height=0;view.resize();
-  selection={kind:"none"};selectionPanelOpen=false;economyOpen=false;mapSelectionOnly=false;placing=null;view.placement=null;troopCommand=null;Pocoes.armed=null;document.body.classList.remove("potion-aim");
-  for(const key of Object.keys(lastStock))delete lastStock[key];lastUIClock=-1;lastUIResult=null;selectionPanel.dataset.layout="";uiSnapshots.clear();selectionDirtyV49=false;lastSim=village.time;lastFrame=performance.now();gameClock.reset(lastFrame);
-  const obj=byId("jornada-objetivo");if(obj)obj.hidden=!village.jornada?.objetivo;
-  ResourceWarmup.coast(view);updateInterface();
- }
- // V136: RUMO ÚNICO. O navio navega sempre de proa (para a direita/baixo da tela, ao longo da
- // costa, afastando-se um pouco da terra) e a outra ilha está À FRENTE, no mesmo rumo: ele não
- // "entra na névoa e dá ré". Na chegada ele vem de trás, no mesmo sentido, até o porto.
- function rumo(port,sinal){const ox=port.water[0]-port.land[0],oy=port.water[1]-port.land[1],ol=Math.hypot(ox,oy)||1,x=1+sinal*.12*ox/ol,y=sinal*.12*oy/ol,l=Math.hypot(x,y);return [x/l,y/l];}
- const RASTRO=5;   // segundos que a névoa leva para fechar de novo atrás do navio
- function novoEfeito(){return {nivel:0,parts:[],prev:null,last:0,rastro:[],rastroEm:-1};}
- function depart(forcar=false){
-  if(S.transit)return "O navio já está navegando.";if(!S.active)return S.error||"Porto indisponível.";
-  if(!forcar){if(!passengers.length)return "Embarque ao menos um soldado antes de navegar.";const tr=S.trava?.("navegar",{a_bordo:passengers.length,de:S.active.id});if(tr)return tr;}if(pending.size)return "Aguarde os soldados chegarem ou cancele o embarque pendente.";
-  if(paused||village.jornada?.dialogo)return "Conclua o diálogo e retome o jogo antes de navegar.";
-  if(village.result)return "A partida foi encerrada.";
-   abrirPainelUnico("viagem");setSelection({kind:"none"},false);ResourceWarmup.cancel();CoastParallel.stop();JornadaVoice.stop();KingsVoice.stop?.();
-  const from=S.active,to=from.id==="origem"?"enseada":"origem";
-  const [wx,wy]=from.port.water;
-  S.transit={from,to,phase:"saida",elapsed:0,last:performance.now(),loaded:false,ship:{x:wx,y:wy},vel:0,dir:rumo(from.port,1),fx:novoEfeito()};
-  if(from.ship)from.ship.hidden=true;view.cameraLivre=true;
-  for(const id of ["jornada-objetivo","gnome-market","navio-panel"]){const e=byId(id);if(e)e.hidden=true;}
-  uiWrite(panel,"hidden",true);return null;
- }
- // V140: a travessia é contada pela NÉVOA. SAÍDA: o navio deixa a praia, acelera no seu rumo e entra
- // na névoa, que se fecha atrás dele (o casco vai ficando transparente até sumir). VÉU: a câmera também
- // entra na névoa — a tela inteira se cobre de camadas — e, por trás dela, troca de mapa. SURGIR: o véu
- // se abre já no outro mar; o navio ressurge da névoa, primeiro transparente, e segue de proa até o
- // porto. Nunca se vê o navio "virar" ou dar ré: o rumo pode mudar escondido no véu.
- const VMAX=9,ACC=4.5,T_SAIDA=2.6,T_SUMIR=1.7,T_VEU=1.25,T_ABRIR=1.4,T_SURGIR=1.9,VCHEGADA=4.2;
- // V137: a névoa NÃO é revelada pelo caminho (nada de árvore ou floresta aparecendo solta): o navio
- // só abre uma clareira visual (NevoaCamadas), que se reconstitui devagar atrás dele.
- function abrirNevoa(t){
-  const fx=t.fx,agora=performance.now()/1000;if(fx&&agora-fx.rastroEm>=.3){fx.rastroEm=agora;fx.rastro.push({x:t.ship.x,y:t.ship.y,t:agora,a:t.alpha??1});while(fx.rastro.length&&agora-fx.rastro[0].t>RASTRO)fx.rastro.shift();}
- }
- // o ponto de partida da chegada: atrás do porto, no mesmo rumo, com mar livre até o cais
- function inicioChegada(target,dir){
-  const [wx,wy]=target.port.water,w=target.world,livre=(x,y)=>{const ix=Math.floor(x),iy=Math.floor(y);return !(ix>=0&&iy>=0&&ix<target.size&&iy<target.size)||w.water?.waterAt(ix,iy);};
-  for(const k of [15,13,11,17,9,7]){let ok=true;for(let d=0;d<=k&&ok;d+=.5)ok=livre(wx-dir[0]*d,wy-dir[1]*d);if(ok)return [wx-dir[0]*k,wy-dir[1]*k];}
-  return [wx-dir[0]*6,wy-dir[1]*6];
- }
- function trocarMapa(t){
-  try{if(!states.has(t.to))states.set(t.to,makeIsland());}catch(e){S.error="Não foi possível carregar a ilha: "+e.message;if(t.from.ship)t.from.ship.hidden=false;t.from.map.cameraLivre=false;S.transit=null;activate(t.from);showToast(S.error);return false;}
-  t.from.map.cameraLivre=false;t.from.map.centerOn(...t.from.port.land);   // o mapa de origem fica guardado, com a câmera no porto
-  const target=states.get(t.to);activate(target);if(target.ship)target.ship.hidden=true;view.cameraLivre=true;{const ob=byId("jornada-objetivo");if(ob)ob.hidden=true;}
-  const dir=rumo(target.port,-1),[sx,sy]=inicioChegada(target,dir);
-  t.ship.x=sx;t.ship.y=sy;t.dest=[...target.port.water];t.dir=dir;t.loaded=true;t.fx=novoEfeito();t.alpha=0;t.vel=VCHEGADA;
-  view.centerOn(sx,sy);avisar("troca",{para:t.to});return true;
- }
- function advance(dt){
-  const t=S.transit;if(!t)return;dt=Math.max(0,Math.min(.1,dt));t.elapsed+=dt;t.fase=(t.fase||0)+dt;t.fx||=novoEfeito();
-  const andar=()=>{t.ship.x+=t.dir[0]*t.vel*dt;t.ship.y+=t.dir[1]*t.vel*dt;view.centerOn(t.ship.x,t.ship.y);};
-  if(t.phase==="saida"){
-   t.vel=Math.min(VMAX,t.vel+ACC*dt);t.alpha=1;andar();abrirNevoa(t);
-   if(t.fase>=T_SAIDA){t.phase="sumindo";t.fase=0;}return;
-  }
-  if(t.phase==="sumindo"){   // entra na névoa: ela fecha atrás e por cima; o casco desvanece
-   t.vel=Math.min(VMAX,t.vel+ACC*dt);t.alpha=Math.max(0,1-t.fase/T_SUMIR);andar();
-   if(t.fase>=T_SUMIR){t.phase="veu";t.fase=0;t.alpha=0;}return;
-  }
-  if(t.phase==="veu"){       // a câmera entra na névoa
-   andar();t.veu=Math.min(1,t.fase/T_VEU);
-   if(t.fase>=T_VEU+.25){t.veu=1;if(!trocarMapa(t))return;t.phase="surgir";t.fase=0;}return;
-  }
-  const target=states.get(t.to),[dx,dy]=[t.dest[0]-t.ship.x,t.dest[1]-t.ship.y],dist=Math.hypot(dx,dy);
-  if(t.phase==="surgir"){    // o véu se abre no outro mar; depois o navio ressurge da névoa
-   t.veu=Math.max(0,1-t.fase/T_ABRIR);const k=Math.max(0,(t.fase-T_ABRIR*.6)/T_SURGIR);t.alpha=Math.min(1,k*k*(3-2*k));
-   if(t.fase>=T_ABRIR*.6+T_SURGIR){t.phase="chegada";t.veu=0;t.alpha=1;}
-  }
-  t.vel=Math.max(.8,Math.min(VCHEGADA,dist*.55));
-  const mid=[(target.port.water[0]+target.port.land[0])/2,(target.port.water[1]+target.port.land[1])/2];
-  const foco=(sx,sy)=>{const k=Math.max(0,Math.min(1,1-dist/10));view.centerOn(sx+(mid[0]-sx)*k,sy+(mid[1]-sy)*k);};
-  avisar("aproximando",{para:t.to,dist,fase:t.phase});if(S.transit!==t)return;
-  if(t.phase==="chegada"&&(dist<=t.vel*dt||dist<.3)){
-   S.transit=null;if(target.ship)target.ship.hidden=false;view.cameraLivre=false;
-   S.fechando={mundo:village,rastro:[...t.fx.rastro,{x:t.ship.x,y:t.ship.y,t:performance.now()/1000}]};const n=unload();S.arrivals++;view.centerOn(...mid);{const ob=byId("jornada-objetivo");if(ob)ob.hidden=!village.jornada?.objetivo;}lastSim=village.time;lastFrame=performance.now();gameClock.reset(lastFrame);
-   showToast(typeof n==="number"?"Chegamos à "+target.name+". "+n+" soldados desembarcaram.":n);avisar("chegada",{em:t.to,desembarcados:n});return;
-  }
-  if(dist>.3){t.ship.x+=dx/dist*Math.min(dist,t.vel*dt);t.ship.y+=dy/dist*Math.min(dist,t.vel*dt);}foco(t.ship.x,t.ship.y);abrirNevoa(t);
- }
- // ---------- o véu: a câmera dentro da névoa (tela toda, em camadas de baixa resolução) ----------
- const VEU={c:null,tex:null};
- function texturaVeu(){
-  if(VEU.tex||typeof document==="undefined")return VEU.tex;
-  const N=48,camadas=[[232,236,238,.92,1],[104,118,142,.55,2],[58,50,92,.42,3]];
-  VEU.tex=camadas.map(([r,g,b,al,seed])=>{const c=document.createElement("canvas");c.width=N;c.height=N;const x=c.getContext("2d");const img=x?.createImageData?.(N,N);if(!img)return null;
-   const P=6,grade=[];for(let i=0;i<P*P;i++)grade.push(hash(i*13+seed*71,seed*5+3));
-   for(let y=0;y<N;y++)for(let xx=0;xx<N;xx++){const fx=xx/N*P,fy=y/N*P,ix=Math.floor(fx),iy=Math.floor(fy),tx=fx-ix,ty=fy-iy,sx=tx*tx*(3-2*tx),sy=ty*ty*(3-2*ty);
-    const v=(q,w)=>grade[(w%P)*P+(q%P)],n=(v(ix,iy)*(1-sx)+v(ix+1,iy)*sx)*(1-sy)+(v(ix,iy+1)*(1-sx)+v(ix+1,iy+1)*sx)*sy,k=(y*N+xx)*4;
-    img.data[k]=r;img.data[k+1]=g;img.data[k+2]=b;img.data[k+3]=Math.round(255*al*Math.max(0,Math.min(1,(n-.25)/.5)));}
-   x.putImageData(img,0,0);return c;});
-  return VEU.tex;
- }
- function desenharVeu(ctx,a,time){
-  if(!(a>0)||!ctx?.canvas||typeof document==="undefined")return;
-  const W=ctx.canvas.width,H=ctx.canvas.height,tex=texturaVeu();
-  ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.imageSmoothingEnabled=true;
-  ctx.globalAlpha=Math.min(1,a*1.1)*.94;ctx.fillStyle="#dde3e6";ctx.fillRect(0,0,W,H);   // a névoa branca
-  if(tex)tex.forEach((c,i)=>{if(!c)return;const esc=Math.max(W,H)*(.55+i*.22),vx=[24,-15,9][i],vy=[6,4,-5][i],ox=((time*vx)%esc+esc)%esc,oy=((time*vy)%esc+esc)%esc;
-   ctx.globalAlpha=a*[.85,.7,.6][i];for(let y=-esc+oy;y<H;y+=esc)for(let x=-esc+ox;x<W;x+=esc)ctx.drawImage(c,x,y,esc,esc);});
-  // relâmpago distante dentro do véu
-  const r=Math.sin(time*.9)*Math.sin(time*2.3);if(r>.93){ctx.globalAlpha=a*(r-.93)/.07*.35;ctx.fillStyle="#f4f0ff";ctx.fillRect(0,0,W,H);}
-  ctx.restore();
- }
- const ouvintes=[];
- function avisar(evento,dados){for(const f of ouvintes)try{f(evento,dados);}catch(e){/* um ouvinte não derruba a travessia */}}
- function frame(now){
-  const t=S.transit;if(!t)return;if(!paused&&document.visibilityState!=="hidden")advance((now-t.last)/1000);t.last=now;
-  view.draw({kind:"none"});const v=S.transit||t;if(v.veu>0)desenharVeu(view.ctx,v.veu,now/1000);
- }
- Ganchos.camada(Village.prototype,"update","travessia:suspensao",base=>function(dt){
-  const root=this.world||this;if(root._travelState?.active===false||(S.transit&&root===S.transit.from.world))return;
-  const out=base.call(this,dt);if(this===S.active?.world){boardArrivals();if(this.expeditionIsland)for(const n of this.neutralResidents){
-   if(this.time>=n.nextWalk&&!n.rota.length){n.nextWalk=this.time+8;const dx=(Math.floor(this.time/8+n.fake.id)%3)-1,dy=(Math.floor(this.time/7+n.fake.id)%3)-1,tx=Math.floor(n.home[0]+dx*2),ty=Math.floor(n.home[1]+dy*2);if(!this.blocked(tx,ty)){const r=this.path(Math.floor(n.x),Math.floor(n.y),[[tx,ty]]);if(r)n.rota=r.slice(1);}}
-   n.passo(dt,false);
-  }}return out;
- });
- // ---------- V136: espuma de verdade, em partículas, nascendo na linha d'água do casco ----------
- function atualizarEspuma(fx,x,y,time,s){
-  const dt=fx.last?Math.min(.1,Math.max(0,time-fx.last)):0;fx.last=time;if(paused||!dt)return;
-  const ps=fx.parts,wl=NAVIO.wl,rnd=Math.random;
-  let vx=0,vy=0;if(fx.prev){vx=(x-fx.prev[0])/dt;vy=(y-fx.prev[1])/dt;}fx.prev=[x,y];
-  if(Math.hypot(vx,vy)>3000){vx=0;vy=0;}   // troca de mapa: a posição salta
-  for(let i=ps.length-1;i>=0;i--){const p=ps[i];p.t+=dt;if(p.t>=p.vida){ps[i]=ps[ps.length-1];ps.pop();continue;}p.x+=p.vx*dt;p.y+=p.vy*dt;const atrito=1-Math.min(.9,1.4*dt);p.vx*=atrito;p.vy*=atrito;}
-  if(!wl)return;
-  const yb=y+balanco(time)*s,sp=Math.hypot(vx,vy),nivel=Math.min(1,sp/200);fx.nivel+=(nivel-(fx.nivel||0))*Math.min(1,dt*3);
-  const proa=pontoNavio(x,yb,NAVIO.a+4,wl[NAVIO.a+4],s),popa=pontoNavio(x,yb,NAVIO.b-2,wl[NAVIO.b-2],s);
-  let fxv=proa[0]-popa[0],fyv=proa[1]-popa[1];const fl=Math.hypot(fxv,fyv)||1;fxv/=fl;fyv/=fl;   // para onde a proa aponta
-  let nx=-fyv,ny=fxv;if(ny<0){nx=-nx;ny=-ny;}                                                    // lado de cá (para a câmera)
-  const soltar=(taxa,fazer)=>{let n=taxa*dt;while(n>0&&ps.length<1400){if(n<1&&rnd()>n)break;n--;fazer();}};
-  // 1) borbulhas ao longo da linha d'água (do lado de cá do casco); ficam para trás com o movimento
-  soltar(30+120*nivel,()=>{const u=NAVIO.a+rnd()*(NAVIO.b-NAVIO.a),[px,py]=pontoNavio(x,yb,u,wl[Math.floor(u)],s);
-   ps.push({x:px+(rnd()-.5)*3,y:py+rnd()*2.5*s,vx:nx*(4+rnd()*10)*(.5+nivel),vy:ny*(4+rnd()*10)*(.5+nivel),t:0,vida:.5+rnd()*.9,tam:3+(rnd()<.35?1:0),frente:true,cor:0});});
-  if(nivel<.05)return;
-  // 2) onda da proa: abre para os dois lados e desenha o "V" atrás do navio
-  soltar(130*nivel,()=>{const lado=rnd()<.62?1:-1,f=10+rnd()*20,l=(22+rnd()*38)*nivel;
-   ps.push({x:proa[0]+(rnd()-.5)*6*s,y:proa[1]+(rnd()-.2)*4*s,vx:fxv*f+nx*l*lado,vy:fyv*f+ny*l*lado,t:0,vida:1.2+rnd()*1.8,tam:3+Math.floor(rnd()*2.4),frente:lado>0,cor:rnd()<.5?0:1});});
-  // 3) esteira: espuma batida atrás da popa, que se espalha e demora a sumir
-  soltar(110*nivel,()=>{const a=(rnd()-.5)*2;
-   ps.push({x:popa[0]+(rnd()-.5)*10*s,y:popa[1]+(rnd()-.5)*6*s,vx:-fxv*(6+rnd()*16)+nx*a*14,vy:-fyv*(6+rnd()*16)+ny*a*14,t:0,vida:2+rnd()*2.4,tam:3+Math.floor(rnd()*3),frente:false,cor:rnd()<.4?0:1,cresce:.8});});
- }
- const CORES_ESPUMA=["#ffffff","#d6f0f2"];
- function desenharEspuma(ctx,fx,frente,m=1){
-  ctx.save();
-  for(const p of fx.parts){if(p.frente!==frente)continue;
-   const k=1-p.t/p.vida,a=Math.min(1,k*1.6)*k*.9*m;if(a<.03)continue;
-   const q=Math.max(1,Math.round(p.tam*(1+(p.cresce||0)*(1-k))));ctx.globalAlpha=a;ctx.fillStyle=CORES_ESPUMA[p.t<.2?0:p.cor];
-   ctx.fillRect(Math.round(p.x-q/2),Math.round(p.y-q/2),q,q);}
-  ctx.restore();
- }
- // ---------- V137: CLAREIRA NA NÉVOA + brilhos no mar aberto ----------
- // O navio informa por onde passou; a névoa em camadas abre em volta dele e fecha devagar atrás.
- // Os pontos ficam um pouco "acima" do casco (para o lado das velas) para o navio inteiro ficar no limpo.
- function clareiraAtual(){
-  const agora=performance.now()/1000,t=S.transit,pts=[];
-  const add=(r,a,porto=0)=>{if(a>0)pts.push([r.x-2.5,r.y-2.5,a,porto]);};
-  if(t){const fecha=t.phase==="sumindo"||t.phase==="veu"?Math.pow(t.alpha??0,1.6):1;for(const r of t.fx?.rastro||[])add(r,Math.pow(1-(agora-r.t)/RASTRO,1.4)*(r.a??1)*fecha);add(t.ship,t.alpha??1);return {mundo:village,pontos:pts};}
-  // o cais fica sempre no limpo (só visual: não revela a terra em volta nem as árvores)
-  const cais=S.active?.world===village?S.active.port.water:null;if(cais)add({x:cais[0],y:cais[1]},1,1);
-  const f=S.fechando;
-  if(f&&f.mundo===village){for(const r of f.rastro)add(r,Math.pow(1-(agora-r.t)/RASTRO,1.4));if(f.rastro.every(r=>agora-r.t>RASTRO))S.fechando=null;}
-  else if(f)S.fechando=null;
-  return pts.length?{mundo:village,pontos:pts}:null;
- }
- // brilhos do sol e cristas de onda em pixel, só na água e onde a névoa está aberta
- function brilhos(ctx,v,time,sx,sy){
-  const w=v.village,C=36,CH=18,x0=Math.floor((sx-900)/C),x1=Math.ceil((sx+900)/C),y0=Math.floor((sy-640)/CH),y1=Math.ceil((sy+520)/CH);
-  ctx.save();
-  for(let gy=y0;gy<=y1;gy++)for(let gx=x0;gx<=x1;gx++){
-   const h=hash(gx*3+7,gy*5+11);if(h>.24)continue;
-   const cx=gx*C+hash(gx+1,gy)*C,cy=gy*CH+hash(gx,gy+3)*CH,livre=1-Math.min(1,NevoaCamadas.densidade(cx,cy)/.35);if(livre<=0)continue;
-   const [tx,ty]=unproject(cx,cy);if(!w.water||!w.water.waterAt(Math.floor(tx),Math.floor(ty)))continue;
-   if(h<.08){const f=(time*.35+h*9)%1,a=Math.sin(f*Math.PI)*livre;ctx.globalAlpha=.4*a;ctx.fillStyle="#bfe6ea";const dx=f*10;ctx.fillRect(Math.round(cx+dx-7),Math.round(cy),12,2);ctx.fillRect(Math.round(cx+dx-3),Math.round(cy-2),6,2);}
-   else{const a=Math.sin(time*(1.1+h*3)+h*50);if(a<.72)continue;const k=(a-.72)/.28*livre;ctx.globalAlpha=k;ctx.fillStyle="#f4ffff";ctx.fillRect(Math.round(cx-1),Math.round(cy-1),3,3);if(k>.5){ctx.globalAlpha=k*.6;ctx.fillRect(Math.round(cx-4),Math.round(cy),9,1);ctx.fillRect(Math.round(cx),Math.round(cy-3),1,7);}}
-  }
-  ctx.restore();
- }
- Ganchos.camada(globalThis,"drawParticles","travessia:nevoa-e-navio",base=>function(ctx,v){
-  const w=v?.village;
-  if(w&&typeof document!=="undefined")NevoaCamadas.definirClareira(clareiraAtual());   // antes da névoa da Jornada (dentro de base)
-  base(ctx,v);
-  if(!w||typeof document==="undefined")return;
-  if(!w.jornada)try{NevoaCamadas.desenhar(ctx,v,w.expeditionIsland?NevoaCamadas.fonteIlha:NevoaCamadas.fonteBorda);}catch(e){/* camada visual: nunca interrompe o quadro */}
-  const t=S.transit;if(!t)return;
-  const time=performance.now()/1000,s=1.05,[x,y]=project(t.ship.x,t.ship.y);t.fx||=novoEfeito();
-  try{brilhos(ctx,v,time,x,y);}catch(e){/* sem canvas de verdade (testes) */}
-  // o navio em viagem, de proa, com a espuma nascendo no casco: a de trás antes, a de cá depois
-  // V140: ao entrar na névoa (e ao ressurgir dela) o navio inteiro fica transparente, espuma junto
-  const al=t.alpha??1;atualizarEspuma(t.fx,x,y,time,s);if(al<=.01)return;
-  desenharEspuma(ctx,t.fx,false,al);ctx.save();ctx.globalAlpha=al;ship(ctx,x,y,time,s);bordaEspuma(ctx,x,y,time,s,(t.fx.nivel||0)*al);ctx.restore();desenharEspuma(ctx,t.fx,true,al);
- });
- // V139: o painel do navio usa a mesma moldura, cabeçalho, botões e nota dos painéis de Tropas/Trabalhadores
- const panel=document.createElement("section");panel.id="navio-panel";panel.className="workers-panel troops-panel navio-panel";panel.hidden=true;panel.setAttribute("aria-labelledby","navio-title");
- panel.innerHTML='<header class="workers-heading"><div><h2 id="navio-title">Navio de transporte</h2><p id="navio-place" aria-live="polite"></p></div><button id="navio-close" class="icon-button" type="button" aria-label="Fechar navio" data-icon="close">'+icon("close")+'</button></header><div class="troops-list navio-carga"><div class="troop-row"><span class="navio-casco" aria-hidden="true">'+icon("boat")+'</span><span id="navio-count"></span></div></div><div class="troops-orders"><button id="navio-board" type="button">Embarcar tropas</button><button id="navio-unload" type="button">Desembarcar</button></div><div class="troops-orders"><button id="navio-cancel" type="button">Cancelar embarque</button><button id="navio-sail" type="button">Navegar</button></div><p id="navio-note" class="workers-note"></p>';
- (byId("troops-panel")?.parentNode||document.body).appendChild(panel);
- function refresh(){if(panel.hidden)return;const count=passengers.length;uiWrite(byId("navio-count"),"textContent",count+"/20 soldados a bordo"+(pending.size?" · "+pending.size+" chegando":""));uiWrite(byId("navio-place"),"textContent",S.active?.port.name||"Porto indisponível");uiWrite(byId("navio-note"),"textContent",S.error||"Leve os soldados até o porto. Uma rota: "+(S.active?.id==="origem"?"Ilha da Enseada":"Ilha original")+".");uiWrite(byId("navio-sail"),"disabled",!count||pending.size>0||paused||Boolean(S.transit));uiWrite(byId("navio-board"),"disabled",count+pending.size>=CAP);uiWrite(byId("navio-unload"),"disabled",!count);uiWrite(byId("navio-cancel"),"disabled",!pending.size);}
- function open(center=false){if(S.transit||S.trava?.("ver"))return;abrirPainelUnico("navio");panel.hidden=false;if(center&&S.active){view.zoom(Math.min(1,Math.max(.12,(view.height-80)/(512*1.05))/view.scale));const [x,y]=S.active.port.water;view.centerOn(x-4,y-4);}refresh();}
- byId("navio-close").addEventListener("click",()=>{panel.hidden=true;});
- byId("navio-board").addEventListener("click",()=>{const list=selection.kind==="squad"?selection.squad.members:selection.kind==="unit"?[selection.unit]:village.units.filter(u=>u.team==="jogador"&&distanceSq(u.x,u.y,...S.active.port.land)<=8**2);const e=queueBoard(list);if(e)showToast(e);updateInterface();});
- byId("navio-cancel").addEventListener("click",()=>{for(const u of pending.keys()){village.cancelNavigation?.(u);u.route=[];u.goal=null;u.order=null;}pending.clear();refresh();});
- byId("navio-unload").addEventListener("click",()=>{const r=unload();if(typeof r==="string")showToast(r);updateInterface();});byId("navio-sail").addEventListener("click",()=>{const e=depart();if(e)showToast(e);});
- const shortcut=document.createElement("button");shortcut.id="navio-shortcut";shortcut.className="map-button";shortcut.setAttribute("aria-label","Ir ao navio de transporte");shortcut.title="Navio de transporte";shortcut.innerHTML=iconIn("boat");byId("troops-toggle").parentNode.appendChild(shortcut);shortcut.addEventListener("click",()=>open(true));
- Ganchos.camada(globalThis,"updateInterface","travessia:painel",base=>function(...args){const out=base(...args);refresh();{const preso=Boolean(S.trava?.("ver"));uiWrite(shortcut,"hidden",preso);const o=states.get("origem");if(o?.ship&&!S.transit){if(preso){o.ship.hidden=true;o.travado=true;}else if(o.travado){o.ship.hidden=false;o.travado=false;}}if(preso&&!panel.hidden)panel.hidden=true;}uiAttr(shortcut,"aria-controls","navio-panel");uiAttr(shortcut,"aria-expanded",String(!panel.hidden));uiClass(shortcut,"active",!panel.hidden);return out;});
- Ganchos.camada(globalThis,"useMap","travessia:navio",base=>function(x,y,modifier,touch){
-  if(S.transit)return;if(!placing&&!Pocoes.armed){const hit=view.selectAt(x,y,false,touch);if(hit.deco?.transportShip){const list=selection.kind==="squad"?selection.squad.members:selection.kind==="unit"?[selection.unit]:[];if(list.length){const e=queueBoard([...list]);if(e)showToast(e);}open();return;}if(hit.deco?.neutralResident||hit.deco?.neutralTownHouse){showToast("Moradores neutros da Ilha da Enseada.");return;}}
-  if(!panel.hidden)panel.hidden=true;return base(x,y,modifier,touch);
- });
- const style=document.createElement("style");style.textContent=`.navio-panel .navio-carga{flex:0 0 auto;margin:8px 0 2px}.navio-panel .troop-row{cursor:default}.navio-panel .navio-casco{flex:0 0 34px;width:34px;height:34px;display:block}.navio-panel .navio-casco .panel-png{width:34px;height:34px}#navio-sail:not(:disabled){border-color:var(--bronze,#bda26b);filter:brightness(1.12)}#navio-shortcut [data-icon],#navio-shortcut .panel-png{width:34px;height:34px}`;(document.head||document.body).appendChild(style);
- createOrigin();
- // V140: para a Jornada (capítulo 2): ouvir a viagem, travar o navio e desenhar outro casco
- const desenharNavio=(ctx,tx,ty,time,variante)=>{const [x,y]=project(tx,ty);ship(ctx,x,y,time,1.05,variante);bordaEspuma(ctx,x,y,time,1.05,0);return [[x-245,y-155],[x+225,y-235],[x+250,y-55],[x-185,y+45]];};
- return {travar:f=>{S.trava=f;},ouvir:f=>{ouvintes.push(f);},get transito(){const t=S.transit;return t?{fase:t.phase,para:t.to,de:t.from.id}:null;},desenharNavio,inicioChegada,get inTransit(){return Boolean(S.transit);},get active(){return S.active;},get cargo(){return passengers.map(p=>p.unit);},get waiting(){return pending.size;},get states(){return states;},get arrivals(){return S.arrivals;},queueBoard,unload,depart,advance,frame,open,refresh,makeIsland,findPort,capacity:CAP};
-})();
-
-// ===== ilha-visual-v134.js =====
-"use strict";
-// =========================================================
-// Aldeia CC — V134: VISUAL DA ILHA DA ENSEADA (só nela; a ilha original fica igual)
-// - Árvores maiores e mais vibrantes (sprites/ilha/arvores-v134.png, testes/gerar-ilha-v134.py):
-//   carvalho, pinheiro, outono, cerejeira florida e palmeira (as palmeiras ficam na beira da água).
-//   Na ilha as árvores ficam soltas (sem bosques).
-// - Chão mais colorido: grama viva com manchas de musgo, cogumelos vermelhos e marrons,
-//   pedrinhas, flores de várias cores e tufos. A areia da praia fica como estava.
-// - Os lagos são criados na geração da ilha (navegacao-v133.js).
-// =========================================================
-const IlhaVisualV134 = (() => {
-  const CW = 48, CH = 64, AX = 24, AY = 58;
-  let atlas = null, sprites = null;
-  function load() {
-    if (atlas || typeof Image !== "function" || typeof document === "undefined") return;
-    atlas = new Image();
-    atlas.onload = () => {
-      if (atlas.naturalWidth !== CW * 2) return;
-      sprites = [];
-      for (let i = 0; i < 10; i++) {
-        const c = document.createElement("canvas"); c.width = CW; c.height = CH;
-        const g = c.getContext("2d"); g.imageSmoothingEnabled = false;
-        g.drawImage(atlas, (i % 2) * CW, Math.floor(i / 2) * CH, CW, CH, 0, 0, CW, CH);
-        sprites.push({ canvas: c, w: CW * 2, h: CH * 2, ax: AX * 2, ay: AY * 2,
-          shape: [[-28, 8], [-34, -50], [0, -110], [34, -50], [28, 8]] });
-      }
-    };
-    atlas.src = "sprites/ilha/arvores-v134.png";
-  }
-  const naIlha = () => typeof activeVisualView !== "undefined" && activeVisualView?.village?.expeditionIsland;
-  const perto = (v, x, y, r) => { for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (v.water?.waterAt(x + dx, y + dy)) return true; return false; };
-  function tipo(v, n) {
-    if (perto(v, n.x, n.y, 2)) return 4;                       // palmeira na beira da água
-    const r = hash(n.x * 7 + 3, n.y * 11 + 5);
-    return r < .35 ? 0 : r < .57 ? 1 : r < .75 ? 2 : 3;        // carvalho, pinheiro, outono, cerejeira
-  }
-  Ganchos.camada(globalThis, "spriteFor", "ilha-visual-v134:arvores", base => function (node) {
-    if (node && node.type === "madeira" && sprites && naIlha()) {
-      const v = activeVisualView.village;
-      return sprites[tipo(v, node) * 2 + (hash(node.x + 13, node.y * 3 + 1) < .5 ? 0 : 1)];
-    }
-    return base(node);
-  });
-
-  // ---------- chão ----------
-  const FLORES = ["#ffe04a", "#ff7ab8", "#b07aff", "#6ab8ff", "#ffffff", "#ff8a3a"];
-  const hex = (r, g, b) => "#" + [r, g, b].map(n => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, "0")).join("");
-  const mixHex = (a, b, t) => { const p = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16)); const A = p(a), B = p(b); return hex(...A.map((v, i) => v + (B[i] - v) * t)); };
-  Ganchos.camada(globalThis, "paintTile", "ilha-visual-v134:chao", base => function (ctx, village, x, y) {
-    const out = base.call(this, ctx, village, x, y);
-    if (!village || !village.expeditionIsland || !village.water || village.water.waterAt(x, y) || perto(village, x, y, 1)) return out;  // água e praia: como antes
-    const r = hash(x * 3 + 17, y * 5 + 9), m = fbm(x / 8, y / 8, 77);
-    // grama viva com manchas de musgo grandes e de transição suave (sem "xadrez")
-    const musgo = clamp((fbm(x / 11, y / 11, 91) - .5) / .2, 0, 1) * .55;
-    const cor = mixHex(mixHex("#5cbc3c", "#8ad24a", clamp((m - .3) * 1.6 + (r - .5) * .08, 0, 1)), "#46a83f", musgo);
-    polygon(ctx, diamond(x, y), cor, cor, .6);
-    const [sx, sy] = project(x + .2 + hash(x + 6, y) * .6, y + .2 + hash(x, y * 2) * .6);
-    if (r < .13) {                                               // tufos de grama
-      line(ctx, [[sx - 6, sy - 1], [sx - 3, sy - 9]], "#2f7d2a", 1.8); line(ctx, [[sx - 1, sy], [sx, sy - 10]], "#3f9a32", 1.8); line(ctx, [[sx + 3, sy - 1], [sx + 6, sy - 8]], "#2f7d2a", 1.8);
-    } else if (r < .22) {                                        // pedrinhas
-      for (const [dx, dy, a] of [[-6, 2, 4], [1, -1, 3.2], [6, 4, 2.6]]) { oval(ctx, sx + dx, sy + dy, a, a * .7, "#a19c90", "#3d3a34", 1); oval(ctx, sx + dx - 1, sy + dy - .8, a * .45, a * .28, "#e2ddd0"); }
-    } else if (r < .275) {                                       // cogumelo vermelho de pintas brancas
-      ctx.fillStyle = "#f0e6cf"; ctx.fillRect(sx - 1.5, sy - 7, 3, 7);
-      oval(ctx, sx, sy - 8, 6.5, 4, "#e23b2e", "#4a1410", 1); oval(ctx, sx - 2.5, sy - 9, 1.3, 1, "#fff"); oval(ctx, sx + 2.4, sy - 8, 1.1, .8, "#fff"); oval(ctx, sx, sy - 10.4, .9, .7, "#fff");
-    } else if (r < .32) {                                        // cogumelos marrons
-      for (const [dx, h] of [[-3.5, 5], [3, 3.5], [0, 2.5]]) { ctx.fillStyle = "#efe2c4"; ctx.fillRect(sx + dx - 1, sy - h, 2, h); oval(ctx, sx + dx, sy - h, 3.4, 2.1, "#a8693a", "#3e2612", .9); }
-    } else if (m > .45 && r > .62) {                             // flores
-      for (let k = 0; k < 4; k++) {
-        const fx = sx - 6 + hash(x + k, y * 7) * 13, fy = sy - 3 + hash(x * 7, y + k) * 9;
-        oval(ctx, fx, fy, 2.2, 1.7, FLORES[Math.floor(hash(x + k * 3, y + k) * FLORES.length)]); ctx.fillStyle = "#ffe9a0"; ctx.fillRect(fx - .6, fy - .6, 1.2, 1.2);
-      }
-    }
-    return out;
-  });
-  // ---------- de longe (visão afastada e minimapa): as mesmas cores vivas ----------
-  const COPA = [["#3fa52f", "#8ee34d"], ["#1f8a5c", "#55d68a"], ["#e0621f", "#ffbf47"], ["#e874ad", "#ffc4e0"], ["#3fae3c", "#9ff060"]];
-  Ganchos.camada(globalThis, "overviewTile", "ilha-visual-v134:longe", base => function (ctx, village, x, y) {
-    if (!village || !village.expeditionIsland || !village.water || village.water.waterAt(x, y)) return base(ctx, village, x, y);
-    const praia = perto(village, x, y, 1), m = fbm(x / 8, y / 8, 77);
-    polygon(ctx, diamond(x - .02, y - .02, 1.04), praia ? "#e2cf8f" : mixHex("#5cbc3c", "#8ad24a", clamp((m - .3) * 1.6, 0, 1)));
-    const node = village.nodes.get(indexOfTile(x, y));
-    if (node && node.type === "madeira") {
-      const [sx, sy] = project(x + .5, y + .5), k = tipo(village, node), [c0, c1] = COPA[k];
-      if (k === 1) { polygon(ctx, [[sx - 16, sy + 2], [sx, sy - 50], [sx + 16, sy + 2]], c0); polygon(ctx, [[sx - 16, sy + 2], [sx, sy - 50], [sx + 1, sy + 3]], c1); }
-      else if (k === 4) { line(ctx, [[sx, sy], [sx + 4, sy - 40]], "#7a4a1c", 5); oval(ctx, sx + 4, sy - 42, 18, 8, c0); }
-      else { line(ctx, [[sx, sy], [sx, sy - 16]], "#6e4320", 6); oval(ctx, sx, sy - 30, 19, 17, c0); oval(ctx, sx - 5, sy - 35, 10, 8, c1); }
-    }
-  });
-  load();
-  return Object.freeze({ load, pronto: () => Boolean(sprites), tipo });
-})();
+// V142: a partida sem Jornada (clássica) tem só a névoa da borda do mapa, desenhada por cima do mundo
+Ganchos.camada(globalThis, "drawParticles", "nevoa-camadas:borda", base => function (ctx, view) {
+  base(ctx, view);
+  const w = view?.village; if (!w || w.jornada || typeof document === "undefined") return;
+  try { NevoaCamadas.desenhar(ctx, view, NevoaCamadas.fonteBorda); } catch (e) { /* camada visual: nunca interrompe o quadro */ }
+});

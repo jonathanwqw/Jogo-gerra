@@ -10,7 +10,7 @@ function run(curou,integrado=false){return JSON.parse(app.run(`(()=>{
    v.update(1/30);
    if(i%30===0){
      const enemies=v.units.filter(u=>u.jornadaGrupo&&!u.dead);
-     const combat=['entradaGnomo','protegerArtesao','escoltaGnomo'].includes(J.cena)&&enemies.length;
+     const combat=['entradaVila','protegerArtesao','escoltaVila'].includes(J.cena)&&enemies.length;
      if(combat){for(const u of army.filter(u=>!u.dead)){const target=enemies.slice().sort((a,b)=>Math.hypot(u.x-a.x,u.y-a.y)-Math.hypot(u.x-b.x,u.y-b.y))[0];v.attackWith({members:[u]},target);}}
      else if(J.alvo){const target=typeof J.alvo==='function'?J.alvo():J.alvo;for(const u of army.filter(u=>!u.dead))if(Math.hypot(u.x-target[0],u.y-target[1])>2.5)v.orderMove(u,target[0],target[1]);}
    }
@@ -21,7 +21,7 @@ function run(curou,integrado=false){return JSON.parse(app.run(`(()=>{
        if(!v.placementProblem(x,y,3,'quartel')){const b=v.placeBuilding('quartel',x,y,[],true);if(typeof b==='object'){v.completeHouse(b);break;}}
      }
    }
-   if(J.cena==='abrigoGnomo'&&!homeDone){
+   if(J.cena==='abrigoVila'&&!homeDone){
      v.stock.madeira=2000;v.stock.pedra=2000;
      for(let r=5;r<20&&v.houses<2;r++)for(let k=0;k<32&&v.houses<2;k++){
        const x=Math.round(v.hall.x+2+Math.cos(k/32*Math.PI*2)*r),y=Math.round(v.hall.y+2+Math.sin(k/32*Math.PI*2)*r);
@@ -39,8 +39,8 @@ function run(curou,integrado=false){return JSON.parse(app.run(`(()=>{
 for(const curou of [true,false]){
  const a=run(curou);assert(a.fim,'não concluiu: '+JSON.stringify(a));assert(a.etapa2);assert.equal(a.abrigados,4);assert(a.casas>=2);assert(a.guardas.length===7&&a.guardas.every(u=>u.dead),'batalhas reais completas');
  assert(a.refugiados.length===4&&a.refugiados.every(n=>n.d<9),'todos os moradores chegaram caminhando');
- assert(a.log.includes(curou?'aldeao: Está vivo. Tratamos os ferimentos dele.':'gnomo: Lina! Pegue os panos e vá pela trilha do fundo. Depressa!'));
- for(const cena of ['povoado','entradaGnomo','depositoGnomo','protegerArtesao','resgateGnomo','escoltaGnomo','abrigoGnomo','fimEtapa2'])assert(a.cenas.includes('cena: '+cena),cena);
+ assert(a.log.includes(curou?'aldeao: Está vivo. Tratamos os ferimentos dele.':'comandante: Lina! Pegue os panos e vá pela trilha do fundo. Depressa!'));
+ for(const cena of ['povoado','entradaVila','depositoVila','protegerArtesao','resgateVila','escoltaVila','abrigoVila','fimEtapa2'])assert(a.cenas.includes('cena: '+cena),cena);
  console.log('ETAPA 2: '+(curou?'curou':'guardou')+' / '+Math.round(a.tempo)+'s / '+a.alive+' soldados vivos / 7 guardas derrotados / 4 moradores escoltados e abrigados.');
 }
 
@@ -59,7 +59,7 @@ app.run(`(()=>{
  J.atualizar(.5);assert.deepEqual(E.refugiados.map(n=>[n.x,n.y]),snap,'não caminha sem escolta');
  J.soldado.x=E.porta[0];J.soldado.y=E.porta[1];const inimigo=v.makeUnit('bandido','inimigo',E.porta[0]+1,E.porta[1]);E.emboscada=[inimigo];
  J.atualizar(.5);assert.deepEqual(E.refugiados.map(n=>[n.x,n.y]),snap,'aguarda eliminar perseguidores');
- J.ir('abrigoGnomo');J.atualizar(1);assert(!J.refugiadosAbrigados&&!J.fim,'abrigo não é concedido sem casas e vagas');
+ J.ir('abrigoVila');J.atualizar(1);assert(!J.refugiadosAbrigados&&!J.fim,'abrigo não é concedido sem casas e vagas');
  const classico=new Village(()=>{});assert.equal(classico.population,classico.workers.length+classico.soldiers,'população clássica preservada');
 })()`);
 console.log('CONTRATOS: proteção e tempo de abertura / todos os moradores / presença e ameaça na escolta / abrigo e vagas / população clássica OK.');

@@ -883,7 +883,7 @@ class Village {
     orders[this.hall.queue] = { ...order, paidCost: {...cost}, account: order?.account || null };
     this.hall.queue++;
     this.sound("purchase",this.hall.x+2,this.hall.y+2);
-    this.onMessage((kind === "gnomo" ? "Gnomo" : "Aldeão") + " adicionado à fila.");
+    this.onMessage((kind === "gnomo" ? "Coletor" : "Aldeão") + " adicionado à fila.");
     return true;
   }
 

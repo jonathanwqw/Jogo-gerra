@@ -668,8 +668,6 @@ class VillageMap {
   pan(dx, dy) { this.centerWorld(this.camera.x - dx / this.scale, this.camera.y - dy / this.scale); }
 
   centerWorld(x, y) {
-    // V135: durante a travessia a câmera acompanha o navio para fora do mapa
-    if (this.cameraLivre) { this.camera.x = x; this.camera.y = y; return; }
     this.camera.x = clamp(x, -MAP_WIDTH, MAP_WIDTH);
     this.camera.y = clamp(y, 0, MAP_HEIGHT);
   }
@@ -848,12 +846,14 @@ class VillageMap {
         this.hits.push(this.hitRec(this, "hall", hallShape, undefined, undefined, true));
         cover(hallShape, hall.x + hall.y + 6.5, [hall.x, hall.y, hall.x + (hall.size || HALL_SIZE), hall.y + (hall.size || HALL_SIZE)]);
       } else if (enemyHall) {
-        const shape = drawHall(ctx, enemyHall.owner?.isGnomeFaction ? gnomoHallArt(enemyHall.owner) : village.rival);
+        const g = enemyHall.owner?.isGnomeFaction ? enemyHall.owner : null;
+        const shape = g ? PaletaComandante.desenhar(ctx, g.hall, [enemyHall.x, enemyHall.y, HALL_SIZE], "hall," + PaletaComandante.chave(enemyHall, g), c => drawHall(c, gnomoHallArt(g))) : drawHall(ctx, village.rival);
         this.hits.push(this.hitRec(enemyHall, "enemyTarget", shape));
         cover(shape, enemyHall.x + enemyHall.y + 6.5, [enemyHall.x, enemyHall.y, enemyHall.x + (enemyHall.size || HALL_SIZE), enemyHall.y + (enemyHall.size || HALL_SIZE)]);
         drawOwnership(ctx, enemyHall, 140);
       } else if (building) {
-        const shape = drawStructure(ctx, building.owner?.isGnomeFaction ? gnomoBuildingArt(building) : building);
+        const g = building.owner?.isGnomeFaction ? building.owner : null;
+        const shape = g ? PaletaComandante.desenhar(ctx, building, [building.x, building.y, building.size || 2], PaletaComandante.chave(building, g), c => drawStructure(c, gnomoBuildingArt(building))) : drawStructure(ctx, building);
         if (["rival","gnomos"].includes(building.team)) drawOwnership(ctx, building, building.kind === "torre" && typeof ArcheryV64 !== "undefined" ? ArcheryV64.statusHeight(building) : 100);
         this.hits.push(this.hitRec(building, "building", shape));
         cover(shape, buildingDepth(building), [building.x, building.y, building.x + building.size, building.y + building.size]);
@@ -1244,12 +1244,12 @@ class VillageMap {
       const rivalHall = this.village.rival.hall;
       polygon(ctx, diamond(rivalHall.x, rivalHall.y, 4), "#ff4a3a", "#ffb2a0", 8);
     }
-    if(this.village.gnomes&&!this.village.gnomes.lost){const h=this.village.gnomes.hall;polygon(ctx,diamond(h.x,h.y,HALL_SIZE),"#b85c4f","#e0aa91",8);}
+    if(this.village.gnomes&&!this.village.gnomes.lost){const h=this.village.gnomes.hall;polygon(ctx,diamond(h.x,h.y,HALL_SIZE),"#3d6a9e","#e6e2d6",8);}
     for (const b of [...this.village.buildings, ...(this.village.rival?.buildings || []),...(this.village.gnomes?.buildings || [])]) {
-      const color = ["rival","gnomos"].includes(b.team) ? "#e95349" : b.kind === "fazenda" ? (b.exhausted ? "#8a6a42" : "#d9c25a") : BUILDINGS[b.kind].wall ? "#cfc8b4" : b.done ? "#e9b56c" : "#a08a5e";
+      const color = b.team === "gnomos" ? "#5b8fd0" : b.team === "rival" ? "#e95349" : b.kind === "fazenda" ? (b.exhausted ? "#8a6a42" : "#d9c25a") : BUILDINGS[b.kind].wall ? "#cfc8b4" : b.done ? "#e9b56c" : "#a08a5e";
       polygon(ctx, diamond(b.x, b.y, b.size), color, BUILDINGS[b.kind].wall ? null : "#f6d797", 4);
     }
-    for (const worker of [...this.village.workers, ...(this.village.rival?.workers || []),...(this.village.gnomes?.workers || [])]) oval(ctx, ...project(worker.x, worker.y), dot, dot * .75, ["rival","gnomos"].includes(worker.team) ? "#ff7866" : "#8fe3ff", "#0b2a33", dot * .25);
+    for (const worker of [...this.village.workers, ...(this.village.rival?.workers || []),...(this.village.gnomes?.workers || [])]) oval(ctx, ...project(worker.x, worker.y), dot, dot * .75, worker.team === "gnomos" ? "#e6e2d6" : worker.team === "rival" ? "#ff7866" : "#8fe3ff", "#0b2a33", dot * .25);
     if (typeof drawFishingMinimap === "function") drawFishingMinimap(this);
     const [left, top] = this.worldAt(0, 0);
     ctx.strokeStyle = "#fbebba";
@@ -1272,8 +1272,9 @@ function drawOwnership(ctx, b, z) {
   ctx.textAlign = "center";
   ctx.font = "bold 12px system-ui";
   ctx.lineWidth = 3; ctx.strokeStyle = "#251610";
-  const label = b.owner?.isGnomeFaction ? (b.isHall ? "VILA GNOMA · NÍVEL " + b.level : "GNOMOS") : b.isHall ? "ALDEIA RIVAL · NÍVEL " + b.level : "RIVAL";
-  ctx.strokeText(label, x, y - 8); ctx.fillStyle = "#ffb7a4"; ctx.fillText(label, x, y - 8);
-  ctx.fillStyle = "#351c17"; ctx.fillRect(x - 25, y, 50, 5);
-  ctx.fillStyle = "#e75b4b"; ctx.fillRect(x - 25, y, 50 * clamp(b.hp / b.maxHp, 0, 1), 5);
+  const label = b.owner?.isGnomeFaction ? (b.isHall ? "VILA DO COMANDANTE · NÍVEL " + b.level : "COMANDANTE") : b.isHall ? "ALDEIA RIVAL · NÍVEL " + b.level : "RIVAL";
+  const vizinho = Boolean(b.owner?.isGnomeFaction); // V142: a vila do Comandante aparece em azul
+  ctx.strokeText(label, x, y - 8); ctx.fillStyle = vizinho ? "#bcd6f5" : "#ffb7a4"; ctx.fillText(label, x, y - 8);
+  ctx.fillStyle = vizinho ? "#17263a" : "#351c17"; ctx.fillRect(x - 25, y, 50, 5);
+  ctx.fillStyle = vizinho ? "#5b8fd0" : "#e75b4b"; ctx.fillRect(x - 25, y, 50 * clamp(b.hp / b.maxHp, 0, 1), 5);
 }

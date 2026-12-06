@@ -1,5 +1,5 @@
 "use strict";
-// Coleta física: gnomo anda até a fonte, recolhe a carga e volta ao posto.
+// Coleta física: o coletor do Comandante anda até a fonte, recolhe a carga e volta ao posto.
 (() => {
  const P=Village.prototype;
  Object.assign(P,{alchemyStock:function(){return this.ingredients||(this.ingredients={casca:0,ervas:0,poOuro:0,fungo:0});}});
@@ -12,7 +12,7 @@
   return missing.length?"Faltam ingredientes: "+missing.map(([k,n])=>(n-Math.floor(stock[k]))+" "+ALQUIMIA.materiais[k].nome).join(" · ")+".":null;
  }});
  Ganchos.camada(P,"buildRequirement","alquimia:desbloqueio",base=>function(kind){
-  if(ALQUIMIA.postos[kind]&&!this.isGnomeFaction)return "Compre ingredientes no Centro da vila gnoma.";
+  if(ALQUIMIA.postos[kind]&&!this.isGnomeFaction)return "Compre ingredientes no Centro da vila do Comandante.";
   return base.call(this,kind);
  });
  const remaining=(n,k)=>n.alchemyRemaining?.[k]??ALQUIMIA.materiais[k].reserva;
@@ -35,13 +35,13 @@
   w.state="alquimia_esperando";j.retry=v.time+3;return false;
  }
  Object.assign(P,{assignAlchemy:function(w,b,node=null){
-  if(!this.isGnomeFaction)return "A coleta de ingredientes pertence à vila gnoma.";
-  if(!alquimiaLiberada(this))return "Desbloqueie os gnomos na Jornada.";
-  if(!w||w.dead||!this.workers.includes(w)||!w.gnomo)return "Somente gnomos podem coletar ingredientes.";
+  if(!this.isGnomeFaction)return "A coleta de ingredientes pertence à vila do Comandante.";
+  if(!alquimiaLiberada(this))return "Conheça o Comandante na Jornada.";
+  if(!w||w.dead||!this.workers.includes(w)||!w.gnomo)return "Somente os coletores do Comandante coletam ingredientes.";
   if(!this.alchemyPostAlive(b))return "Conclua um posto de ingredientes primeiro.";
-  if(this.alchemyWorkers(b).filter(a=>a!==w).length>=ALQUIMIA.slots)return "Este posto já tem três gnomos.";
+  if(this.alchemyWorkers(b).filter(a=>a!==w).length>=ALQUIMIA.slots)return "Este posto já tem três coletores.";
   if(w.cargo>0)return "Entregue a carga de recursos antes de trocar de trabalho.";
-  if(w.refugeDanger)return "O gnomo precisa se abrigar do perigo.";
+  if(w.refugeDanger)return "O coletor precisa se abrigar do perigo.";
   if(w.refuge){w.refuge=false;w.refugeSlot=null;}
   this.clear(w);w.profession=null;w.alchemyJob={post:b,material:ALQUIMIA.postos[b.kind].material,preferred:node};w.task="alquimia";
   if(w.alchemyBag?.amount>0)deliver(this,w);else seek(this,w);
@@ -49,7 +49,7 @@
  }});
  Ganchos.camada(P,"gather","alquimia:fonte-gnoma",base=>function(w,node){
   if(this.isGnomeFaction||!w.gnomo||!["madeira","ouro","pedra"].includes(node?.type))return base.call(this,w,node);
-  if(!alquimiaLiberada(this)){this.gatherNote="Desbloqueie os gnomos na Jornada.";return false;}
+  if(!alquimiaLiberada(this)){this.gatherNote="Conheça o Comandante na Jornada.";return false;}
   const posts=this.buildings.filter(b=>this.alchemyPostAlive(b)&&ALQUIMIA.materiais[ALQUIMIA.postos[b.kind].material].fonte===node.type&&distanceSq(b.x+1,b.y+1,node.x,node.y)<=ALQUIMIA.raio**2&&this.alchemyWorkers(b).filter(a=>a!==w).length<ALQUIMIA.slots);
   posts.sort((a,b)=>(a===w.alchemyJob?.post?-1:b===w.alchemyJob?.post?1:distanceSq(a.x,a.y,node.x,node.y)-distanceSq(b.x,b.y,node.x,node.y)));
   if(!posts.length){this.gatherNote="Construa um posto de ingredientes com vaga perto desta fonte.";this.onMessage?.(this.gatherNote);return false;}
@@ -107,7 +107,7 @@ const AlquimiaUI=(()=>{
  Ganchos.camada(globalThis,"buildingMarkup","alquimia:painel",markup=>function(b){
   if(b.kind==="santuario"&&b.done)return subject("Santuário Arcano","","sanctuary")+stockMarkup()+Object.entries(POCOES.tipos).map(([k,t])=>'<section class="panel-group"><div class="alchemy-potion"><img src="'+pocaoURL(k)+'" width="48" height="48" alt=""><strong>'+t.nome+'</strong><span id="pc-n-'+k+'"></span></div><p class="alchemy-recipe">'+recipeMarkup(k)+'</p>'+action("pot-buy-"+k,"Preparar 1","sanctuary")+'</section>').join("")+action("demolish","Demolir santuário","trash","action-sub");
   const spec=ALQUIMIA.postos[b.kind];if(!spec||!b.done)return markup(b);
-  return subject(spec.nome,"",spec.icone)+stockMarkup()+'<section class="panel-group"><h3>Gnomos <span id="alchemy-assigned"></span></h3>'+action("alchemy-add","Designar gnomo","person")+action("alchemy-remove","Retirar gnomo","stop")+'<p id="alchemy-note" class="note"></p></section>'+action("demolish","Demolir posto","trash","action-sub");
+  return subject(spec.nome,"",spec.icone)+stockMarkup()+'<section class="panel-group"><h3>Coletores <span id="alchemy-assigned"></span></h3>'+action("alchemy-add","Designar coletor","person")+action("alchemy-remove","Retirar coletor","stop")+'<p id="alchemy-note" class="note"></p></section>'+action("demolish","Demolir posto","trash","action-sub");
  });
  Ganchos.camada(globalThis,"updateBuildingPanel","alquimia:atualizar-painel",update=>function(b){
   const spec=ALQUIMIA.postos[b.kind];if(!(b.done&&(spec||b.kind==="santuario")))return update(b);
@@ -117,20 +117,20 @@ const AlquimiaUI=(()=>{
   }else{
    const ws=village.alchemyWorkers(b);uiWrite(byId("alchemy-assigned"),"textContent",ws.length+"/"+ALQUIMIA.slots);
    uiWrite(byId("action-alchemy-add"),"disabled",!available(b)||ws.length>=ALQUIMIA.slots||!alquimiaLiberada(village));uiWrite(byId("action-alchemy-remove"),"disabled",!ws.length);
-   uiWrite(byId("alchemy-note"),"textContent",!alquimiaLiberada(village)?"Desbloqueie os gnomos na Jornada.":ws.some(w=>w.state==="alquimia_esperando")?"Aguardando fonte ou caminho livre.":!village.workers.some(w=>w.gnomo&&!w.dead)?"Recrute gnomos no Centro da Vila.":"");
+   uiWrite(byId("alchemy-note"),"textContent",!alquimiaLiberada(village)?"Conheça o Comandante na Jornada.":ws.some(w=>w.state==="alquimia_esperando")?"Aguardando fonte ou caminho livre.":!village.workers.some(w=>w.gnomo&&!w.dead)?"Recrute coletores no Centro da Vila.":"");
   }
  });
  function available(b){return village.workers.find(w=>w.gnomo&&!w.dead&&w.state==="ocioso"&&!w.task&&!w.transport&&!(w.cargo>0)&&!w.refugeDanger&&!w.alchemyJob);}
- panelActions["alchemy-add"]=()=>{const b=selection.building,w=available(b);const err=w?village.assignAlchemy(w,b):"Nenhum gnomo ocioso disponível.";if(err)showToast(err);updateInterface();};
+ panelActions["alchemy-add"]=()=>{const b=selection.building,w=available(b);const err=w?village.assignAlchemy(w,b):"Nenhum coletor ocioso disponível.";if(err)showToast(err);updateInterface();};
  panelActions["alchemy-remove"]=()=>{village.removeAlchemyWorker(selection.building);updateInterface();};
  for(const k of Object.keys(POCOES.tipos))panelActions["pot-buy-"+k]=()=>{const err=village.buyPotion(k);showToast(err||"+1 "+POCOES.tipos[k].nome);Pocoes.render?.();updateInterface();};
- // Seleção de gnomos + toque num posto também emite a ordem diretamente.
+ // Seleção de coletores + toque num posto também emite a ordem diretamente.
  Ganchos.camada(globalThis,"useMap","alquimia:designar",base=>function(x,y,modifier,touch){
   if(!Pocoes.armed&&!placing&&selection.kind==="workers"){
    const hit=view.selectAt(x,y,false,touch),b=hit.building;
    if(village.alchemyPostAlive(b)){
-    let count=0,error="Selecione um gnomo.";for(const w of selection.workers){const e=village.assignAlchemy(w,b);if(!e)count++;else error=e;}
-    showToast(count?count+" gnomo(s) designado(s).":error);setSelection({kind:"none"},false);updateInterface();return;
+    let count=0,error="Selecione um coletor.";for(const w of selection.workers){const e=village.assignAlchemy(w,b);if(!e)count++;else error=e;}
+    showToast(count?count+" coletor(es) designado(s).":error);setSelection({kind:"none"},false);updateInterface();return;
    }
   }
   return base(x,y,modifier,touch);

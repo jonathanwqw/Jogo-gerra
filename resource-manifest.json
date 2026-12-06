@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "a882b43b27e7b9b1",
+    "version": "73d971105defbe56",
     "dependencies": []
   },
   {
@@ -60,7 +60,7 @@
     "path": "alquimia-definicoes.js",
     "type": "other",
     "group": "engine",
-    "version": "5b7c309fd3982075",
+    "version": "8f5efd1d4c541d47",
     "dependencies": []
   },
   {
@@ -68,7 +68,7 @@
     "path": "alquimia.js",
     "type": "other",
     "group": "engine",
-    "version": "23494bcb0c94f468",
+    "version": "4cb5cab1f598dc74",
     "dependencies": []
   },
   {
@@ -76,7 +76,7 @@
     "path": "ambiente.js",
     "type": "other",
     "group": "engine",
-    "version": "3095e287eaffb4e6",
+    "version": "7648eecad6ddbdb3",
     "dependencies": []
   },
   {
@@ -346,7 +346,7 @@
     "path": "floresta-v108.js",
     "type": "other",
     "group": "engine",
-    "version": "fcbc99ba1d0d9b75",
+    "version": "f00ed3bcfe9f5b90",
     "dependencies": []
   },
   {
@@ -437,22 +437,6 @@
     "dependencies": []
   },
   {
-    "id": "file:gnomos-v129.js",
-    "path": "gnomos-v129.js",
-    "type": "other",
-    "group": "engine",
-    "version": "05141fa71acee1d9",
-    "dependencies": []
-  },
-  {
-    "id": "file:gnomos-v130.js",
-    "path": "gnomos-v130.js",
-    "type": "other",
-    "group": "engine",
-    "version": "47a8a70c9307ec87",
-    "dependencies": []
-  },
-  {
     "id": "file:gpu-chao.js",
     "path": "gpu-chao.js",
     "type": "other",
@@ -473,7 +457,7 @@
     "path": "historia.js",
     "type": "other",
     "group": "engine",
-    "version": "6b3e82203830a9be",
+    "version": "f68e580fb7dc558f",
     "dependencies": []
   },
   {
@@ -589,19 +573,11 @@
     "dependencies": []
   },
   {
-    "id": "file:ilha-visual-v134.js",
-    "path": "ilha-visual-v134.js",
-    "type": "other",
-    "group": "engine",
-    "version": "dc006f1c319312d9",
-    "dependencies": []
-  },
-  {
     "id": "file:index-dev.html",
     "path": "index-dev.html",
     "type": "other",
     "group": "engine",
-    "version": "bd29aa2dd3c0196a",
+    "version": "2105c6001a79e625",
     "dependencies": [
       "file:manifest.webmanifest",
       "file:icones/icone.svg",
@@ -669,7 +645,6 @@
       "file:sprite-parallel.js",
       "file:personagens-v125.js",
       "file:pixel-arte.js",
-      "file:gnomos-v130.js",
       "file:costa-suave.js",
       "file:casas-v60.js",
       "file:arqueiros-v64.js",
@@ -712,7 +687,6 @@
       "file:jornada-vozes.js",
       "file:jornada-etapa2.js",
       "file:jornada-etapa3.js",
-      "file:jornada-capitulo2.js",
       "file:historia.js",
       "file:floresta-v108.js",
       "file:predios-prontos.js",
@@ -720,9 +694,7 @@
       "file:limpa-tela.js",
       "file:alquimia.js",
       "file:vila-gnoma.js",
-      "file:nevoa-camadas.js",
-      "file:navegacao-v133.js",
-      "file:ilha-visual-v134.js"
+      "file:nevoa-camadas.js"
     ]
   },
   {
@@ -765,15 +737,7 @@
     "path": "jogo.js",
     "type": "other",
     "group": "engine",
-    "version": "e9975b2181ab676b",
-    "dependencies": []
-  },
-  {
-    "id": "file:jornada-capitulo2.js",
-    "path": "jornada-capitulo2.js",
-    "type": "other",
-    "group": "engine",
-    "version": "a21a2bfe5d389451",
+    "version": "a68338a3baad3f12",
     "dependencies": []
   },
   {
@@ -781,7 +745,7 @@
     "path": "jornada-etapa2.js",
     "type": "other",
     "group": "engine",
-    "version": "8eba3c3dd95e349c",
+    "version": "8ac71dbdf9f6cb99",
     "dependencies": []
   },
   {
@@ -789,7 +753,7 @@
     "path": "jornada-etapa3.js",
     "type": "other",
     "group": "engine",
-    "version": "e723f002fe2d6aa0",
+    "version": "2219605c94549c8b",
     "dependencies": []
   },
   {
@@ -842,7 +806,7 @@
     "path": "mao-do-rei.js",
     "type": "other",
     "group": "engine",
-    "version": "c2831adf01018ce5",
+    "version": "6af330d5be2bb168",
     "dependencies": []
   },
   {
@@ -850,7 +814,7 @@
     "path": "mapa.js",
     "type": "other",
     "group": "engine",
-    "version": "8b441bf053153b0e",
+    "version": "95adb97920cc60bc",
     "dependencies": []
   },
   {
@@ -882,7 +846,7 @@
     "path": "mundo.js",
     "type": "other",
     "group": "engine",
-    "version": "9f721090068dad76",
+    "version": "d46a6f55c00d4d0a",
     "dependencies": []
   },
   {
@@ -902,14 +866,6 @@
     "dependencies": []
   },
   {
-    "id": "file:navegacao-v133.js",
-    "path": "navegacao-v133.js",
-    "type": "other",
-    "group": "engine",
-    "version": "430612cb2dbf7ff7",
-    "dependencies": []
-  },
-  {
     "id": "file:navegacao.js",
     "path": "navegacao.js",
     "type": "other",
@@ -922,7 +878,7 @@
     "path": "nevoa-camadas.js",
     "type": "other",
     "group": "engine",
-    "version": "6d0008e3671fadf9",
+    "version": "6e1f7ea0a8420a02",
     "dependencies": []
   },
   {
@@ -986,7 +942,7 @@
     "path": "pixel-arte.js",
     "type": "other",
     "group": "engine",
-    "version": "ed85459139c6c8fa",
+    "version": "98e9645866c6d400",
     "dependencies": []
   },
   {
@@ -2798,550 +2754,6 @@
     "dependencies": []
   },
   {
-    "id": "file:sprites/gnomos-v129/artesao-build.png",
-    "path": "sprites/gnomos-v129/artesao-build.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "fe93c115208da2b5",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v129/artesao-carryCasca.png",
-    "path": "sprites/gnomos-v129/artesao-carryCasca.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "1e4d062eb3096d80",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v129/artesao-carryErvas.png",
-    "path": "sprites/gnomos-v129/artesao-carryErvas.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "931f8e1293f2e286",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v129/artesao-carryFungo.png",
-    "path": "sprites/gnomos-v129/artesao-carryFungo.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "01b91b9974d3f201",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v129/artesao-carryPoOuro.png",
-    "path": "sprites/gnomos-v129/artesao-carryPoOuro.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "9a78dc06f47d4590",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v129/artesao-casca.png",
-    "path": "sprites/gnomos-v129/artesao-casca.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "93e60dae9b8a2c28",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v129/artesao-ervas.png",
-    "path": "sprites/gnomos-v129/artesao-ervas.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "d30cfde20a2ac13e",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v129/artesao-fungo.png",
-    "path": "sprites/gnomos-v129/artesao-fungo.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "1afe24857aa46744",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v129/artesao-idle.png",
-    "path": "sprites/gnomos-v129/artesao-idle.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "35b249d675ad1114",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v129/artesao-poOuro.png",
-    "path": "sprites/gnomos-v129/artesao-poOuro.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "2218bc26e1409e66",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v129/artesao-walk.png",
-    "path": "sprites/gnomos-v129/artesao-walk.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "af4086bfb3629f8b",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v129/atlas.json",
-    "path": "sprites/gnomos-v129/atlas.json",
-    "type": "data",
-    "group": "sprites",
-    "version": "9004b81773691bae",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v129/crianca-build.png",
-    "path": "sprites/gnomos-v129/crianca-build.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "aa88a4fd8f60577a",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v129/crianca-carryCasca.png",
-    "path": "sprites/gnomos-v129/crianca-carryCasca.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "106d5adaf3689fd7",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v129/crianca-carryErvas.png",
-    "path": "sprites/gnomos-v129/crianca-carryErvas.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "1eb7022637d0b002",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v129/crianca-carryFungo.png",
-    "path": "sprites/gnomos-v129/crianca-carryFungo.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "fe96ff9966e73ba3",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v129/crianca-carryPoOuro.png",
-    "path": "sprites/gnomos-v129/crianca-carryPoOuro.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "73b02359b41f6334",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v129/crianca-casca.png",
-    "path": "sprites/gnomos-v129/crianca-casca.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "c962835f50d1f07f",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v129/crianca-ervas.png",
-    "path": "sprites/gnomos-v129/crianca-ervas.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "225e2857c1d6b4a9",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v129/crianca-fungo.png",
-    "path": "sprites/gnomos-v129/crianca-fungo.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "49cc04ed334ea90d",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v129/crianca-idle.png",
-    "path": "sprites/gnomos-v129/crianca-idle.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "0ab32b57e1b6ae08",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v129/crianca-poOuro.png",
-    "path": "sprites/gnomos-v129/crianca-poOuro.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "29b41826cfe06527",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v129/crianca-walk.png",
-    "path": "sprites/gnomos-v129/crianca-walk.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "af8e64f84176c8eb",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v129/gnoma-build.png",
-    "path": "sprites/gnomos-v129/gnoma-build.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "926791271e12df30",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v129/gnoma-carryCasca.png",
-    "path": "sprites/gnomos-v129/gnoma-carryCasca.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "88023d24f87990b7",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v129/gnoma-carryErvas.png",
-    "path": "sprites/gnomos-v129/gnoma-carryErvas.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "761fea1874d52b37",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v129/gnoma-carryFungo.png",
-    "path": "sprites/gnomos-v129/gnoma-carryFungo.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "28e9f8ef66797ca2",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v129/gnoma-carryPoOuro.png",
-    "path": "sprites/gnomos-v129/gnoma-carryPoOuro.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "bf3587b1cb35bdc2",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v129/gnoma-casca.png",
-    "path": "sprites/gnomos-v129/gnoma-casca.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "c3d14a77b9250078",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v129/gnoma-ervas.png",
-    "path": "sprites/gnomos-v129/gnoma-ervas.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "0079c925de9b6711",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v129/gnoma-fungo.png",
-    "path": "sprites/gnomos-v129/gnoma-fungo.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "28bc828f16190b17",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v129/gnoma-idle.png",
-    "path": "sprites/gnomos-v129/gnoma-idle.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "171882beced5ed90",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v129/gnoma-poOuro.png",
-    "path": "sprites/gnomos-v129/gnoma-poOuro.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "d62e2f22c3583a3f",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v129/gnoma-walk.png",
-    "path": "sprites/gnomos-v129/gnoma-walk.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "cd3a0bb5f9df5f39",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v129/gnomo-build.png",
-    "path": "sprites/gnomos-v129/gnomo-build.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "d53b5e9d7053ff0d",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v129/gnomo-carryCasca.png",
-    "path": "sprites/gnomos-v129/gnomo-carryCasca.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "63a369e40cd99047",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v129/gnomo-carryErvas.png",
-    "path": "sprites/gnomos-v129/gnomo-carryErvas.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "93a4f94d5f7338b0",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v129/gnomo-carryFungo.png",
-    "path": "sprites/gnomos-v129/gnomo-carryFungo.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "a676b92a30bcb049",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v129/gnomo-carryPoOuro.png",
-    "path": "sprites/gnomos-v129/gnomo-carryPoOuro.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "f2b69fb72fbeb0e6",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v129/gnomo-casca.png",
-    "path": "sprites/gnomos-v129/gnomo-casca.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "e7671e7fedeeb6e4",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v129/gnomo-ervas.png",
-    "path": "sprites/gnomos-v129/gnomo-ervas.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "fe5c2b08300f0cbc",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v129/gnomo-fungo.png",
-    "path": "sprites/gnomos-v129/gnomo-fungo.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "14029773081dec8c",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v129/gnomo-idle.png",
-    "path": "sprites/gnomos-v129/gnomo-idle.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "97445cbb8578804b",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v129/gnomo-poOuro.png",
-    "path": "sprites/gnomos-v129/gnomo-poOuro.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "c84410d3a2243c2f",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v129/gnomo-walk.png",
-    "path": "sprites/gnomos-v129/gnomo-walk.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "8a83d217392865cc",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v130/atlas.json",
-    "path": "sprites/gnomos-v130/atlas.json",
-    "type": "data",
-    "group": "sprites",
-    "version": "d9daa94a6f22f34a",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v130/crianca-build.png",
-    "path": "sprites/gnomos-v130/crianca-build.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "3c1a2d794c703f29",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v130/crianca-carryCasca.png",
-    "path": "sprites/gnomos-v130/crianca-carryCasca.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "355315021e604993",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v130/crianca-carryErvas.png",
-    "path": "sprites/gnomos-v130/crianca-carryErvas.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "a4cee43ef7b09dd6",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v130/crianca-carryFungo.png",
-    "path": "sprites/gnomos-v130/crianca-carryFungo.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "25da79788c1ee6b3",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v130/crianca-carryPoOuro.png",
-    "path": "sprites/gnomos-v130/crianca-carryPoOuro.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "5ac7d61cfc77f010",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v130/crianca-casca.png",
-    "path": "sprites/gnomos-v130/crianca-casca.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "617bf50d2aa7c83e",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v130/crianca-ervas.png",
-    "path": "sprites/gnomos-v130/crianca-ervas.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "d4cecb4c5f75dd66",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v130/crianca-fungo.png",
-    "path": "sprites/gnomos-v130/crianca-fungo.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "96120422e9d80622",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v130/crianca-idle.png",
-    "path": "sprites/gnomos-v130/crianca-idle.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "e7cb61858c4db6bf",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v130/crianca-poOuro.png",
-    "path": "sprites/gnomos-v130/crianca-poOuro.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "70bb51660b18b59e",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v130/crianca-walk.png",
-    "path": "sprites/gnomos-v130/crianca-walk.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "1d5db55159c43e25",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v130/gnoma-build.png",
-    "path": "sprites/gnomos-v130/gnoma-build.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "1391850f844d9ba3",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v130/gnoma-carryCasca.png",
-    "path": "sprites/gnomos-v130/gnoma-carryCasca.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "ae5c95c77558b7fb",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v130/gnoma-carryErvas.png",
-    "path": "sprites/gnomos-v130/gnoma-carryErvas.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "66db6ad3ea00fae1",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v130/gnoma-carryFungo.png",
-    "path": "sprites/gnomos-v130/gnoma-carryFungo.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "9deb767cde22ab67",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v130/gnoma-carryPoOuro.png",
-    "path": "sprites/gnomos-v130/gnoma-carryPoOuro.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "1966b4e300a179ef",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v130/gnoma-casca.png",
-    "path": "sprites/gnomos-v130/gnoma-casca.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "5a382e345d4d5478",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v130/gnoma-ervas.png",
-    "path": "sprites/gnomos-v130/gnoma-ervas.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "e04554b83fba2ed7",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v130/gnoma-fungo.png",
-    "path": "sprites/gnomos-v130/gnoma-fungo.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "87b828deb6c23e54",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v130/gnoma-idle.png",
-    "path": "sprites/gnomos-v130/gnoma-idle.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "e2e65b58e1aa104d",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v130/gnoma-poOuro.png",
-    "path": "sprites/gnomos-v130/gnoma-poOuro.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "b0868c5f7a760269",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/gnomos-v130/gnoma-walk.png",
-    "path": "sprites/gnomos-v130/gnoma-walk.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "5ffbb072192d99f7",
-    "dependencies": []
-  },
-  {
     "id": "file:sprites/historia/personagens-v125.png",
     "path": "sprites/historia/personagens-v125.png",
     "type": "image",
@@ -3354,63 +2766,7 @@
     "path": "sprites/historia/retratos.png",
     "type": "image",
     "group": "sprites",
-    "version": "c3724acf859a645f",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/ilha/arvores-v134.png",
-    "path": "sprites/ilha/arvores-v134.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "84f184a4bc5049d7",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/navio-v133/atlas.json",
-    "path": "sprites/navio-v133/atlas.json",
-    "type": "data",
-    "group": "sprites",
-    "version": "709c23c3456748b5",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/navio-v133/navio-0.png",
-    "path": "sprites/navio-v133/navio-0.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "4e6c8720a33e40fc",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/navio-v133/navio-1.png",
-    "path": "sprites/navio-v133/navio-1.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "78a2386917a29435",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/navio-v133/navio-2.png",
-    "path": "sprites/navio-v133/navio-2.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "d005bf5578d2894b",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/navio-v133/navio-3.png",
-    "path": "sprites/navio-v133/navio-3.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "b3223e1243140867",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/navio-v133/navio-animado.png",
-    "path": "sprites/navio-v133/navio-animado.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "cce4fb75295cc691",
+    "version": "cff7c4e2eef6f798",
     "dependencies": []
   },
   {
@@ -3546,7 +2902,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "d7acd32f751dc1eb",
+    "version": "c0a2e48bdb1e4441",
     "dependencies": []
   },
   {
@@ -3604,7 +2960,7 @@
     "path": "vila-gnoma.js",
     "type": "other",
     "group": "engine",
-    "version": "33c02fbf6e986f1a",
+    "version": "2d80783a49d26bbb",
     "dependencies": []
   }
 ]

@@ -1,14 +1,13 @@
 "use strict";
 
 // Cache por versão, com instalação validada e ativação segura.
-const VERSAO = "aldeia-v141-ordem-por-area";
+const VERSAO = "aldeia-v142-comandante";
 const ARQUIVOS = [
-  "sprites/navio-v133/navio-animado.png",
   "sprites/historia/personagens-v125.png",
   "ui-discreta.css", "sprites/ui/texturas-discretas-v124.png",
   "sprites/ui/cadeado-v138.png",
   "icones-paineis.css", "sprites/ui/predios-v138.png", "sprites/ui/comandos-v138.png",
-  "sprites/ui/icones-v138.png", "sprites/ilha/arvores-v134.png",
+  "sprites/ui/icones-v138.png",
   "limpa-tela.css",
   "sons/jornada/etapa2-conselheiro-01.ogg",
   "sons/jornada/etapa2-conselheiro-02.ogg",

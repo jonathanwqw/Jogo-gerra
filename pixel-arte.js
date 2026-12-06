@@ -641,10 +641,11 @@ function workerSprite(coat, hat, pose, frame, tool, cargo, face) {
     if (next) { const [nx] = project(next[0], next[1]); if (Math.abs(nx - x) > 1) face = nx > x ? 1 : -1; }
     else if (worker.target && worker.target.x !== undefined) { const [tx] = project(worker.target.x + .5, worker.target.y + .5); if (Math.abs(tx - x) > 2) face = tx > x ? 1 : -1; }
     pixelFacing.set(worker, face);
-    const rival = worker.team === "rival";
-    const coat = rival ? "#b8423a" : worker.task === "construir" ? "#c89a4a" : worker.task === "cultivar" ? "#a98f3e"
+    const rival = worker.team === "rival", vizinho = worker.team === "gnomos";
+    // V142: a vila do Comandante usa casaco azul e chapéu branco.
+    const coat = rival ? "#b8423a" : vizinho ? ["#3d6a9e", "#2f5684", "#4a78ab"][worker.id % 3] : worker.task === "construir" ? "#c89a4a" : worker.task === "cultivar" ? "#a98f3e"
       : worker.target?.type && RESOURCE[worker.target.type] ? RESOURCE[worker.target.type].color : ["#5f8fa8", "#6f9a7f", "#8a7aa8"][worker.id % 3];
-    const hat = rival ? "#6b6f75" : worker.task === "construir" ? "#8a5a32" : "#d2ad5c";
+    const hat = rival ? "#6b6f75" : vizinho ? "#e6e2d6" : worker.task === "construir" ? "#8a5a32" : "#d2ad5c";
     let pose = "idle", frame = 0, tool = "";
     if (walking) { pose = "walk"; frame = Math.floor((((phase % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) / (Math.PI / 2)) % 4; }
     else if (worker.state === "cultivando" && !worker.fieldGoal) {
@@ -662,20 +663,9 @@ function workerSprite(coat, hat, pose, frame, tool, cargo, face) {
     ctx.fillStyle = "#0a0f0770"; ctx.fillRect(x - 4, floor - 1, 12, 3);
     ctx.fillStyle = "#05080399"; ctx.fillRect(x - 3, floor, 6, 1.5);
     if (selected) oval(ctx, x, floor, 14, 7, "#e9bc5629", "#f9de9b", 2);
-    const gnomoAtual = worker.gnomo && typeof GnomosV129 !== "undefined" && GnomosV129.drawWorker(ctx,worker,time,x,floor);
-    if(!gnomoAtual){
     const sprite = workerSprite(coat, hat, pose, frame, tool, cargo, face);
     if (pose !== "idle") { const next=(frame+1)%4, args=[coat,hat,pose,next,tool,cargo,face]; const k=args.join("|"); if (!pixelWorkerSprites.has(k)) SpriteParallel.schedule("w:"+k,args); }
-    if (worker.gnomo && typeof PersonagensV125 !== "undefined" && PersonagensV125.draw(ctx,worker.gnomoTipo||"gnomo",x,floor,frame,face)) {
-      PersonagensV125.trabalho(ctx,x,floor,face,frame,tool,cargo);
-      // Mantém indicadores de carga, seleção e iluminação abaixo.
-    } else if (worker.gnomo) {
-      const k=.76;
-      ctx.drawImage(sprite.canvas, x-sprite.ox*k, floor-sprite.oy*k, sprite.w*k, sprite.h*k);
-      polygon(ctx,[[x-6,floor-24],[x,floor-35],[x+6,floor-24]],"#6b8b50","#303b29",1);
-      polygon(ctx,[[x-3,floor-18],[x+4,floor-18],[x+2,floor-12]],"#dbdccb","#838574",1);
-    } else ctx.drawImage(sprite.canvas, x - sprite.ox, floor - sprite.oy, sprite.w, sprite.h);
-    }
+    ctx.drawImage(sprite.canvas, x - sprite.ox, floor - sprite.oy, sprite.w, sprite.h);
     const y = floor - (walking && frame % 2 ? 2 : 0);
     if (worker.cargo > 0) {
       ctx.fillStyle = "#24271c";
@@ -693,7 +683,7 @@ function workerSprite(coat, hat, pose, frame, tool, cargo, face) {
     }
     // anel de seleção e lampião (mesmo comportamento da camada de ambiente)
     const scale = activeVisualView?.scale || 1;
-    if (!rival) {
+    if (!rival && !vizinho) {
       const radius = Math.max(15, 22 / scale);
       ctx.save(); ctx.lineWidth = (selected ? 1.8 : .9) / scale;
       ctx.setLineDash(selected ? [] : [3 / scale, 4 / scale]);

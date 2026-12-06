@@ -1,8 +1,51 @@
 "use strict";
 // V128: sociedade independente; as chaves econômicas internas representam ingredientes.
+// V142: deixou de ser gnoma. É a vila do Comandante: humanos, as mesmas casas do jogador
+// pintadas de azul, branco e madeira escura. Os nomes internos (gnomes, "gnomos") ficam
+// para não quebrar saves e testes; tudo que o jogador lê fala do Comandante.
 const GNOME_GOODS={casca:{account:"madeira",price:2},ervas:{account:"comida",price:2},poOuro:{account:"ouro",price:6},fungo:{account:"pedra",price:4}};
-function gnomoBuildingArt(b){const art=b._gnomeArt||(b._gnomeArt={});Object.assign(art,b,{team:"rival"});return art;}
-function gnomoHallArt(g){const art=g._hallArt||(g._hallArt=Object.create(g));art.team="rival";art.hall=gnomoBuildingArt(g.hall);return art;}
+function gnomoBuildingArt(b){const art=b._gnomeArt||(b._gnomeArt={});Object.assign(art,b,{team:"jogador"});return art;}
+function gnomoHallArt(g){const art=g._hallArt||(g._hallArt=Object.create(g));art.team="jogador";art.hall=gnomoBuildingArt(g.hall);return art;}
+// Paleta da vila do Comandante: telhados laranja/vermelhos viram azul, reboco claro vira
+// branco e a madeira escurece para marrom quase preto. Feito por pixel numa imagem
+// guardada por prédio (sem ctx.filter, que o Safari ignora).
+const PaletaComandante=(()=>{
+ const cache=new WeakMap();
+ function hsl(r,g,b){r/=255;g/=255;b/=255;const M=Math.max(r,g,b),m=Math.min(r,g,b),l=(M+m)/2;if(M===m)return [0,0,l];const d=M-m,s=l>.5?d/(2-M-m):d/(M+m);let h=M===r?(g-b)/d+(g<b?6:0):M===g?(b-r)/d+2:(r-g)/d+4;return [h*60,s,l];}
+ function rgb(h,s,l){const f=n=>{const k=(n+h/30)%12,a=s*Math.min(l,1-l);return Math.round(255*(l-a*Math.max(-1,Math.min(k-3,9-k,1))));};return [f(0),f(8),f(4)];}
+ function cor(r,g,b){
+  const [h,s,l]=hsl(r,g,b);
+  if(s>.4&&(h<=22||h>=340)&&l>.3&&l<.75)return rgb(214,Math.min(.6,s),l*.9);                 // telhas e bandeira: azul
+  if(h>=33&&h<=52&&s>=.3&&l>=.3&&l<.72)return rgb(214,Math.min(.55,s*.85),l*.86);              // palha do telhado: azul
+  if(h>=18&&h<=62&&l>=.55)return rgb(h,s*.1,Math.min(.94,l*1.1));                              // reboco: branco
+  if(h>=15&&h<=62&&s>.15)return rgb(h,s*.75,l*.7);                                             // madeira: marrom escuro
+  return [r,g,b];
+ }
+ function recolorir(c,W,H){
+  const im=c.getImageData(0,0,W,H),d=im.data,memo=new Map();
+  for(let i=0;i<d.length;i+=4){if(d[i+3]<8)continue;const k=(d[i]<<16)|(d[i+1]<<8)|d[i+2];let o=memo.get(k);if(!o){o=cor(d[i],d[i+1],d[i+2]);memo.set(k,o);}d[i]=o[0];d[i+1]=o[1];d[i+2]=o[2];}
+  c.putImageData(im,0,0);
+ }
+ // dono: objeto guardado no cache; area: [x0,y0,tamanho]; chave: o que muda o desenho.
+ function desenhar(ctx,dono,area,chave,pintar){
+  if(typeof document==="undefined"||typeof ctx.getTransform!=="function")return pintar(ctx);
+  const T=ctx.getTransform(),k=Math.hypot(T.a,T.b);if(!(k>0)||Math.abs(T.b)>1e-6)return pintar(ctx);
+  const [x,y,s]=area,PX=70,PT=s>=4?260:170,PB=40;
+  const left=(x-(y+s))*TILE_X-PX,right=((x+s)-y)*TILE_X+PX,top=(x+y)*TILE_Y-PT,bottom=(x+y+2*s)*TILE_Y+PB;
+  const Bx=Math.floor(left*k)-1,By=Math.floor(top*k)-1,W=Math.max(1,Math.ceil(right*k)-Bx+2),H=Math.max(1,Math.ceil(bottom*k)-By+2);
+  const fullKey=chave+"|"+k.toFixed(3)+"|"+x+","+y;
+  let e=cache.get(dono);
+  if(!e||e.key!==fullKey){
+   e=e||{};const c=e.canvas||(e.canvas=document.createElement("canvas"));if(c.width!==W||c.height!==H){c.width=W;c.height=H;}
+   const g=c.getContext("2d",{willReadFrequently:true});g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,W,H);g.setTransform(k,0,0,k,-Bx,-By);
+   e.shape=pintar(g);try{recolorir(g,W,H);}catch(_){}e.key=fullKey;e.Bx=Bx;e.By=By;cache.set(dono,e);
+  }
+  ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(e.canvas,e.Bx+Math.round(T.e),e.By+Math.round(T.f));ctx.restore();
+  return e.shape;
+ }
+ function chave(b,owner){const dark=typeof daylightState==="function"&&owner?.world?Math.round(daylightState(owner.world.time).darkness*6):0;return [b.kind,b.done?1:0,b.done?0:Math.round((b.progress||0)*20),owner?.hall?.level||1,b.level||0,b.stage||0,dark].join(",");}
+ return Object.freeze({desenhar,chave,cor});
+})();
 class GnomeVillage extends Village {
  constructor(world,x,y,relation){
   super(()=>{}, {empty:true});this.isGnomeFaction=true;this.world=world;this.team="gnomos";this.relation=relation;this.lost=false;this.coins=0;
@@ -18,8 +61,8 @@ class GnomeVillage extends Village {
  get population(){return this.workers.filter(w=>!w.dead).length;}
  spawn(p){const w=super.spawn(p);w.gnomo=true;w.team="gnomos";w.owner=this;return w;}
  train(order){if(this.lost)return false;const before={...this.stock},ok=super.train(order);if(ok)this.recordSpending(before);return ok;}
- trainSquad(){return "Os gnomos não possuem defesa militar.";}
- trainFishingBoat(){return "Os gnomos coletam seus ingredientes em terra.";}
+ trainSquad(){return "A vila do Comandante não treina tropas.";}
+ trainFishingBoat(){return "O Comandante coleta seus ingredientes em terra.";}
  updateCombat(){}
  updateHerds(){}
  shoot(){}
@@ -41,9 +84,9 @@ class GnomeVillage extends Village {
  available(material){const type=GNOME_GOODS[material]?.account;return type?Math.max(0,Math.floor(Math.min(this.stock[type],this.saleStock[type])+1e-6)):0;}
  buy(buyer,material,count=1){
   const spec=GNOME_GOODS[material];if(!spec||!Number.isSafeInteger(count)||count<=0)return "Quantidade inválida.";
-  if(this.lost||this.hall.dead||!this.workers.some(w=>!w.dead))return "A vila gnoma foi perdida. Não há mais comércio.";
-  if(this.relation!=="aliados")return "Os gnomos são hostis e não negociam com você.";
-  if(this.available(material)<count)return "Os gnomos ainda não coletaram e entregaram essa quantidade.";
+  if(this.lost||this.hall.dead||!this.workers.some(w=>!w.dead))return "A vila do Comandante foi perdida. Não há mais comércio.";
+  if(this.relation!=="aliados")return "O Comandante é hostil e não negocia com você.";
+  if(this.available(material)<count)return "Os moradores do Comandante ainda não coletaram e entregaram essa quantidade.";
   const cost={ouro:spec.price*count};if(!buyer.canPay(cost))return "Ouro insuficiente.";
   buyer.pay(cost);this.stock[spec.account]-=count;this.saleStock[spec.account]-=count;this.sold[spec.account]+=count;this.coins+=cost.ouro;
   buyer.alchemyStock()[material]+=count;return null;
@@ -52,7 +95,7 @@ class GnomeVillage extends Village {
   if(this.lost)return;this.lost=true;this.relation="perdidos";this.hall.dead=true;this.hall.hp=0;this.hall.queue=0;this.hall.workerOrders=[];this.job=null;
   for(const w of this.workers){this.clear(w);w.dead=true;w.hp=0;}this.workers=[];
   for(const b of this.buildings){b.dead=true;b.hp=0;this.world.occupy(b,false);}this.buildings=[];this.world.occupy(this.hall,false);
-  this.world.onMessage("A vila gnoma foi perdida.");
+  this.world.onMessage("A vila do Comandante foi perdida.");
  }
  tick(dt){
   if(this.lost)return;
@@ -86,7 +129,7 @@ const VilaGnoma=(()=>{
  }
  function ensure(world,J=world.jornada,relation=relationship(J)){
   if(world.gnomes)return world.gnomes;
-  const p=plot(world,J?.povoado?.centro);if(!p){world.gnomeSetupError="Sem terreno conectado para a vila gnoma.";return null;}
+  const p=plot(world,J?.povoado?.centro);if(!p){world.gnomeSetupError="Sem terreno conectado para a vila do Comandante.";return null;}
   world.gnomes=new GnomeVillage(world,...p,relation);return world.gnomes;
  }
  Ganchos.camada(Village.prototype,"update","gnomos:vila",base=>function(dt){
@@ -98,15 +141,15 @@ const VilaGnoma=(()=>{
 })();
 
 const MercadoGnomo=(()=>{
- const panel=document.createElement("section");panel.id="gnome-market";panel.className="gnome-market";panel.hidden=true;panel.setAttribute("aria-label","Comércio da vila gnoma");
- panel.innerHTML='<button type="button" id="gnome-market-close" aria-label="Fechar comércio">×</button><h2>Vila gnoma</h2><p id="gnome-relation"></p><p id="gnome-town-info"></p><p id="gnome-your-gold"></p>'+Object.entries(GNOME_GOODS).map(([k,s])=>'<div class="gnome-trade-row">'+iconIn(ALQUIMIA.materiais[k].icone)+'<strong>'+ALQUIMIA.materiais[k].nome+'</strong><span id="gnome-stock-'+k+'"></span><button type="button" data-gnome-buy="'+k+'">Comprar 1 · '+s.price+' ouro</button></div>').join('')+'<p id="gnome-trade-note" class="note"></p>';
+ const panel=document.createElement("section");panel.id="gnome-market";panel.className="gnome-market";panel.hidden=true;panel.setAttribute("aria-label","Comércio com o Comandante");
+ panel.innerHTML='<button type="button" id="gnome-market-close" aria-label="Fechar comércio">×</button><h2>Vila do Comandante</h2><p id="gnome-relation"></p><p id="gnome-town-info"></p><p id="gnome-your-gold"></p>'+Object.entries(GNOME_GOODS).map(([k,s])=>'<div class="gnome-trade-row">'+iconIn(ALQUIMIA.materiais[k].icone)+'<strong>'+ALQUIMIA.materiais[k].nome+'</strong><span id="gnome-stock-'+k+'"></span><button type="button" data-gnome-buy="'+k+'">Comprar 1 · '+s.price+' ouro</button></div>').join('')+'<p id="gnome-trade-note" class="note"></p>';
  document.body.appendChild(panel);document.addEventListener("keydown",e=>{if(e.key==="Escape")uiWrite(panel,"hidden",true);});byId("gnome-market-close").addEventListener("click",()=>uiWrite(panel,"hidden",true));
  panel.addEventListener("click",e=>{const b=e.target.closest("button[data-gnome-buy]");if(!b)return;const g=village.gnomes;if(!g)return;const err=g.buy(village,b.dataset.gnomeBuy);showToast(err||"Ingrediente comprado.");updateInterface();});
  function refresh(){if(panel.hidden)return;const g=village.gnomes;if(!g){uiWrite(panel,"hidden",true);return;}
-  uiWrite(byId("gnome-relation"),"textContent",g.lost?"Vila perdida":g.relation==="aliados"?"Aliados · precisam da sua proteção":"Hostis · comércio fechado");
+  uiWrite(byId("gnome-relation"),"textContent",g.lost?"Vila perdida":g.relation==="aliados"?"Aliado · o Comandante vende o que os moradores dele coletam":"Hostil · o Comandante fechou o comércio");
   uiWrite(byId("gnome-town-info"),"textContent","Centro nível "+g.hall.level+" · "+g.workers.length+" moradores");uiWrite(byId("gnome-your-gold"),"textContent","Seu ouro: "+Math.floor(village.stock.ouro));
   for(const [k,s]of Object.entries(GNOME_GOODS)){const n=g.available(k);uiWrite(byId("gnome-stock-"+k),"textContent",n);uiWrite(panel.querySelector('[data-gnome-buy="'+k+'"]'),"disabled",g.lost||g.relation!=="aliados"||n<1||!village.canPay({ouro:s.price}));}
-  uiWrite(byId("gnome-trade-note"),"textContent",g.lost?"Você perdeu esse fornecedor nesta partida.":g.relation!=="aliados"?"A relação depende de aceitar o pedido da senhora e curar o morador.":"Somente ingredientes coletados e entregues estão à venda. Proteja os moradores e o Centro.");
+  uiWrite(byId("gnome-trade-note"),"textContent",g.lost?"Você perdeu esse fornecedor nesta partida.":g.relation!=="aliados"?"A relação depende de aceitar o pedido da senhora e curar o mensageiro do Comandante.":"Só está à venda o que os coletores do Comandante já trouxeram. Proteja a vila e o Centro dele.");
  }
  function open(){abrirPainelUnico("gnomeMarket");uiWrite(panel,"hidden",false);refresh();}
  Ganchos.camada(globalThis,"updateInterface","gnomos:mercado",base=>function(...args){const out=base(...args);refresh();return out;});
@@ -118,7 +161,7 @@ const MercadoGnomo=(()=>{
  Ganchos.camada(globalThis,"useMap","gnomos:comercio",base=>function(x,y,modifier,touch){
   if(!placing&&!Pocoes.armed){const hit=view.selectAt(x,y,false,touch);if(hit.gnomeEntity){
    if(village.gnomes.relation==="hostil"&&["squad","unit"].includes(selection.kind))return base(x,y,modifier,touch);
-   if(hit.gnomeHall)open();else showToast("Construção ou morador da vila gnoma. Negocie no Centro deles.");return;
+   if(hit.gnomeHall)open();else showToast("Vila do Comandante. Negocie no Centro dele.");return;
   }}if(!panel.hidden)uiWrite(panel,"hidden",true);return base(x,y,modifier,touch);
  });
  const style=document.createElement("style");style.textContent=`.gnome-market{position:fixed;right:60px;top:65px;z-index:160;width:min(370px,calc(100vw - 120px));max-height:calc(100dvh - 85px);overflow:auto;padding:12px;background:#242c28f5;border:1px solid #667160;border-radius:7px;color:#e0e5d5;font:14px system-ui}.gnome-market[hidden]{display:none}.gnome-market h2{font-size:19px;margin:4px 0 10px}.gnome-market p{font-size:12px}#gnome-market-close{float:right;background:none;border:0;color:inherit;font-size:24px}.gnome-trade-row{display:grid;grid-template-columns:24px 1fr auto;gap:6px;align-items:center;padding:8px 0;border-top:1px solid #465142}.gnome-trade-row .panel-png{width:24px;height:24px}.gnome-trade-row button{grid-column:2/4;background:#354131;color:#e5ebdc;border:1px solid #65745a;border-radius:4px;padding:8px}.gnome-trade-row button:disabled{opacity:.4}`;(document.head||document.body).appendChild(style);

@@ -1,8 +1,8 @@
 "use strict";
 // =========================================================
 // Aldeia CC — V137: NÉVOA EM CAMADAS
-// Um único desenhista para toda névoa do jogo (a da Jornada, a da borda do mapa e a da ilha da
-// Enseada), para que ela nunca fique "quebrada" em pedaços que não se encaixam.
+// Um único desenhista para toda névoa do jogo (a da Jornada e a da borda do mapa), para que ela
+// nunca fique "quebrada" em pedaços que não se encaixam.
 // - Densidade: um campo em coordenadas de tile (baixa resolução, ~1 célula por tile), calculado só
 //   na área visível e amaciado ao ser ampliado. Cada mundo informa a sua "base" (0..1).
 // - Clareira: durante a travessia o navio abre a névoa à sua volta e ela se reconstitui devagar
@@ -219,11 +219,7 @@ const NevoaCamadas = (() => {
     versao: () => 0,
     base: (wx, wy) => { const fora = foraDoMapa(wx, wy), dentro = Math.min(wx, wy, SIZE - wx, SIZE - wy); return sstep(0, 1, ((fora > 0 ? fora : -dentro) + 1.5) / (largura(wx, wy) - 1)); }
   };
-  const fonteIlha = {    // ilha da Enseada: a névoa acompanha o contorno redondo (um anel de mar, depois a bruma)
-    versao: () => 0,
-    base: (wx, wy) => { const ex = (wx - 32) / 25, ey = (wy - 32) / 21; return sstep(0, 1, ((Math.hypot(ex, ey) - 1) * 23 - 10) / (7 + 1.4 * Math.sin(wx * .23 + wy * .17))); }
-  };
-  return Object.freeze({ desenhar, definirClareira, densidade, fonteJornada, fonteBorda, fonteIlha, camadas: CAMADAS });
+  return Object.freeze({ desenhar, definirClareira, densidade, fonteJornada, fonteBorda, camadas: CAMADAS });
 })();
 
 // a névoa da Jornada passa a usar o desenhista em camadas
@@ -240,3 +236,10 @@ if (typeof NevoaJornada === "function") {
     try { NevoaCamadas.desenhar(ctx, v, this._fonte); } catch (e) { /* camada visual: nunca interrompe o quadro */ }
   });
 }
+
+// V142: a partida sem Jornada (clássica) tem só a névoa da borda do mapa, desenhada por cima do mundo
+Ganchos.camada(globalThis, "drawParticles", "nevoa-camadas:borda", base => function (ctx, view) {
+  base(ctx, view);
+  const w = view?.village; if (!w || w.jornada || typeof document === "undefined") return;
+  try { NevoaCamadas.desenhar(ctx, view, NevoaCamadas.fonteBorda); } catch (e) { /* camada visual: nunca interrompe o quadro */ }
+});

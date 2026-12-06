@@ -16,7 +16,7 @@ const ALQUIMIA = {
   },
   receitas:{cura:{ervas:6,fungo:3},furia:{casca:6,poOuro:3},celeridade:{ervas:4,casca:3,poOuro:2}}
 };
-for(const [kind,s] of Object.entries(ALQUIMIA.postos))BUILDINGS[kind]={name:s.nome,cost:{madeira:80,pedra:20},time:30,hp:1000,pop:0,size:2,minLevel:2,alchemy:s.material,message:s.nome+" pronta. Designe gnomos para coletar ingredientes."};
+for(const [kind,s] of Object.entries(ALQUIMIA.postos))BUILDINGS[kind]={name:s.nome,cost:{madeira:80,pedra:20},time:30,hp:1000,pop:0,size:2,minLevel:2,alchemy:s.material,message:s.nome+" pronta. Os coletores do Comandante trabalham aqui."};
 function alquimiaLiberada(v){return Boolean(v.jornada?.gnomosDesbloqueados||(typeof GnomosJornada!=="undefined"&&GnomosJornada.liberados()));}
 POCOES.pack=1;
-BUILDINGS.santuario.message="Santuário Arcano pronto! Prepare poções com os ingredientes coletados pelos gnomos.";
+BUILDINGS.santuario.message="Santuário Arcano pronto! Prepare poções com os ingredientes comprados do Comandante.";

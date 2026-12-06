@@ -23,7 +23,9 @@ const POCOES = {
     redemoinho: { nome: "Redemoinho", especial: true, preco: 120, cor: "#b8a27a", claro: "#efe2bf", escuro: "#5e4b31", texto: "Um redemoinho que desmonta construções inimigas. Só pode cair onde suas tropas enxergam. Fere tropas e construções no círculo em volta." },
     // V146: especiais com regras e animação em pocoes-v146.js
     raio: { nome: "Raio", especial: true, preco: 130, cor: "#7fb8ff", claro: "#eaf4ff", escuro: "#243f74", texto: "Um raio cai do céu: fere tudo em volta e a corrente pula de inimigo em inimigo (até 6), eletrizando cada um por 3 s." },
-    raizes: { nome: "Raízes", especial: true, preco: 110, cor: "#7da041", claro: "#d8eaa4", escuro: "#3d2a14", texto: "Raízes brotam do chão e prendem os inimigos no círculo: não andam nem atacam enquanto estão presos." }
+    raizes: { nome: "Raízes", especial: true, preco: 110, cor: "#7da041", claro: "#d8eaa4", escuro: "#3d2a14", texto: "Raízes brotam do chão e prendem os inimigos no círculo: não andam nem atacam enquanto estão presos." },
+    // V149: areia movediça (regras e animação em pocao-areia.js)
+    areia: { nome: "Areia Movediça", especial: true, preco: 125, cor: "#d2ad6a", claro: "#f2e2b4", escuro: "#6b4e28", texto: "O chão vira areia movediça e afunda quem estiver no círculo: anda devagar, para de atacar e, se ficar, é engolido. Suas tropas desviam da areia, mas se jogar EM CIMA delas, afundam também." }
   },
   inicialTeste: 2,    // V147: poções de cada tipo no começo da partida (só para testes)
   healPulse: .5, healShare: .05, furia: 1.5, celeridade: 1.6

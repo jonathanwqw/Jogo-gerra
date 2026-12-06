@@ -55,7 +55,7 @@ const pontos = JSON.parse(game.run("JSON.stringify(Ganchos.pontos())"));
 for (const p of pontos) assert.strictEqual(p.forasteiros, 0, p.ponto + " foi trocado por fora dos ganchos");
 const mapa = JSON.parse(game.run("JSON.stringify(Ganchos.listar())"));
 // ordem de dentro para fora (igual à ordem dos antigos remendos)
-assert.deepStrictEqual(mapa["Village.update"], ["ia:rival-e-ia", "aldeia-nova:profissoes", "pescaria:pesca", "desempenho-v46:tempo-sim", "pecuaria:trabalhos", "arquitetura-v49:eventos", "postos:despacho", "pocoes:zonas", "mao-do-rei:conselhos", "historia:jornada", "gnomos:vila", "redemoinho:passo", "raio-raizes:passo"]);
+assert.deepStrictEqual(mapa["Village.update"], ["ia:rival-e-ia", "aldeia-nova:profissoes", "pescaria:pesca", "desempenho-v46:tempo-sim", "pecuaria:trabalhos", "arquitetura-v49:eventos", "postos:despacho", "pocoes:zonas", "mao-do-rei:conselhos", "historia:jornada", "gnomos:vila", "redemoinho:passo", "raio-raizes:passo", "areia:passo"]);
 assert.deepStrictEqual(mapa.useMap, ["trabalhadores-ui:ordem-manual", "pescaria-ui:barcos", "pescaria-ui:toque-vazio", "tropas-ui:ordens", "tropas-posturas:bandeiras-ronda", "pocoes:arremesso", "alquimia:designar", "gnomos:comercio", "redemoinho:toque", "bussolas:toque"]);
 assert.strictEqual(mapa.drawStructure.filter(n => n.endsWith("[tipo]")).length, 19); // V134: sem as casas gnomas
 assert.strictEqual(mapa["drawParticles"][0], "jazidas-visual:lascas");

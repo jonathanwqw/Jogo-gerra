@@ -33,7 +33,8 @@ const POCAO_EMBLEMA = {
   celeridade: { cor: "#ffffff", px: [[9, 8], [8, 9], [7, 10], [8, 10], [9, 10], [8, 11], [7, 12]] },
   loja: { cor: "#ffe27a", px: [[8, 9], [7, 10], [9, 10], [8, 11]] },
   raio: { cor: "#fff7c2", px: [[9, 7], [8, 8], [7, 9], [8, 9], [9, 9], [8, 10], [7, 11]] },
-  raizes: { cor: "#3d2a14", px: [[8, 8], [8, 9], [7, 10], [8, 10], [9, 10], [6, 11], [8, 11], [10, 11]] }
+  raizes: { cor: "#3d2a14", px: [[8, 8], [8, 9], [7, 10], [8, 10], [9, 10], [6, 11], [8, 11], [10, 11]] },
+  areia: { cor: "#5a3e1c", px: [[6, 9], [7, 9], [8, 9], [9, 9], [10, 9], [7, 10], [8, 10], [9, 10], [8, 11]] } // V149: redemoinho de areia (funil)
 };
 const pocaoSprites = {};
 function pocaoSprite(kind) {
@@ -62,6 +63,7 @@ const pocaoURL = kind => { const c = pocaoSprite(kind); return c ? c.toDataURL()
   P.throwPotion = function (kind, x, y) {
     if (kind === "redemoinho") return typeof Redemoinho !== "undefined" && Redemoinho.jogar(this, x, y); // V144: regras próprias
     if (kind === "raio" || kind === "raizes") return typeof PocoesV146 !== "undefined" && PocoesV146.jogar(this, kind, x, y); // V146
+    if (kind === "areia") return typeof AreiaMovedica !== "undefined" && AreiaMovedica.jogar(this, x, y); // V149
     const s = this.potionStock(); if (!POCOES.tipos[kind] || !(s[kind] > 0) || !inside(Math.floor(x), Math.floor(y))) return false;
     s[kind]--;
     (this.potionZones || (this.potionZones = [])).push({ kind, x, y, thrown: this.time, start: this.time + POCOES.fall, end: this.time + POCOES.fall + POCOES.duration, nextPulse: this.time + POCOES.fall });
@@ -97,6 +99,17 @@ const pocaoURL = kind => { const c = pocaoSprite(kind); return c ? c.toDataURL()
     return shoot.call(this, unit, target, spec, ...rest);
   };
   P.moveUnit = function (unit, dt, speed, stopAt) {
+    // V149: areia movediça — quem afunda anda devagar; as suas tropas contornam a areia
+    const w = world(this);
+    if (unit._sinkSlow > w.time) speed *= unit._sinkSpeed || .3;
+    if (w.areias?.length && unit.team === "jogador" && typeof AreiaMovedica !== "undefined") {
+      const x0 = unit.x, y0 = unit.y, out = mover.call(this, unit, dt, speed, stopAt);
+      AreiaMovedica.contornar(w, unit, x0, y0, unit.route?.[unit.route.length - 1] || unit.goal);
+      return out;
+    }
+    return mover.call(this, unit, dt, speed, stopAt);
+  };
+  const mover = function (unit, dt, speed, stopAt) {
     const agora = world(this).time;
     if (unit._rooted > agora) { unit.vx = unit.vy = 0; unit.motionMoving = false; return; } // V146: preso pelas raízes
     if (unit._shock > agora) speed *= .35;                                                     // V146: eletrizado pelo raio
@@ -351,6 +364,8 @@ const Pocoes = { armed: null };
   let off = null, octx = null;
   const tint = { furia: "#ff2a1a", celeridade: "#ffd21a" };
   drawUnit = function (ctx, unit, time, selected) {
+    // V149: afundando na areia movediça: o corpo desce e é cortado na linha da areia
+    if (typeof AreiaVisual !== "undefined" && AreiaVisual.corpo(ctx, unit, time, () => drawUnit(ctx, unit, time, selected))) return;
     const fury = unit._fury > time, haste = unit._haste > time;
     if (unit.team !== "jogador" || (!fury && !haste)) return base(ctx, unit, time, selected);
     const [x, y] = project(unit.x, unit.y), g = POCOES.grow;

@@ -455,7 +455,7 @@ let pixelSpriteBypass = false;
       }
     }
     pxTileDetails(ctx, village, x, y, look, dot);
-    if (x === SIZE - 1 || y === SIZE - 1) { paintEdge(ctx, x, y); pxCliff(ctx, x, y, dot); }
+    if ((x === SIZE - 1 || y === SIZE - 1) && !village?.water?.waterAt(x, y)) { paintEdge(ctx, x, y); pxCliff(ctx, x, y, dot); }
   });
 })();
 

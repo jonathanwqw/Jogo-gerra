@@ -1,5 +1,13 @@
 [
   {
+    "id": "file:.gitignore",
+    "path": ".gitignore",
+    "type": "other",
+    "group": "engine",
+    "version": "641715541d3ff9f0",
+    "dependencies": []
+  },
+  {
     "id": "file:acampamentos-visual.js",
     "path": "acampamentos-visual.js",
     "type": "other",
@@ -36,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "e1243d0074907d07",
+    "version": "2088ba5138cdb44e",
     "dependencies": []
   },
   {
@@ -593,7 +601,7 @@
     "path": "index-dev.html",
     "type": "other",
     "group": "engine",
-    "version": "35853df741e1553c",
+    "version": "e147bc7512d77207",
     "dependencies": [
       "file:manifest.webmanifest",
       "file:icones/icone.svg",
@@ -711,6 +719,7 @@
       "file:limpa-tela.js",
       "file:alquimia.js",
       "file:vila-gnoma.js",
+      "file:nevoa-camadas.js",
       "file:navegacao-v133.js",
       "file:ilha-visual-v134.js"
     ]
@@ -832,7 +841,7 @@
     "path": "mapa.js",
     "type": "other",
     "group": "engine",
-    "version": "047c69926447345c",
+    "version": "4a9692f2c8e7e090",
     "dependencies": []
   },
   {
@@ -888,7 +897,7 @@
     "path": "navegacao-v133.js",
     "type": "other",
     "group": "engine",
-    "version": "c2e5bc2fac6a92e1",
+    "version": "302e0f7fa53516b6",
     "dependencies": []
   },
   {
@@ -897,6 +906,14 @@
     "type": "other",
     "group": "engine",
     "version": "f927a135b405bf63",
+    "dependencies": []
+  },
+  {
+    "id": "file:nevoa-camadas.js",
+    "path": "nevoa-camadas.js",
+    "type": "other",
+    "group": "engine",
+    "version": "6d0008e3671fadf9",
     "dependencies": []
   },
   {
@@ -960,7 +977,7 @@
     "path": "pixel-arte.js",
     "type": "other",
     "group": "engine",
-    "version": "2c71d412d8887a43",
+    "version": "ed85459139c6c8fa",
     "dependencies": []
   },
   {
@@ -3520,7 +3537,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "5abbf72aa6043d95",
+    "version": "b1d064dfa9794e4c",
     "dependencies": []
   },
   {

@@ -198,7 +198,6 @@ const NavegacaoV133=(()=>{
   const [wx,wy]=from.port.water;
   S.transit={from,to,phase:"saida",elapsed:0,last:performance.now(),loaded:false,ship:{x:wx,y:wy},vel:0,dir:rumo(from.port,1),fx:novoEfeito()};
   if(from.ship)from.ship.hidden=true;view.cameraLivre=true;
-  if(village.jornada?.nevoa)village.jornada.nevoa.revelar(wx,wy,9);   // a água em volta do porto aparece
   for(const id of ["jornada-objetivo","gnome-market","navio-panel"]){const e=byId(id);if(e)e.hidden=true;}
   uiWrite(panel,"hidden",true);return null;
  }
@@ -211,9 +210,10 @@ const NavegacaoV133=(()=>{
   const pts=[[0,0],[SIZE,0],[SIZE,SIZE],[0,SIZE]].map(([x,y])=>{const [px,py]=project(x,y);return [v.rect.x+(px-v.camera.x)*s,v.rect.y+(py-v.camera.y)*s];});
   return pts.every(p=>p[0]<-40)||pts.every(p=>p[0]>W+40)||pts.every(p=>p[1]<-40)||pts.every(p=>p[1]>H+40);
  }
+ // V137: a névoa NÃO é revelada pelo caminho (nada de árvore ou floresta aparecendo solta): o navio
+ // só abre uma clareira visual (NevoaCamadas), que se reconstitui devagar atrás dele.
  function abrirNevoa(t){
-  if(village.jornada?.nevoa&&inside(Math.floor(t.ship.x),Math.floor(t.ship.y)))village.jornada.nevoa.revelar(t.ship.x,t.ship.y,6);
-  const fx=t.fx;if(fx&&t.elapsed-fx.rastroEm>=.2){fx.rastroEm=t.elapsed;fx.rastro.push({x:t.ship.x,y:t.ship.y,t:t.elapsed});while(fx.rastro.length&&t.elapsed-fx.rastro[0].t>RASTRO)fx.rastro.shift();}
+  const fx=t.fx,agora=performance.now()/1000;if(fx&&agora-fx.rastroEm>=.3){fx.rastroEm=agora;fx.rastro.push({x:t.ship.x,y:t.ship.y,t:agora});while(fx.rastro.length&&agora-fx.rastro[0].t>RASTRO)fx.rastro.shift();}
  }
  function advance(dt){
   const t=S.transit;if(!t)return;dt=Math.max(0,Math.min(.1,dt));t.elapsed+=dt;t.fx||=novoEfeito();
@@ -228,7 +228,7 @@ const NavegacaoV133=(()=>{
    // começa ATRÁS, no mesmo rumo, longe o bastante para a ilha estar fora da tela
    let k=6;t.ship.x=wx-dir[0]*k;t.ship.y=wy-dir[1]*k;view.centerOn(t.ship.x,t.ship.y);
    while(!mapaForaDaTela()&&k<200){k+=2;t.ship.x=wx-dir[0]*k;t.ship.y=wy-dir[1]*k;view.centerOn(t.ship.x,t.ship.y);}
-   t.phase="chegada";t.vel=VMAX;t.dest=[wx,wy];t.dir=dir;t.loaded=true;t.fx=novoEfeito();t.fx.rastroEm=t.elapsed-1;return;
+   t.phase="chegada";t.vel=VMAX;t.dest=[wx,wy];t.dir=dir;t.loaded=true;t.fx=novoEfeito();return;
   }
   const [dx,dy]=[t.dest[0]-t.ship.x,t.dest[1]-t.ship.y],dist=Math.hypot(dx,dy);
   t.vel=Math.max(.8,Math.min(VMAX,dist*.9));
@@ -236,7 +236,7 @@ const NavegacaoV133=(()=>{
   const foco=(sx,sy)=>{const k=Math.max(0,Math.min(1,1-dist/10));view.centerOn(sx+(mid[0]-sx)*k,sy+(mid[1]-sy)*k);};
   if(dist<=t.vel*dt||dist<.3){
    S.transit=null;if(target.ship)target.ship.hidden=false;view.cameraLivre=false;
-   const n=unload();S.arrivals++;view.centerOn(...mid);{const ob=byId("jornada-objetivo");if(ob)ob.hidden=!village.jornada?.objetivo;}lastSim=village.time;lastFrame=performance.now();gameClock.reset(lastFrame);
+   S.fechando={mundo:village,rastro:[...t.fx.rastro,{x:t.ship.x,y:t.ship.y,t:performance.now()/1000}]};const n=unload();S.arrivals++;view.centerOn(...mid);{const ob=byId("jornada-objetivo");if(ob)ob.hidden=!village.jornada?.objetivo;}lastSim=village.time;lastFrame=performance.now();gameClock.reset(lastFrame);
    showToast(typeof n==="number"?"Chegamos à "+target.name+". "+n+" soldados desembarcaram.":n);return;
   }
   t.ship.x+=dx/dist*t.vel*dt;t.ship.y+=dy/dist*t.vel*dt;foco(t.ship.x,t.ship.y);abrirNevoa(t);
@@ -252,34 +252,6 @@ const NavegacaoV133=(()=>{
    n.passo(dt,false);
   }}return out;
  });
- // V135: NÉVOA DA BORDA — quem não tem a névoa da Jornada (a ilha nova) fica cercado da mesma
- // bruma branca; ela começa um pouco antes da borda do mapa, então a moldura quadrada some e a
- // ilha fica "redondinha" no mar.
- const nevoas=new WeakMap();
- function nevoaBorda(w){
-  let N=nevoas.get(w);if(N&&N.size===SIZE)return N;
-  const margem=20,inicio=w.expeditionIsland?5:1.5,n=SIZE+margem*2,c=document.createElement("canvas");c.width=n;c.height=n;
-  const g=c.getContext("2d"),img=g?.createImageData?.(n,n),d=img?.data;if(!d)return null;   /* sem canvas de verdade (testes): sem névoa */
-  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
-   const wx=x+.5-margem,wy=y+.5-margem;
-   const fora=Math.hypot(Math.max(0,-wx,wx-SIZE),Math.max(0,-wy,wy-SIZE)),dentro=Math.min(wx,wy,SIZE-wx,SIZE-wy);
-   let dist=fora>0?fora:-dentro,largura=9+1.8*Math.sin(wx*.19+wy*.11)+1.2*Math.sin(wy*.31-wx*.13),ini=inicio;
-   if(w.expeditionIsland){   // ilha redondinha: a névoa acompanha o contorno da ilha (um anel de mar e depois a bruma)
-    const ex=(wx-32)/25,ey=(wy-32)/21;dist=(Math.hypot(ex,ey)-1)*23-10;ini=0;largura=7+1.4*Math.sin(wx*.23+wy*.17);
-   }
-   const t=Math.max(0,Math.min(1,(dist+ini)/largura)),k=(y*n+x)*4;
-   d[k]=232;d[k+1]=236;d[k+2]=238;d[k+3]=Math.round(255*t*t*(3-2*t));
-  }
-  g.putImageData(img,0,0);N={size:SIZE,canvas:c,margem};nevoas.set(w,N);return N;
- }
- function desenharNevoa(ctx,w){
-  const N=nevoaBorda(w);if(!N)return;const p=N.margem,n=N.canvas.width;
-  ctx.save();ctx.imageSmoothingEnabled=true;ctx.transform(TILE_X,TILE_Y,-TILE_X,TILE_Y,0,0);
-  const m=ctx.getTransform();ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle="rgb(232,236,238)";ctx.beginPath();ctx.rect(0,0,ctx.canvas.width,ctx.canvas.height);
-  const ponto=(x,y,primeiro)=>{const px=m.a*x+m.c*y+m.e,py=m.b*x+m.d*y+m.f;if(primeiro)ctx.moveTo(px,py);else ctx.lineTo(px,py);};
-  /* 1 pixel para dentro: sem emenda */ponto(1-p,1-p,true);ponto(n-p-1,1-p);ponto(n-p-1,n-p-1);ponto(1-p,n-p-1);ctx.closePath();ctx.fill("evenodd");ctx.restore();
-  ctx.drawImage(N.canvas,-p,-p);ctx.restore();
- }
  // ---------- V136: espuma de verdade, em partículas, nascendo na linha d'água do casco ----------
  function atualizarEspuma(fx,x,y,time,s){
   const dt=fx.last?Math.min(.1,Math.max(0,time-fx.last)):0;fx.last=time;if(paused||!dt)return;
@@ -313,70 +285,49 @@ const NavegacaoV133=(()=>{
    ctx.fillRect(Math.round(p.x-q/2),Math.round(p.y-q/2),q,q);}
   ctx.restore();
  }
- // ---------- V136: MAR ABERTO. Por onde o navio passa a névoa se desfaz (e fecha devagar atrás) ----------
- // Aproveita o processamento livre da travessia (o mapa não simula): o mar ganha brilhos e cristas
- // de onda em pixel. A terra perto do navio nunca é coberta: o mar aberto só aparece longe da costa.
- const terras=new WeakMap();
- function mascaraTerra(w){
-  if(!w?.water)return null;let T=terras.get(w);if(T&&T.size===SIZE)return T;
-  const M=8,n=SIZE+M*2,d=new Float32Array(n*n);
-  for(let y=0;y<n;y++)for(let x=0;x<n;x++){const wx=x-M,wy=y-M;d[y*n+x]=inside(wx,wy)&&!w.water.waterAt(wx,wy)?0:1e6;}
-  const D=1.4142;   // distância (chanfro) até a terra, em tiles
-  for(let y=0;y<n;y++)for(let x=0;x<n;x++){const i=y*n+x;let v=d[i];if(x>0)v=Math.min(v,d[i-1]+1);if(y>0){v=Math.min(v,d[i-n]+1);if(x>0)v=Math.min(v,d[i-n-1]+D);if(x<n-1)v=Math.min(v,d[i-n+1]+D);}d[i]=v;}
-  for(let y=n-1;y>=0;y--)for(let x=n-1;x>=0;x--){const i=y*n+x;let v=d[i];if(x<n-1)v=Math.min(v,d[i+1]+1);if(y<n-1){v=Math.min(v,d[i+n]+1);if(x<n-1)v=Math.min(v,d[i+n+1]+D);if(x>0)v=Math.min(v,d[i+n-1]+D);}d[i]=v;}
-  const c=document.createElement("canvas");c.width=n;c.height=n;const g=c.getContext("2d"),img=g?.createImageData?.(n,n);if(!img)return null;
-  for(let i=0;i<n*n;i++){const t=Math.max(0,Math.min(1,(d[i]-1.5)/3.5)),k=i*4;img.data[k]=img.data[k+1]=img.data[k+2]=255;img.data[k+3]=Math.round(255*(1-t*t*(3-2*t)));}
-  g.putImageData(img,0,0);T={size:SIZE,canvas:c,M};terras.set(w,T);return T;
+ // ---------- V137: CLAREIRA NA NÉVOA + brilhos no mar aberto ----------
+ // O navio informa por onde passou; a névoa em camadas abre em volta dele e fecha devagar atrás.
+ // Os pontos ficam um pouco "acima" do casco (para o lado das velas) para o navio inteiro ficar no limpo.
+ function clareiraAtual(){
+  const agora=performance.now()/1000,t=S.transit,pts=[];
+  const add=(r,a,porto=0)=>{if(a>0)pts.push([r.x-2.5,r.y-2.5,a,porto]);};
+  if(t){for(const r of t.fx?.rastro||[])add(r,Math.pow(1-(agora-r.t)/RASTRO,1.4));add(t.ship,1);return {mundo:village,pontos:pts};}
+  // o cais fica sempre no limpo (só visual: não revela a terra em volta nem as árvores)
+  const cais=S.active?.world===village?S.active.port.water:null;if(cais)add({x:cais[0],y:cais[1]},1,1);
+  const f=S.fechando;
+  if(f&&f.mundo===village){for(const r of f.rastro)add(r,Math.pow(1-(agora-r.t)/RASTRO,1.4));if(f.rastro.every(r=>agora-r.t>RASTRO))S.fechando=null;}
+  else if(f)S.fechando=null;
+  return pts.length?{mundo:village,pontos:pts}:null;
  }
- const MAR={c:null,m:null,pat:null,img:null};
- function marAberto(ctx,v,t,time,sx,sy){
-  const cw=ctx.canvas.width,ch=ctx.canvas.height,W=Math.max(1,Math.ceil(cw/2)),H=Math.max(1,Math.ceil(ch/2));
-  if(!MAR.c){MAR.c=document.createElement("canvas");MAR.m=document.createElement("canvas");}
-  for(const c of [MAR.c,MAR.m])if(c.width!==W||c.height!==H){c.width=W;c.height=H;}
-  const m=ctx.getTransform(),T=[m.a/2,m.b/2,m.c/2,m.d/2,m.e/2,m.f/2];
-  // 1) máscara: clareiras por onde o navio passou (somadas), menos a terra e a beira da costa
-  const g=MAR.m.getContext("2d");g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation="source-over";g.clearRect(0,0,W,H);g.setTransform(...T);g.globalCompositeOperation="lighter";
-  const clareira=(px,py,a)=>{g.save();g.translate(px,py-30);g.scale(1,.6);const R=640,gr=g.createRadialGradient(0,0,R*.3,0,0,R);gr.addColorStop(0,"rgba(255,255,255,"+a+")");gr.addColorStop(1,"rgba(255,255,255,0)");g.fillStyle=gr;g.beginPath();g.arc(0,0,R,0,Math.PI*2);g.fill();g.restore();};
-  for(const r of t.fx.rastro){const a=1-(t.elapsed-r.t)/RASTRO;if(a>0){const [px,py]=project(r.x,r.y);clareira(px,py,(a*a*.8).toFixed(3));}}
-  clareira(sx,sy,1);
-  const L=mascaraTerra(v.village);
-  if(L){g.globalCompositeOperation="destination-out";g.save();g.imageSmoothingEnabled=true;g.transform(TILE_X,TILE_Y,-TILE_X,TILE_Y,0,0);g.drawImage(L.canvas,-L.M,-L.M);g.restore();}
-  // 2) o mar: a mesma água funda do fundo do mapa, com brilhos e cristas de onda em pixel
-  const o=MAR.c.getContext("2d");o.setTransform(1,0,0,1,0,0);o.globalCompositeOperation="source-over";o.clearRect(0,0,W,H);o.setTransform(...T);
-  const inv=new DOMMatrix(T).inverse(),cs=[[0,0],[W,0],[0,H],[W,H]].map(([a,b])=>[inv.a*a+inv.c*b+inv.e,inv.b*a+inv.d*b+inv.f]);
-  const l=Math.min(...cs.map(p=>p[0])),tp=Math.min(...cs.map(p=>p[1])),r=Math.max(...cs.map(p=>p[0])),b=Math.max(...cs.map(p=>p[1]));
-  o.fillStyle="#245b6a";o.fillRect(l,tp,r-l,b-tp);
-  const img=v.waterRenderer?.atlas?.layers?.get("surface");
-  if(img){if(MAR.img!==img){MAR.pat=o.createPattern(img,"repeat");MAR.img=img;}const off=time*12;o.save();o.translate(off,off*.25);o.globalAlpha=.6;o.fillStyle=MAR.pat;o.fillRect(l-off,tp-off*.25,r-l,b-tp);o.restore();}
-  const C=36,CH=18,x0=Math.floor(Math.max(l,sx-900)/C),x1=Math.ceil(Math.min(r,sx+900)/C),y0=Math.floor(Math.max(tp,sy-640)/CH),y1=Math.ceil(Math.min(b,sy+520)/CH);
+ // brilhos do sol e cristas de onda em pixel, só na água e onde a névoa está aberta
+ function brilhos(ctx,v,time,sx,sy){
+  const w=v.village,C=36,CH=18,x0=Math.floor((sx-900)/C),x1=Math.ceil((sx+900)/C),y0=Math.floor((sy-640)/CH),y1=Math.ceil((sy+520)/CH);
+  ctx.save();
   for(let gy=y0;gy<=y1;gy++)for(let gx=x0;gx<=x1;gx++){
    const h=hash(gx*3+7,gy*5+11);if(h>.24)continue;
-   const cx=gx*C+hash(gx+1,gy)*C,cy=gy*CH+hash(gx,gy+3)*CH;
-   if(h<.1){   // crista de onda: um traço claro que nasce, corre um pouco e some
-    const f=(time*.35+h*9)%1,a=Math.sin(f*Math.PI);o.globalAlpha=.42*a;o.fillStyle="#bfe6ea";const dx=f*10;
-    o.fillRect(Math.round(cx+dx-7),Math.round(cy),12,2);o.fillRect(Math.round(cx+dx-3),Math.round(cy-2),6,2);
-   }else{      // brilho do sol na água: pisca em cruz de pixels
-    const a=Math.sin(time*(1.1+h*3)+h*50);if(a<.72)continue;const k=(a-.72)/.28;o.globalAlpha=k;o.fillStyle="#f4ffff";
-    o.fillRect(Math.round(cx-1),Math.round(cy-1),3,3);if(k>.5){o.globalAlpha=k*.6;o.fillRect(Math.round(cx-4),Math.round(cy),9,1);o.fillRect(Math.round(cx),Math.round(cy-3),1,7);}
-   }
+   const cx=gx*C+hash(gx+1,gy)*C,cy=gy*CH+hash(gx,gy+3)*CH,livre=1-Math.min(1,NevoaCamadas.densidade(cx,cy)/.35);if(livre<=0)continue;
+   const [tx,ty]=unproject(cx,cy);if(!w.water||!w.water.waterAt(Math.floor(tx),Math.floor(ty)))continue;
+   if(h<.08){const f=(time*.35+h*9)%1,a=Math.sin(f*Math.PI)*livre;ctx.globalAlpha=.4*a;ctx.fillStyle="#bfe6ea";const dx=f*10;ctx.fillRect(Math.round(cx+dx-7),Math.round(cy),12,2);ctx.fillRect(Math.round(cx+dx-3),Math.round(cy-2),6,2);}
+   else{const a=Math.sin(time*(1.1+h*3)+h*50);if(a<.72)continue;const k=(a-.72)/.28*livre;ctx.globalAlpha=k;ctx.fillStyle="#f4ffff";ctx.fillRect(Math.round(cx-1),Math.round(cy-1),3,3);if(k>.5){ctx.globalAlpha=k*.6;ctx.fillRect(Math.round(cx-4),Math.round(cy),9,1);ctx.fillRect(Math.round(cx),Math.round(cy-3),1,7);}}
   }
-  o.globalAlpha=1;o.setTransform(1,0,0,1,0,0);o.globalCompositeOperation="destination-in";o.drawImage(MAR.m,0,0);
-  ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.imageSmoothingEnabled=true;ctx.drawImage(MAR.c,0,0,cw,ch);ctx.restore();
+  ctx.restore();
  }
  Ganchos.camada(globalThis,"drawParticles","travessia:nevoa-e-navio",base=>function(ctx,v){
+  const w=v?.village;
+  if(w&&typeof document!=="undefined")NevoaCamadas.definirClareira(clareiraAtual());   // antes da névoa da Jornada (dentro de base)
   base(ctx,v);
-  const w=v?.village;if(!w||typeof document==="undefined")return;
-  if(!w.jornada)try{desenharNevoa(ctx,w);}catch(e){/* camada visual: nunca interrompe o quadro */}
+  if(!w||typeof document==="undefined")return;
+  if(!w.jornada)try{NevoaCamadas.desenhar(ctx,v,w.expeditionIsland?NevoaCamadas.fonteIlha:NevoaCamadas.fonteBorda);}catch(e){/* camada visual: nunca interrompe o quadro */}
   const t=S.transit;if(!t)return;
   const time=performance.now()/1000,s=1.05,[x,y]=project(t.ship.x,t.ship.y);t.fx||=novoEfeito();
-  try{marAberto(ctx,v,t,time,x,y);}catch(e){/* sem canvas de verdade (testes) */}
+  try{brilhos(ctx,v,time,x,y);}catch(e){/* sem canvas de verdade (testes) */}
   // o navio em viagem, de proa, com a espuma nascendo no casco: a de trás antes, a de cá depois
   atualizarEspuma(t.fx,x,y,time,s);desenharEspuma(ctx,t.fx,false);ship(ctx,x,y,time,s);bordaEspuma(ctx,x,y,time,s,t.fx.nivel||0);desenharEspuma(ctx,t.fx,true);
  });
  const panel=document.createElement("section");panel.id="navio-panel";panel.className="navio-panel";panel.hidden=true;
  panel.innerHTML='<button id="navio-close" type="button" aria-label="Fechar navio">×</button><h2>Navio de transporte</h2><p id="navio-place"></p><p id="navio-count"></p><button id="navio-board" type="button">Embarcar tropas</button><button id="navio-cancel" type="button">Cancelar embarque pendente</button><button id="navio-unload" type="button">Desembarcar</button><button id="navio-sail" type="button">Navegar</button><p id="navio-note"></p>';document.body.appendChild(panel);
  function refresh(){if(panel.hidden)return;const count=passengers.length;uiWrite(byId("navio-count"),"textContent",count+"/20 soldados a bordo"+(pending.size?" · "+pending.size+" chegando":""));uiWrite(byId("navio-place"),"textContent",S.active?.port.name||"Porto indisponível");uiWrite(byId("navio-note"),"textContent",S.error||"Leve os soldados até o porto. Uma rota: "+(S.active?.id==="origem"?"Ilha da Enseada":"Ilha original")+".");uiWrite(byId("navio-sail"),"disabled",!count||pending.size>0||paused||Boolean(S.transit));uiWrite(byId("navio-board"),"disabled",count+pending.size>=CAP);uiWrite(byId("navio-unload"),"disabled",!count);uiWrite(byId("navio-cancel"),"disabled",!pending.size);}
- function open(center=false){if(S.transit)return;abrirPainelUnico("navio");panel.hidden=false;if(S.active&&village.jornada?.nevoa)village.jornada.nevoa.revelar(...S.active.port.water,11);   /* V136: o navio no cais não fica escondido na névoa */if(center&&S.active){view.zoom(Math.min(1,Math.max(.12,(view.height-80)/(512*1.05))/view.scale));const [x,y]=S.active.port.water;view.centerOn(x-4,y-4);}refresh();}
+ function open(center=false){if(S.transit)return;abrirPainelUnico("navio");panel.hidden=false;if(center&&S.active){view.zoom(Math.min(1,Math.max(.12,(view.height-80)/(512*1.05))/view.scale));const [x,y]=S.active.port.water;view.centerOn(x-4,y-4);}refresh();}
  byId("navio-close").addEventListener("click",()=>{panel.hidden=true;});
  byId("navio-board").addEventListener("click",()=>{const list=selection.kind==="squad"?selection.squad.members:selection.kind==="unit"?[selection.unit]:village.units.filter(u=>u.team==="jogador"&&distanceSq(u.x,u.y,...S.active.port.land)<=8**2);const e=queueBoard(list);if(e)showToast(e);updateInterface();});
  byId("navio-cancel").addEventListener("click",()=>{for(const u of pending.keys()){village.cancelNavigation?.(u);u.route=[];u.goal=null;u.order=null;}pending.clear();refresh();});

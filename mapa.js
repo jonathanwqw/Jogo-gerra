@@ -119,7 +119,8 @@ function paintTile(ctx, village, x, y) {
   } else if (random > .93 && !look.sand) {
     oval(ctx, sx + 2, sy, 1.4, 1.2, "#e7d899c2");
   }
-  if (x === SIZE - 1 || y === SIZE - 1) paintEdge(ctx, x, y);
+  // V137: a parede de terra da borda só existe onde a borda é terra (no mar ela virava riscos e triângulos)
+  if ((x === SIZE - 1 || y === SIZE - 1) && !village?.water?.waterAt(x, y)) paintEdge(ctx, x, y);
 }
 
 function paintEdge(ctx, x, y) {
@@ -209,7 +210,10 @@ function renderOverview(village) {
   ctx.translate(MAP_WIDTH + 10, 50);
   const base = diamond(0, 0, SIZE);
   const under = base.map(([x, y]) => [x, y + 34]);
-  if (!village.water) {
+  // V137: o mapa é sempre uma ilha cercada de mar (a água é gerada depois desta camada, então
+  // o teste antigo "sem água" sempre passava e as laterais de terra apareciam como uma faixa
+  // marrom no mar). Laterais só em mapas marcados explicitamente como sem mar.
+  if (village.semMar) {
     polygon(ctx, [base[3], base[2], under[2], under[3]], "#4b4b34");
     polygon(ctx, [base[1], base[2], under[2], under[1]], "#66563a");
   }
@@ -724,6 +728,9 @@ class VillageMap {
     const ctx = this.ctx;
     if (!this.rect) this.resize();
     activeVisualView = this;
+    // V137: a visão de longe é montada quando o mapa é criado, antes de a água existir (tudo saía
+    // como grama, e a beirada dela aparecia como uma linha verde no mar). Refaz quando a água muda.
+    if (this.village.water && this.overviewAgua !== this.village.water) { this.overviewAgua = this.village.water; this.overview = renderOverview(this.village); }
     this.currentSelection = selection;
     const { x, y } = this.rect;
     const { x: camX, y: camY } = this.camera;

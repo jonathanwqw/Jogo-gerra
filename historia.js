@@ -408,6 +408,7 @@ function criarJornada(v, opts = {}) {
     }
   };
   Object.assign(cenas, criarCenasEtapa2(J), criarCenasEtapa3(J));
+  if (typeof criarCenasCapitulo2 === "function") Object.assign(cenas, criarCenasCapitulo2(J, cenas));   // V140: A Ilha das Remessas
   J.ir = id => { J.cena = id; J.log.push("cena: " + id); const c = cenas[id]; if (c.entrar) c.entrar(); };
   J.atualizar = dt => {
     if (J.dialogo) return;
@@ -506,7 +507,7 @@ function jornadaUI() {
   document.body.append(box);
   const el = s => box.querySelector(s);
   let avancar = null, pausouAqui = false;
-  const retrato = quem => { el(".retrato").style.backgroundPosition = -(JORNADA.retratos.indexOf(quem) * 72) + "px 0"; el(".nome").textContent = JORNADA.nomes[quem] || quem; };
+  const retrato = quem => { el(".retrato").style.backgroundPosition = -(Math.max(0, JORNADA.retratos.indexOf(JORNADA.alias?.[quem] || quem)) * 72) + "px 0"; el(".nome").textContent = JORNADA.nomes[quem] || quem; };
   box.addEventListener("click", e => { if (e.target.closest("button")) return; if (avancar) { const f = avancar; avancar = null; f(); } });
   addEventListener("keydown", e => { if (!box.hidden && avancar && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.stopPropagation(); const f = avancar; avancar = null; f(); } }, true);
   box.addEventListener("pointerdown", e => e.stopPropagation());
@@ -528,7 +529,7 @@ function jornadaUI() {
     olhar(x, y) { if (typeof view !== "undefined") view.centerOn(x, y); },
     fimEtapa(etapa = 1) {
       const d = document.createElement("div"); d.id = "jornada-fim";
-      d.innerHTML = '<div><h2>Fim da Etapa ' + etapa + '</h2><p>' + (etapa === 3 ? 'Capítulo 1 concluído! Gnomos desbloqueados no Centro. A Floresta das Fadas espera além do mar.' : etapa === 2 ? 'Os moradores estão a salvo.' : 'A passagem foi descoberta.') + '</p><p>A vila continua: resista a Voss.</p>'
+      d.innerHTML = typeof etapa === "object" ? '<div><h2>' + etapa.titulo + '</h2><p>' + etapa.texto + '</p><button type="button" data-a="ficar">Continuar</button></div>' : '<div><h2>Fim da Etapa ' + etapa + '</h2><p>' + (etapa === 3 ? 'Capítulo 1 concluído! Gnomos desbloqueados no Centro. A Floresta das Fadas espera além do mar.' : etapa === 2 ? 'Os moradores estão a salvo.' : 'A passagem foi descoberta.') + '</p><p>A vila continua: resista a Voss.</p>'
         + '<button type="button" data-a="ficar">Continuar</button></div>';
       d.addEventListener("click", e => { if (e.target.closest("button")) d.remove(); });
       document.body.append(d);

@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "77ceaa5ce700e084",
+    "version": "c286f72d38c49223",
     "dependencies": []
   },
   {
@@ -204,7 +204,7 @@
     "path": "combate.js",
     "type": "other",
     "group": "engine",
-    "version": "8614fa7815fd44c7",
+    "version": "4dd4fdc799082438",
     "dependencies": []
   },
   {
@@ -473,7 +473,7 @@
     "path": "historia.js",
     "type": "other",
     "group": "engine",
-    "version": "ab154b5018c99ff1",
+    "version": "d497fbc587409ddc",
     "dependencies": []
   },
   {
@@ -601,7 +601,7 @@
     "path": "index-dev.html",
     "type": "other",
     "group": "engine",
-    "version": "e147bc7512d77207",
+    "version": "bd29aa2dd3c0196a",
     "dependencies": [
       "file:manifest.webmanifest",
       "file:icones/icone.svg",
@@ -712,6 +712,7 @@
       "file:jornada-vozes.js",
       "file:jornada-etapa2.js",
       "file:jornada-etapa3.js",
+      "file:jornada-capitulo2.js",
       "file:historia.js",
       "file:floresta-v108.js",
       "file:predios-prontos.js",
@@ -765,6 +766,14 @@
     "type": "other",
     "group": "engine",
     "version": "e9975b2181ab676b",
+    "dependencies": []
+  },
+  {
+    "id": "file:jornada-capitulo2.js",
+    "path": "jornada-capitulo2.js",
+    "type": "other",
+    "group": "engine",
+    "version": "a21a2bfe5d389451",
     "dependencies": []
   },
   {
@@ -833,7 +842,7 @@
     "path": "mao-do-rei.js",
     "type": "other",
     "group": "engine",
-    "version": "6af330d5be2bb168",
+    "version": "c2831adf01018ce5",
     "dependencies": []
   },
   {
@@ -897,7 +906,7 @@
     "path": "navegacao-v133.js",
     "type": "other",
     "group": "engine",
-    "version": "63d77c99d43cccad",
+    "version": "95f72d87ee9b49de",
     "dependencies": []
   },
   {
@@ -3537,7 +3546,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "57f89e83eea5b14a",
+    "version": "b0975d8954230d61",
     "dependencies": []
   },
   {

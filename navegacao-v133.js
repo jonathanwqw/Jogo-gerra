@@ -45,9 +45,20 @@ const NavegacaoV133=(()=>{
  // ponto do quadro (u,v) -> coordenadas do mundo desenhado (espelhado)
  const pontoNavio=(x,y,u,v,s)=>[x+(ESPELHO?-1:1)*(u-AX)*s,y+(v-AY)*s];
  const balanco=(time)=>Math.sin(time*1.7)*1.6;
- function ship(ctx,x,y,time,scale=1){
+ // V140: o navio do Voss é o mesmo casco com as flâmulas azuis tingidas de vermelho; "arriado" = sem cor
+ const VARIANTES={};
+ function framesVariante(nome){
+  if(VARIANTES[nome])return VARIANTES[nome];const base=prepararNavio();if(!base)return null;
+  VARIANTES[nome]=base.map(src=>{const c=document.createElement("canvas");c.width=512;c.height=512;const g=c.getContext("2d",{willReadFrequently:true});g.drawImage(src,0,0);
+   const img=g.getImageData(0,0,512,512),d=img.data;
+   for(let k=0;k<d.length;k+=4){const r=d[k],gg=d[k+1],b=d[k+2];if(!d[k+3]||b<r+22||b<gg+8)continue;   // azul das bandeiras
+    const l=(r+gg+b)/3;if(nome==="voss"){d[k]=Math.min(255,b*1.12+18);d[k+1]=Math.round(gg*.35);d[k+2]=Math.round(r*.45);}else{d[k]=d[k+1]=d[k+2]=Math.round(l*.55+18);d[k+3]=Math.round(d[k+3]*.35);}}
+   g.putImageData(img,0,0);return c;});
+  return VARIANTES[nome];
+ }
+ function ship(ctx,x,y,time,scale=1,variante=null){
   y+=balanco(time)*scale;
-  const frames=prepararNavio(),f=Math.floor(time*3)%4;
+  const frames=variante?framesVariante(variante):prepararNavio(),f=Math.floor(time*3)%4;
   if(frames||(shipImage?.complete&&shipImage.naturalWidth===1024)){
    ctx.save();ctx.imageSmoothingEnabled=false;ctx.translate(x,y);if(ESPELHO)ctx.scale(-1,1);
    if(frames)ctx.drawImage(frames[f],-AX*scale,-AY*scale,512*scale,512*scale);
@@ -60,16 +71,16 @@ const NavegacaoV133=(()=>{
  // navegando: espuma batida, mais forte na proa). Sem estado: pisca por hash e relógio.
  function bordaEspuma(ctx,x,y,time,s,nivel=0){
   const wl=NAVIO.wl;if(!wl)return;y+=balanco(time)*s;const A=NAVIO.a,B=NAVIO.b,q=Math.max(2,Math.round(3*s)),tick=Math.floor(time*(6+8*nivel));
-  ctx.save();
+  ctx.save();const ga=ctx.globalAlpha;
   for(let u=A;u<=B;u+=4){
    const proa=Math.max(0,1-(u-A)/((B-A)*.22)),h=hash(u,tick),h2=hash(u+91,tick);
    const forca=nivel?(.35+.65*nivel)*(.55+.45*h)+proa*nivel*.6:Math.max(0,Math.sin(time*1.6+hash(u,17)*6.3))*.8;
    if(forca<.12||h2<.18)continue;
    const [px,py]=pontoNavio(x,y,u,wl[u],s);
-   ctx.globalAlpha=Math.min(1,forca);ctx.fillStyle=h<.5?"#ffffff":"#e2f4f6";
+   ctx.globalAlpha=ga*Math.min(1,forca);ctx.fillStyle=h<.5?"#ffffff":"#e2f4f6";
    ctx.fillRect(Math.round(px-q/2),Math.round(py-q*.3+h2*2*s),q,q);
-   if(forca>.6&&h>.45){ctx.globalAlpha=forca*.55;ctx.fillRect(Math.round(px+(h-.5)*8*s),Math.round(py+(3+h2*5)*s),q,q);}
-   if(proa>0&&nivel>.1){ctx.globalAlpha=Math.min(1,proa*nivel*1.2);ctx.fillRect(Math.round(px+(h2-.5)*6*s),Math.round(py-(2+h*5)*s),q+1,q);}
+   if(forca>.6&&h>.45){ctx.globalAlpha=ga*forca*.55;ctx.fillRect(Math.round(px+(h-.5)*8*s),Math.round(py+(3+h2*5)*s),q,q);}
+   if(proa>0&&nivel>.1){ctx.globalAlpha=ga*Math.min(1,proa*nivel*1.2);ctx.fillRect(Math.round(px+(h2-.5)*6*s),Math.round(py-(2+h*5)*s),q+1,q);}
   }
   ctx.restore();
  }
@@ -132,7 +143,7 @@ const NavegacaoV133=(()=>{
   state.map=new VillageMap(canvas,byId("minimap"),w);state.map.resize();state.map.centerOn(32.5,19);return state;
  });}
  function queueBoard(units){
-  if(S.transit)return "A travessia já começou.";if(!S.active)return S.error||"Porto indisponível.";
+  if(S.transit)return "A travessia já começou.";if(!S.active)return S.error||"Porto indisponível.";{const tr=S.trava?.("embarcar");if(tr)return tr;}
   const w=S.active.world,land=S.active.port.land;let added=0;
   for(const u of units){
    if(passengers.length+pending.size>=CAP)break;
@@ -188,9 +199,9 @@ const NavegacaoV133=(()=>{
  function rumo(port,sinal){const ox=port.water[0]-port.land[0],oy=port.water[1]-port.land[1],ol=Math.hypot(ox,oy)||1,x=1+sinal*.12*ox/ol,y=sinal*.12*oy/ol,l=Math.hypot(x,y);return [x/l,y/l];}
  const RASTRO=5;   // segundos que a névoa leva para fechar de novo atrás do navio
  function novoEfeito(){return {nivel:0,parts:[],prev:null,last:0,rastro:[],rastroEm:-1};}
- function depart(){
+ function depart(forcar=false){
   if(S.transit)return "O navio já está navegando.";if(!S.active)return S.error||"Porto indisponível.";
-  if(!passengers.length)return "Embarque ao menos um soldado antes de navegar.";if(pending.size)return "Aguarde os soldados chegarem ou cancele o embarque pendente.";
+  if(!forcar){if(!passengers.length)return "Embarque ao menos um soldado antes de navegar.";const tr=S.trava?.("navegar",{a_bordo:passengers.length,de:S.active.id});if(tr)return tr;}if(pending.size)return "Aguarde os soldados chegarem ou cancele o embarque pendente.";
   if(paused||village.jornada?.dialogo)return "Conclua o diálogo e retome o jogo antes de navegar.";
   if(village.result)return "A partida foi encerrada.";
    abrirPainelUnico("viagem");setSelection({kind:"none"},false);ResourceWarmup.cancel();CoastParallel.stop();JornadaVoice.stop();KingsVoice.stop?.();
@@ -201,49 +212,91 @@ const NavegacaoV133=(()=>{
   for(const id of ["jornada-objetivo","gnome-market","navio-panel"]){const e=byId(id);if(e)e.hidden=true;}
   uiWrite(panel,"hidden",true);return null;
  }
- // A travessia acontece no próprio mar. SAÍDA: o navio acelera no seu rumo e a câmera vai junto;
- // quando o mapa inteiro sai da tela, ele fica guardado como está (suspenso, nada se perde) e a
- // outra ilha é carregada À FRENTE. CHEGADA: o navio continua no mesmo rumo até o porto.
- const VMAX=9,ACC=4.5;
- function mapaForaDaTela(){
-  const v=view,s=v.scale,W=v.width,H=v.height;if(!(W>0))return true;
-  const pts=[[0,0],[SIZE,0],[SIZE,SIZE],[0,SIZE]].map(([x,y])=>{const [px,py]=project(x,y);return [v.rect.x+(px-v.camera.x)*s,v.rect.y+(py-v.camera.y)*s];});
-  return pts.every(p=>p[0]<-40)||pts.every(p=>p[0]>W+40)||pts.every(p=>p[1]<-40)||pts.every(p=>p[1]>H+40);
- }
+ // V140: a travessia é contada pela NÉVOA. SAÍDA: o navio deixa a praia, acelera no seu rumo e entra
+ // na névoa, que se fecha atrás dele (o casco vai ficando transparente até sumir). VÉU: a câmera também
+ // entra na névoa — a tela inteira se cobre de camadas — e, por trás dela, troca de mapa. SURGIR: o véu
+ // se abre já no outro mar; o navio ressurge da névoa, primeiro transparente, e segue de proa até o
+ // porto. Nunca se vê o navio "virar" ou dar ré: o rumo pode mudar escondido no véu.
+ const VMAX=9,ACC=4.5,T_SAIDA=2.6,T_SUMIR=1.7,T_VEU=1.25,T_ABRIR=1.4,T_SURGIR=1.9,VCHEGADA=4.2;
  // V137: a névoa NÃO é revelada pelo caminho (nada de árvore ou floresta aparecendo solta): o navio
  // só abre uma clareira visual (NevoaCamadas), que se reconstitui devagar atrás dele.
  function abrirNevoa(t){
-  const fx=t.fx,agora=performance.now()/1000;if(fx&&agora-fx.rastroEm>=.3){fx.rastroEm=agora;fx.rastro.push({x:t.ship.x,y:t.ship.y,t:agora});while(fx.rastro.length&&agora-fx.rastro[0].t>RASTRO)fx.rastro.shift();}
+  const fx=t.fx,agora=performance.now()/1000;if(fx&&agora-fx.rastroEm>=.3){fx.rastroEm=agora;fx.rastro.push({x:t.ship.x,y:t.ship.y,t:agora,a:t.alpha??1});while(fx.rastro.length&&agora-fx.rastro[0].t>RASTRO)fx.rastro.shift();}
+ }
+ // o ponto de partida da chegada: atrás do porto, no mesmo rumo, com mar livre até o cais
+ function inicioChegada(target,dir){
+  const [wx,wy]=target.port.water,w=target.world,livre=(x,y)=>{const ix=Math.floor(x),iy=Math.floor(y);return !(ix>=0&&iy>=0&&ix<target.size&&iy<target.size)||w.water?.waterAt(ix,iy);};
+  for(const k of [15,13,11,17,9,7]){let ok=true;for(let d=0;d<=k&&ok;d+=.5)ok=livre(wx-dir[0]*d,wy-dir[1]*d);if(ok)return [wx-dir[0]*k,wy-dir[1]*k];}
+  return [wx-dir[0]*6,wy-dir[1]*6];
+ }
+ function trocarMapa(t){
+  try{if(!states.has(t.to))states.set(t.to,makeIsland());}catch(e){S.error="Não foi possível carregar a ilha: "+e.message;if(t.from.ship)t.from.ship.hidden=false;t.from.map.cameraLivre=false;S.transit=null;activate(t.from);showToast(S.error);return false;}
+  t.from.map.cameraLivre=false;t.from.map.centerOn(...t.from.port.land);   // o mapa de origem fica guardado, com a câmera no porto
+  const target=states.get(t.to);activate(target);if(target.ship)target.ship.hidden=true;view.cameraLivre=true;{const ob=byId("jornada-objetivo");if(ob)ob.hidden=true;}
+  const dir=rumo(target.port,-1),[sx,sy]=inicioChegada(target,dir);
+  t.ship.x=sx;t.ship.y=sy;t.dest=[...target.port.water];t.dir=dir;t.loaded=true;t.fx=novoEfeito();t.alpha=0;t.vel=VCHEGADA;
+  view.centerOn(sx,sy);avisar("troca",{para:t.to});return true;
  }
  function advance(dt){
-  const t=S.transit;if(!t)return;dt=Math.max(0,Math.min(.1,dt));t.elapsed+=dt;t.fx||=novoEfeito();
+  const t=S.transit;if(!t)return;dt=Math.max(0,Math.min(.1,dt));t.elapsed+=dt;t.fase=(t.fase||0)+dt;t.fx||=novoEfeito();
+  const andar=()=>{t.ship.x+=t.dir[0]*t.vel*dt;t.ship.y+=t.dir[1]*t.vel*dt;view.centerOn(t.ship.x,t.ship.y);};
   if(t.phase==="saida"){
-   t.vel=Math.min(VMAX,t.vel+ACC*dt);t.ship.x+=t.dir[0]*t.vel*dt;t.ship.y+=t.dir[1]*t.vel*dt;view.centerOn(t.ship.x,t.ship.y);
-   abrirNevoa(t);
-   if(!mapaForaDaTela()&&t.elapsed<20)return;
-   try{if(!states.has(t.to))states.set(t.to,makeIsland());}catch(e){S.error="Não foi possível carregar a ilha: "+e.message;if(t.from.ship)t.from.ship.hidden=false;t.from.map.cameraLivre=false;S.transit=null;activate(t.from);showToast(S.error);return;}
-   t.from.map.cameraLivre=false;t.from.map.centerOn(...t.from.port.land);   // o mapa de origem fica guardado, com a câmera no porto
-   const target=states.get(t.to);activate(target);if(target.ship)target.ship.hidden=true;view.cameraLivre=true;{const ob=byId("jornada-objetivo");if(ob)ob.hidden=true;}
-   const [wx,wy]=target.port.water,dir=rumo(target.port,-1);
-   // começa ATRÁS, no mesmo rumo, longe o bastante para a ilha estar fora da tela
-   let k=6;t.ship.x=wx-dir[0]*k;t.ship.y=wy-dir[1]*k;view.centerOn(t.ship.x,t.ship.y);
-   while(!mapaForaDaTela()&&k<200){k+=2;t.ship.x=wx-dir[0]*k;t.ship.y=wy-dir[1]*k;view.centerOn(t.ship.x,t.ship.y);}
-   t.phase="chegada";t.vel=VMAX;t.dest=[wx,wy];t.dir=dir;t.loaded=true;t.fx=novoEfeito();return;
+   t.vel=Math.min(VMAX,t.vel+ACC*dt);t.alpha=1;andar();abrirNevoa(t);
+   if(t.fase>=T_SAIDA){t.phase="sumindo";t.fase=0;}return;
   }
-  const [dx,dy]=[t.dest[0]-t.ship.x,t.dest[1]-t.ship.y],dist=Math.hypot(dx,dy);
-  t.vel=Math.max(.8,Math.min(VMAX,dist*.9));
-  const target=states.get(t.to),mid=[(target.port.water[0]+target.port.land[0])/2,(target.port.water[1]+target.port.land[1])/2];
+  if(t.phase==="sumindo"){   // entra na névoa: ela fecha atrás e por cima; o casco desvanece
+   t.vel=Math.min(VMAX,t.vel+ACC*dt);t.alpha=Math.max(0,1-t.fase/T_SUMIR);andar();
+   if(t.fase>=T_SUMIR){t.phase="veu";t.fase=0;t.alpha=0;}return;
+  }
+  if(t.phase==="veu"){       // a câmera entra na névoa
+   andar();t.veu=Math.min(1,t.fase/T_VEU);
+   if(t.fase>=T_VEU+.25){t.veu=1;if(!trocarMapa(t))return;t.phase="surgir";t.fase=0;}return;
+  }
+  const target=states.get(t.to),[dx,dy]=[t.dest[0]-t.ship.x,t.dest[1]-t.ship.y],dist=Math.hypot(dx,dy);
+  if(t.phase==="surgir"){    // o véu se abre no outro mar; depois o navio ressurge da névoa
+   t.veu=Math.max(0,1-t.fase/T_ABRIR);const k=Math.max(0,(t.fase-T_ABRIR*.6)/T_SURGIR);t.alpha=Math.min(1,k*k*(3-2*k));
+   if(t.fase>=T_ABRIR*.6+T_SURGIR){t.phase="chegada";t.veu=0;t.alpha=1;}
+  }
+  t.vel=Math.max(.8,Math.min(VCHEGADA,dist*.55));
+  const mid=[(target.port.water[0]+target.port.land[0])/2,(target.port.water[1]+target.port.land[1])/2];
   const foco=(sx,sy)=>{const k=Math.max(0,Math.min(1,1-dist/10));view.centerOn(sx+(mid[0]-sx)*k,sy+(mid[1]-sy)*k);};
-  if(dist<=t.vel*dt||dist<.3){
+  avisar("aproximando",{para:t.to,dist,fase:t.phase});if(S.transit!==t)return;
+  if(t.phase==="chegada"&&(dist<=t.vel*dt||dist<.3)){
    S.transit=null;if(target.ship)target.ship.hidden=false;view.cameraLivre=false;
    S.fechando={mundo:village,rastro:[...t.fx.rastro,{x:t.ship.x,y:t.ship.y,t:performance.now()/1000}]};const n=unload();S.arrivals++;view.centerOn(...mid);{const ob=byId("jornada-objetivo");if(ob)ob.hidden=!village.jornada?.objetivo;}lastSim=village.time;lastFrame=performance.now();gameClock.reset(lastFrame);
-   showToast(typeof n==="number"?"Chegamos à "+target.name+". "+n+" soldados desembarcaram.":n);return;
+   showToast(typeof n==="number"?"Chegamos à "+target.name+". "+n+" soldados desembarcaram.":n);avisar("chegada",{em:t.to,desembarcados:n});return;
   }
-  t.ship.x+=dx/dist*t.vel*dt;t.ship.y+=dy/dist*t.vel*dt;foco(t.ship.x,t.ship.y);abrirNevoa(t);
+  if(dist>.3){t.ship.x+=dx/dist*Math.min(dist,t.vel*dt);t.ship.y+=dy/dist*Math.min(dist,t.vel*dt);}foco(t.ship.x,t.ship.y);abrirNevoa(t);
  }
+ // ---------- o véu: a câmera dentro da névoa (tela toda, em camadas de baixa resolução) ----------
+ const VEU={c:null,tex:null};
+ function texturaVeu(){
+  if(VEU.tex||typeof document==="undefined")return VEU.tex;
+  const N=48,camadas=[[232,236,238,.92,1],[104,118,142,.55,2],[58,50,92,.42,3]];
+  VEU.tex=camadas.map(([r,g,b,al,seed])=>{const c=document.createElement("canvas");c.width=N;c.height=N;const x=c.getContext("2d");const img=x?.createImageData?.(N,N);if(!img)return null;
+   const P=6,grade=[];for(let i=0;i<P*P;i++)grade.push(hash(i*13+seed*71,seed*5+3));
+   for(let y=0;y<N;y++)for(let xx=0;xx<N;xx++){const fx=xx/N*P,fy=y/N*P,ix=Math.floor(fx),iy=Math.floor(fy),tx=fx-ix,ty=fy-iy,sx=tx*tx*(3-2*tx),sy=ty*ty*(3-2*ty);
+    const v=(q,w)=>grade[(w%P)*P+(q%P)],n=(v(ix,iy)*(1-sx)+v(ix+1,iy)*sx)*(1-sy)+(v(ix,iy+1)*(1-sx)+v(ix+1,iy+1)*sx)*sy,k=(y*N+xx)*4;
+    img.data[k]=r;img.data[k+1]=g;img.data[k+2]=b;img.data[k+3]=Math.round(255*al*Math.max(0,Math.min(1,(n-.25)/.5)));}
+   x.putImageData(img,0,0);return c;});
+  return VEU.tex;
+ }
+ function desenharVeu(ctx,a,time){
+  if(!(a>0)||!ctx?.canvas||typeof document==="undefined")return;
+  const W=ctx.canvas.width,H=ctx.canvas.height,tex=texturaVeu();
+  ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.imageSmoothingEnabled=true;
+  ctx.globalAlpha=Math.min(1,a*1.1)*.94;ctx.fillStyle="#dde3e6";ctx.fillRect(0,0,W,H);   // a névoa branca
+  if(tex)tex.forEach((c,i)=>{if(!c)return;const esc=Math.max(W,H)*(.55+i*.22),vx=[24,-15,9][i],vy=[6,4,-5][i],ox=((time*vx)%esc+esc)%esc,oy=((time*vy)%esc+esc)%esc;
+   ctx.globalAlpha=a*[.85,.7,.6][i];for(let y=-esc+oy;y<H;y+=esc)for(let x=-esc+ox;x<W;x+=esc)ctx.drawImage(c,x,y,esc,esc);});
+  // relâmpago distante dentro do véu
+  const r=Math.sin(time*.9)*Math.sin(time*2.3);if(r>.93){ctx.globalAlpha=a*(r-.93)/.07*.35;ctx.fillStyle="#f4f0ff";ctx.fillRect(0,0,W,H);}
+  ctx.restore();
+ }
+ const ouvintes=[];
+ function avisar(evento,dados){for(const f of ouvintes)try{f(evento,dados);}catch(e){/* um ouvinte não derruba a travessia */}}
  function frame(now){
   const t=S.transit;if(!t)return;if(!paused&&document.visibilityState!=="hidden")advance((now-t.last)/1000);t.last=now;
-  view.draw({kind:"none"});
+  view.draw({kind:"none"});const v=S.transit||t;if(v.veu>0)desenharVeu(view.ctx,v.veu,now/1000);
  }
  Ganchos.camada(Village.prototype,"update","travessia:suspensao",base=>function(dt){
   const root=this.world||this;if(root._travelState?.active===false||(S.transit&&root===S.transit.from.world))return;
@@ -277,10 +330,10 @@ const NavegacaoV133=(()=>{
    ps.push({x:popa[0]+(rnd()-.5)*10*s,y:popa[1]+(rnd()-.5)*6*s,vx:-fxv*(6+rnd()*16)+nx*a*14,vy:-fyv*(6+rnd()*16)+ny*a*14,t:0,vida:2+rnd()*2.4,tam:3+Math.floor(rnd()*3),frente:false,cor:rnd()<.4?0:1,cresce:.8});});
  }
  const CORES_ESPUMA=["#ffffff","#d6f0f2"];
- function desenharEspuma(ctx,fx,frente){
+ function desenharEspuma(ctx,fx,frente,m=1){
   ctx.save();
   for(const p of fx.parts){if(p.frente!==frente)continue;
-   const k=1-p.t/p.vida,a=Math.min(1,k*1.6)*k*.9;if(a<.03)continue;
+   const k=1-p.t/p.vida,a=Math.min(1,k*1.6)*k*.9*m;if(a<.03)continue;
    const q=Math.max(1,Math.round(p.tam*(1+(p.cresce||0)*(1-k))));ctx.globalAlpha=a;ctx.fillStyle=CORES_ESPUMA[p.t<.2?0:p.cor];
    ctx.fillRect(Math.round(p.x-q/2),Math.round(p.y-q/2),q,q);}
   ctx.restore();
@@ -291,7 +344,7 @@ const NavegacaoV133=(()=>{
  function clareiraAtual(){
   const agora=performance.now()/1000,t=S.transit,pts=[];
   const add=(r,a,porto=0)=>{if(a>0)pts.push([r.x-2.5,r.y-2.5,a,porto]);};
-  if(t){for(const r of t.fx?.rastro||[])add(r,Math.pow(1-(agora-r.t)/RASTRO,1.4));add(t.ship,1);return {mundo:village,pontos:pts};}
+  if(t){const fecha=t.phase==="sumindo"||t.phase==="veu"?Math.pow(t.alpha??0,1.6):1;for(const r of t.fx?.rastro||[])add(r,Math.pow(1-(agora-r.t)/RASTRO,1.4)*(r.a??1)*fecha);add(t.ship,t.alpha??1);return {mundo:village,pontos:pts};}
   // o cais fica sempre no limpo (só visual: não revela a terra em volta nem as árvores)
   const cais=S.active?.world===village?S.active.port.water:null;if(cais)add({x:cais[0],y:cais[1]},1,1);
   const f=S.fechando;
@@ -322,25 +375,29 @@ const NavegacaoV133=(()=>{
   const time=performance.now()/1000,s=1.05,[x,y]=project(t.ship.x,t.ship.y);t.fx||=novoEfeito();
   try{brilhos(ctx,v,time,x,y);}catch(e){/* sem canvas de verdade (testes) */}
   // o navio em viagem, de proa, com a espuma nascendo no casco: a de trás antes, a de cá depois
-  atualizarEspuma(t.fx,x,y,time,s);desenharEspuma(ctx,t.fx,false);ship(ctx,x,y,time,s);bordaEspuma(ctx,x,y,time,s,t.fx.nivel||0);desenharEspuma(ctx,t.fx,true);
+  // V140: ao entrar na névoa (e ao ressurgir dela) o navio inteiro fica transparente, espuma junto
+  const al=t.alpha??1;atualizarEspuma(t.fx,x,y,time,s);if(al<=.01)return;
+  desenharEspuma(ctx,t.fx,false,al);ctx.save();ctx.globalAlpha=al;ship(ctx,x,y,time,s);bordaEspuma(ctx,x,y,time,s,(t.fx.nivel||0)*al);ctx.restore();desenharEspuma(ctx,t.fx,true,al);
  });
  // V139: o painel do navio usa a mesma moldura, cabeçalho, botões e nota dos painéis de Tropas/Trabalhadores
  const panel=document.createElement("section");panel.id="navio-panel";panel.className="workers-panel troops-panel navio-panel";panel.hidden=true;panel.setAttribute("aria-labelledby","navio-title");
  panel.innerHTML='<header class="workers-heading"><div><h2 id="navio-title">Navio de transporte</h2><p id="navio-place" aria-live="polite"></p></div><button id="navio-close" class="icon-button" type="button" aria-label="Fechar navio" data-icon="close">'+icon("close")+'</button></header><div class="troops-list navio-carga"><div class="troop-row"><span class="navio-casco" aria-hidden="true">'+icon("boat")+'</span><span id="navio-count"></span></div></div><div class="troops-orders"><button id="navio-board" type="button">Embarcar tropas</button><button id="navio-unload" type="button">Desembarcar</button></div><div class="troops-orders"><button id="navio-cancel" type="button">Cancelar embarque</button><button id="navio-sail" type="button">Navegar</button></div><p id="navio-note" class="workers-note"></p>';
  (byId("troops-panel")?.parentNode||document.body).appendChild(panel);
  function refresh(){if(panel.hidden)return;const count=passengers.length;uiWrite(byId("navio-count"),"textContent",count+"/20 soldados a bordo"+(pending.size?" · "+pending.size+" chegando":""));uiWrite(byId("navio-place"),"textContent",S.active?.port.name||"Porto indisponível");uiWrite(byId("navio-note"),"textContent",S.error||"Leve os soldados até o porto. Uma rota: "+(S.active?.id==="origem"?"Ilha da Enseada":"Ilha original")+".");uiWrite(byId("navio-sail"),"disabled",!count||pending.size>0||paused||Boolean(S.transit));uiWrite(byId("navio-board"),"disabled",count+pending.size>=CAP);uiWrite(byId("navio-unload"),"disabled",!count);uiWrite(byId("navio-cancel"),"disabled",!pending.size);}
- function open(center=false){if(S.transit)return;abrirPainelUnico("navio");panel.hidden=false;if(center&&S.active){view.zoom(Math.min(1,Math.max(.12,(view.height-80)/(512*1.05))/view.scale));const [x,y]=S.active.port.water;view.centerOn(x-4,y-4);}refresh();}
+ function open(center=false){if(S.transit||S.trava?.("ver"))return;abrirPainelUnico("navio");panel.hidden=false;if(center&&S.active){view.zoom(Math.min(1,Math.max(.12,(view.height-80)/(512*1.05))/view.scale));const [x,y]=S.active.port.water;view.centerOn(x-4,y-4);}refresh();}
  byId("navio-close").addEventListener("click",()=>{panel.hidden=true;});
  byId("navio-board").addEventListener("click",()=>{const list=selection.kind==="squad"?selection.squad.members:selection.kind==="unit"?[selection.unit]:village.units.filter(u=>u.team==="jogador"&&distanceSq(u.x,u.y,...S.active.port.land)<=8**2);const e=queueBoard(list);if(e)showToast(e);updateInterface();});
  byId("navio-cancel").addEventListener("click",()=>{for(const u of pending.keys()){village.cancelNavigation?.(u);u.route=[];u.goal=null;u.order=null;}pending.clear();refresh();});
  byId("navio-unload").addEventListener("click",()=>{const r=unload();if(typeof r==="string")showToast(r);updateInterface();});byId("navio-sail").addEventListener("click",()=>{const e=depart();if(e)showToast(e);});
  const shortcut=document.createElement("button");shortcut.id="navio-shortcut";shortcut.className="map-button";shortcut.setAttribute("aria-label","Ir ao navio de transporte");shortcut.title="Navio de transporte";shortcut.innerHTML=iconIn("boat");byId("troops-toggle").parentNode.appendChild(shortcut);shortcut.addEventListener("click",()=>open(true));
- Ganchos.camada(globalThis,"updateInterface","travessia:painel",base=>function(...args){const out=base(...args);refresh();uiAttr(shortcut,"aria-controls","navio-panel");uiAttr(shortcut,"aria-expanded",String(!panel.hidden));uiClass(shortcut,"active",!panel.hidden);return out;});
+ Ganchos.camada(globalThis,"updateInterface","travessia:painel",base=>function(...args){const out=base(...args);refresh();{const preso=Boolean(S.trava?.("ver"));uiWrite(shortcut,"hidden",preso);const o=states.get("origem");if(o?.ship&&!S.transit){if(preso){o.ship.hidden=true;o.travado=true;}else if(o.travado){o.ship.hidden=false;o.travado=false;}}if(preso&&!panel.hidden)panel.hidden=true;}uiAttr(shortcut,"aria-controls","navio-panel");uiAttr(shortcut,"aria-expanded",String(!panel.hidden));uiClass(shortcut,"active",!panel.hidden);return out;});
  Ganchos.camada(globalThis,"useMap","travessia:navio",base=>function(x,y,modifier,touch){
   if(S.transit)return;if(!placing&&!Pocoes.armed){const hit=view.selectAt(x,y,false,touch);if(hit.deco?.transportShip){const list=selection.kind==="squad"?selection.squad.members:selection.kind==="unit"?[selection.unit]:[];if(list.length){const e=queueBoard([...list]);if(e)showToast(e);}open();return;}if(hit.deco?.neutralResident||hit.deco?.neutralTownHouse){showToast("Moradores neutros da Ilha da Enseada.");return;}}
   if(!panel.hidden)panel.hidden=true;return base(x,y,modifier,touch);
  });
  const style=document.createElement("style");style.textContent=`.navio-panel .navio-carga{flex:0 0 auto;margin:8px 0 2px}.navio-panel .troop-row{cursor:default}.navio-panel .navio-casco{flex:0 0 34px;width:34px;height:34px;display:block}.navio-panel .navio-casco .panel-png{width:34px;height:34px}#navio-sail:not(:disabled){border-color:var(--bronze,#bda26b);filter:brightness(1.12)}#navio-shortcut [data-icon],#navio-shortcut .panel-png{width:34px;height:34px}`;(document.head||document.body).appendChild(style);
  createOrigin();
- return {get inTransit(){return Boolean(S.transit);},get active(){return S.active;},get cargo(){return passengers.map(p=>p.unit);},get waiting(){return pending.size;},get states(){return states;},get arrivals(){return S.arrivals;},queueBoard,unload,depart,advance,frame,open,refresh,makeIsland,findPort,capacity:CAP};
+ // V140: para a Jornada (capítulo 2): ouvir a viagem, travar o navio e desenhar outro casco
+ const desenharNavio=(ctx,tx,ty,time,variante)=>{const [x,y]=project(tx,ty);ship(ctx,x,y,time,1.05,variante);bordaEspuma(ctx,x,y,time,1.05,0);return [[x-245,y-155],[x+225,y-235],[x+250,y-55],[x-185,y+45]];};
+ return {travar:f=>{S.trava=f;},ouvir:f=>{ouvintes.push(f);},get transito(){const t=S.transit;return t?{fase:t.phase,para:t.to,de:t.from.id}:null;},desenharNavio,inicioChegada,get inTransit(){return Boolean(S.transit);},get active(){return S.active;},get cargo(){return passengers.map(p=>p.unit);},get waiting(){return pending.size;},get states(){return states;},get arrivals(){return S.arrivals;},queueBoard,unload,depart,advance,frame,open,refresh,makeIsland,findPort,capacity:CAP};
 })();

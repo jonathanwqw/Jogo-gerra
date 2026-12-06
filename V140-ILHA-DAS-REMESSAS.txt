@@ -1,0 +1,27 @@
+V140 — Capítulo 2 "A Ilha das Remessas" + travessia pela névoa
+
+TRAVESSIA (navegacao-v133.js)
+• O navio sai da praia de proa, acelera e ENTRA NA NÉVOA: o casco (e a espuma) desvanece e a
+  névoa fecha por cima da clareira. Depois a CÂMERA entra na névoa (véu de tela inteira em
+  camadas: branco, ardósia e índigo, com relâmpago distante). Por trás do véu troca o mapa.
+• O véu se abre já no outro mar; o navio RESSURGE transparente da névoa e segue até o porto.
+  O rumo pode mudar escondido no véu: acabou o corte da volta (o navio "sem girar").
+• Fases: saida > sumindo > veu > surgir > chegada.
+
+JORNADA — CAPÍTULO 2 (jornada-capitulo2.js)
+• Até o fim do Capítulo 1 o navio NÃO aparece: sem atalho, sem casco no porto, sem embarque.
+• Cena 1 (praia): o navio surge; Mão do Rei pede vinte soldados. Objetivo com contador N/20.
+• Cena 2 (partida): com os vinte a bordo, a fala da partida e o navio parte sozinho.
+• Cena 3 (duas embarcações): na aproximação, "Senhor! Há outro navio."
+• Ilha ocupada: navio do Voss na praia sul (mesmo casco, bandeiras vermelhas), caixas das
+  remessas, canoa abandonada, fumaça perto das casas e 20 homens do Voss (espadas, lanças,
+  arqueiros): 6 na patrulha perto das primeiras casas, 4 no caminho, 10 na praia.
+• Cena 4: o morador vem até o desembarque e conta da ocupação.
+• Cena 5: o confronto com a patrulha; depois, os do caminho correm para o navio.
+• Cena 6: a praia vermelha, a última defesa diante das caixas (contador de restantes).
+• Cena 7: silêncio; o morador chega às caixas; as bandeiras vermelhas são arriadas.
+• Cena 8: o registro das viagens ("Outros portos.") e "Fim do Capítulo 2". A volta fica livre.
+• Se a expedição inteira cair, o navio volta vazio e o capítulo recomeça da reunião dos vinte.
+• Na ilha, a Mão do Rei não repete os avisos da vila; o aviso de baixa diz "Soldado do Voss".
+• Teste: testes/jornada-capitulo2.cjs (o capítulo inteiro, do navio escondido ao registro).
+• Cache do sw: aldeia-v140-ilha-das-remessas.

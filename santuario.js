@@ -25,7 +25,11 @@ const POCOES = {
     raio: { nome: "Raio", especial: true, preco: 130, cor: "#7fb8ff", claro: "#eaf4ff", escuro: "#243f74", texto: "Um raio cai do céu: fere tudo em volta e a corrente pula de inimigo em inimigo (até 6), eletrizando cada um por 3 s." },
     raizes: { nome: "Raízes", especial: true, preco: 110, cor: "#7da041", claro: "#d8eaa4", escuro: "#3d2a14", texto: "Raízes brotam do chão e prendem os inimigos no círculo: não andam nem atacam enquanto estão presos." },
     // V149: areia movediça (regras e animação em pocao-areia.js)
-    areia: { nome: "Areia Movediça", especial: true, preco: 125, cor: "#d2ad6a", claro: "#f2e2b4", escuro: "#6b4e28", texto: "O chão vira areia movediça e afunda quem estiver no círculo: anda devagar, para de atacar e, se ficar, é engolido. Suas tropas desviam da areia, mas se jogar EM CIMA delas, afundam também." }
+    areia: { nome: "Areia Movediça", especial: true, preco: 125, cor: "#d2ad6a", claro: "#f2e2b4", escuro: "#6b4e28", texto: "O chão vira areia movediça e afunda quem estiver no círculo: anda devagar, para de atacar e, se ficar, é engolido. Suas tropas desviam da areia, mas se jogar EM CIMA delas, afundam também." },
+    // V150: névoa, gelo e pântano venenoso (regras e animação em pocoes-v150.js)
+    nevoa: { nome: "Névoa", especial: true, preco: 100, cor: "#9aa3ad", claro: "#eef1f4", escuro: "#4a525c", texto: "Uma nuvem de fumaça cobre o círculo: suas tropas e aldeões lá dentro ficam escondidos. O inimigo e as torres não os escolhem como alvo, e quem já atacava perde o alvo." },
+    gelo: { nome: "Gelo", especial: true, preco: 115, cor: "#7fd0f0", claro: "#e8f8ff", escuro: "#2a5d80", texto: "O chão congela: inimigos no círculo andam a 30%, atacam na metade do ritmo e levam +30% de dano de tudo. Combina com o Raio." },
+    veneno: { nome: "Pântano Venenoso", especial: true, preco: 105, cor: "#7fbf3a", claro: "#d6f59a", escuro: "#2f4a14", texto: "Uma poça venenosa por 15 s: fere quem pisa e deixa envenenado por mais 4 s depois de sair. Boa para fechar uma passagem." }
   },
   inicialTeste: 2,    // V147: poções de cada tipo no começo da partida (só para testes)
   healPulse: .5, healShare: .05, furia: 1.5, celeridade: 1.6

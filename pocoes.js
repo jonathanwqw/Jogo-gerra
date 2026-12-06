@@ -34,7 +34,10 @@ const POCAO_EMBLEMA = {
   loja: { cor: "#ffe27a", px: [[8, 9], [7, 10], [9, 10], [8, 11]] },
   raio: { cor: "#fff7c2", px: [[9, 7], [8, 8], [7, 9], [8, 9], [9, 9], [8, 10], [7, 11]] },
   raizes: { cor: "#3d2a14", px: [[8, 8], [8, 9], [7, 10], [8, 10], [9, 10], [6, 11], [8, 11], [10, 11]] },
-  areia: { cor: "#5a3e1c", px: [[6, 9], [7, 9], [8, 9], [9, 9], [10, 9], [7, 10], [8, 10], [9, 10], [8, 11]] } // V149: redemoinho de areia (funil)
+  areia: { cor: "#5a3e1c", px: [[6, 9], [7, 9], [8, 9], [9, 9], [10, 9], [7, 10], [8, 10], [9, 10], [8, 11]] }, // V149: redemoinho de areia (funil)
+  nevoa: { cor: "#ffffff", px: [[7, 9], [8, 9], [6, 10], [7, 10], [8, 10], [9, 10], [10, 10], [7, 11], [8, 11], [9, 11]] }, // V150: nuvem
+  gelo: { cor: "#ffffff", px: [[8, 8], [8, 9], [8, 10], [8, 11], [8, 12], [6, 10], [7, 10], [9, 10], [10, 10], [7, 9], [9, 9], [7, 11], [9, 11]] }, // V150: floco de neve
+  veneno: { cor: "#eaffc0", px: [[7, 8], [8, 8], [9, 8], [6, 9], [8, 9], [10, 9], [7, 10], [8, 10], [9, 10], [7, 11], [9, 11]] } // V150: caveirinha
 };
 const pocaoSprites = {};
 function pocaoSprite(kind) {
@@ -64,6 +67,7 @@ const pocaoURL = kind => { const c = pocaoSprite(kind); return c ? c.toDataURL()
     if (kind === "redemoinho") return typeof Redemoinho !== "undefined" && Redemoinho.jogar(this, x, y); // V144: regras próprias
     if (kind === "raio" || kind === "raizes") return typeof PocoesV146 !== "undefined" && PocoesV146.jogar(this, kind, x, y); // V146
     if (kind === "areia") return typeof AreiaMovedica !== "undefined" && AreiaMovedica.jogar(this, x, y); // V149
+    if (kind === "nevoa" || kind === "gelo" || kind === "veneno") return typeof PocoesV150 !== "undefined" && PocoesV150.jogar(this, kind, x, y); // V150
     const s = this.potionStock(); if (!POCOES.tipos[kind] || !(s[kind] > 0) || !inside(Math.floor(x), Math.floor(y))) return false;
     s[kind]--;
     (this.potionZones || (this.potionZones = [])).push({ kind, x, y, thrown: this.time, start: this.time + POCOES.fall, end: this.time + POCOES.fall + POCOES.duration, nextPulse: this.time + POCOES.fall });
@@ -91,17 +95,20 @@ const pocaoURL = kind => { const c = pocaoSprite(kind); return c ? c.toDataURL()
   });
   const world = v => v.world || v;
   P.meleeHitDamage = function (unit, target) {
-    const d = melee.call(this, unit, target);
+    let d = melee.call(this, unit, target);
+    if (target?._frozen > world(this).time && typeof GELO !== "undefined") d = Math.round(d * GELO.dano); // V150: congelado leva +30%
     return unit._fury > world(this).time ? Math.round(d * POCOES.furia) : d;
   };
   P.shoot = function (unit, target, spec, ...rest) {
     if (unit._fury > world(this).time && spec) spec = Object.assign({}, spec, { attack: spec.attack * POCOES.furia });
+    if (target?._frozen > world(this).time && spec && typeof GELO !== "undefined") spec = Object.assign({}, spec, { attack: spec.attack * GELO.dano }); // V150
     return shoot.call(this, unit, target, spec, ...rest);
   };
   P.moveUnit = function (unit, dt, speed, stopAt) {
     // V149: areia movediça — quem afunda anda devagar; as suas tropas contornam a areia
     const w = world(this);
     if (unit._sinkSlow > w.time) speed *= unit._sinkSpeed || .3;
+    if (unit._frozen > w.time) speed *= typeof GELO !== "undefined" ? GELO.lento : .3; // V150: congelado
     if (w.areias?.length && unit.team === "jogador" && typeof AreiaMovedica !== "undefined") {
       const x0 = unit.x, y0 = unit.y, out = mover.call(this, unit, dt, speed, stopAt);
       AreiaMovedica.contornar(w, unit, x0, y0, unit.route?.[unit.route.length - 1] || unit.goal);
@@ -366,6 +373,8 @@ const Pocoes = { armed: null };
   drawUnit = function (ctx, unit, time, selected) {
     // V149: afundando na areia movediça: o corpo desce e é cortado na linha da areia
     if (typeof AreiaVisual !== "undefined" && AreiaVisual.corpo(ctx, unit, time, () => drawUnit(ctx, unit, time, selected))) return;
+    // V150: névoa (meio transparente), gelo (azulado), veneno (esverdeado)
+    if (typeof PocoesV150Visual !== "undefined" && PocoesV150Visual.corpo(ctx, unit, time, c => drawUnit(c, unit, time, c === ctx && selected))) return;
     const fury = unit._fury > time, haste = unit._haste > time;
     if (unit.team !== "jogador" || (!fury && !haste)) return base(ctx, unit, time, selected);
     const [x, y] = project(unit.x, unit.y), g = POCOES.grow;

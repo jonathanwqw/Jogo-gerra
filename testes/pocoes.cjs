@@ -6,7 +6,7 @@ Village.prototype.sound=()=>{};
 const v=village;if(v.ai)v.ai.update=()=>{};
 const step=s=>{for(let i=0;i<s*20;i++){v.hall.hp=v.hall.maxHp;v.navigationQueue?.().beginFrame();v.update(.05);}};
 // 1. definições
-assert.equal(BUILDINGS.santuario.name,'Santuário Arcano');assert.deepEqual(Object.keys(POCOES.tipos),['cura','furia','celeridade','redemoinho','raio','raizes','areia']);assert.deepEqual(pocoesPreparaveis().map(([k])=>k),['cura','furia','celeridade','redemoinho','raio','raizes','areia']);
+assert.equal(BUILDINGS.santuario.name,'Santuário Arcano');assert.deepEqual(Object.keys(POCOES.tipos),['cura','furia','celeridade','redemoinho','raio','raizes','areia','nevoa','gelo','veneno']);assert.deepEqual(pocoesPreparaveis().map(([k])=>k),['cura','furia','celeridade','redemoinho','raio','raizes','areia','nevoa','gelo','veneno']);
 for(const [,t] of pocoesPreparaveis())assert(t.preco>0);
 // 2. sem santuário não compra
 for(const k of Object.keys(POCOES.tipos)){assert.equal(v.potionStock()[k],2);v.potionStock()[k]=0;}
@@ -45,7 +45,7 @@ assert(fast>slow*1.4,'mais rápido: '+fast+' vs '+slow);
 step(POCOES.duration+POCOES.fade+2);assert.equal(v.potionZones.length,0,'círculos somem');a.x=P[0];a.y=P[1];step(.5);assert(!(a._fury>v.time)&&!(a._haste>v.time));
 // 9. interface: botão da loja abaixo do Rival, leque com 3 e contadores
 const btn=document.getElementById('potion-shop');assert(btn);btn.click();const fan=document.getElementById('potion-fan');
-assert.equal(fan.hidden,false);assert.equal(fan.querySelectorAll('button[data-pocao]').length,7);
+assert.equal(fan.hidden,false);assert.equal(fan.querySelectorAll('button[data-pocao]').length,10);
 // 10. V93: 20 s de efeito + 5 s sumindo aos poucos (sem efeito no fim); barra de vida da Cura
 assert.equal(POCOES.duration,20);assert.equal(POCOES.fade,5);assert.equal(POCOES.grow,1.03);
 v.potions.furia=1;v.throwPotion('furia',P[0],P[1]);const zf=v.potionZones.at(-1);

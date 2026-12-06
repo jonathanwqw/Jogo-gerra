@@ -23,6 +23,8 @@ const WALL_ARMOR = { palicada: [2, 5], muralha: [8, 10] };
   };
   P.hostileTo = function (unit, other) {
     if ((this.world || this)._autoTarget && other?.isBuilding && BUILDINGS[other.kind]?.wall) return false;
+    // V150: escondido na Névoa — o inimigo não escolhe como alvo
+    if ((this.world || this)._autoTarget && other?._hiddenUntil > (this.world || this).time && unit?.team !== "jogador") return false;
     return hostile.call(this, unit, other);
   };
   P.calcDamage = function (spec, target) {

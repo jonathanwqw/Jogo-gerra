@@ -14,7 +14,7 @@ const ALQUIMIA = {
     garimpeiraOuro:{nome:"Garimpeira de pó de ouro",material:"poOuro",arte:"mina",icone:"mine"},
     garimpeiraFungo:{nome:"Garimpeira de fungo",material:"fungo",arte:"pedreira",icone:"quarry"}
   },
-  receitas:{cura:{ervas:6,fungo:3},furia:{casca:6,poOuro:3},celeridade:{ervas:4,casca:3,poOuro:2},redemoinho:{casca:12,ervas:10,fungo:8,poOuro:8},raio:{poOuro:10,fungo:8,casca:4},raizes:{ervas:12,casca:8,fungo:4},areia:{fungo:10,poOuro:6,ervas:6,casca:4}}
+  receitas:{cura:{ervas:6,fungo:3},furia:{casca:6,poOuro:3},celeridade:{ervas:4,casca:3,poOuro:2},redemoinho:{casca:12,ervas:10,fungo:8,poOuro:8},raio:{poOuro:10,fungo:8,casca:4},raizes:{ervas:12,casca:8,fungo:4},areia:{fungo:10,poOuro:6,ervas:6,casca:4},nevoa:{ervas:8,fungo:6,casca:4},gelo:{poOuro:8,fungo:8,ervas:4},veneno:{fungo:12,ervas:8,casca:2}}
 };
 for(const [kind,s] of Object.entries(ALQUIMIA.postos))BUILDINGS[kind]={name:s.nome,cost:{madeira:80,pedra:20},time:30,hp:1000,pop:0,size:2,minLevel:2,alchemy:s.material,message:s.nome+" pronta. Os coletores do Comandante trabalham aqui."};
 function alquimiaLiberada(v){return Boolean(v.jornada?.gnomosDesbloqueados||(typeof GnomosJornada!=="undefined"&&GnomosJornada.liberados()));}

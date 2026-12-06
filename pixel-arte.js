@@ -633,6 +633,7 @@ function workerSprite(coat, hat, pose, frame, tool, cargo, face) {
   drawWorker = function (ctx, worker, time, selected, outlineOnly = false) {
     if (outlineOnly || typeof document === "undefined") return baseWorker(ctx, worker, time, selected, outlineOnly);
     if (typeof AreiaVisual !== "undefined" && AreiaVisual.corpo(ctx, worker, time, () => drawWorker(ctx, worker, time, selected))) return; // V149: afundando na areia
+    if (typeof PocoesV150Visual !== "undefined" && PocoesV150Visual.corpo(ctx, worker, time, c => drawWorker(c, worker, time, c === ctx && selected))) return; // V150
     const [x, floor] = project(worker.x, worker.y);
     const walking = worker.motionMoving !== false && (worker.route.length || (worker.state === "cultivando" && worker.fieldGoal));
     const phase = (worker.walkPhase ?? time * (worker.route.length ? 13 : 7)) + worker.id * 1.7;

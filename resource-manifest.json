@@ -3139,7 +3139,7 @@
     "path": "sprites/ui/cubo-v162.png",
     "type": "image",
     "group": "sprites",
-    "version": "f95714300176f2ff",
+    "version": "d2278b75b05db733",
     "dependencies": []
   },
   {
@@ -3155,7 +3155,7 @@
     "path": "sprites/ui/ingredientes-v164.png",
     "type": "image",
     "group": "sprites",
-    "version": "bd8f41d333878484",
+    "version": "ac87d39bc9e92b11",
     "dependencies": []
   },
   {
@@ -3163,7 +3163,7 @@
     "path": "sprites/ui/magicas-v164.png",
     "type": "image",
     "group": "sprites",
-    "version": "3243ab14aaf224f1",
+    "version": "db2d9da671fdc210",
     "dependencies": []
   },
   {
@@ -3195,7 +3195,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "599a12e27ea57749",
+    "version": "d0a79018bc0b48ac",
     "dependencies": []
   },
   {

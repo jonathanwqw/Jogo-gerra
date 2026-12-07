@@ -499,7 +499,7 @@ const PocoesV146Visual = (() => {
     simularRaio(dt); simularRaizes(dt); montarDecos(v);
   }
   function ceu(ctx, view) { if (!cena || view.village !== cena) return; for (const st of raios.values()) ceuRaio(ctx, st, view); }
-  return { preparar, ceu, raios, raizes, crescimento };
+  return { preparar, ceu, raios, raizes, crescimento, desenharRaiz, pontosEnrolo, pontosSolta }; // V155: as tropas Druidas usam o mesmo desenho de raiz
 })();
 
 if (typeof VillageMap !== "undefined") Ganchos.camada(VillageMap.prototype, "prepareDrawables", "raio-raizes:camadas", base => function (...a) {

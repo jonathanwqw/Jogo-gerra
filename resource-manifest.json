@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "86f07fa027dd776c",
+    "version": "e9651081ce7d944f",
     "dependencies": []
   },
   {
@@ -204,7 +204,7 @@
     "path": "combate-visual.js",
     "type": "other",
     "group": "engine",
-    "version": "e9f921d761555635",
+    "version": "c3b3d6947e15053b",
     "dependencies": []
   },
   {
@@ -212,7 +212,7 @@
     "path": "combate.js",
     "type": "other",
     "group": "engine",
-    "version": "20b5b52c4f8942c9",
+    "version": "f560110152437812",
     "dependencies": []
   },
   {
@@ -585,7 +585,7 @@
     "path": "index-dev.html",
     "type": "other",
     "group": "engine",
-    "version": "aedb6ff381ab8730",
+    "version": "e69373ff044cf201",
     "dependencies": [
       "file:manifest.webmanifest",
       "file:icones/icone.svg",
@@ -709,6 +709,7 @@
       "file:pocoes-v150.js",
       "file:pocao-rebeliao.js",
       "file:raiozeiro.js",
+      "file:tropas-magicas.js",
       "file:bussolas.js"
     ]
   },
@@ -957,7 +958,7 @@
     "path": "pixel-arte.js",
     "type": "other",
     "group": "engine",
-    "version": "d1a26f3ca7467083",
+    "version": "d7f7cb388ce765c0",
     "dependencies": []
   },
   {
@@ -981,7 +982,7 @@
     "path": "pocao-redemoinho.js",
     "type": "other",
     "group": "engine",
-    "version": "97cf6d3adedee560",
+    "version": "856c467a1ed55e80",
     "dependencies": []
   },
   {
@@ -989,7 +990,7 @@
     "path": "pocoes-v146.js",
     "type": "other",
     "group": "engine",
-    "version": "5776f6909619e36b",
+    "version": "bdea0a0da0038d1f",
     "dependencies": []
   },
   {
@@ -3069,7 +3070,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "df6467db4fba6780",
+    "version": "8fe7fcf66db91028",
     "dependencies": []
   },
   {
@@ -3086,6 +3087,14 @@
     "type": "other",
     "group": "engine",
     "version": "d1d0054f8167b23b",
+    "dependencies": []
+  },
+  {
+    "id": "file:tropas-magicas.js",
+    "path": "tropas-magicas.js",
+    "type": "other",
+    "group": "engine",
+    "version": "a6f61f79729ab9b6",
     "dependencies": []
   },
   {

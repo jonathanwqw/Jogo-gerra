@@ -10,6 +10,8 @@ const UNIT_TYPES = {
   arqueiro: { name: "Arqueiro", hp: 30, attack: 4, armor: [0, 0], range: 8, reload: 2, speed: .96, los: 8, accuracy: .8, cls: "arqueiro", projectile: "arrow" },
   dardeiro: { name: "Dardeiro", hp: 30, attack: 2, armor: [0, 3], range: 4, reload: 3, speed: .96, los: 6, accuracy: .9, cls: "arqueiro", projectile: "javelin", bonus: { arqueiro: 3 } },
   raiozeiro: { name: "Raiozeiro", hp: 45, attack: 5, armor: [0, 0], range: 5, reload: 2.6, speed: 1, los: 6, accuracy: 1, cls: "arqueiro", projectile: "raiozinho" }, // V154: raiozinho com choque em cadeia (raiozeiro.js)
+  geleiro: { name: "Geleiro", hp: 35, attack: 3, armor: [0, 1], range: 6, reload: 5, speed: .95, los: 7, accuracy: 1, cls: "arqueiro", projectile: "bolaGelo" }, // V155: bolinha de gelo congela 2 s (tropas-magicas.js)
+  druida: { name: "Druida", hp: 40, attack: 1, armor: [0, 1], range: 5, reload: 3, speed: .9, los: 7, accuracy: 1, cls: "arqueiro", projectile: "raizes" }, // V155: raízes seguram 3 inimigos por 10 s
   batedor: { name: "Batedor", hp: 45, attack: 3, armor: [0, 2], range: .85, reload: 2, speed: 1.55, los: 6, melee: true, cls: "cavalaria", mounted: true },
   cavaleiro: { name: "Cavaleiro de Ferro", hp: 100, attack: 10, armor: [2, 2], range: .9, reload: 1.8, speed: 1.35, los: 4, melee: true, cls: "cavalaria", mounted: true, heavy: true },
   bombarda: { name: "Bombarda", hp: 80, attack: 40, armor: [2, 5], range: 12, minRange: 5, reload: 6.5, speed: .7, los: 14, accuracy: .92, cls: "cerco", projectile: "ball", splash: .8 },
@@ -66,6 +68,8 @@ const SQUADS = {
   arqueiros: { minLevel: 2, name: "Dupla de arqueiros", short: "Arqueiros", unit: "arqueiro", count: 2, cost: { madeira: 50, ouro: 90 }, time: 40, symbol: "bow" },
   dardeiros: { name: "Trio de dardeiros", short: "Dardeiros", unit: "dardeiro", count: 3, cost: { comida: 75, madeira: 105 }, time: 45, symbol: "javelin" },
   raiozeiros: { name: "Esquadrão de raiozeiros", short: "Raiozeiros", unit: "raiozeiro", count: 5, cost: { comida: 150, ouro: 150 }, time: 50, symbol: "javelin" }, // V154: por enquanto só nasce no começo (teste)
+  geleiros: { name: "Quarteto de geleiros", short: "Geleiros", unit: "geleiro", count: 4, cost: { comida: 120, ouro: 160 }, time: 55, symbol: "javelin" }, // V155 (teste)
+  druidas: { name: "Dupla de druidas", short: "Druidas", unit: "druida", count: 2, cost: { comida: 100, ouro: 180 }, time: 60, symbol: "javelin" }, // V155 (teste)
   batedores: { name: "Patrulha de batedores", short: "Batedores", unit: "batedor", count: 3, cost: { comida: 240 }, time: 60, symbol: "horse" },
   cavaleiros: { name: "Dupla de cavaleiros de ferro", short: "Cavaleiros", unit: "cavaleiro", count: 2, cost: { comida: 120, ouro: 150 }, time: 55, symbol: "knight" },
   bombarda: { minLevel: 3, name: "Bombarda", short: "Bombarda", unit: "bombarda", count: 1, cost: { madeira: 225, ouro: 225 }, time: 56, symbol: "cannon" }
@@ -358,9 +362,11 @@ Object.assign(Village.prototype, {
       if (p.hit && this.isAlive(target) && this.targetDistanceSq(p.x1, p.y1, target) < 1.1 ** 2) {
         this.damage(target, p.damage, p.shooter, Math.atan2(p.y1 - p.y0, p.x1 - p.x0));
         if (p.kind === "raiozinho") { if (typeof Raiozeiro !== "undefined") Raiozeiro.acertou(this, p, target); continue; } // V154: choque em cadeia
+        if (p.kind === "bolaGelo") { if (typeof Geleiro !== "undefined") Geleiro.acertou(this, p, target); continue; } // V155: congela 2 s
         this.fx.push({ kind: p.kind === "javelin" ? "javelinHit" : "arrowHit", x: target.x, y: target.y, angle: Math.atan2(p.y1 - p.y0, p.x1 - p.x0) });
         this.sound(p.fromTower?"towerArrowImpact":"arrowHit", target.x, target.y);
       } else if (p.kind === "raiozinho") { if (typeof Raiozeiro !== "undefined") Raiozeiro.errou(this, p);
+      } else if (p.kind === "bolaGelo") { if (typeof Geleiro !== "undefined") Geleiro.errou(this, p);
       } else {
         this.sound(p.fromTower?"towerArrowImpact":"arrowLand", p.x1, p.y1);
         this.fx.push({ kind: p.kind === "javelin" ? "javelinLand" : "arrowLand", x: p.x1, y: p.y1, angle: Math.atan2(p.y1 - p.y0, p.x1 - p.x0), team: p.team });
@@ -379,7 +385,7 @@ Object.assign(Village.prototype, {
     // V145: o dardeiro embala o braço e só solta o dardo em .22 s.
     if (unit.pendingThrow && unit.anim >= .22) {
       const t = unit.pendingThrow; unit.pendingThrow = null;
-      if (this.isAlive(t)) { this.shoot(unit, t, spec, 21); if (spec.projectile !== "raiozinho") this.fx.push({ kind: "stamp", x: unit.x, y: unit.y, angle: Math.atan2(t.y - unit.y, t.x - unit.x) }); }
+      if (this.isAlive(t)) { this.shoot(unit, t, spec, 21); if (spec.projectile !== "raiozinho" && spec.projectile !== "bolaGelo") this.fx.push({ kind: "stamp", x: unit.x, y: unit.y, angle: Math.atan2(t.y - unit.y, t.x - unit.x) }); }
     }
     // Golpe corpo a corpo: o dano entra no meio da animação.
     if (unit.pending && unit.anim >= .3) {
@@ -501,11 +507,12 @@ Object.assign(Village.prototype, {
         unit.vx *= .6; unit.vy *= .6;
         const dx = aim.x - unit.x, dy = aim.y - unit.y;
         if (Math.abs(dx - dy) > .02) unit.face = dx - dy > 0 ? 1 : -1;
-        if (unit.cooldown <= 0) {
+        if (unit.cooldown <= 0 && (spec.projectile !== "bolaGelo" || typeof Geleiro === "undefined" || Geleiro.vez(this, unit))) { // V155: geleiros se revezam
           unit.cooldown = spec.reload;
           unit.anim = 0;
           if (spec.melee) { unit.pending = true; this.sound(spec.beast ? "bite" : "swing", unit.x, unit.y, "u" + unit.id); }
-          else if (spec.projectile === "javelin" || spec.projectile === "raiozinho") unit.pendingThrow = target; // V145: o dardo sai da mão no fim do embalo
+          else if (spec.projectile === "javelin" || spec.projectile === "raiozinho" || spec.projectile === "bolaGelo") unit.pendingThrow = target;
+          else if (spec.projectile === "raizes") { if (typeof Druida !== "undefined") Druida.lancar(this, unit, target); } // V155: raízes por baixo da terra // V145: o dardo sai da mão no fim do embalo
           else this.shoot(unit, target, spec);
         }
       }
@@ -610,7 +617,7 @@ Object.assign(Village.prototype, {
     const aim = this.targetPoint(unit.x, unit.y, target);
     const dist = Math.hypot(aim.x - unit.x, aim.y - unit.y);
     const kind = spec.projectile || "arrow";
-    const speed = kind === "ball" ? 9 : kind === "rock" ? 5.5 : kind === "javelin" ? 6.5 : kind === "raiozinho" ? 16 : ARROW_SPEED;
+    const speed = kind === "ball" ? 9 : kind === "rock" ? 5.5 : kind === "javelin" ? 6.5 : kind === "raiozinho" ? 16 : kind === "bolaGelo" ? 8 : ARROW_SPEED;
     // Mira um pouco à frente se o alvo estiver andando.
     const lead = dist / speed;
     const x1 = aim.x + (target.vx || 0) * lead * .5, y1 = aim.y + (target.vy || 0) * lead * .5;
@@ -618,12 +625,12 @@ Object.assign(Village.prototype, {
     const miss = hit ? [0, 0] : [(Math.random() - .5) * 1.6, (Math.random() - .5) * 1.6];
     this.projectiles.push({
       kind, x0: unit.x, y0: unit.y, z0, x1: (hit ? aim.x : x1) + miss[0], y1: (hit ? aim.y : y1) + miss[1],
-      t: 0, dur: Math.max(.25, dist / speed), arc: kind === "ball" ? 10 + dist * 3 : kind === "rock" ? 34 + dist * 10 : kind === "raiozinho" ? 4 + dist : 14 + dist * 7, target, hit,
+      t: 0, dur: Math.max(.25, dist / speed), arc: kind === "ball" ? 10 + dist * 3 : kind === "rock" ? 34 + dist * 10 : kind === "raiozinho" ? 4 + dist : kind === "bolaGelo" ? 16 + dist * 4 : 14 + dist * 7, target, hit,
       fromTower: Boolean(unit.isBuilding && (spec.projectile || 'arrow') === 'arrow'),
       damage: this.calcDamage(spec, target), spec, team, shooter: unit.sourceBuilding || unit
     });
     if (kind === "ball") this.fx.push({ kind: "muzzle", x: unit.x, y: unit.y, angle: Math.atan2(target.y - unit.y, target.x - unit.x) });
-    this.sound({ ball: "cannon", rock: "catapult", javelin: "throw", raiozinho: "raiozinho" }[kind] || (unit.isBuilding?"bow":"troopBow"), unit.x, unit.y, unit.isBuilding ? "torre" : "u" + unit.id);
+    this.sound({ ball: "cannon", rock: "catapult", javelin: "throw", raiozinho: "raiozinho", bolaGelo: "throw" }[kind] || (unit.isBuilding?"bow":"troopBow"), unit.x, unit.y, unit.isBuilding ? "torre" : "u" + unit.id);
   },
 
   updateTowers(dt) {
@@ -649,6 +656,10 @@ Object.assign(Village.prototype, {
 
   damage(target, amount, from, angle) {
     if (!this.isAlive(target)) return;
+    if (typeof Druida !== "undefined") {   // V155: amarrado pelas raízes leva +10%; Druida que apanha solta os presos
+      amount = Druida.bonus(target, amount, this.time);
+      if (target._canalizando && amount > 0) Druida.interromper(this, target);
+    }
     target.hp -= amount;
     target.hitAt = this.time;
     this.fx.push({ kind: "hit", x: target.x, y: target.y, angle, n: 5 + Math.floor(Math.random() * 4), beast: target.type === "lobo" });

@@ -122,6 +122,7 @@ const Redemoinho = (() => {
   function ferir(v, t, amt, x, y) {
     if (!(amt > 0) || !v.isAlive(t)) return;
     if (t._frozen > v.time && typeof GELO !== "undefined") amt *= GELO.dano; // V150: congelado leva +30% (raio, redemoinho, areia, veneno)
+    if (typeof Druida !== "undefined") { amt = Druida.bonus(t, amt, v.time); if (t._canalizando) Druida.interromper(v, t); } // V155
     t.lastAttackerTeam = "jogador";
     if (t.hp - amt <= 0) { v.damage(t, Math.max(1, Math.ceil(t.hp)), FONTE, Math.atan2(t.y - y, t.x - x)); return; }
     t.hp -= amt; if (t.isBuilding) t.hitAt = v.time;

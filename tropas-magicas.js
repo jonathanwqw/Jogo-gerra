@@ -93,7 +93,7 @@ const TropasMagicas = (() => {
       if (!v.isAlive(u)) { a.fim = true; a.soltoEm = t; a.morto = true; continue; }
       if (t >= a.ate) { soltar(v, a, "tempo"); continue; }
       if (t >= a.chega) {
-        if (!a.preso) { a.preso = true; a.px = u.x; a.py = u.y; evento(v, { tipo: "prende", id: a.id, x: u.x, y: u.y }); v.sound?.("rockHit", u.x, u.y, null, { gain: .55 }); }
+        if (!a.preso) { a.preso = true; a.px = u.x; a.py = u.y; evento(v, { tipo: "prende", id: a.id, x: u.x, y: u.y }); v.sound?.("raizesPrende", u.x, u.y); } // V159: raízes gravadas
         u._rooted = Math.max(u._rooted || 0, t + .1); u._amarrado = t + .1;
         u.cooldown = Math.max(u.cooldown || 0, .15); u.pending = false; u.pendingThrow = null; u.vx = u.vy = 0;
       }

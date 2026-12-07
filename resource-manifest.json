@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "e71c0183fc922c72",
+    "version": "a30a349e8e24f111",
     "dependencies": []
   },
   {
@@ -100,7 +100,7 @@
     "path": "audio-arquivos.js",
     "type": "other",
     "group": "engine",
-    "version": "a8fae3a91d54bfb1",
+    "version": "217f8f2a06534adf",
     "dependencies": []
   },
   {
@@ -585,7 +585,7 @@
     "path": "index-dev.html",
     "type": "other",
     "group": "engine",
-    "version": "9d6c7624cf0978e3",
+    "version": "fcaf183f50bbde83",
     "dependencies": [
       "file:manifest.webmanifest",
       "file:icones/icone.svg",
@@ -712,6 +712,7 @@
       "file:tropas-magicas.js",
       "file:tropas-elementais.js",
       "file:ondas-ataque.js",
+      "file:sons-v159.js",
       "file:bussolas.js"
     ]
   },
@@ -1236,6 +1237,14 @@
     "dependencies": []
   },
   {
+    "id": "file:sons-v159.js",
+    "path": "sons-v159.js",
+    "type": "other",
+    "group": "engine",
+    "version": "7e2c0180616f1c77",
+    "dependencies": []
+  },
+  {
     "id": "audio:7",
     "path": "sons/audio_007.ogg",
     "type": "audio",
@@ -1545,6 +1554,78 @@
     "type": "audio",
     "group": "sons",
     "version": "a9b9b3b1f4c99995",
+    "dependencies": []
+  },
+  {
+    "id": "audio:413",
+    "path": "sons/audio_413.ogg",
+    "type": "audio",
+    "group": "sons",
+    "version": "8aa1df894a8393b9",
+    "dependencies": []
+  },
+  {
+    "id": "audio:414",
+    "path": "sons/audio_414.ogg",
+    "type": "audio",
+    "group": "sons",
+    "version": "b0755669a3b3e8eb",
+    "dependencies": []
+  },
+  {
+    "id": "audio:415",
+    "path": "sons/audio_415.ogg",
+    "type": "audio",
+    "group": "sons",
+    "version": "b2fc4fb4915c88ee",
+    "dependencies": []
+  },
+  {
+    "id": "audio:416",
+    "path": "sons/audio_416.ogg",
+    "type": "audio",
+    "group": "sons",
+    "version": "9dfcd509396e8b22",
+    "dependencies": []
+  },
+  {
+    "id": "audio:417",
+    "path": "sons/audio_417.ogg",
+    "type": "audio",
+    "group": "sons",
+    "version": "8ec8fdadd07cdadd",
+    "dependencies": []
+  },
+  {
+    "id": "audio:418",
+    "path": "sons/audio_418.ogg",
+    "type": "audio",
+    "group": "sons",
+    "version": "024235470851dff4",
+    "dependencies": []
+  },
+  {
+    "id": "audio:419",
+    "path": "sons/audio_419.ogg",
+    "type": "audio",
+    "group": "sons",
+    "version": "cdbfdb06f3273987",
+    "dependencies": []
+  },
+  {
+    "id": "audio:420",
+    "path": "sons/audio_420.ogg",
+    "type": "audio",
+    "group": "sons",
+    "version": "4adee19666dae397",
+    "dependencies": []
+  },
+  {
+    "id": "audio:421",
+    "path": "sons/audio_421.ogg",
+    "type": "audio",
+    "group": "sons",
+    "version": "aeea7c54b6e212f2",
     "dependencies": []
   },
   {
@@ -3080,7 +3161,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "f86dba76a6862331",
+    "version": "b73f75db0206630c",
     "dependencies": []
   },
   {
@@ -3104,7 +3185,7 @@
     "path": "tropas-elementais.js",
     "type": "other",
     "group": "engine",
-    "version": "6b3c18644ad1658c",
+    "version": "884dd48d15c89612",
     "dependencies": []
   },
   {
@@ -3112,7 +3193,7 @@
     "path": "tropas-magicas.js",
     "type": "other",
     "group": "engine",
-    "version": "22724bec2e7e838c",
+    "version": "40d7dd0e126dff1b",
     "dependencies": []
   },
   {

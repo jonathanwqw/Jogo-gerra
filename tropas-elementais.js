@@ -105,7 +105,10 @@ const AguaFogo = (() => {
     u._jorro = { t0: t, ate: t + FOGO.jorro, cx: u.x + dx * alc, cy: u.y + dy * alc, dx, dy, px: -dy * lado, py: dx * lado, x0: u.x, y0: u.y, ultimo: null, alvoId: alvo.id };
     u.cooldown = FOGO.jorro + FOGO.descanso;
     evento(v, { tipo: "acende", x: u.x, y: u.y });
-    v.sound?.("chamas", u.x, u.y);
+    // V159: o jato gravado (de um ponto qualquer do arquivo) + a camada sobreposta, os dois cortados no fim do jorro
+    u._jorro.som = "jato" + u.id + "@" + t.toFixed(2);
+    v.sound?.("lancaChamas", u.x, u.y, null, { dur: FOGO.jorro + .2, offset: Math.random() * 14, saida: .5, tag: u._jorro.som });
+    v.sound?.("lancaChamasCamada", u.x, u.y, null, { dur: FOGO.jorro + .5, saida: 1, tag: u._jorro.som });
     return true;
   }
   // onde o combustível está caindo agora (varre de um lado para o outro, com um leve vai-e-vem)
@@ -117,7 +120,7 @@ const AguaFogo = (() => {
     const t = v.time, fogos = v.fogos || (v.fogos = []);
     for (const u of v.units) {
       const j = u._jorro; if (!j) continue;
-      if (!v.isAlive(u) || t >= j.ate || Math.hypot(u.x - j.x0, u.y - j.y0) > .6) { u._jorro = null; evento(v, { tipo: "apaga", x: u.x, y: u.y }); continue; }
+      if (!v.isAlive(u) || t >= j.ate || Math.hypot(u.x - j.x0, u.y - j.y0) > .6) { if (t < j.ate - .3) v.sound?.("paraSom", u.x, u.y, null, { tag: j.som }); u._jorro = null; evento(v, { tipo: "apaga", x: u.x, y: u.y }); continue; }
       const ax = j.cx - u.x, ay = j.cy - u.y; if (Math.abs(ax - ay) > .02) u.face = ax - ay > 0 ? 1 : -1;
       u.vx = u.vy = 0;
       // o combustível que sai agora só cai depois do voo; risca o chão por onde passa
@@ -140,7 +143,7 @@ const AguaFogo = (() => {
     for (const u of vitimas(v)) {
       if (!v.isAlive(u) || u.isBuilding || !v.hostileTo(probe, u) || Math.abs(u.x - x) > r || Math.abs(u.y - y) > r || Math.hypot(u.x - x, u.y - y) > r) continue;
       if (u._queimaTick === t) continue; u._queimaTick = t;   // várias manchas juntas não somam
-      if (!(u._queima > t)) evento(v, { tipo: "pega", id: u.id });
+      if (!(u._queima > t)) { evento(v, { tipo: "pega", id: u.id }); v.sound?.("fogoChama", u.x, u.y, null, { gain: .8 }); } // V159
       u._queima = t + FOGO.pegaFogo; u._queimaDe = dono;
       acumula(v, u, amt, dono);
     }

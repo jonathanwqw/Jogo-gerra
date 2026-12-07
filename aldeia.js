@@ -6046,6 +6046,7 @@ Object.assign(SoundEngine.prototype,{
     if(!recipe.sequence)this.sampleVariants.set(key,variant+1);
     const ctx=this.ctx,input=ctx.createGain(),chain=[input],voice={key,x,y,chain,input,done:false,part:0,buffers,gain:(opts.gain??1)*(recipe.gain??1),src:null};
     input.gain.value=voice.gain*spatial.gain;let node=input;
+    if(opts.dur||opts.offset||opts.tag){voice.corte=opts;voice.tag=opts.tag;voice.fade=ctx.createGain();voice.fade.connect(input);chain.push(voice.fade);} // V159: trecho com fade (ex.: jato do lança-chamas)
     if(ctx.createStereoPanner&&x!=null){voice.pan=ctx.createStereoPanner();voice.pan.pan.value=spatial.pan;node.connect(voice.pan);node=voice.pan;chain.push(node);}
     node.connect(x==null?this.bus.ui:this.bus.sfx);
     this.voices.set(key,(this.voices.get(key)||0)+1);this.total++;this.sampleVoices.add(voice);this.sampleStats.started++;this.sampleStats.peakVoices=Math.max(this.sampleStats.peakVoices,this.sampleVoices.size);
@@ -6054,6 +6055,7 @@ Object.assign(SoundEngine.prototype,{
   startSamplePart(voice){
     if(voice.done)return;const spatial=this.sampleSpatial(voice.x,voice.y);
     if(!this.ready||spatial.gain<.04||voice.part>=voice.buffers.length){this.finishSample(voice);return;}
+    if(voice.corte&&voice.part===0)return this.startSampleCorte(voice);
     const src=this.ctx.createBufferSource();voice.src=src;src.buffer=voice.buffers[voice.part++];const jit=SOUND_SAMPLES[voice.key]?.jitter;if(jit&&src.playbackRate)src.playbackRate.value=1+(Math.random()-.5)*jit;src.connect(voice.input);
     src.onended=()=>{src.disconnect();if(voice.done)return;if(voice.part<voice.buffers.length)this.startSamplePart(voice);else this.finishSample(voice);};src.start(this.ctx.currentTime+.005);
   },
@@ -6070,9 +6072,9 @@ Object.assign(SoundEngine.prototype,{
 (() => {
   const play=SoundEngine.prototype.play,unlock=SoundEngine.prototype.unlock,tick=SoundEngine.prototype.tickAmbient;
   SoundEngine.prototype.playSynth=play;
-  SoundEngine.prototype.play=function(key,x=null,y=null,source=null,opts={}){if(SOUND_SAMPLES[key])return this.playSample(key,x,y,source,opts);return play.call(this,key,x,y,source,opts);};
+  SoundEngine.prototype.play=function(key,x=null,y=null,source=null,opts={}){if(key==='paraSom')return this.pararTag?.(opts?.tag);if(SOUND_SAMPLES[key])return this.playSample(key,x,y,source,opts);return play.call(this,key,x,y,source,opts);};
   SoundEngine.prototype.unlock=function(){const result=unlock.call(this);if(this.ctx&&!this.samplePreloaded){this.samplePreloaded=true;this.preloadSamples();}return result;};
-  SoundEngine.prototype.tickAmbient=function(dt){this.tickSamples();return tick.call(this,dt);};
+  SoundEngine.prototype.tickAmbient=function(dt){this.tickSamples();const r=tick.call(this,dt);this.tickAmbienteV159?.(dt);return r;}; // V159: ambiente gravado em rodízio (sons-v159.js)
 })();
 
 // ===== audio-natureza.js =====
@@ -26819,7 +26821,7 @@ const TropasMagicas = (() => {
       if (!v.isAlive(u)) { a.fim = true; a.soltoEm = t; a.morto = true; continue; }
       if (t >= a.ate) { soltar(v, a, "tempo"); continue; }
       if (t >= a.chega) {
-        if (!a.preso) { a.preso = true; a.px = u.x; a.py = u.y; evento(v, { tipo: "prende", id: a.id, x: u.x, y: u.y }); v.sound?.("rockHit", u.x, u.y, null, { gain: .55 }); }
+        if (!a.preso) { a.preso = true; a.px = u.x; a.py = u.y; evento(v, { tipo: "prende", id: a.id, x: u.x, y: u.y }); v.sound?.("raizesPrende", u.x, u.y); } // V159: raízes gravadas
         u._rooted = Math.max(u._rooted || 0, t + .1); u._amarrado = t + .1;
         u.cooldown = Math.max(u.cooldown || 0, .15); u.pending = false; u.pendingThrow = null; u.vx = u.vy = 0;
       }
@@ -27285,7 +27287,10 @@ const AguaFogo = (() => {
     u._jorro = { t0: t, ate: t + FOGO.jorro, cx: u.x + dx * alc, cy: u.y + dy * alc, dx, dy, px: -dy * lado, py: dx * lado, x0: u.x, y0: u.y, ultimo: null, alvoId: alvo.id };
     u.cooldown = FOGO.jorro + FOGO.descanso;
     evento(v, { tipo: "acende", x: u.x, y: u.y });
-    v.sound?.("chamas", u.x, u.y);
+    // V159: o jato gravado (de um ponto qualquer do arquivo) + a camada sobreposta, os dois cortados no fim do jorro
+    u._jorro.som = "jato" + u.id + "@" + t.toFixed(2);
+    v.sound?.("lancaChamas", u.x, u.y, null, { dur: FOGO.jorro + .2, offset: Math.random() * 14, saida: .5, tag: u._jorro.som });
+    v.sound?.("lancaChamasCamada", u.x, u.y, null, { dur: FOGO.jorro + .5, saida: 1, tag: u._jorro.som });
     return true;
   }
   // onde o combustível está caindo agora (varre de um lado para o outro, com um leve vai-e-vem)
@@ -27297,7 +27302,7 @@ const AguaFogo = (() => {
     const t = v.time, fogos = v.fogos || (v.fogos = []);
     for (const u of v.units) {
       const j = u._jorro; if (!j) continue;
-      if (!v.isAlive(u) || t >= j.ate || Math.hypot(u.x - j.x0, u.y - j.y0) > .6) { u._jorro = null; evento(v, { tipo: "apaga", x: u.x, y: u.y }); continue; }
+      if (!v.isAlive(u) || t >= j.ate || Math.hypot(u.x - j.x0, u.y - j.y0) > .6) { if (t < j.ate - .3) v.sound?.("paraSom", u.x, u.y, null, { tag: j.som }); u._jorro = null; evento(v, { tipo: "apaga", x: u.x, y: u.y }); continue; }
       const ax = j.cx - u.x, ay = j.cy - u.y; if (Math.abs(ax - ay) > .02) u.face = ax - ay > 0 ? 1 : -1;
       u.vx = u.vy = 0;
       // o combustível que sai agora só cai depois do voo; risca o chão por onde passa
@@ -27320,7 +27325,7 @@ const AguaFogo = (() => {
     for (const u of vitimas(v)) {
       if (!v.isAlive(u) || u.isBuilding || !v.hostileTo(probe, u) || Math.abs(u.x - x) > r || Math.abs(u.y - y) > r || Math.hypot(u.x - x, u.y - y) > r) continue;
       if (u._queimaTick === t) continue; u._queimaTick = t;   // várias manchas juntas não somam
-      if (!(u._queima > t)) evento(v, { tipo: "pega", id: u.id });
+      if (!(u._queima > t)) { evento(v, { tipo: "pega", id: u.id }); v.sound?.("fogoChama", u.x, u.y, null, { gain: .8 }); } // V159
       u._queima = t + FOGO.pegaFogo; u._queimaDe = dono;
       acumula(v, u, amt, dono);
     }
@@ -27860,6 +27865,71 @@ Ganchos.camada(Village.prototype, "update", "ondas-ataque:passo", update => func
 if (typeof location !== "undefined" && typeof village !== "undefined" && village?.hall && !village.world) {
   try { OndasAtaque.preparar(village); } catch (e) { console.error(e); }
 }
+
+// ===== sons-v159.js =====
+"use strict";
+// =========================================================
+// V159 — Sons gravados pelo jogador
+//  413 raízes (Druida prende)          414 jato do lança-chamas (cortado no fim do jorro)
+//  415 fogo pegando                    416–418 camada sobreposta ao jato (3 variações)
+//  419–421 ambiente de fundo: tocam em rodízio no canal "Ambiente", com transição suave
+// =========================================================
+
+Object.assign(SOUND_SAMPLES, {
+  raizesPrende: { variants: [413], fallback: "rockHit", gain: .75 },
+  lancaChamas: { variants: [414], fallback: "chamas", gain: .6 },
+  lancaChamasCamada: { variants: [416, 417, 418], fallback: "chamas", gain: .7 },
+  fogoChama: { variants: [415], fallback: "fogoPega", gain: .5, jitter: .12 }
+});
+Object.assign(SOUND_RULES, {
+  raizesPrende: { gap: .6, max: 2 },
+  lancaChamas: { gap: .3, max: 2 },
+  lancaChamasCamada: { gap: .3, max: 2 },
+  fogoChama: { gap: .5, max: 2 }
+});
+
+const AMBIENTE_V159 = { arquivos: [419, 420, 421], ganho: { 419: .5, 420: .7, 421: 1.3 }, cruza: 2.5, pausa: [0, 4] };
+
+Object.assign(SoundEngine.prototype, {
+  // opts.dur: toca só esse trecho e some em fade; opts.offset: começa no meio do arquivo
+  startSampleCorte(voice) {
+    const ctx = this.ctx, src = ctx.createBufferSource(), buf = voice.buffers[voice.part++], c = voice.corte, t = ctx.currentTime + .005;
+    voice.src = src; src.buffer = buf; src.connect(voice.fade);
+    const off = Math.max(0, Math.min(c.offset || 0, buf.duration - (c.dur || buf.duration)));
+    const dur = Math.min(c.dur || buf.duration, buf.duration - off), sai = Math.min(c.saida ?? .45, dur / 2);
+    voice.fade.gain.setValueAtTime(0, t); voice.fade.gain.linearRampToValueAtTime(1, t + .06);
+    voice.fade.gain.setValueAtTime(1, t + dur - sai); voice.fade.gain.linearRampToValueAtTime(0, t + dur);
+    src.onended = () => { src.disconnect(); this.finishSample(voice); };
+    src.start(t, off); src.stop(t + dur + .02);
+  },
+  // corta antes do fim (o lança-chamas morreu ou saiu do lugar no meio do jorro)
+  pararTag(tag) {
+    if (!this.sampleVoices || !tag || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    for (const v of this.sampleVoices) if (v.tag === tag && !v.done && v.fade) {
+      v.fade.gain.cancelScheduledValues(now); v.fade.gain.setValueAtTime(v.fade.gain.value, now); v.fade.gain.linearRampToValueAtTime(0, now + .35);
+      if (v.src) try { v.src.stop(now + .4); } catch { }
+    }
+  },
+  // ambiente de fundo em rodízio (sem repetir o mesmo seguido), cruzando um no outro
+  tickAmbienteV159() {
+    if (!this.ambientReady?.()) return;
+    const now = this.ctx.currentTime, A = AMBIENTE_V159, st = this.ambV159 || (this.ambV159 = { prox: 0 });
+    const zoom = typeof view !== "undefined" ? Math.max(.55, Math.min(1, .6 + view.scale * .4)) : 1;
+    if (st.g) st.g.gain.setTargetAtTime(st.base * zoom, now, 1);
+    if (now < st.prox) return;
+    const opcoes = A.arquivos.filter(n => n !== st.n), n = opcoes[Math.floor(Math.random() * opcoes.length)];
+    if (!this.sampleBuffers.get(n)) { this.loadSample(n); st.prox = now + 1; return; }
+    const v = this.playAmbientFile(n, 0, 0, 0, 1);
+    if (!v) return;
+    const base = A.ganho[n] ?? .6;
+    v.gain.gain.setValueAtTime(0, now); v.gain.gain.linearRampToValueAtTime(base * zoom, now + A.cruza);
+    const [a, b] = A.pausa;
+    Object.assign(st, { n, g: v.gain, base, prox: now + v.duration - A.cruza + a + Math.random() * (b - a) });
+  }
+});
+
+// o "paraSom" e o tick do ambiente entram pelo play/tickAmbient de audio-arquivos.js
 
 // ===== bussolas.js =====
 "use strict";

@@ -1,0 +1,19 @@
+V159 — SONS GRAVADOS (os 7 arquivos enviados)
+
+  raises.mp3                      → 413  Druida: quando as raízes prendem um inimigo
+  lansa_chamas.mp3                → 414  Lança-chamas: o jato. Toca só durante o jorro (4,5 s),
+                                         começando de um ponto diferente do arquivo a cada vez,
+                                         e some em fade no fim. Se o lança-chamas morrer ou sair
+                                         do lugar no meio do jorro, o som corta junto.
+  sobreposto_com_de_lansa_chama   → 416, 417, 418  camada tocada POR CIMA do jato
+                                         (o arquivo tinha 3 rajadas; virou 3 variações que alternam)
+  flames-effect_fogo.mp3          → 415  quando um inimigo pega fogo (chamas no chão / jato)
+  som_ambiente1/2/3.mp3           → 419, 420, 421  ambiente de fundo: tocam em rodízio, sem
+                                         repetir o mesmo seguido, entrando um no outro (2,5 s),
+                                         no canal "Ambiente" (respeita o volume de ambiente e o mudo)
+
+Volumes igualados entre os 3 ambientes (o 3 é bem mais baixo, então sobe mais).
+Para ajustar: AMBIENTE_V159.ganho em sons-v159.js; os outros em SOUND_SAMPLES (gain).
+
+Arquivos: sons-v159.js (novo), audio-arquivos.js, tropas-elementais.js, tropas-magicas.js,
+sons/audio_413…421.ogg.

@@ -46,7 +46,7 @@ const sqF=TropasMagicas.tropa(v,'lancachamas',2,1);const [f1,f2]=sqF.members;
 f1.x=P[0]-4;f1.y=P[1];f2.x=P[0]-40;f2.y=P[1]-40;parar([f1,f2]);f1.cooldown=0;f2.cooldown=99;
 const alvo=v.makeUnit('espadachim','rival',P[0]+.5,P[1]);alvo.cooldown=99;
 let t0=null;passo(.4,()=>{alvo.x=alvo.home[0];alvo.y=alvo.home[1];alvo.cooldown=99;if(f1._jorro&&t0===null)t0=v.time;});
-assert(f1._jorro,'começou a jorrar');assert(sons.includes('chamas'),'rugido do jato');
+assert(f1._jorro,'começou a jorrar');assert(sons.includes('lancaChamas')&&sons.includes('lancaChamasCamada'),'rugido do jato');
 passo(5,()=>{alvo.x=alvo.home[0];alvo.y=alvo.home[1];alvo.cooldown=99;});
 assert(!f1._jorro,'parou depois de ~4,5 s');
 const fogos=v.fogos||[];assert(fogos.length>=8,'linha de fogo no chão: '+fogos.length);

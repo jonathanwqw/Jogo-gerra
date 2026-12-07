@@ -73,6 +73,7 @@ Object.assign(SoundEngine.prototype,{
     if(!recipe.sequence)this.sampleVariants.set(key,variant+1);
     const ctx=this.ctx,input=ctx.createGain(),chain=[input],voice={key,x,y,chain,input,done:false,part:0,buffers,gain:(opts.gain??1)*(recipe.gain??1),src:null};
     input.gain.value=voice.gain*spatial.gain;let node=input;
+    if(opts.dur||opts.offset||opts.tag){voice.corte=opts;voice.tag=opts.tag;voice.fade=ctx.createGain();voice.fade.connect(input);chain.push(voice.fade);} // V159: trecho com fade (ex.: jato do lança-chamas)
     if(ctx.createStereoPanner&&x!=null){voice.pan=ctx.createStereoPanner();voice.pan.pan.value=spatial.pan;node.connect(voice.pan);node=voice.pan;chain.push(node);}
     node.connect(x==null?this.bus.ui:this.bus.sfx);
     this.voices.set(key,(this.voices.get(key)||0)+1);this.total++;this.sampleVoices.add(voice);this.sampleStats.started++;this.sampleStats.peakVoices=Math.max(this.sampleStats.peakVoices,this.sampleVoices.size);
@@ -81,6 +82,7 @@ Object.assign(SoundEngine.prototype,{
   startSamplePart(voice){
     if(voice.done)return;const spatial=this.sampleSpatial(voice.x,voice.y);
     if(!this.ready||spatial.gain<.04||voice.part>=voice.buffers.length){this.finishSample(voice);return;}
+    if(voice.corte&&voice.part===0)return this.startSampleCorte(voice);
     const src=this.ctx.createBufferSource();voice.src=src;src.buffer=voice.buffers[voice.part++];const jit=SOUND_SAMPLES[voice.key]?.jitter;if(jit&&src.playbackRate)src.playbackRate.value=1+(Math.random()-.5)*jit;src.connect(voice.input);
     src.onended=()=>{src.disconnect();if(voice.done)return;if(voice.part<voice.buffers.length)this.startSamplePart(voice);else this.finishSample(voice);};src.start(this.ctx.currentTime+.005);
   },
@@ -97,7 +99,7 @@ Object.assign(SoundEngine.prototype,{
 (() => {
   const play=SoundEngine.prototype.play,unlock=SoundEngine.prototype.unlock,tick=SoundEngine.prototype.tickAmbient;
   SoundEngine.prototype.playSynth=play;
-  SoundEngine.prototype.play=function(key,x=null,y=null,source=null,opts={}){if(SOUND_SAMPLES[key])return this.playSample(key,x,y,source,opts);return play.call(this,key,x,y,source,opts);};
+  SoundEngine.prototype.play=function(key,x=null,y=null,source=null,opts={}){if(key==='paraSom')return this.pararTag?.(opts?.tag);if(SOUND_SAMPLES[key])return this.playSample(key,x,y,source,opts);return play.call(this,key,x,y,source,opts);};
   SoundEngine.prototype.unlock=function(){const result=unlock.call(this);if(this.ctx&&!this.samplePreloaded){this.samplePreloaded=true;this.preloadSamples();}return result;};
-  SoundEngine.prototype.tickAmbient=function(dt){this.tickSamples();return tick.call(this,dt);};
+  SoundEngine.prototype.tickAmbient=function(dt){this.tickSamples();const r=tick.call(this,dt);this.tickAmbienteV159?.(dt);return r;}; // V159: ambiente gravado em rodízio (sons-v159.js)
 })();

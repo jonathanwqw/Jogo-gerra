@@ -66,9 +66,9 @@ const Redemoinho = (() => {
     return melhor;
   }
   function podeJogar(v, x, y) {
-    if (!(v.potionStock().redemoinho > 0)) return "Você não tem a poção do Redemoinho.";
+    if (!(v.potionStock().redemoinho > 0)) return "Você não tem a poção " + POCOES.tipos.redemoinho.nome + ".";
     if (!inside(Math.floor(x), Math.floor(y))) return "Não dá para jogar aí.";
-    if (!tropasQueVeem(v).length) return "O Redemoinho precisa de um soldado seu por perto (canhão e catapulta não servem).";
+    if (!tropasQueVeem(v).length) return "O " + POCOES.tipos.redemoinho.nome + " precisa de um soldado seu por perto (canhão e catapulta não servem).";
     if (!quemVe(v, x, y)) return "Fora da visão das suas tropas. Aproxime um soldado e jogue onde ele enxerga.";
     return null;
   }

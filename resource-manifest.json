@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "97f9765eb42829ab",
+    "version": "230bc19a38018dab",
     "dependencies": []
   },
   {
@@ -60,7 +60,7 @@
     "path": "alquimia-definicoes.js",
     "type": "other",
     "group": "engine",
-    "version": "2a36cc8179ee36bf",
+    "version": "69cc989194794c01",
     "dependencies": []
   },
   {
@@ -537,7 +537,7 @@
     "path": "icones.js",
     "type": "other",
     "group": "engine",
-    "version": "71cf57f3ca64d485",
+    "version": "7b76978a8f2f3489",
     "dependencies": []
   },
   {
@@ -766,7 +766,7 @@
     "path": "jogo.js",
     "type": "other",
     "group": "engine",
-    "version": "f9f07b7cefecea85",
+    "version": "fa2efde94788bf9d",
     "dependencies": []
   },
   {
@@ -987,7 +987,7 @@
     "path": "pocao-areia.js",
     "type": "other",
     "group": "engine",
-    "version": "85b2236d85ff1266",
+    "version": "4607ffb703dcabac",
     "dependencies": []
   },
   {
@@ -995,7 +995,7 @@
     "path": "pocao-rebeliao.js",
     "type": "other",
     "group": "engine",
-    "version": "930020dec74b934e",
+    "version": "898a8177b42f60ae",
     "dependencies": []
   },
   {
@@ -1003,7 +1003,7 @@
     "path": "pocao-redemoinho.js",
     "type": "other",
     "group": "engine",
-    "version": "856c467a1ed55e80",
+    "version": "d6aad94723bd76ff",
     "dependencies": []
   },
   {
@@ -1011,7 +1011,7 @@
     "path": "pocoes-v146.js",
     "type": "other",
     "group": "engine",
-    "version": "bdea0a0da0038d1f",
+    "version": "f6ff1bdc618a10b9",
     "dependencies": []
   },
   {
@@ -1019,7 +1019,7 @@
     "path": "pocoes-v150.js",
     "type": "other",
     "group": "engine",
-    "version": "396fd6a8a38def65",
+    "version": "c19557077d9af9cf",
     "dependencies": []
   },
   {
@@ -1027,7 +1027,7 @@
     "path": "pocoes.js",
     "type": "other",
     "group": "engine",
-    "version": "b8556677b0643594",
+    "version": "44e090b97b507d91",
     "dependencies": []
   },
   {
@@ -1243,7 +1243,7 @@
     "path": "santuario.js",
     "type": "other",
     "group": "engine",
-    "version": "e22e599584898aa8",
+    "version": "06945e4bd5fa9a6c",
     "dependencies": []
   },
   {
@@ -3151,6 +3151,14 @@
     "dependencies": []
   },
   {
+    "id": "file:sprites/ui/ingredientes-v164.png",
+    "path": "sprites/ui/ingredientes-v164.png",
+    "type": "image",
+    "group": "sprites",
+    "version": "bd8f41d333878484",
+    "dependencies": []
+  },
+  {
     "id": "file:sprites/ui/magicas-v164.png",
     "path": "sprites/ui/magicas-v164.png",
     "type": "image",
@@ -3187,7 +3195,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "0737e7b059d0274b",
+    "version": "599a12e27ea57749",
     "dependencies": []
   },
   {

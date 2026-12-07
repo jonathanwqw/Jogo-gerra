@@ -1,12 +1,12 @@
 "use strict";
 
 // Cache por versão, com instalação validada e ativação segura.
-const VERSAO = "aldeia-v164-icones-nomes-nordicos";
+const VERSAO = "aldeia-v165-pocoes-e-ingredientes";
 const ARQUIVOS = [
   "sprites/historia/personagens-v125.png",
   "ui-discreta.css", "sprites/ui/texturas-discretas-v124.png",
   "sprites/ui/cadeado-v138.png", "sprites/ui/bussolas-v143.png",
-  "icones-paineis.css", "sprites/ui/predios-v138.png", "sprites/ui/comandos-v138.png", "sprites/ui/cubo-v162.png", "sprites/ui/magicas-v164.png",
+  "icones-paineis.css", "sprites/ui/predios-v138.png", "sprites/ui/comandos-v138.png", "sprites/ui/cubo-v162.png", "sprites/ui/magicas-v164.png", "sprites/ui/ingredientes-v164.png",
   "sprites/ui/icones-v138.png",
   "limpa-tela.css",
   "sons/jornada/etapa2-conselheiro-01.ogg",

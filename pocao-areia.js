@@ -35,9 +35,9 @@ const AREIA = {
 const AreiaMovedica = (() => {
   const F = { team: "jogador" };
   function podeJogar(v, x, y) {
-    if (!(v.potionStock().areia > 0)) return "Você não tem a poção de Areia Movediça.";
+    if (!(v.potionStock().areia > 0)) return "Você não tem a poção " + POCOES.tipos.areia.nome + ".";
     if (!inside(Math.floor(x), Math.floor(y))) return "Não dá para jogar aí.";
-    if (!Redemoinho.tropasQueVeem(v).length) return "A poção de Areia Movediça precisa de um soldado seu por perto (canhão e catapulta não servem).";
+    if (!Redemoinho.tropasQueVeem(v).length) return "A poção " + POCOES.tipos.areia.nome + " precisa de um soldado seu por perto (canhão e catapulta não servem).";
     if (!Redemoinho.quemVe(v, x, y)) return "Fora da visão das suas tropas. Aproxime um soldado e jogue onde ele enxerga.";
     return null;
   }

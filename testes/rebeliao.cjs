@@ -16,7 +16,7 @@ assert(v.throwPotion('rebeliao',...P));assert.equal(v.potionStock().rebeliao,1);
 const f=v.units.filter(u=>u.fantasma);assert.equal(f.length,10,'10 fantasmas');
 assert(f.every(u=>u.type==='espadachim'&&u.team==='jogador'),'espadachins seus');
 assert.equal(v.population,pop0,'não ocupam população');assert.equal(v.squads.length,esq0+1,'viram uma tropa selecionável');
-const sq=v.squads.at(-1);assert.equal(sq.members.length,10);assert.equal(sq.name,'Rebelião');
+const sq=v.squads.at(-1);assert.equal(sq.members.length,10);assert.equal(sq.name,'Einherjar');
 passo(1);
 const real=v.makeUnit('espadachim','jogador',P[0]-20,P[1]-20);passo(.1);
 assert(Math.abs(f[0].maxHp-real.maxHp/2)<1e-6,'metade da vida: '+f[0].maxHp+' x '+real.maxHp);
@@ -32,7 +32,7 @@ assert(f[0].dead,'morreu');assert.equal(v.corpses.filter(c=>Math.hypot(c.x-f[0].
 const msgs=[];const om=v.onMessage;v.onMessage=m=>msgs.push(m);
 const cura=()=>{for(const u of f)if(!u.dead)u.hp=u.maxHp;};v.units=v.units.filter(u=>u===vigia||u.fantasma||u.team==='jogador');passo(f[1].fantasmaAte-v.time-3,cura);assert.equal(v.units.filter(u=>u.fantasma).length,9,'ainda estão aqui antes de 2 min: '+v.units.filter(u=>u.fantasma).length+' '+f.map(u=>u.dead?'m'+Math.round(u.hp):'v').join(''));
 passo(5,cura);assert.equal(v.units.filter(u=>u.fantasma).length,0,'sumiram aos 2 min');
-assert.equal(v.corpses.length,nC,'nenhum corpo');assert(!msgs.some(m=>/derrotada/.test(m)),'sem "tropa derrotada"');assert(msgs.some(m=>/Rebelião se desfez/.test(m)));
+assert.equal(v.corpses.length,nC,'nenhum corpo');assert(!msgs.some(m=>/derrotada/.test(m)),'sem "tropa derrotada"');assert(msgs.some(m=>/voltaram a Valhalla/.test(m)));
 assert(!v.squads.includes(sq),'a tropa saiu da lista');
 passo(2);assert.equal((v.rebelioes||[]).length,0);v.onMessage=om;
 console.log('REBELIÃO: receita / 10 fantasmas seus em tropa / metade da vida, mesmo dano / fora da população / obedecem / morrem sem corpo / 2 min e somem OK');

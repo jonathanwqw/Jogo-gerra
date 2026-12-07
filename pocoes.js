@@ -308,7 +308,7 @@ const Pocoes = { armed: null };
   }
   function arm(kind) {
     Pocoes.armed = kind; document.body.classList.toggle("potion-aim", Boolean(kind));
-    if (kind) { fan.hidden = true; btn.setAttribute("aria-expanded", "false"); showToast("Toque no chão para jogar a poção de " + POCOES.tipos[kind].nome + ". Esc cancela."); }
+    if (kind) { fan.hidden = true; btn.setAttribute("aria-expanded", "false"); showToast("Toque no chão para jogar a poção " + POCOES.tipos[kind].nome + ". Esc cancela."); }
     else view.potionAim = null;
   }
   btn.addEventListener("click", () => { if (Pocoes.armed) { arm(null); return; } if(fan.hidden)abrirPainelUnico("potion"); render(); fan.hidden = !fan.hidden; btn.setAttribute("aria-expanded", String(!fan.hidden)); });

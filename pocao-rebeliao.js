@@ -17,9 +17,9 @@ const REBELIAO = { quantos: 10, vida: .5, duracao: 120, aviso: 10, subir: .9, ti
 
 const Rebeliao = (() => {
   function podeJogar(v, x, y) {
-    if (!(v.potionStock().rebeliao > 0)) return "Você não tem a poção da Rebelião.";
+    if (!(v.potionStock().rebeliao > 0)) return "Você não tem a poção " + POCOES.tipos.rebeliao.nome + ".";
     if (!inside(Math.floor(x), Math.floor(y))) return "Não dá para jogar aí.";
-    if (!Redemoinho.tropasQueVeem(v).length) return "A poção da Rebelião precisa de um soldado seu por perto (canhão e catapulta não servem).";
+    if (!Redemoinho.tropasQueVeem(v).length) return "A poção " + POCOES.tipos.rebeliao.nome + " precisa de um soldado seu por perto (canhão e catapulta não servem).";
     if (!Redemoinho.quemVe(v, x, y)) return "Fora da visão das suas tropas. Aproxime um soldado e jogue onde ele enxerga.";
     return null;
   }
@@ -38,7 +38,7 @@ const Rebeliao = (() => {
     if (podeJogar(v, x, y)) return false;
     v.potionStock().rebeliao--;
     const id = (v.pocaoSeq = (v.pocaoSeq || 0) + 1), t = v.time;
-    const squad = { id: v.squads.length ? v.squads[v.squads.length - 1].id + 1 : 1, key: "espadachins", name: "Rebelião", members: [], fantasma: true };
+    const squad = { id: v.squads.length ? v.squads[v.squads.length - 1].id + 1 : 1, key: "espadachins", name: "Einherjar", members: [], fantasma: true };
     const z = { id, x, y, t0: t, squad, fantasmas: [], sumidos: [] };
     lugares(v, x, y, REBELIAO.quantos).forEach(([px, py], i) => {
       const u = v.makeUnit(REBELIAO.tipo, v.team || "jogador", px, py);
@@ -50,7 +50,7 @@ const Rebeliao = (() => {
     v.squads.push(squad);
     (v.rebelioes || (v.rebelioes = [])).push(z);
     v.sound?.("catapultBreak", x, y); v.sound?.("ready");
-    v.onMessage?.("A Rebelião se levanta: 10 espadachins fantasmas por 2 minutos!");
+    v.onMessage?.("O Chamado de Valhalla ecoa: 10 Einherjar fantasmas lutam por 2 minutos!");
     return true;
   }
   // some sem deixar corpo, sangue, grito nem "tropa derrotada"
@@ -76,7 +76,7 @@ const Rebeliao = (() => {
     const vivos = z.fantasmas.filter(u => !u._sumiu);
     if (!vivos.length) {
       v.squads = v.squads.filter(s => s !== z.squad);
-      if (!z.avisou) { z.avisou = true; v.onMessage?.("A Rebelião se desfez."); }
+      if (!z.avisou) { z.avisou = true; v.onMessage?.("Os Einherjar voltaram a Valhalla."); }
       if (!z.sumidos.some(s => t - s.t < 1.6)) z.fim = true;
     }
   }

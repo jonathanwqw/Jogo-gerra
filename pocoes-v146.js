@@ -38,7 +38,7 @@ const PocoesV146 = (() => {
   const F = { team: "jogador" };
   function podeJogar(v, kind, x, y) {
     const nome = POCOES.tipos[kind].nome;
-    if (!(v.potionStock()[kind] > 0)) return "Você não tem a poção " + (kind === "raio" ? "do Raio" : "de Raízes") + ".";
+    if (!(v.potionStock()[kind] > 0)) return "Você não tem a poção " + nome + ".";
     if (!inside(Math.floor(x), Math.floor(y))) return "Não dá para jogar aí.";
     if (!Redemoinho.tropasQueVeem(v).length) return "A poção " + nome + " precisa de um soldado seu por perto (canhão e catapulta não servem).";
     if (!Redemoinho.quemVe(v, x, y)) return "Fora da visão das suas tropas. Aproxime um soldado e jogue onde ele enxerga.";

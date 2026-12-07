@@ -39,7 +39,7 @@ const PocoesV150 = (() => {
   function podeJogar(v, kind, x, y) {
     if (!(v.potionStock()[kind] > 0)) return "Você não tem a poção " + NOME[kind] + ".";
     if (!inside(Math.floor(x), Math.floor(y))) return "Não dá para jogar aí.";
-    if (!Redemoinho.tropasQueVeem(v).length) return "A poção " + NOME[kind] + " precisa de um soldado seu por perto (canhão e catapulta não servem).";
+    if (!Redemoinho.tropasQueVeem(v).length) return "A poção " + POCOES.tipos[kind].nome + " precisa de um soldado seu por perto (canhão e catapulta não servem).";
     if (!Redemoinho.quemVe(v, x, y)) return "Fora da visão das suas tropas. Aproxime um soldado e jogue onde ele enxerga.";
     return null;
   }

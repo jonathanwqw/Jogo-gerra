@@ -3,10 +3,10 @@
 const ALQUIMIA = {
   slots:3, carga:5, ritmo:.5, raio:18,
   materiais:{
-    casca:{nome:"Casca",fonte:"madeira",icone:"madeira",cor:"#b69a74",reserva:60},
-    ervas:{nome:"Ervas",fonte:"madeira",icone:"wheat",cor:"#91b77b",reserva:60},
-    poOuro:{nome:"Pó de ouro",fonte:"ouro",icone:"ouro",cor:"#d6bd70",reserva:120},
-    fungo:{nome:"Fungo de pedras",fonte:"pedra",icone:"pedra",cor:"#a4a1c0",reserva:120}
+    casca:{nome:"Casca",fonte:"madeira",icone:"ingCasca",cor:"#b69a74",reserva:60},
+    ervas:{nome:"Ervas",fonte:"madeira",icone:"ingErvas",cor:"#91b77b",reserva:60},
+    poOuro:{nome:"Pó de ouro",fonte:"ouro",icone:"ingOuro",cor:"#d6bd70",reserva:120},
+    fungo:{nome:"Fungo de pedras",fonte:"pedra",icone:"ingFungo",cor:"#a4a1c0",reserva:120}
   },
   postos:{
     coletoraCasca:{nome:"Coletora de casca",material:"casca",arte:"madeireira",icone:"lumbercamp"},

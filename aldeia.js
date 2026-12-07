@@ -308,6 +308,14 @@ const EMBLEMS = {
     '<circle cx="12" cy="12" r="9" fill="#5fc8ff" fill-opacity=".18"/><path d="M2.5 19.5c2.2-7.5 6.2-14 12.4-14 3.6 0 5.8 2.4 5.8 5 0 2.4-1.8 3.8-3.7 3.8-1.6 0-2.7-1.1-2.7-2.4 0-1.2.9-1.9 1.9-1.9-1.6-1.2-5 .2-6.6 4.6-.8 2.2-1.2 3.6-1.6 4.9z" fill="#2a7fd0" stroke="#1a1410" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><path d="M2.5 19.5c2.2-7.5 6.2-14 12.4-14 3.6 0 5.8 2.4 5.8 5 0 2.4-1.8 3.8-3.7 3.8-1.6 0-2.7-1.1-2.7-2.4 0-1.2.9-1.9 1.9-1.9-1.6-1.2-5 .2-6.6 4.6-.8 2.2-1.2 3.6-1.6 4.9z" fill="#2a7fd0"/><path d="M5.2 17.6c1.6-5.6 4.6-10.2 9.4-10.6" stroke="#6fc8ff" stroke-width="1.3" fill="none" stroke-linecap="round"/><path d="M14.9 5.5c3.6 0 5.8 2.4 5.8 5 0 2.4-1.8 3.8-3.7 3.8" stroke="#eafaff" stroke-width="1.3" fill="none" stroke-linecap="round"/><circle cx="19.6" cy="15.6" r=".9" fill="#eafaff"/><circle cx="21" cy="13.6" r=".6" fill="#eafaff"/><path d="M1.8 21.2c1.6-1 3-1 4.6 0s3 1 4.6 0 3-1 4.6 0 3 1 4.6 0 1.6-.5 2-.2" stroke="#1a1410" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M1.8 21.2c1.6-1 3-1 4.6 0s3 1 4.6 0 3-1 4.6 0 3 1 4.6 0 1.6-.5 2-.2" stroke="#9fe0ff" stroke-width="1.1" fill="none" stroke-linecap="round"/>',
   chama: // V164: Chamas de Surtr — a espada de fogo
     '<circle cx="12.5" cy="11" r="9" fill="#ff9a3a" fill-opacity=".2"/><path d="M16.8 2.2c.6 2.2 3.4 3 2.6 6 1-.3 1.6-1.2 1.6-1.2.8 2.6-.4 5.4-2.8 6.6 1.2-2-.2-3.4-.8-4.2-.2 1.6-1.4 2.4-2.4 2.8.8-2-.4-3.6.2-5.6.4-1.6 1.6-2.6 1.6-4.4z" fill="#ff6a1a" stroke="#1a1410" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><path d="M16.8 2.2c.6 2.2 3.4 3 2.6 6 1-.3 1.6-1.2 1.6-1.2.8 2.6-.4 5.4-2.8 6.6 1.2-2-.2-3.4-.8-4.2-.2 1.6-1.4 2.4-2.4 2.8.8-2-.4-3.6.2-5.6.4-1.6 1.6-2.6 1.6-4.4z" fill="#ff6a1a"/><path d="M17.4 6.4c.4 1.4 1.6 2 1.2 3.8-.6-.8-1.2-1-1.6-1.2 0 1-.6 1.6-1.2 2 .2-1.6-.2-2.4.4-3.6z" fill="#ffd23a"/><path d="M6.2 17.8 17.6 6.4l1 .1.1 1L7.3 18.9z" fill="#ffcf5a" stroke="#1a1410" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><path d="M6.2 17.8 17.6 6.4l1 .1.1 1L7.3 18.9z" fill="#ffb03a"/><path d="M6.6 18.2 18.1 6.7" stroke="#fff3b0" stroke-width=".8"/><path d="M4.2 15.4l4.6 4.6" stroke="#1a1410" stroke-width="3" stroke-linecap="round"/><path d="M4.2 15.4l4.6 4.6" stroke="#6a6f78" stroke-width="1.4" stroke-linecap="round"/><path d="M5.4 19l-2.6 2.6" stroke="#1a1410" stroke-width="3.2" stroke-linecap="round"/><path d="M5.4 19l-2.6 2.6" stroke="#7a4a26" stroke-width="1.6" stroke-linecap="round"/><circle cx="2.4" cy="22" r="1.1" fill="#e3bc5c" stroke="#1a1410" stroke-width=".9"/><circle cx="9.6" cy="11.6" r=".7" fill="#ffd23a"/><circle cx="12.6" cy="16.2" r=".6" fill="#ffd23a"/><circle cx="8" cy="13.6" r=".5" fill="#ff8a2a"/>',
+  ingCasca: // V164: ingrediente do Comandante — casca de árvore enrolada
+    '<circle cx="12" cy="12" r="9" fill="#e0b070" fill-opacity=".14"/><path d="M4 8.5c2.6-3 9.6-4.4 15-2.2 1.4.6 1.6 2.2.4 3L18 10.3l1.2 2c.8 1.4 0 2.8-1.6 3.2-5 1.4-10.6.8-13.4-1.6-1.4-1.2-1.4-3.6-.2-5.4z" fill="#8a5a30" stroke="#1a1410" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><path d="M4 8.5c2.6-3 9.6-4.4 15-2.2 1.4.6 1.6 2.2.4 3L18 10.3l1.2 2c.8 1.4 0 2.8-1.6 3.2-5 1.4-10.6.8-13.4-1.6-1.4-1.2-1.4-3.6-.2-5.4z" fill="#8a5a30"/><path d="M5.6 9.6c3.6-1.8 8.6-2.2 12.2-1.2" stroke="#b98250" stroke-width="1.1" fill="none" stroke-linecap="round"/><path d="M5.2 12.6c3.8 1.2 8.4 1.2 12 .2" stroke="#5a3418" stroke-width="1" fill="none" stroke-linecap="round"/><path d="M8 10.4l.8 2M11.6 9.8l.6 2.4M15 9.6l.4 2.2" stroke="#5a3418" stroke-width=".8" stroke-linecap="round"/><path d="M3.6 14.4c-.6 2.2.6 3.8 2.6 4.2 1.4.2 2.4-.6 2.4-1.8 0-1-.8-1.6-1.8-1.4" fill="#c08a54" stroke="#1a1410" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><path d="M3.6 14.4c-.6 2.2.6 3.8 2.6 4.2 1.4.2 2.4-.6 2.4-1.8 0-1-.8-1.6-1.8-1.4" fill="#c08a54"/><path d="M5 16.4c.4.8 1.4 1 2 .6" stroke="#6a4020" stroke-width=".8" fill="none" stroke-linecap="round"/><circle cx="16.6" cy="7.4" r="1.3" fill="#7fc24a" stroke="#1a1410" stroke-width=".8"/><circle cx="18.4" cy="8.4" r=".9" fill="#a6e06a" stroke="#1a1410" stroke-width=".7"/>',
+  ingErvas: // V164: ingrediente do Comandante — maço de ervas
+    '<circle cx="12" cy="12" r="9" fill="#9cff8a" fill-opacity=".14"/><path d="M12 21V11M12 21l-3.4-9M12 21l3.4-9" stroke="#1a1410" stroke-width="2.6" stroke-linecap="round"/><path d="M12 21V11M12 21l-3.4-9M12 21l3.4-9" stroke="#5e8a32" stroke-width="1.1" stroke-linecap="round"/><path d="M12 2.6c2 1.8 2.6 4.4 0 8.6-2.6-4.2-2-6.8 0-8.6z" fill="#4fa83e" stroke="#1a1410" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><path d="M12 2.6c2 1.8 2.6 4.4 0 8.6-2.6-4.2-2-6.8 0-8.6z" fill="#4fa83e"/><path d="M12 4.2v6" stroke="#9ce06a" stroke-width=".8" stroke-linecap="round"/><path d="M5.2 4.8c2.6.6 4.2 2.8 3.4 7.6-3.4-2.6-4-5-3.4-7.6z" fill="#3f9a48" stroke="#1a1410" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><path d="M5.2 4.8c2.6.6 4.2 2.8 3.4 7.6-3.4-2.6-4-5-3.4-7.6z" fill="#3f9a48"/><path d="M6.2 6.2l2 5" stroke="#9ce06a" stroke-width=".8" stroke-linecap="round"/><path d="M18.8 4.8c-2.6.6-4.2 2.8-3.4 7.6 3.4-2.6 4-5 3.4-7.6z" fill="#3f9a48" stroke="#1a1410" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><path d="M18.8 4.8c-2.6.6-4.2 2.8-3.4 7.6 3.4-2.6 4-5 3.4-7.6z" fill="#3f9a48"/><path d="M17.8 6.2l-2 5" stroke="#9ce06a" stroke-width=".8" stroke-linecap="round"/><path d="M3.2 10.4c2.2-.6 4.4.4 5.4 3.4-2.8.4-4.6-.6-5.4-3.4z" fill="#5cb84a" stroke="#1a1410" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><path d="M3.2 10.4c2.2-.6 4.4.4 5.4 3.4-2.8.4-4.6-.6-5.4-3.4z" fill="#5cb84a"/><path d="M20.8 10.4c-2.2-.6-4.4.4-5.4 3.4 2.8.4 4.6-.6 5.4-3.4z" fill="#5cb84a" stroke="#1a1410" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><path d="M20.8 10.4c-2.2-.6-4.4.4-5.4 3.4 2.8.4 4.6-.6 5.4-3.4z" fill="#5cb84a"/><circle cx="12" cy="3.2" r=".9" fill="#f0f08a"/><circle cx="5.4" cy="5" r=".7" fill="#f6b6e8"/><circle cx="18.6" cy="5" r=".7" fill="#f6b6e8"/><path d="M9.8 15.2h4.4l-.4 2.4H10.2z" fill="#c99a52" stroke="#1a1410" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><path d="M9.8 15.2h4.4l-.4 2.4H10.2z" fill="#c99a52"/><path d="M10 16.4h4" stroke="#8a6230" stroke-width=".6"/>',
+  ingOuro: // V164: ingrediente do Comandante — saquinho e monte de pó de ouro
+    '<circle cx="12" cy="13" r="9" fill="#ffd86a" fill-opacity=".16"/><path d="M5.6 9.4c0-2 1.6-3.6 3.2-4.4l-.8-1.6c1.2-.6 3.6-.6 4.8 0L12 5c1.6.8 3.2 2.4 3.2 4.4 0 2.4-2.2 3.8-4.8 3.8S5.6 11.8 5.6 9.4z" fill="#a8743c" stroke="#1a1410" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><path d="M5.6 9.4c0-2 1.6-3.6 3.2-4.4l-.8-1.6c1.2-.6 3.6-.6 4.8 0L12 5c1.6.8 3.2 2.4 3.2 4.4 0 2.4-2.2 3.8-4.8 3.8S5.6 11.8 5.6 9.4z" fill="#a8743c"/><path d="M8 5.2c1.4.6 3.4.6 4.8 0" stroke="#5a3418" stroke-width=".9" fill="none"/><path d="M7.4 8.2c.4-1.2 1.2-2 2.2-2.4" stroke="#d8a868" stroke-width=".9" fill="none" stroke-linecap="round"/><path d="M3.4 20.2c1.6-4.4 5.4-7.6 9.6-7.6s8 3.2 9.6 7.6z" fill="#e0a830" stroke="#1a1410" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><path d="M3.4 20.2c1.6-4.4 5.4-7.6 9.6-7.6s8 3.2 9.6 7.6z" fill="#e0a830"/><path d="M7.2 18.4c1.4-2.6 3.6-4.2 6-4.4" stroke="#fff0a0" stroke-width="1.1" fill="none" stroke-linecap="round"/><circle cx="10" cy="17.6" r=".7" fill="#fff6c8"/><circle cx="14.6" cy="16.6" r=".6" fill="#fff6c8"/><circle cx="17.4" cy="18.8" r=".6" fill="#fff6c8"/><circle cx="12.4" cy="19.2" r=".5" fill="#a87a1a"/><path d="M19 6.2v3.2M17.4 7.8h3.2" stroke="#fff3a0" stroke-width="1" stroke-linecap="round"/><path d="M21 11.4v1.8M20.1 12.3h1.8" stroke="#fff3a0" stroke-width=".8" stroke-linecap="round"/>',
+  ingFungo: // V164: ingrediente do Comandante — cogumelos que brilham na pedra
+    '<circle cx="12" cy="12" r="9" fill="#c8b8ff" fill-opacity=".16"/><path d="M2.8 20.6c.4-2.6 2.4-4.4 5-4.6 1.6-1.6 4.4-2 6.6-1.4 2.6-.4 5.4 1.4 6.8 4.2l.2 1.8z" fill="#7c7a8a" stroke="#1a1410" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><path d="M2.8 20.6c.4-2.6 2.4-4.4 5-4.6 1.6-1.6 4.4-2 6.6-1.4 2.6-.4 5.4 1.4 6.8 4.2l.2 1.8z" fill="#7c7a8a"/><path d="M5 18.4c1-.8 2.2-1.2 3.4-1.2M13.6 16.2c1.2-.2 2.4 0 3.6.8" stroke="#a8a6b8" stroke-width=".9" fill="none" stroke-linecap="round"/><path d="M9.4 16V11.6M15.6 15.4V13" stroke="#1a1410" stroke-width="3.2" stroke-linecap="round"/><path d="M9.4 16V11.6M15.6 15.4V13" stroke="#e8e0f4" stroke-width="1.6" stroke-linecap="round"/><path d="M3.8 11.8c0-4 2.6-7.2 5.6-7.2s5.6 3.2 5.6 7.2c-1.6.6-3.6.8-5.6.8s-4-.2-5.6-.8z" fill="#8e6ad8" stroke="#1a1410" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><path d="M3.8 11.8c0-4 2.6-7.2 5.6-7.2s5.6 3.2 5.6 7.2c-1.6.6-3.6.8-5.6.8s-4-.2-5.6-.8z" fill="#8e6ad8"/><path d="M5.6 9.4c.6-2 1.8-3.4 3.4-3.8" stroke="#c8b0ff" stroke-width="1" fill="none" stroke-linecap="round"/><circle cx="7.4" cy="8.8" r=".9" fill="#e8dcff"/><circle cx="11.2" cy="7.6" r=".8" fill="#e8dcff"/><circle cx="10.4" cy="10.6" r=".6" fill="#e8dcff"/><path d="M12.8 13.4c0-2.4 1.2-4.2 2.8-4.2s2.8 1.8 2.8 4.2c-.8.4-1.8.5-2.8.5s-2-.1-2.8-.5z" fill="#5ec8d8" stroke="#1a1410" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><path d="M12.8 13.4c0-2.4 1.2-4.2 2.8-4.2s2.8 1.8 2.8 4.2c-.8.4-1.8.5-2.8.5s-2-.1-2.8-.5z" fill="#5ec8d8"/><circle cx="15" cy="11" r=".6" fill="#e0fbff"/><circle cx="16.6" cy="12.2" r=".5" fill="#e0fbff"/><circle cx="19.4" cy="7.2" r=".7" fill="#d8c8ff"/><circle cx="20.6" cy="10.2" r=".5" fill="#9ef0ff"/><circle cx="3.2" cy="6.4" r=".5" fill="#d8c8ff"/>',
   horse:
     '<path d="M4 21v-5.5c0-3 1.5-5 4-6l3-1L14.5 3l1.2 2.5 3.3 3.8 1.5 3.7-2 1.3-3-2-1.5 2.2V21h-2.5v-4.5H8.5V21z" fill="currentColor" ' + OUT + '/>' +
     '<path d="M14.5 3l1.2 2.5L13 9l-2-.5z" fill="#2a1d14" fill-opacity=".6"/>' +
@@ -445,9 +453,10 @@ const ICONES_PNG = (() => {
     nomes.forEach((nome,i)=>{mapa[nome]={arquivo:"sprites/ui/"+arquivo,celula:i};});
   mapa.cubo={arquivo:"sprites/ui/cubo-v162.png",celula:0}; // V162: Quinteto do Cubo
   ["trovao","geada","arvore","mare","chama"].forEach((nome,i)=>{mapa[nome]={arquivo:"sprites/ui/magicas-v164.png",celula:i};}); // V164: tropas mágicas
+  ["ingCasca","ingErvas","ingOuro","ingFungo"].forEach((nome,i)=>{mapa[nome]={arquivo:"sprites/ui/ingredientes-v164.png",celula:i};}); // V164: ingredientes do Comandante
   return Object.freeze(mapa);
 })();
-const RECORTES_PNG = {"cubo-v162.png":{"width":128,"height":128,"rects":[[0,0,128,128]]},"magicas-v164.png":{"width":640,"height":128,"rects":[[0,0,128,128],[128,0,256,128],[256,0,384,128],[384,0,512,128],[512,0,640,128]]},"predios-v138.png":{"width":512,"height":512,"rects":[[0,0,128,128],[128,0,256,128],[256,0,384,128],[384,0,512,128],[0,128,128,256],[128,128,256,256],[256,128,384,256],[384,128,512,256],[0,256,128,384],[128,256,256,384],[256,256,384,384],[384,256,512,384],[0,384,128,512],[128,384,256,512],[256,384,384,512],[384,384,512,512]]},"comandos-v138.png":{"width":512,"height":512,"rects":[[0,0,128,128],[128,0,256,128],[256,0,384,128],[384,0,512,128],[0,128,128,256],[128,128,256,256],[256,128,384,256],[384,128,512,256],[0,256,128,384],[128,256,256,384],[256,256,384,384],[384,256,512,384],[0,384,128,512],[128,384,256,512],[256,384,384,512],[384,384,512,512]]}}; // V138: células de 128x128 (arte 64x64 dobrada), reduzidas com suavização no navegador
+const RECORTES_PNG = {"cubo-v162.png":{"width":128,"height":128,"rects":[[0,0,128,128]]},"ingredientes-v164.png":{"width":512,"height":128,"rects":[[0,0,128,128],[128,0,256,128],[256,0,384,128],[384,0,512,128]]},"magicas-v164.png":{"width":640,"height":128,"rects":[[0,0,128,128],[128,0,256,128],[256,0,384,128],[384,0,512,128],[512,0,640,128]]},"predios-v138.png":{"width":512,"height":512,"rects":[[0,0,128,128],[128,0,256,128],[256,0,384,128],[384,0,512,128],[0,128,128,256],[128,128,256,256],[256,128,384,256],[384,128,512,256],[0,256,128,384],[128,256,256,384],[256,256,384,384],[384,256,512,384],[0,384,128,512],[128,384,256,512],[256,384,384,512],[384,384,512,512]]},"comandos-v138.png":{"width":512,"height":512,"rects":[[0,0,128,128],[128,0,256,128],[256,0,384,128],[384,0,512,128],[0,128,128,256],[128,128,256,256],[256,128,384,256],[384,128,512,256],[0,256,128,384],[128,256,256,384],[256,256,384,384],[384,256,512,384],[0,384,128,512],[128,384,256,512],[256,384,384,512],[384,384,512,512]]}}; // V138: células de 128x128 (arte 64x64 dobrada), reduzidas com suavização no navegador
 const iconePNG = name => {
   const p=ICONES_PNG[name];if(p.markup)return p.markup;
   const atlas=RECORTES_PNG[p.arquivo.split('/').pop()],r=atlas.rects[p.celula];
@@ -2574,7 +2583,7 @@ for (const k of ["madeireira", "pedreira", "mina"]) delete BUILDINGS[k].minLevel
 // =========================================================
 BUILDINGS.santuario = {
   name: "Santuário Arcano", cost: { madeira: 120, pedra: 80, ouro: 60 }, time: 45, hp: 1200, pop: 0, size: 2, minLevel: 2,
-  message: "Santuário Arcano pronto! Compre poções de Cura, Fúria e Celeridade aqui (só com ouro)."
+  message: "Santuário Arcano pronto! Compre as poções Lágrima de Eir, Sangue Berserker e Galope de Sleipnir aqui (só com ouro)."
 };
 // Poções (estilo feitiços do Clash of Clans): área circular no chão, duração e efeito por cor.
 const POCOES = {
@@ -2585,22 +2594,22 @@ const POCOES = {
   fall: 1.1,          // V93: a garrafa cai do céu girando e quebra no chão
   grow: 1.03,         // V93: Fúria e Celeridade deixam a tropa 3% maior
   tipos: {
-    cura: { nome: "Cura", preco: 60, cor: "#5fe07a", claro: "#c8ffb8", escuro: "#1f7a3a", texto: "Cura 5% da vida a cada meio segundo das suas tropas e aldeões no círculo." },
-    furia: { nome: "Fúria", preco: 90, cor: "#ff5a3c", claro: "#ffc0a0", escuro: "#8a1a10", texto: "+50% de dano para as suas tropas dentro do círculo." },
-    celeridade: { nome: "Celeridade", preco: 75, cor: "#4fd8ff", claro: "#c8f4ff", escuro: "#16658a", texto: "+60% de velocidade para as suas tropas dentro do círculo." },
+    cura: { nome: "Lágrima de Eir", preco: 60, cor: "#5fe07a", claro: "#c8ffb8", escuro: "#1f7a3a", texto: "Cura 5% da vida a cada meio segundo das suas tropas e aldeões no círculo." },
+    furia: { nome: "Sangue Berserker", preco: 90, cor: "#ff5a3c", claro: "#ffc0a0", escuro: "#8a1a10", texto: "+50% de dano para as suas tropas dentro do círculo." },
+    celeridade: { nome: "Galope de Sleipnir", preco: 75, cor: "#4fd8ff", claro: "#c8f4ff", escuro: "#16658a", texto: "+60% de velocidade para as suas tropas dentro do círculo." },
     // V144: especial (regras e animação em pocao-redemoinho.js). V145: preparada no Santuário com receita cara.
-    redemoinho: { nome: "Redemoinho", especial: true, preco: 120, cor: "#b8a27a", claro: "#efe2bf", escuro: "#5e4b31", texto: "Um redemoinho que desmonta construções inimigas. Só pode cair onde suas tropas enxergam. Fere tropas e construções no círculo em volta." },
+    redemoinho: { nome: "Sopro de Kári", especial: true, preco: 120, cor: "#b8a27a", claro: "#efe2bf", escuro: "#5e4b31", texto: "Um redemoinho que desmonta construções inimigas. Só pode cair onde suas tropas enxergam. Fere tropas e construções no círculo em volta." },
     // V146: especiais com regras e animação em pocoes-v146.js
-    raio: { nome: "Raio", especial: true, preco: 130, cor: "#7fb8ff", claro: "#eaf4ff", escuro: "#243f74", texto: "Um raio cai do céu: fere tudo em volta e a corrente pula de inimigo em inimigo (até 6), eletrizando cada um por 3 s." },
-    raizes: { nome: "Raízes", especial: true, preco: 110, cor: "#7da041", claro: "#d8eaa4", escuro: "#3d2a14", texto: "Raízes brotam do chão e prendem os inimigos no círculo: não andam nem atacam enquanto estão presos." },
+    raio: { nome: "Trovão de Mjölnir", especial: true, preco: 130, cor: "#7fb8ff", claro: "#eaf4ff", escuro: "#243f74", texto: "Um raio cai do céu: fere tudo em volta e a corrente pula de inimigo em inimigo (até 6), eletrizando cada um por 3 s." },
+    raizes: { nome: "Laço de Jörð", especial: true, preco: 110, cor: "#7da041", claro: "#d8eaa4", escuro: "#3d2a14", texto: "Raízes brotam do chão e prendem os inimigos no círculo: não andam nem atacam enquanto estão presos." },
     // V149: areia movediça (regras e animação em pocao-areia.js)
-    areia: { nome: "Areia Movediça", especial: true, preco: 125, cor: "#d2ad6a", claro: "#f2e2b4", escuro: "#6b4e28", texto: "O chão vira areia movediça e afunda quem estiver no círculo: anda devagar, para de atacar e, se ficar, é engolido. Suas tropas desviam da areia, mas se jogar EM CIMA delas, afundam também." },
+    areia: { nome: "Boca de Hel", especial: true, preco: 125, cor: "#d2ad6a", claro: "#f2e2b4", escuro: "#6b4e28", texto: "O chão vira areia movediça e afunda quem estiver no círculo: anda devagar, para de atacar e, se ficar, é engolido. Suas tropas desviam da areia, mas se jogar EM CIMA delas, afundam também." },
     // V150: névoa, gelo e pântano venenoso (regras e animação em pocoes-v150.js)
-    nevoa: { nome: "Névoa", especial: true, preco: 100, cor: "#9aa3ad", claro: "#eef1f4", escuro: "#4a525c", texto: "Uma nuvem de fumaça cobre o círculo: suas tropas e aldeões lá dentro ficam escondidos. O inimigo e as torres não os escolhem como alvo, e quem já atacava perde o alvo." },
-    gelo: { nome: "Gelo", especial: true, preco: 115, cor: "#7fd0f0", claro: "#e8f8ff", escuro: "#2a5d80", texto: "O chão congela: inimigos no círculo andam a 30%, atacam na metade do ritmo e levam +30% de dano de tudo. Combina com o Raio." },
-    veneno: { nome: "Pântano Venenoso", especial: true, preco: 105, cor: "#7fbf3a", claro: "#d6f59a", escuro: "#2f4a14", texto: "Uma poça venenosa por 15 s: fere quem pisa e deixa envenenado por mais 4 s depois de sair. Boa para fechar uma passagem." },
+    nevoa: { nome: "Véu de Loki", especial: true, preco: 100, cor: "#9aa3ad", claro: "#eef1f4", escuro: "#4a525c", texto: "Uma nuvem de fumaça cobre o círculo: suas tropas e aldeões lá dentro ficam escondidos. O inimigo e as torres não os escolhem como alvo, e quem já atacava perde o alvo." },
+    gelo: { nome: "Inverno de Fimbul", especial: true, preco: 115, cor: "#7fd0f0", claro: "#e8f8ff", escuro: "#2a5d80", texto: "O chão congela: inimigos no círculo andam a 30%, atacam na metade do ritmo e levam +30% de dano de tudo. Combina com o Raio." },
+    veneno: { nome: "Peçonha de Jörmungandr", especial: true, preco: 105, cor: "#7fbf3a", claro: "#d6f59a", escuro: "#2f4a14", texto: "Uma poça venenosa por 15 s: fere quem pisa e deixa envenenado por mais 4 s depois de sair. Boa para fechar uma passagem." },
     // V153: rebelião (regras e animação em pocao-rebeliao.js)
-    rebeliao: { nome: "Rebelião", especial: true, preco: 160, cor: "#7fa8ff", claro: "#e0ecff", escuro: "#2a3f7a", texto: "Sobem do chão 10 espadachins fantasmas que lutam por você por 2 minutos: metade da vida de um espadachim, o mesmo dano. Dê ordens como a qualquer tropa." }
+    rebeliao: { nome: "Chamado de Valhalla", especial: true, preco: 160, cor: "#7fa8ff", claro: "#e0ecff", escuro: "#2a3f7a", texto: "Sobem do chão 10 espadachins fantasmas que lutam por você por 2 minutos: metade da vida de um espadachim, o mesmo dano. Dê ordens como a qualquer tropa." }
   },
   inicialTeste: 2,    // V147: poções de cada tipo no começo da partida (só para testes)
   healPulse: .5, healShare: .05, furia: 1.5, celeridade: 1.6
@@ -17164,10 +17173,10 @@ Ganchos.tipo(globalThis,"drawStructure","pecuaria:curral","curral",function(ctx,
 const ALQUIMIA = {
   slots:3, carga:5, ritmo:.5, raio:18,
   materiais:{
-    casca:{nome:"Casca",fonte:"madeira",icone:"madeira",cor:"#b69a74",reserva:60},
-    ervas:{nome:"Ervas",fonte:"madeira",icone:"wheat",cor:"#91b77b",reserva:60},
-    poOuro:{nome:"Pó de ouro",fonte:"ouro",icone:"ouro",cor:"#d6bd70",reserva:120},
-    fungo:{nome:"Fungo de pedras",fonte:"pedra",icone:"pedra",cor:"#a4a1c0",reserva:120}
+    casca:{nome:"Casca",fonte:"madeira",icone:"ingCasca",cor:"#b69a74",reserva:60},
+    ervas:{nome:"Ervas",fonte:"madeira",icone:"ingErvas",cor:"#91b77b",reserva:60},
+    poOuro:{nome:"Pó de ouro",fonte:"ouro",icone:"ingOuro",cor:"#d6bd70",reserva:120},
+    fungo:{nome:"Fungo de pedras",fonte:"pedra",icone:"ingFungo",cor:"#a4a1c0",reserva:120}
   },
   postos:{
     coletoraCasca:{nome:"Coletora de casca",material:"casca",arte:"madeireira",icone:"lumbercamp"},
@@ -17862,7 +17871,7 @@ const BUILD_MENU = [
   { id: "mina", group: "eco", name: "Mina", symbol: "mine", hotkey: "", cost: BUILDINGS.mina.cost, time: BUILDINGS.mina.time,
     text: "Obrigatória para coletar ouro. Até 5 mineiros, que entregam aqui. Guarda até 150; cheia, 3 aldeões levam tudo ao Centro. 90 de madeira + 20 de ouro. 1.000 de vida. Ocupa 2×2." },
   { id: "santuario", group: "mil", name: "Santuário Arcano", symbol: "sanctuary", hotkey: "", cost: BUILDINGS.santuario.cost, time: BUILDINGS.santuario.time,
-    text: "Magos e curandeiros. Libera no Centro nível 2. Vende poções só com ouro (3 unidades por compra): Cura, Fúria e Celeridade. Jogue no chão pela loja de poções. 1.200 de vida. Ocupa 2×2." },
+    text: "Magos e curandeiros. Libera no Centro nível 2. Vende poções só com ouro (3 unidades por compra): Lágrima de Eir (cura), Sangue Berserker (fúria) e Galope de Sleipnir (velocidade). Jogue no chão pela loja de poções. 1.200 de vida. Ocupa 2×2." },
   { id: "quartel", group: "mil", name: "Quartel", symbol: "barracks", hotkey: "W", cost: BARRACKS.cost, time: BARRACKS.time,
     text: "Treina infantaria e arqueiros: espadachins, lanceiros, arqueiros (Centro nível 2) e dardeiros. 1.200 de vida. Ocupa 3×3." },
   { id: "torre", group: "mil", name: "Atalaia", symbol: "tower", hotkey: "E", cost: BUILDINGS.torre.cost, time: BUILDINGS.torre.time,
@@ -20580,7 +20589,7 @@ const Pocoes = { armed: null };
   }
   function arm(kind) {
     Pocoes.armed = kind; document.body.classList.toggle("potion-aim", Boolean(kind));
-    if (kind) { fan.hidden = true; btn.setAttribute("aria-expanded", "false"); showToast("Toque no chão para jogar a poção de " + POCOES.tipos[kind].nome + ". Esc cancela."); }
+    if (kind) { fan.hidden = true; btn.setAttribute("aria-expanded", "false"); showToast("Toque no chão para jogar a poção " + POCOES.tipos[kind].nome + ". Esc cancela."); }
     else view.potionAim = null;
   }
   btn.addEventListener("click", () => { if (Pocoes.armed) { arm(null); return; } if(fan.hidden)abrirPainelUnico("potion"); render(); fan.hidden = !fan.hidden; btn.setAttribute("aria-expanded", String(!fan.hidden)); });
@@ -24738,9 +24747,9 @@ const Redemoinho = (() => {
     return melhor;
   }
   function podeJogar(v, x, y) {
-    if (!(v.potionStock().redemoinho > 0)) return "Você não tem a poção do Redemoinho.";
+    if (!(v.potionStock().redemoinho > 0)) return "Você não tem a poção " + POCOES.tipos.redemoinho.nome + ".";
     if (!inside(Math.floor(x), Math.floor(y))) return "Não dá para jogar aí.";
-    if (!tropasQueVeem(v).length) return "O Redemoinho precisa de um soldado seu por perto (canhão e catapulta não servem).";
+    if (!tropasQueVeem(v).length) return "O " + POCOES.tipos.redemoinho.nome + " precisa de um soldado seu por perto (canhão e catapulta não servem).";
     if (!quemVe(v, x, y)) return "Fora da visão das suas tropas. Aproxime um soldado e jogue onde ele enxerga.";
     return null;
   }
@@ -25262,7 +25271,7 @@ const PocoesV146 = (() => {
   const F = { team: "jogador" };
   function podeJogar(v, kind, x, y) {
     const nome = POCOES.tipos[kind].nome;
-    if (!(v.potionStock()[kind] > 0)) return "Você não tem a poção " + (kind === "raio" ? "do Raio" : "de Raízes") + ".";
+    if (!(v.potionStock()[kind] > 0)) return "Você não tem a poção " + nome + ".";
     if (!inside(Math.floor(x), Math.floor(y))) return "Não dá para jogar aí.";
     if (!Redemoinho.tropasQueVeem(v).length) return "A poção " + nome + " precisa de um soldado seu por perto (canhão e catapulta não servem).";
     if (!Redemoinho.quemVe(v, x, y)) return "Fora da visão das suas tropas. Aproxime um soldado e jogue onde ele enxerga.";
@@ -25773,9 +25782,9 @@ const AREIA = {
 const AreiaMovedica = (() => {
   const F = { team: "jogador" };
   function podeJogar(v, x, y) {
-    if (!(v.potionStock().areia > 0)) return "Você não tem a poção de Areia Movediça.";
+    if (!(v.potionStock().areia > 0)) return "Você não tem a poção " + POCOES.tipos.areia.nome + ".";
     if (!inside(Math.floor(x), Math.floor(y))) return "Não dá para jogar aí.";
-    if (!Redemoinho.tropasQueVeem(v).length) return "A poção de Areia Movediça precisa de um soldado seu por perto (canhão e catapulta não servem).";
+    if (!Redemoinho.tropasQueVeem(v).length) return "A poção " + POCOES.tipos.areia.nome + " precisa de um soldado seu por perto (canhão e catapulta não servem).";
     if (!Redemoinho.quemVe(v, x, y)) return "Fora da visão das suas tropas. Aproxime um soldado e jogue onde ele enxerga.";
     return null;
   }
@@ -26082,7 +26091,7 @@ const PocoesV150 = (() => {
   function podeJogar(v, kind, x, y) {
     if (!(v.potionStock()[kind] > 0)) return "Você não tem a poção " + NOME[kind] + ".";
     if (!inside(Math.floor(x), Math.floor(y))) return "Não dá para jogar aí.";
-    if (!Redemoinho.tropasQueVeem(v).length) return "A poção " + NOME[kind] + " precisa de um soldado seu por perto (canhão e catapulta não servem).";
+    if (!Redemoinho.tropasQueVeem(v).length) return "A poção " + POCOES.tipos[kind].nome + " precisa de um soldado seu por perto (canhão e catapulta não servem).";
     if (!Redemoinho.quemVe(v, x, y)) return "Fora da visão das suas tropas. Aproxime um soldado e jogue onde ele enxerga.";
     return null;
   }
@@ -26443,9 +26452,9 @@ const REBELIAO = { quantos: 10, vida: .5, duracao: 120, aviso: 10, subir: .9, ti
 
 const Rebeliao = (() => {
   function podeJogar(v, x, y) {
-    if (!(v.potionStock().rebeliao > 0)) return "Você não tem a poção da Rebelião.";
+    if (!(v.potionStock().rebeliao > 0)) return "Você não tem a poção " + POCOES.tipos.rebeliao.nome + ".";
     if (!inside(Math.floor(x), Math.floor(y))) return "Não dá para jogar aí.";
-    if (!Redemoinho.tropasQueVeem(v).length) return "A poção da Rebelião precisa de um soldado seu por perto (canhão e catapulta não servem).";
+    if (!Redemoinho.tropasQueVeem(v).length) return "A poção " + POCOES.tipos.rebeliao.nome + " precisa de um soldado seu por perto (canhão e catapulta não servem).";
     if (!Redemoinho.quemVe(v, x, y)) return "Fora da visão das suas tropas. Aproxime um soldado e jogue onde ele enxerga.";
     return null;
   }
@@ -26464,7 +26473,7 @@ const Rebeliao = (() => {
     if (podeJogar(v, x, y)) return false;
     v.potionStock().rebeliao--;
     const id = (v.pocaoSeq = (v.pocaoSeq || 0) + 1), t = v.time;
-    const squad = { id: v.squads.length ? v.squads[v.squads.length - 1].id + 1 : 1, key: "espadachins", name: "Rebelião", members: [], fantasma: true };
+    const squad = { id: v.squads.length ? v.squads[v.squads.length - 1].id + 1 : 1, key: "espadachins", name: "Einherjar", members: [], fantasma: true };
     const z = { id, x, y, t0: t, squad, fantasmas: [], sumidos: [] };
     lugares(v, x, y, REBELIAO.quantos).forEach(([px, py], i) => {
       const u = v.makeUnit(REBELIAO.tipo, v.team || "jogador", px, py);
@@ -26476,7 +26485,7 @@ const Rebeliao = (() => {
     v.squads.push(squad);
     (v.rebelioes || (v.rebelioes = [])).push(z);
     v.sound?.("catapultBreak", x, y); v.sound?.("ready");
-    v.onMessage?.("A Rebelião se levanta: 10 espadachins fantasmas por 2 minutos!");
+    v.onMessage?.("O Chamado de Valhalla ecoa: 10 Einherjar fantasmas lutam por 2 minutos!");
     return true;
   }
   // some sem deixar corpo, sangue, grito nem "tropa derrotada"
@@ -26502,7 +26511,7 @@ const Rebeliao = (() => {
     const vivos = z.fantasmas.filter(u => !u._sumiu);
     if (!vivos.length) {
       v.squads = v.squads.filter(s => s !== z.squad);
-      if (!z.avisou) { z.avisou = true; v.onMessage?.("A Rebelião se desfez."); }
+      if (!z.avisou) { z.avisou = true; v.onMessage?.("Os Einherjar voltaram a Valhalla."); }
       if (!z.sumidos.some(s => t - s.t < 1.6)) z.fim = true;
     }
   }

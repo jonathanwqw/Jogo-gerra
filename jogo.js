@@ -185,7 +185,7 @@ const BUILD_MENU = [
   { id: "mina", group: "eco", name: "Mina", symbol: "mine", hotkey: "", cost: BUILDINGS.mina.cost, time: BUILDINGS.mina.time,
     text: "Obrigatória para coletar ouro. Até 5 mineiros, que entregam aqui. Guarda até 150; cheia, 3 aldeões levam tudo ao Centro. 90 de madeira + 20 de ouro. 1.000 de vida. Ocupa 2×2." },
   { id: "santuario", group: "mil", name: "Santuário Arcano", symbol: "sanctuary", hotkey: "", cost: BUILDINGS.santuario.cost, time: BUILDINGS.santuario.time,
-    text: "Magos e curandeiros. Libera no Centro nível 2. Vende poções só com ouro (3 unidades por compra): Cura, Fúria e Celeridade. Jogue no chão pela loja de poções. 1.200 de vida. Ocupa 2×2." },
+    text: "Magos e curandeiros. Libera no Centro nível 2. Vende poções só com ouro (3 unidades por compra): Lágrima de Eir (cura), Sangue Berserker (fúria) e Galope de Sleipnir (velocidade). Jogue no chão pela loja de poções. 1.200 de vida. Ocupa 2×2." },
   { id: "quartel", group: "mil", name: "Quartel", symbol: "barracks", hotkey: "W", cost: BARRACKS.cost, time: BARRACKS.time,
     text: "Treina infantaria e arqueiros: espadachins, lanceiros, arqueiros (Centro nível 2) e dardeiros. 1.200 de vida. Ocupa 3×3." },
   { id: "torre", group: "mil", name: "Atalaia", symbol: "tower", hotkey: "E", cost: BUILDINGS.torre.cost, time: BUILDINGS.torre.time,

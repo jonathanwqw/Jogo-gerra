@@ -19,7 +19,7 @@ const GELEIRO = { vezEntre: 1.25, congela: 2 };
 const DRUIDA = { presos: 3, segura: 10, alcance: 5.5, bonus: .1, viaja: .55, descanso: 5 };
 // V156: para testar contra o inimigo, a partida começa com UM esquadrão de cada tropa nova:
 // 5 Raiozeiros, 4 Geleiros e 2 Druidas. Para desligar uma: ponha 0 no número dela.
-const TROPAS_TESTE = [["raiozeiros", 5, 0], ["geleiros", 4, -1], ["druidas", 2, 1]];
+const TROPAS_TESTE = [["raiozeiros", 5, 0], ["geleiros", 4, -1], ["druidas", 2, 1], ["aguadeiros", 4, -1, 1], ["lancachamas", 2, 1, 1]]; // V157: + maré e lança-chamas (segunda fileira)
 
 const TropasMagicas = (() => {
   const vitimas = v => [...v.units, ...v.workers, ...(v.rival?.workers || []), ...(v.gnomes?.workers || [])];
@@ -110,8 +110,8 @@ const TropasMagicas = (() => {
   }
 
   // ---------------------------------------------------------------- tropa de teste
-  function tropa(v, key, n, lado) {
-    const H = v.hall, S = H.size || 4, fx = H.x + S / 2 + lado * 7, fy = H.y + S + 4, tiles = [];
+  function tropa(v, key, n, lado, fila = 0) {
+    const H = v.hall, S = H.size || 4, fx = H.x + S / 2 + lado * 7, fy = H.y + S + 4 + fila * 5, tiles = [];
     const ocupado = (x, y) => v.units.some(u => Math.abs(u.x - x - .5) < .9 && Math.abs(u.y - y - .5) < .9);
     for (let y = Math.floor(fy) - 4; y <= Math.floor(fy) + 6; y++) for (let x = Math.floor(fx) - 6; x <= Math.floor(fx) + 6; x++)
       if (inside(x, y) && !v.blocked(x, y) && !ocupado(x, y) && (x < H.x - 1 || x > H.x + S || y < H.y - 1 || y > H.y + S + 1)) tiles.push([x, y]);
@@ -445,8 +445,8 @@ function drawDruidStaff(ctx, jp, team, time) {
 
 // para testes: um esquadrão de cada tropa nova na frente do Centro (só na página do jogo)
 if (typeof location !== "undefined" && typeof village !== "undefined" && village?.hall && !village.world) {
-  for (const [key, total, lado] of TROPAS_TESTE) {
-    try { for (let falta = total; falta > 0;) { const n = Math.min(SQUADS[key].count, falta); TropasMagicas.tropa(village, key, n, lado); falta -= n; } }
+  for (const [key, total, lado, fila] of TROPAS_TESTE) {
+    try { for (let falta = total; falta > 0;) { const n = Math.min(SQUADS[key].count, falta); TropasMagicas.tropa(village, key, n, lado, fila); falta -= n; } }
     catch (e) { console.error(e); }
   }
 }

@@ -59,7 +59,11 @@ function paintUnitBody(ctx,unit,kind,draw){
 }
 function drawHumanBody(ctx,unit){
   const team=TEAM_COLORS[unit.team]||TEAM_COLORS.jogador,type=unit.type;
-  const archer=type==="arqueiro",bandit=type==="bandido",spear=type==="lanceiro"||type==="raiozeiro",javelin=type==="dardeiro",gunner=type==="artilheiro",ranged=archer||javelin,ice=type==="geleiro",druid=type==="druida";
+  const archer=type==="arqueiro",bandit=type==="bandido",spear=type==="lanceiro"||type==="raiozeiro",javelin=type==="dardeiro",gunner=type==="artilheiro",ranged=archer||javelin,ice=type==="geleiro",druid=type==="druida",water=type==="aguadeiro",flame=type==="lancachamas";
+  if (flame) { // V157: dois tanques de combustível nas costas, com alças
+    for (const xx of [-7.2, -4.4]) { line(ctx, [[xx, -26], [xx, -10]], "#3a2a12", 4.6); line(ctx, [[xx, -25.5], [xx, -10.5]], "#c9963a", 3); line(ctx, [[xx - .6, -25], [xx - .6, -11]], "#f2cf7a", .7); oval(ctx, xx, -26, 2.2, 1, "#8a6a2a"); }
+    line(ctx, [[-8.5, -18], [-3, -18]], "#2a1a0c", 1.2);
+  }
   if (druid) { // V155: túnica longa de druida (cobre as pernas até a canela)
     polygon(ctx, [[-6, -20], [6, -20], [9, -3], [-8.5, -2.5]], "#4f6a2e", "#22301a", 1);
     line(ctx, [[0.5, -19], [1, -3]], "#3c5222", 1); polygon(ctx, [[-8.5, -2.5], [9, -3], [8.5, -1.5], [-8, -1]], "#6b5a2a", "#22301a", .6);
@@ -83,6 +87,13 @@ function drawHumanBody(ctx,unit){
     for (const yy of [-17.5, -15, -12.6]) line(ctx, [[-5.4, yy], [5.8, yy]], "#8f7c55", .7);
   } else if (ranged) {
     polygon(ctx, [[-4, -20], [4, -20], [5, -10], [-5, -10]], "#7a5a36", "#3d2a18", .8);
+  } else if (water) { // V157: manto azul com barra de ondas brancas
+    polygon(ctx, [[-5.5, -20], [5.5, -20], [7, -8], [-6.5, -7]], "#2d6fb0", "#163a60", .9);
+    ctx.beginPath(); for (let q = 0; q < 4; q++) { const x0 = -5.8 + q * 3.2; ctx.moveTo(x0, -9); ctx.quadraticCurveTo(x0 + .8, -11.2, x0 + 1.6, -9.6); ctx.quadraticCurveTo(x0 + 2.4, -8.4, x0 + 3.2, -9.4); }
+    ctx.strokeStyle = "#e4f6ff"; ctx.lineWidth = .9; ctx.stroke();
+  } else if (flame) { // V157: avental de couro e alças do tanque
+    polygon(ctx, [[-5.5, -20], [5.5, -20], [6.6, -8], [-6, -8]], "#5a3a22", "#24170c", .9);
+    line(ctx, [[-5, -20], [3, -11]], "#2a1a0c", 1.4); line(ctx, [[5, -20], [-3, -11]], "#2a1a0c", 1.4); oval(ctx, 0, -15.5, 1.2, 1.2, "#d4a548", "#5a4a2a", .5);
   } else if (ice) { // V155: casaco de pele claro com gola de pelo
     polygon(ctx, [[-5.5, -20], [5.5, -20], [6.6, -9], [-6, -9]], "#d8ecf6", "#5a7a90", .9);
     oval(ctx, .3, -19.6, 6.2, 1.8, "#ffffff", "#9ab4c4", .6); for (const xx of [-4, -1, 2, 5]) oval(ctx, xx, -9.4, 1.6, 1.1, "#ffffff");
@@ -114,6 +125,14 @@ function drawHumanBody(ctx,unit){
     oval(ctx, 1, -27.2, 7.6, 1.8, "#8d9196", "#454a4f", .9);
     ctx.beginPath(); ctx.ellipse(1, -27.6, 4.4, 3.8, 0, Math.PI, 0); ctx.closePath();
     ctx.fillStyle = "#a3a9ae"; ctx.fill(); ctx.strokeStyle = "#454a4f"; ctx.lineWidth = .9; ctx.stroke();
+  } else if (water) { // capuz azul-turquesa com a ponta em forma de onda
+    ctx.beginPath(); ctx.ellipse(1, -25.5, 5.8, 5.8, 0, Math.PI * 1.05, Math.PI * 2.05); ctx.closePath();
+    ctx.fillStyle = "#3a8fb8"; ctx.fill(); ctx.strokeStyle = "#163a60"; ctx.lineWidth = .9; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-3.5, -29.5); ctx.quadraticCurveTo(-7, -33, -3, -34.5); ctx.quadraticCurveTo(-4.5, -32, -1.5, -31); ctx.closePath(); ctx.fillStyle = "#e4f6ff"; ctx.fill();
+    line(ctx, [[-4.8, -24.6], [6.8, -24.6]], "#cfeeff", 1.2);
+  } else if (flame) { // gorro de couro com óculos de proteção na testa
+    ctx.beginPath(); ctx.ellipse(1, -26, 5.4, 4.8, 0, Math.PI, 0); ctx.closePath(); ctx.fillStyle = "#4a2e18"; ctx.fill(); ctx.strokeStyle = "#1e1208"; ctx.lineWidth = .9; ctx.stroke();
+    line(ctx, [[-4.4, -26.6], [6.4, -26.6]], "#2a1a0c", 1.3); oval(ctx, 1.6, -27, 1.7, 1.5, "#9fd0e0", "#2a1a0c", .8); oval(ctx, 4.8, -27, 1.5, 1.4, "#9fd0e0", "#2a1a0c", .8); oval(ctx, 1.2, -27.5, .5, .4, "#ffffff");
   } else if (ice) { // capuz de pele branca com pompom azul
     ctx.beginPath(); ctx.ellipse(1, -25.5, 6, 6, 0, Math.PI * 1.05, Math.PI * 2.05); ctx.closePath();
     ctx.fillStyle = "#f4fbff"; ctx.fill(); ctx.strokeStyle = "#8aa6b8"; ctx.lineWidth = .9; ctx.stroke();
@@ -142,10 +161,10 @@ function drawHuman(ctx, unit, time, opts = {}) {
   const type = unit.type;
   const motion = opts.moving ? Math.sin(unit.step) : 0;
   const archer = type === "arqueiro", bandit = type === "bandido", spear = type === "lanceiro";
-  const javelin = type === "dardeiro", gunner = type === "artilheiro", bolt = type === "raiozeiro", ice = type === "geleiro", druid = type === "druida";
+  const javelin = type === "dardeiro", gunner = type === "artilheiro", bolt = type === "raiozeiro", ice = type === "geleiro", druid = type === "druida", water = type === "aguadeiro", flame = type === "lancachamas";
   const ranged = archer || javelin;
   // V145: lanceiro e dardeiro inclinam o corpo no golpe (cisalhamento a partir dos pés)
-  const sp = spear ? spearPose(opts) : null, jp = javelin || bolt || ice || druid ? javelinPose(opts) : null;
+  const sp = spear ? spearPose(opts) : null, jp = javelin || bolt || ice || druid || water || flame ? javelinPose(opts) : null;
   const lean = sp ? sp.lean : jp ? jp.lean : 0, stride = sp ? sp.step * 3.5 : jp && (jp.phase === "throw" || jp.phase === "follow") ? 3 : 0;
   // Pernas e botas
   line(ctx, [[-3, -9], [-3 + motion * 4.5 - stride * .6, 0]], "#3b3026", 3.4);
@@ -179,6 +198,10 @@ function drawHuman(ctx, unit, time, opts = {}) {
     if (typeof drawIceCaster === "function") drawIceCaster(ctx, jp, team, time); // V155: bolinha de gelo na mão
   } else if (druid) {
     if (typeof drawDruidStaff === "function") drawDruidStaff(ctx, jp, team, time); // V155: cajado de galho
+  } else if (water) {
+    if (typeof drawWaterCaster === "function") drawWaterCaster(ctx, jp, team, time); // V157: bola d'água entre as mãos
+  } else if (flame) {
+    if (typeof drawFlamer === "function") drawFlamer(ctx, jp, team, time); // V157: lança de latão com chama-piloto
   } else if (spear) {
     drawSpearThrust(ctx, sp, team);
   } else if (gunner) {

@@ -12,6 +12,8 @@ const UNIT_TYPES = {
   raiozeiro: { name: "Raiozeiro", hp: 45, attack: 5, armor: [0, 0], range: 5, reload: 2.6, speed: 1, los: 6, accuracy: 1, cls: "arqueiro", projectile: "raiozinho" }, // V154: raiozinho com choque em cadeia (raiozeiro.js)
   geleiro: { name: "Geleiro", hp: 35, attack: 3, armor: [0, 1], range: 6, reload: 5, speed: .95, los: 7, accuracy: 1, cls: "arqueiro", projectile: "bolaGelo" }, // V155: bolinha de gelo congela 2 s (tropas-magicas.js)
   druida: { name: "Druida", hp: 40, attack: 1, armor: [0, 1], range: 5, reload: 3, speed: .9, los: 7, accuracy: 1, cls: "arqueiro", projectile: "raizes" }, // V155: raízes seguram 3 inimigos por 10 s
+  aguadeiro: { name: "Aguadeiro", hp: 40, attack: 5, armor: [0, 1], range: 6, reload: 7, speed: .95, los: 7, accuracy: 1, cls: "arqueiro", projectile: "onda" }, // V157: o grupo lança uma onda só (tropas-elementais.js)
+  lancachamas: { name: "Lança-chamas", hp: 55, attack: 6, armor: [1, 1], range: 5, reload: 14.5, speed: .85, los: 6, accuracy: 1, cls: "arqueiro", projectile: "chamas" }, // V157: jorra 4,5 s, descansa 10 s
   batedor: { name: "Batedor", hp: 45, attack: 3, armor: [0, 2], range: .85, reload: 2, speed: 1.55, los: 6, melee: true, cls: "cavalaria", mounted: true },
   cavaleiro: { name: "Cavaleiro de Ferro", hp: 100, attack: 10, armor: [2, 2], range: .9, reload: 1.8, speed: 1.35, los: 4, melee: true, cls: "cavalaria", mounted: true, heavy: true },
   bombarda: { name: "Bombarda", hp: 80, attack: 40, armor: [2, 5], range: 12, minRange: 5, reload: 6.5, speed: .7, los: 14, accuracy: .92, cls: "cerco", projectile: "ball", splash: .8 },
@@ -70,6 +72,8 @@ const SQUADS = {
   raiozeiros: { name: "Esquadrão de raiozeiros", short: "Raiozeiros", unit: "raiozeiro", count: 5, cost: { comida: 150, ouro: 150 }, time: 50, symbol: "javelin" }, // V154: por enquanto só nasce no começo (teste)
   geleiros: { name: "Quarteto de geleiros", short: "Geleiros", unit: "geleiro", count: 4, cost: { comida: 120, ouro: 160 }, time: 55, symbol: "javelin" }, // V155 (teste)
   druidas: { name: "Dupla de druidas", short: "Druidas", unit: "druida", count: 2, cost: { comida: 100, ouro: 180 }, time: 60, symbol: "javelin" }, // V155 (teste)
+  aguadeiros: { name: "Quarteto da maré", short: "Maré", unit: "aguadeiro", count: 4, cost: { comida: 140, ouro: 160 }, time: 60, symbol: "javelin" }, // V157 (teste)
+  lancachamas: { name: "Dupla de lança-chamas", short: "Lança-chamas", unit: "lancachamas", count: 2, cost: { comida: 120, ouro: 200 }, time: 60, symbol: "javelin" }, // V157 (teste)
   batedores: { name: "Patrulha de batedores", short: "Batedores", unit: "batedor", count: 3, cost: { comida: 240 }, time: 60, symbol: "horse" },
   cavaleiros: { name: "Dupla de cavaleiros de ferro", short: "Cavaleiros", unit: "cavaleiro", count: 2, cost: { comida: 120, ouro: 150 }, time: 55, symbol: "knight" },
   bombarda: { minLevel: 3, name: "Bombarda", short: "Bombarda", unit: "bombarda", count: 1, cost: { madeira: 225, ouro: 225 }, time: 56, symbol: "cannon" }
@@ -512,7 +516,9 @@ Object.assign(Village.prototype, {
           unit.anim = 0;
           if (spec.melee) { unit.pending = true; this.sound(spec.beast ? "bite" : "swing", unit.x, unit.y, "u" + unit.id); }
           else if (spec.projectile === "javelin" || spec.projectile === "raiozinho" || spec.projectile === "bolaGelo") unit.pendingThrow = target;
-          else if (spec.projectile === "raizes") { if (typeof Druida !== "undefined") Druida.lancar(this, unit, target); } // V155: raízes por baixo da terra // V145: o dardo sai da mão no fim do embalo
+          else if (spec.projectile === "raizes") { if (typeof Druida !== "undefined") Druida.lancar(this, unit, target); } // V155: raízes por baixo da terra
+          else if (spec.projectile === "onda") { if (typeof AguaFogo !== "undefined") AguaFogo.onda(this, unit, target); } // V157: ataque do grupo
+          else if (spec.projectile === "chamas") { if (typeof AguaFogo !== "undefined") AguaFogo.jorrar(this, unit, target); } // V157: lança-chamas // V145: o dardo sai da mão no fim do embalo
           else this.shoot(unit, target, spec);
         }
       }

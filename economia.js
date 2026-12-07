@@ -130,4 +130,4 @@ Object.assign(Village.prototype, {
 UNIT_TYPES.catapulta = { name: "Catapulta", hp: 50, attack: 40, armor: [0, 6], range: 7, minRange: 3, reload: 6, speed: .6, los: 9,
   accuracy: .9, cls: "cerco", projectile: "rock", splash: 1 };
 SQUADS.catapulta = { minLevel: 3, name: "Catapulta", short: "Catapulta", unit: "catapulta", count: 1, cost: { madeira: 160, ouro: 135 }, time: 46, symbol: "catapult" };
-BUILDINGS.fundicao.trains.push("catapulta");
+BUILDINGS.fundicao.trains.push("catapulta", "compressores"); // V162: Quinteto do Cubo na Fundição (tecla E)

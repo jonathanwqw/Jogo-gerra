@@ -73,7 +73,7 @@ const SQUADS = {
   raiozeiros: { name: "Esquadrão de raiozeiros", short: "Raiozeiros", unit: "raiozeiro", count: 5, cost: { comida: 150, ouro: 150 }, time: 50, symbol: "javelin" }, // V154: por enquanto só nasce no começo (teste)
   geleiros: { name: "Quarteto de geleiros", short: "Geleiros", unit: "geleiro", count: 4, cost: { comida: 120, ouro: 160 }, time: 55, symbol: "javelin" }, // V155 (teste)
   druidas: { name: "Dupla de druidas", short: "Druidas", unit: "druida", count: 2, cost: { comida: 100, ouro: 180 }, time: 60, symbol: "javelin" }, // V155 (teste)
-  compressores: { name: "Quinteto do Cubo", short: "Cubo", unit: "compressor", count: 5, cost: { comida: 160, ouro: 220 }, time: 70, symbol: "javelin" }, // V161 (teste)
+  compressores: { name: "Quinteto do Cubo", short: "Cubo", unit: "compressor", count: 5, cost: { comida: 160, ouro: 220 }, time: 70, symbol: "cubo" }, // V161 · V162: treinado na Fundição
   aguadeiros: { name: "Quarteto da maré", short: "Maré", unit: "aguadeiro", count: 4, cost: { comida: 140, ouro: 160 }, time: 60, symbol: "javelin" }, // V157 (teste)
   lancachamas: { name: "Dupla de lança-chamas", short: "Lança-chamas", unit: "lancachamas", count: 2, cost: { comida: 120, ouro: 200 }, time: 60, symbol: "javelin" }, // V157 (teste)
   batedores: { name: "Patrulha de batedores", short: "Batedores", unit: "batedor", count: 3, cost: { comida: 240 }, time: 60, symbol: "horse" },

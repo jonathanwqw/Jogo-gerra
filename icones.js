@@ -153,6 +153,13 @@ const EMBLEMS = {
     '<path d="M19 4.6 22.5 3.8 21 7.2z" fill="#dfe3e6" ' + OUT + '/>' +
     '<path d="M4.5 21.5 17.5 11" stroke="#9a7148" stroke-width="1.7" stroke-linecap="round"/>' +
     '<path d="M17 9.6l3.4-.8-1.4 3.4z" fill="currentColor" ' + OUT + '/>',
+  cubo: // V162: Quinteto do Cubo — cubo de cristal com a esfera de luz dentro
+    '<path d="M12 2.5 20.5 7v10L12 21.5 3.5 17V7z" fill="#bfe8ff" fill-opacity=".28" stroke="#1a1410" stroke-width="2.2" stroke-linejoin="round"/>' +
+    '<path d="M12 2.5 20.5 7v10L12 21.5 3.5 17V7z" fill="none" stroke="#dff6ff" stroke-width="1.1" stroke-linejoin="round"/>' +
+    '<path d="M3.5 7 12 11.5 20.5 7M12 11.5v10" stroke="#9fe8ff" stroke-width=".9"/>' +
+    '<path d="M4.6 7.6 12 3.6" stroke="#ff8ae0" stroke-width=".6" stroke-opacity=".8"/>' +
+    '<circle cx="12" cy="12" r="4.2" fill="#7fe0ff" fill-opacity=".45"/><circle cx="12" cy="12" r="2.6" fill="#ffffff"/>' +
+    '<circle cx="12" cy="12" r="1.1" fill="#050407"/><path d="M8.6 12.8c1.6.9 5.2.9 6.8-.2" stroke="#8c62bc" stroke-width=".8" fill="none"/>',
   horse:
     '<path d="M4 21v-5.5c0-3 1.5-5 4-6l3-1L14.5 3l1.2 2.5 3.3 3.8 1.5 3.7-2 1.3-3-2-1.5 2.2V21h-2.5v-4.5H8.5V21z" fill="currentColor" ' + OUT + '/>' +
     '<path d="M14.5 3l1.2 2.5L13 9l-2-.5z" fill="#2a1d14" fill-opacity=".6"/>' +
@@ -288,9 +295,10 @@ const ICONES_PNG = (() => {
   const comandos = ["sword","spear","bow","javelin","horse","knight","cannon","catapult","stop","hammer","shield","flag","comida","madeira","pedra","ouro"];
   for(const [arquivo,nomes] of [["predios-v138.png",predios],["comandos-v138.png",comandos]])
     nomes.forEach((nome,i)=>{mapa[nome]={arquivo:"sprites/ui/"+arquivo,celula:i};});
+  mapa.cubo={arquivo:"sprites/ui/cubo-v162.png",celula:0}; // V162: Quinteto do Cubo
   return Object.freeze(mapa);
 })();
-const RECORTES_PNG = {"predios-v138.png":{"width":512,"height":512,"rects":[[0,0,128,128],[128,0,256,128],[256,0,384,128],[384,0,512,128],[0,128,128,256],[128,128,256,256],[256,128,384,256],[384,128,512,256],[0,256,128,384],[128,256,256,384],[256,256,384,384],[384,256,512,384],[0,384,128,512],[128,384,256,512],[256,384,384,512],[384,384,512,512]]},"comandos-v138.png":{"width":512,"height":512,"rects":[[0,0,128,128],[128,0,256,128],[256,0,384,128],[384,0,512,128],[0,128,128,256],[128,128,256,256],[256,128,384,256],[384,128,512,256],[0,256,128,384],[128,256,256,384],[256,256,384,384],[384,256,512,384],[0,384,128,512],[128,384,256,512],[256,384,384,512],[384,384,512,512]]}}; // V138: células de 128x128 (arte 64x64 dobrada), reduzidas com suavização no navegador
+const RECORTES_PNG = {"cubo-v162.png":{"width":128,"height":128,"rects":[[0,0,128,128]]},"predios-v138.png":{"width":512,"height":512,"rects":[[0,0,128,128],[128,0,256,128],[256,0,384,128],[384,0,512,128],[0,128,128,256],[128,128,256,256],[256,128,384,256],[384,128,512,256],[0,256,128,384],[128,256,256,384],[256,256,384,384],[384,256,512,384],[0,384,128,512],[128,384,256,512],[256,384,384,512],[384,384,512,512]]},"comandos-v138.png":{"width":512,"height":512,"rects":[[0,0,128,128],[128,0,256,128],[256,0,384,128],[384,0,512,128],[0,128,128,256],[128,128,256,256],[256,128,384,256],[384,128,512,256],[0,256,128,384],[128,256,256,384],[256,256,384,384],[384,256,512,384],[0,384,128,512],[128,384,256,512],[256,384,384,512],[384,384,512,512]]}}; // V138: células de 128x128 (arte 64x64 dobrada), reduzidas com suavização no navegador
 const iconePNG = name => {
   const p=ICONES_PNG[name];if(p.markup)return p.markup;
   const atlas=RECORTES_PNG[p.arquivo.split('/').pop()],r=atlas.rects[p.celula];

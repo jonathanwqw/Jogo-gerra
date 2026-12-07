@@ -259,7 +259,7 @@ function squadButtons(building) {
 const MILITARY_INFO = {
   quartel: ["Treinamento militar", "Infantaria e arqueiros"],
   cavalarica: ["Cavalaria", "Cavalos e cavaleiros"],
-  fundicao: ["Armas de cerco", "Canhões"]
+  fundicao: ["Armas de cerco", "Canhões e o Cubo"]
 };
 
 function barracksMarkup(building) {

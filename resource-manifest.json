@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "9973e92ce5c65b84",
+    "version": "41dad3123b242bbc",
     "dependencies": []
   },
   {
@@ -212,7 +212,7 @@
     "path": "combate.js",
     "type": "other",
     "group": "engine",
-    "version": "a7d826df9f93bf18",
+    "version": "8823fb250b6b4354",
     "dependencies": []
   },
   {
@@ -330,7 +330,7 @@
     "path": "economia.js",
     "type": "other",
     "group": "engine",
-    "version": "e751ab6c40039be0",
+    "version": "1cf5494b4052897d",
     "dependencies": []
   },
   {
@@ -537,7 +537,7 @@
     "path": "icones.js",
     "type": "other",
     "group": "engine",
-    "version": "6cb1fdc82e05e6fd",
+    "version": "cb403083e224cf9e",
     "dependencies": []
   },
   {
@@ -765,7 +765,7 @@
     "path": "jogo.js",
     "type": "other",
     "group": "engine",
-    "version": "e15e82506579dc1a",
+    "version": "7d9256a111345c4c",
     "dependencies": []
   },
   {
@@ -3134,6 +3134,14 @@
     "dependencies": []
   },
   {
+    "id": "file:sprites/ui/cubo-v162.png",
+    "path": "sprites/ui/cubo-v162.png",
+    "type": "image",
+    "group": "sprites",
+    "version": "f95714300176f2ff",
+    "dependencies": []
+  },
+  {
     "id": "file:sprites/ui/icones-v138.png",
     "path": "sprites/ui/icones-v138.png",
     "type": "image",
@@ -3170,7 +3178,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "a2f32fbe6adf9811",
+    "version": "3077918562c0caa8",
     "dependencies": []
   },
   {

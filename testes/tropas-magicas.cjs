@@ -36,17 +36,22 @@ z.goal=[z.x+3,z.y];z.route=[];v.moveUnit(z,.5,1,0);assert.equal(z.x,zx,'congelad
 for(const u of [...sqG.members,alvo,z])u.dead=true;v.units=v.units.filter(u=>!u.dead);v.projectiles=[];
 const sqD=TropasMagicas.tropa(v,'druidas',2,1);assert.equal(sqD.members.length,2);
 const [d1,d2]=sqD.members;d1.x=P[0]-3;d1.y=P[1];d2.x=P[0]-30;d2.y=P[1]-30;for(const d of sqD.members){d.home=[d.x,d.y];d.guardPoint=null;d.route=[];d.goal=null;d.cooldown=0;}
-const ini=[[0,0],[.8,1],[1.2,-1],[2.2,.3]].map(([dx,dy])=>{const e=v.makeUnit('espadachim','rival',P[0]+dx,P[1]+dy);e.home=[e.x,e.y];e.cooldown=99;return e;});
-const distD=e=>Math.hypot(e.x-d1.x,e.y-d1.y);const ordem=ini.slice().sort((a,b)=>distD(a)-distD(b));
+// V160: 1 (o mais perto do Druida) + até 4 em volta DELE, num raio de 60% do alcance da Bombarda
+const ini=[[0,0],[.8,1],[1.2,-1],[2.2,.3],[-.6,2],[3,2.6],[8.5,0]].map(([dx,dy])=>{const e=v.makeUnit('espadachim','rival',P[0]+dx,P[1]+dy);e.home=[e.x,e.y];e.cooldown=99;return e;});
+const R=UNIT_TYPES.bombarda.range*.6;assert(Math.abs(R-7.2)<1e-9);
+const primeiroE=ini[0],doPrimeiro=e=>Math.hypot(e.x-primeiroE.x,e.y-primeiroE.y);
+const ordem=ini.slice(1).sort((a,b)=>doPrimeiro(a)-doPrimeiro(b));ordem.unshift(primeiroE);
 assert(TropasMagicas.lancar(v,d1,ini[0]),'lança');
-assert.equal(v.amarras.length,3,'só 3 presos');
-const presos=v.amarras.map(a=>a.u);assert(ordem.slice(0,3).every(e=>presos.includes(e)),'os 3 mais perto');assert(!presos.includes(ordem[3]),'o 4º fica solto');
-passo(1.2,()=>{fixa([d1]);});
+assert.equal(v.amarras.length,5,'1 + 4 presos');
+const presos=v.amarras.map(a=>a.u);assert.equal(presos[0],primeiroE,'o primeiro é o mais perto do Druida');
+assert(ordem.slice(1,5).every(e=>presos.includes(e)),'os 4 mais perto do primeiro');assert(!presos.includes(ordem[5]),'o 6º fica solto');assert(!presos.includes(ini[6]),'longe do primeiro (8,5 > 7,2) fica solto');
+assert(v.amarras.slice(1).every(a=>a.ox===primeiroE.x&&a.oy===primeiroE.y&&a.chega>v.amarras[0].chega),'as raízes pulam do primeiro');
+passo(1.8,()=>{fixa([d1]);});
 assert(v.amarras.every(a=>a.preso),'as raízes chegaram e seguraram');
 const e0=presos[0],x0=e0.x;e0.goal=[e0.x+3,e0.y];v.moveUnit(e0,.5,1,0);assert.equal(e0.x,x0,'preso não anda');
 // +10% em quem está amarrado
 const hpA=e0.hp;v.damage(e0,10,null,0);assert.equal(hpA-e0.hp,11,'amarrado leva +10%');
-const hpL=ordem[3].hp;v.damage(ordem[3],10,null,0);assert.equal(hpL-ordem[3].hp,10,'solto leva o normal');
+const hpL=ordem[5].hp;v.damage(ordem[5],10,null,0);assert.equal(hpL-ordem[5].hp,10,'solto leva o normal');
 // segura por 10 s e solta sozinho
 passo(8,()=>{fixa([d1]);for(const e of presos)e.hp=e.maxHp;});
 assert(v.amarras.some(a=>!a.fim),'ainda segurando antes de 10 s');
@@ -56,17 +61,17 @@ assert(presos.every(e=>!(e._amarrado>v.time)),'ninguém amarrado');
 // apanhou → solta na hora
 d1.cooldown=0;assert(TropasMagicas.lancar(v,d1,ini[0]));passo(1.2,()=>{fixa([d1]);});
 assert(v.amarras.some(a=>a.preso&&!a.fim));
-v.damage(d1,1,ordem[3],0);
+v.damage(d1,1,ordem[5],0);
 assert(!v.amarras.some(a=>a.d===d1&&!a.fim),'o Druida apanhou e soltou');assert(!d1._canalizando);
 passo(.2,()=>{fixa([d1]);});assert(presos.every(e=>!(e._amarrado>v.time)),'soltos');
 // desenho
 const c=document.createElement('canvas').getContext('2d');
 for(const tp of ['geleiro','druida'])for(const a of [0,.1,.25,.4,.6,1.2])drawHuman(c,{type:tp,team:'jogador',id:1,step:0},1,{attacking:true,anim:a});
 drawProjectile(c,{kind:'bolaGelo',x0:1,y0:1,z0:14,x1:4,y1:4,t:.1,dur:.5,arc:16,team:'jogador'});
-d1.cooldown=0;TropasMagicas.lancar(v,d1,ini[0]);passo(1.2,()=>{fixa([d1]);});TropasMagicas.congelar(v,ordem[3]);
+d1.cooldown=0;TropasMagicas.lancar(v,d1,ini[0]);passo(1.8,()=>{fixa([d1]);});TropasMagicas.congelar(v,ordem[5]);
 const view={village:v};TropasMagicasVisual.preparar(view);passo(.1);TropasMagicasVisual.preparar(view);
 const ds=v.decos.filter(d=>d.magica);assert(ds.some(d=>d.magica==='caminho')&&ds.some(d=>d.magica.startsWith('enrolo'))&&ds.some(d=>d.magica==='gelo'),'camadas: '+ds.map(d=>d.magica));
 for(const d of ds)d.draw(c);TropasMagicasVisual.particulas(c,view);
 assert(TropasMagicasVisual.parts.length>20,'partículas');
 }`);
-console.log('TROPAS MÁGICAS: 4 geleiros revezando (um a cada 1,25 s, cada um a cada 5 s) / congela 2 s / druida prende os 3 mais perto / 10 s / +10% amarrado / apanhou solta / desenho e partículas OK');
+console.log('TROPAS MÁGICAS: 4 geleiros revezando (um a cada 1,25 s, cada um a cada 5 s) / congela 2 s / druida prende 1 + 4 em volta (60% da Bombarda) / 10 s / +10% amarrado / apanhou solta / desenho e partículas OK');

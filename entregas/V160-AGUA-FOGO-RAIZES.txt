@@ -1,0 +1,24 @@
+V160 — ONDA, LANÇA-CHAMAS E RAÍZES
+
+ONDA (Quarteto da maré)
+  - ARRASTO: quem a onda pega vai junto com ela, na frente da crista, até ela quebrar,
+    apanhando o tempo todo (9 de dano por segundo). No fim é jogado para trás (empurrão maior:
+    1,5 → 2,2 casas). Se bater numa parede/casa no caminho, leva mais 6 de pancada.
+  - Água no chão: por onde a onda passa fica água em camadas (terra molhada, água, reflexo)
+    com renda de espuma na borda, secando aos poucos (~5 s).
+  - Espuma no rastro: faixas de espuma ondulando atrás da onda + espuma saindo da base
+    e espirrando de quem está sendo arrastado.
+
+LANÇA-CHAMAS
+  - Alcance +20% (5 → 6 casas).
+  - Jato 25% mais rápido (o combustível chega no chão em 0,256 s em vez de 0,32 s).
+  - Traço muito mais longo: varre 2,9 casas para cada lado (antes 1,9).
+  - Traço GROSSO: 3 faixas de fogo lado a lado, manchas maiores, e dano em área maior
+    (fogo do chão 0,5 → 0,8 de raio; jato 0,6 → 1,05).
+
+RAÍZES (Druida)
+  - Sem a bolinha brilhante voando até a cabeça dos inimigos: só a raiz.
+  - Raízes bem mais grossas (garras, enrolo e a rachadura no chão).
+  - Prende 1 (o mais perto, alcance 6 → até 6,5 casas) e, igual ao raio, as raízes PULAM
+    desse primeiro para até mais 4 inimigos em volta dele, num raio de 60% do alcance da
+    Bombarda (12 × 0,6 = 7,2 casas). Total: até 5 presos por 10 s.

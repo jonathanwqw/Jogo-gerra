@@ -11,9 +11,9 @@ const UNIT_TYPES = {
   dardeiro: { name: "Dardeiro", hp: 30, attack: 2, armor: [0, 3], range: 4, reload: 3, speed: .96, los: 6, accuracy: .9, cls: "arqueiro", projectile: "javelin", bonus: { arqueiro: 3 } },
   raiozeiro: { name: "Raiozeiro", hp: 45, attack: 5, armor: [0, 0], range: 5, reload: 2.6, speed: 1, los: 6, accuracy: 1, cls: "arqueiro", projectile: "raiozinho" }, // V154: raiozinho com choque em cadeia (raiozeiro.js)
   geleiro: { name: "Geleiro", hp: 35, attack: 3, armor: [0, 1], range: 6, reload: 5, speed: .95, los: 7, accuracy: 1, cls: "arqueiro", projectile: "bolaGelo" }, // V155: bolinha de gelo congela 2 s (tropas-magicas.js)
-  druida: { name: "Druida", hp: 40, attack: 1, armor: [0, 1], range: 5, reload: 3, speed: .9, los: 7, accuracy: 1, cls: "arqueiro", projectile: "raizes" }, // V155: raízes seguram 3 inimigos por 10 s
+  druida: { name: "Druida", hp: 40, attack: 1, armor: [0, 1], range: 6, reload: 3, speed: .9, los: 7, accuracy: 1, cls: "arqueiro", projectile: "raizes" }, // V155: raízes seguram por 10 s; V160: 1 + até 4 em volta dele (60% do alcance da Bombarda)
   aguadeiro: { name: "Aguadeiro", hp: 40, attack: 5, armor: [0, 1], range: 6, reload: 7, speed: .95, los: 7, accuracy: 1, cls: "arqueiro", projectile: "onda" }, // V157: o grupo lança uma onda só (tropas-elementais.js)
-  lancachamas: { name: "Lança-chamas", hp: 55, attack: 6, armor: [1, 1], range: 5, reload: 14.5, speed: .85, los: 6, accuracy: 1, cls: "arqueiro", projectile: "chamas" }, // V157: jorra 4,5 s, descansa 10 s
+  lancachamas: { name: "Lança-chamas", hp: 55, attack: 6, armor: [1, 1], range: 6, reload: 14.5, speed: .85, los: 7, accuracy: 1, cls: "arqueiro", projectile: "chamas" }, // V157: jorra 4,5 s, descansa 10 s
   batedor: { name: "Batedor", hp: 45, attack: 3, armor: [0, 2], range: .85, reload: 2, speed: 1.55, los: 6, melee: true, cls: "cavalaria", mounted: true },
   cavaleiro: { name: "Cavaleiro de Ferro", hp: 100, attack: 10, armor: [2, 2], range: .9, reload: 1.8, speed: 1.35, los: 4, melee: true, cls: "cavalaria", mounted: true, heavy: true },
   bombarda: { name: "Bombarda", hp: 80, attack: 40, armor: [2, 5], range: 12, minRange: 5, reload: 6.5, speed: .7, los: 14, accuracy: .92, cls: "cerco", projectile: "ball", splash: .8 },

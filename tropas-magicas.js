@@ -7,8 +7,8 @@
 //   não anda, não ataca, fica preso num bloco de gelo (e, congelado, leva +30% de dano,
 //   igual ao da Poção de Gelo). Muita partícula: rastro de neve, estilhaços, névoa fria.
 //
-// DRUIDA (dupla): controla galhos. Crava o cajado e manda RAÍZES por baixo da terra até os
-//   3 inimigos mais perto dele; elas brotam, enrolam e SEGURAM por 10 s (não andam nem atacam).
+// DRUIDA (dupla): controla galhos. Crava o cajado e manda RAÍZES por baixo da terra até o inimigo
+//   mais perto (V160: e de lá elas pulam para até mais 4 em volta dele, como o raio); elas brotam, enrolam e SEGURAM por 10 s (não andam nem atacam).
 //   • se o Druida levar qualquer ataque, ele perde a concentração e SOLTA os presos;
 //   • quem está amarrado leva +10% de dano de qualquer ataque;
 //   • depois de soltar, ele descansa um pouco antes de lançar de novo.
@@ -16,7 +16,10 @@
 // (os tipos e esquadrões ficam em combate.js: UNIT_TYPES é congelado)
 // =========================================================
 const GELEIRO = { vezEntre: 1.25, congela: 2 };
-const DRUIDA = { presos: 3, segura: 10, alcance: 5.5, bonus: .1, viaja: .55, descanso: 5 };
+// V160: prende 1 (o mais perto, até 6,5 casas) e as raízes PULAM dele, como o raio, para até mais 4 inimigos
+// em volta do primeiro — num raio de 60% do alcance da Bombarda (12 × 0,6 = 7,2 casas)
+const DRUIDA = { presos: 5, laterais: 4, cadeia: .6, segura: 10, alcance: 6.5, bonus: .1, viaja: .55, salto: .35, descanso: 5 };
+const druidaCadeia = () => (typeof UNIT_TYPES !== "undefined" && UNIT_TYPES.bombarda ? UNIT_TYPES.bombarda.range : 12) * DRUIDA.cadeia;
 // V156: para testar contra o inimigo, a partida começa com UM esquadrão de cada tropa nova:
 // 5 Raiozeiros, 4 Geleiros e 2 Druidas. Para desligar uma: ponha 0 no número dela.
 const TROPAS_TESTE = [["raiozeiros", 5, 0], ["geleiros", 4, -1], ["druidas", 2, 1], ["aguadeiros", 4, -1, 1], ["lancachamas", 2, 1, 1]]; // V157: + maré e lança-chamas (segunda fileira)
@@ -53,20 +56,22 @@ const TropasMagicas = (() => {
   let proxId = 1;
   function lancar(v, d, alvoPreferido) {
     const t = v.time, probe = { team: d.team }, ja = new Set((v.amarras || []).filter(a => !a.fim).map(a => a.u));
-    const cand = [];
-    for (const u of vitimas(v)) {
-      if (ja.has(u) || !v.isAlive(u) || u.isBuilding || !v.hostileTo(probe, u)) continue;
-      const dd = Math.hypot(u.x - d.x, u.y - d.y); if (dd <= DRUIDA.alcance + .6) cand.push([dd, u]);
-    }
-    cand.sort((a, b) => a[0] - b[0]);
-    const escolhidos = cand.slice(0, DRUIDA.presos).map(c => c[1]);
-    if (!escolhidos.length) return false;
-    let fimMax = t;
-    for (const u of escolhidos) {
-      const dist = Math.hypot(u.x - d.x, u.y - d.y), chega = t + .25 + DRUIDA.viaja * dist / DRUIDA.alcance;
-      const a = { id: proxId++, d, u, t0: t, chega, ate: chega + DRUIDA.segura, x0: d.x, y0: d.y, fim: false };
-      (v.amarras || (v.amarras = [])).push(a); fimMax = Math.max(fimMax, a.ate);
-    }
+    const livres = vitimas(v).filter(u => !ja.has(u) && v.isAlive(u) && !u.isBuilding && v.hostileTo(probe, u));
+    // 1) o primeiro: o mais perto do Druida, no alcance dele
+    let primeiro = null, melhor = DRUIDA.alcance + .6;
+    for (const u of livres) { const dd = Math.hypot(u.x - d.x, u.y - d.y); if (dd <= melhor) { melhor = dd; primeiro = u; } }
+    if (!primeiro) return false;
+    const R = druidaCadeia(), lista = (v.amarras || (v.amarras = []));
+    const chega1 = t + .25 + DRUIDA.viaja * melhor / DRUIDA.alcance;
+    const a1 = { id: proxId++, d, u: primeiro, t0: t, chega: chega1, ate: chega1 + DRUIDA.segura, x0: d.x, y0: d.y, ox: d.x, oy: d.y, fim: false };
+    lista.push(a1); let fimMax = a1.ate;
+    // 2) as laterais: as raízes saem do primeiro e pulam para os mais perto dele (até 4)
+    const outros = livres.filter(u => u !== primeiro).map(u => [Math.hypot(u.x - primeiro.x, u.y - primeiro.y), u]).filter(c => c[0] <= R).sort((a, b) => a[0] - b[0]).slice(0, DRUIDA.laterais);
+    outros.forEach(([dd, u], i) => {
+      const chega = chega1 + .1 + i * .08 + DRUIDA.salto * dd / R;
+      const a = { id: proxId++, d, u, t0: chega1, chega, ate: chega + DRUIDA.segura, x0: d.x, y0: d.y, ox: primeiro.x, oy: primeiro.y, de: a1, fim: false };
+      lista.push(a); fimMax = Math.max(fimMax, a.ate);
+    });
     d._canalizando = true; d._canalDesde = t;
     d.cooldown = fimMax - t + DRUIDA.descanso;
     v.sound?.("crack", d.x, d.y, null, { gain: .5 });
@@ -183,9 +188,9 @@ const TropasMagicasVisual = (() => {
   }
   // caminho da raiz por baixo da terra (do Druida até o alvo), com zigue-zague
   function caminho(a) {
-    const pts = [], dx = a.u.x - a.x0, dy = a.u.y - a.y0, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L, N = Math.max(5, Math.round(L * 3));
+    const ox = a.ox ?? a.x0, oy = a.oy ?? a.y0, pts = [], dx = a.u.x - ox, dy = a.u.y - oy, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L, N = Math.max(5, Math.round(L * 3));
     let s = a.id * 97 + 13; const r = () => ((s = (s * 9301 + 49297) % 233280) / 233280) - .5;
-    for (let i = 0; i <= N; i++) { const k = i / N, o = i === 0 || i === N ? 0 : r() * .35; pts.push([a.x0 + dx * k + nx * o, a.y0 + dy * k + ny * o]); }
+    for (let i = 0; i <= N; i++) { const k = i / N, o = i === 0 || i === N ? 0 : r() * .35; pts.push([ox + dx * k + nx * o, oy + dy * k + ny * o]); }
     return pts;
   }
   function estadoAmarra(a) {
@@ -195,7 +200,7 @@ const TropasMagicasVisual = (() => {
       // garras: as grandes brotam ATRÁS do preso (na tela) e se curvam por cima dele; duas baixinhas na frente
       garras: [0, 1, 2, 3, 4, 5].map(i => {
         const atras = i < 4, d = atras ? Math.PI * .75 + (i + .5) / 4 * Math.PI + rnd(-.2, .2) : (i === 4 ? -.2 : Math.PI * .5 + .2) + rnd(-.2, .2), r = atras ? rnd(.5, .7) : rnd(.45, .6);
-        return { dir: d + Math.PI + rnd(-.4, .4), curva: rnd(-.5, .5), tipo: atras ? (i % 2 ? "garra" : "arco") : "garra", H: atras ? rnd(16, 24) : rnd(6, 9), L: atras ? rnd(.3, .45) : rnd(.15, .25), dx: Math.cos(d) * r, dy: Math.sin(d) * r, larg: atras ? rnd(3, 4) : rnd(2.2, 2.8), fase: rnd(0, 6), atraso: .08 + i * .06, folhas: true };
+        return { dir: d + Math.PI + rnd(-.4, .4), curva: rnd(-.5, .5), tipo: atras ? (i % 2 ? "garra" : "arco") : "garra", H: atras ? rnd(16, 24) : rnd(6, 9), L: atras ? rnd(.3, .45) : rnd(.15, .25), dx: Math.cos(d) * r, dy: Math.sin(d) * r, larg: atras ? rnd(5, 6.4) : rnd(3.6, 4.4), fase: rnd(0, 6), atraso: .08 + i * .06, folhas: true };
       }),
       cabeca: 0, decos: {} };
     estados.set(a.id, st); return st;
@@ -255,10 +260,7 @@ const TropasMagicasVisual = (() => {
       if (a.preso && !a.fim) {
         if (Math.random() < dt * 7) motas(ux, uy, 1, 22);
         if (Math.random() < dt * 2.5) folhas(ux, uy, 1, 20);
-        if (Math.random() < dt * 16 && cena.isAlive(a.d)) {
-          const [sx, sy] = project(a.d.x, a.d.y), [ex, ey] = project(ux, uy), dur = rnd(.45, .7);
-          p({ tipo: "fio", x: sx + 9, y: sy - 37, ex, ey: ey - 12, dur, tam: rnd(1.2, 2), cor: "#b8ff7a", curva: rnd(-14, -26) });
-        }
+        // V160: sem a bolinha de energia voando até a cabeça do preso — só a raiz
       }
       if (a.fim && cena.time - a.soltoEm > .8) estados.delete(a.id);
     }
@@ -311,8 +313,11 @@ const TropasMagicasVisual = (() => {
     if (abre <= 0 || fecha <= 0) return;
     const pts = st.pts.slice(0, n).map(q => project(q[0], q[1])); if (abre < 1) pts.push(project(...ponto(st.pts, abre)));
     ctx.save();
-    ctx.globalAlpha = .5 * fecha; line(ctx, pts.map(([x, y]) => [x, y + 1]), "#8a6a44", 4.5);
-    ctx.globalAlpha = .9 * fecha; line(ctx, pts, "#2a1c10", 2.6);
+    ctx.globalAlpha = .5 * fecha; line(ctx, pts.map(([x, y]) => [x, y + 1]), "#8a6a44", 8);
+    ctx.globalAlpha = .9 * fecha; line(ctx, pts, "#2a1c10", 4.6);
+    // V160: a raiz grossa aparecendo na rachadura (casca e brilho de cima)
+    ctx.globalAlpha = .95 * fecha; line(ctx, pts.map(([x, y]) => [x, y - 1]), "#5b3d22", 3.2);
+    ctx.globalAlpha = .6 * fecha; line(ctx, pts.map(([x, y]) => [x - .6, y - 2]), "#9a7246", 1.2);
     // brilho verde correndo dentro da rachadura
     const pul = .5 + .5 * Math.sin(t * 7 + a.id);
     ctx.globalAlpha = (.35 + .35 * pul) * fecha; ctx.globalCompositeOperation = "lighter"; line(ctx, pts, "#7fe03a", 1.2); ctx.globalCompositeOperation = "source-over";
@@ -339,7 +344,7 @@ const TropasMagicasVisual = (() => {
     const V = typeof PocoesV146Visual !== "undefined" ? PocoesV146Visual : null;
     for (const st of estados.values()) {
       const a = st.a, [ux, uy] = pos(st);
-      const c = deco(st, "caminho", ctx => caminhoChao(ctx, st)); c.x = ux; c.y = uy; c.depth = Math.min(a.x0 + a.y0, ux + uy) - 3; usados.add(c);
+      const c = deco(st, "caminho", ctx => caminhoChao(ctx, st)); c.x = ux; c.y = uy; c.depth = Math.min((a.ox ?? a.x0) + (a.oy ?? a.y0), ux + uy) - 3; usados.add(c);
       if (!V || !(a.preso || a.fim)) continue;
       st.garras.forEach((gz, i) => {
         const d = deco(st, "garra" + i, ctx => { const g = brotado(st, gz.atraso); if (g <= .02) return; const [x, y] = pos(st), rz = Object.assign({}, gz, { bx: x + gz.dx, by: y + gz.dy }); const pts = V.pontosSolta(rz, g, cena.time); V.desenharRaiz(ctx, pts, gz.larg, null, true, cena.time, gz.fase); veia(ctx, pts, g * (.6 + .4 * Math.sin(cena.time * 5 + gz.fase))); });
@@ -348,8 +353,8 @@ const TropasMagicasVisual = (() => {
       st.enrolos.forEach((e, i) => {
         const g = () => brotado(st, e.atraso);
         const atras = (p0, p1) => Math.cos(p1[4] ?? 0) + Math.sin(p1[4] ?? 0) <= 0 || p1[3] < .25 && (p1[0] + p1[1]) < pos(st)[0] + pos(st)[1];
-        const tras = deco(st, "enroloT" + i, ctx => { const k = g(); if (k > .02) { const [x, y] = pos(st); V.desenharRaiz(ctx, baixa(V.pontosEnrolo(e, k, cena.time, x, y)), 3.2, atras, false, cena.time, e.fase); } });
-        const frente = deco(st, "enroloF" + i, ctx => { const k = g(); if (k > .02) { const [x, y] = pos(st), pts = baixa(V.pontosEnrolo(e, k, cena.time, x, y)); V.desenharRaiz(ctx, pts, 3.2, (p0, p1) => !atras(p0, p1), true, cena.time, e.fase); veia(ctx, pts.filter(q => !atras(null, q)), k * (.55 + .45 * Math.sin(cena.time * 6 + e.fase))); } });
+        const tras = deco(st, "enroloT" + i, ctx => { const k = g(); if (k > .02) { const [x, y] = pos(st); V.desenharRaiz(ctx, baixa(V.pontosEnrolo(e, k, cena.time, x, y)), 5, atras, false, cena.time, e.fase); } });
+        const frente = deco(st, "enroloF" + i, ctx => { const k = g(); if (k > .02) { const [x, y] = pos(st), pts = baixa(V.pontosEnrolo(e, k, cena.time, x, y)); V.desenharRaiz(ctx, pts, 5, (p0, p1) => !atras(p0, p1), true, cena.time, e.fase); veia(ctx, pts.filter(q => !atras(null, q)), k * (.55 + .45 * Math.sin(cena.time * 6 + e.fase))); } });
         tras.x = frente.x = ux; tras.y = frente.y = uy; tras.depth = ux + uy - .003; frente.depth = ux + uy + .003; usados.add(tras); usados.add(frente);
       });
     }

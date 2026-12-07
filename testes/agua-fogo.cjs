@@ -25,9 +25,10 @@ assert(sons.includes('onda'),'som da onda');
 const w=v.ondas[0];assert.equal(w.dano,20,'força do grupo: 4 x 5');
 // um sozinho chamando de novo não lança outra
 sq.members[2].cooldown=0;passo(.2,()=>{for(const e of ini)e.cooldown=99;});assert.equal(v.ondas.length,1,'só a onda do grupo');
-let empurrou=false;passo(3,()=>{for(const e of ini){e.cooldown=99;if(e._empurrado)empurrou=true;}});
+let empurrou=false,arrastou=false;passo(3,()=>{for(const e of ini){e.cooldown=99;if(e._empurrado)empurrou=true;if(e._arrastado>v.time)arrastou=true;}});
 assert(ini.every((e,i)=>e.hp<h0[i]),'a onda acertou: '+ini.map(e=>e.hp));
-assert(ini.every((e,i)=>h0[i]-e.hp===20),'cada um apanha uma vez só, com a força do grupo: '+ini.map((e,i)=>h0[i]+'-'+e.hp+'/'+e.maxHp));
+assert(ini.every((e,i)=>h0[i]-e.hp>20&&h0[i]-e.hp<=20+AGUA.arrastoDps*2.5+AGUA.pancada*2),'a onda (força do grupo) + o ARRASTO: '+ini.map((e,i)=>h0[i]+'-'+e.hp+'/'+e.maxHp));
+assert(arrastou,'a onda levou os inimigos junto (arrasto)');
 assert(empurrou,'empurrou');
 assert(ini.every((e,i)=>e.x-x0[i]>.6),'jogou para trás (na direção da onda): '+ini.map((e,i)=>(e.x-x0[i]).toFixed(2)));
 assert(sons.includes('ondaQuebra'),'quebra no fim');
@@ -52,7 +53,8 @@ assert(!f1._jorro,'parou depois de ~4,5 s');
 const fogos=v.fogos||[];assert(fogos.length>=8,'linha de fogo no chão: '+fogos.length);
 // é uma LINHA: as manchas se espalham de lado (perpendicular ao alvo)
 const ys=fogos.map(f=>f.y),xs=fogos.map(f=>f.x);assert(Math.max(...ys)-Math.min(...ys)>2.5,'a linha atravessa a passagem: '+(Math.max(...ys)-Math.min(...ys)).toFixed(2));
-assert(Math.max(...xs)-Math.min(...xs)<1.6,'linha reta, de lado');
+assert(Math.max(...xs)-Math.min(...xs)<2.4,'linha reta, de lado (traço grosso: 3 faixas)');
+assert(Math.max(...ys)-Math.min(...ys)>4,'V160: varre mais longe');assert.equal(UNIT_TYPES.lancachamas.range,6,'+20% de alcance');
 assert(alvo.hp<alvo.maxHp,'queimou o inimigo');
 // descansa 10 s antes de jorrar de novo
 assert(f1.cooldown>9,'descanso de 10 s: '+f1.cooldown.toFixed(1));

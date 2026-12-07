@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "a30a349e8e24f111",
+    "version": "756e77748a548b2e",
     "dependencies": []
   },
   {
@@ -212,7 +212,7 @@
     "path": "combate.js",
     "type": "other",
     "group": "engine",
-    "version": "a15ef5c8a79e724b",
+    "version": "727d1f91115b7887",
     "dependencies": []
   },
   {
@@ -3161,7 +3161,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "b73f75db0206630c",
+    "version": "db6d8b63500f777d",
     "dependencies": []
   },
   {
@@ -3185,7 +3185,7 @@
     "path": "tropas-elementais.js",
     "type": "other",
     "group": "engine",
-    "version": "884dd48d15c89612",
+    "version": "fd615c0900850f3d",
     "dependencies": []
   },
   {
@@ -3193,7 +3193,7 @@
     "path": "tropas-magicas.js",
     "type": "other",
     "group": "engine",
-    "version": "40d7dd0e126dff1b",
+    "version": "8a85946d134808d3",
     "dependencies": []
   },
   {

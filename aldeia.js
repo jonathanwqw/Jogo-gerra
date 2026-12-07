@@ -1625,9 +1625,9 @@ const UNIT_TYPES = {
   dardeiro: { name: "Dardeiro", hp: 30, attack: 2, armor: [0, 3], range: 4, reload: 3, speed: .96, los: 6, accuracy: .9, cls: "arqueiro", projectile: "javelin", bonus: { arqueiro: 3 } },
   raiozeiro: { name: "Raiozeiro", hp: 45, attack: 5, armor: [0, 0], range: 5, reload: 2.6, speed: 1, los: 6, accuracy: 1, cls: "arqueiro", projectile: "raiozinho" }, // V154: raiozinho com choque em cadeia (raiozeiro.js)
   geleiro: { name: "Geleiro", hp: 35, attack: 3, armor: [0, 1], range: 6, reload: 5, speed: .95, los: 7, accuracy: 1, cls: "arqueiro", projectile: "bolaGelo" }, // V155: bolinha de gelo congela 2 s (tropas-magicas.js)
-  druida: { name: "Druida", hp: 40, attack: 1, armor: [0, 1], range: 5, reload: 3, speed: .9, los: 7, accuracy: 1, cls: "arqueiro", projectile: "raizes" }, // V155: raízes seguram 3 inimigos por 10 s
+  druida: { name: "Druida", hp: 40, attack: 1, armor: [0, 1], range: 6, reload: 3, speed: .9, los: 7, accuracy: 1, cls: "arqueiro", projectile: "raizes" }, // V155: raízes seguram por 10 s; V160: 1 + até 4 em volta dele (60% do alcance da Bombarda)
   aguadeiro: { name: "Aguadeiro", hp: 40, attack: 5, armor: [0, 1], range: 6, reload: 7, speed: .95, los: 7, accuracy: 1, cls: "arqueiro", projectile: "onda" }, // V157: o grupo lança uma onda só (tropas-elementais.js)
-  lancachamas: { name: "Lança-chamas", hp: 55, attack: 6, armor: [1, 1], range: 5, reload: 14.5, speed: .85, los: 6, accuracy: 1, cls: "arqueiro", projectile: "chamas" }, // V157: jorra 4,5 s, descansa 10 s
+  lancachamas: { name: "Lança-chamas", hp: 55, attack: 6, armor: [1, 1], range: 6, reload: 14.5, speed: .85, los: 7, accuracy: 1, cls: "arqueiro", projectile: "chamas" }, // V157: jorra 4,5 s, descansa 10 s
   batedor: { name: "Batedor", hp: 45, attack: 3, armor: [0, 2], range: .85, reload: 2, speed: 1.55, los: 6, melee: true, cls: "cavalaria", mounted: true },
   cavaleiro: { name: "Cavaleiro de Ferro", hp: 100, attack: 10, armor: [2, 2], range: .9, reload: 1.8, speed: 1.35, los: 4, melee: true, cls: "cavalaria", mounted: true, heavy: true },
   bombarda: { name: "Bombarda", hp: 80, attack: 40, armor: [2, 5], range: 12, minRange: 5, reload: 6.5, speed: .7, los: 14, accuracy: .92, cls: "cerco", projectile: "ball", splash: .8 },
@@ -26735,8 +26735,8 @@ if (typeof VillageMap !== "undefined") Ganchos.camada(VillageMap.prototype, "pre
 //   não anda, não ataca, fica preso num bloco de gelo (e, congelado, leva +30% de dano,
 //   igual ao da Poção de Gelo). Muita partícula: rastro de neve, estilhaços, névoa fria.
 //
-// DRUIDA (dupla): controla galhos. Crava o cajado e manda RAÍZES por baixo da terra até os
-//   3 inimigos mais perto dele; elas brotam, enrolam e SEGURAM por 10 s (não andam nem atacam).
+// DRUIDA (dupla): controla galhos. Crava o cajado e manda RAÍZES por baixo da terra até o inimigo
+//   mais perto (V160: e de lá elas pulam para até mais 4 em volta dele, como o raio); elas brotam, enrolam e SEGURAM por 10 s (não andam nem atacam).
 //   • se o Druida levar qualquer ataque, ele perde a concentração e SOLTA os presos;
 //   • quem está amarrado leva +10% de dano de qualquer ataque;
 //   • depois de soltar, ele descansa um pouco antes de lançar de novo.
@@ -26744,7 +26744,10 @@ if (typeof VillageMap !== "undefined") Ganchos.camada(VillageMap.prototype, "pre
 // (os tipos e esquadrões ficam em combate.js: UNIT_TYPES é congelado)
 // =========================================================
 const GELEIRO = { vezEntre: 1.25, congela: 2 };
-const DRUIDA = { presos: 3, segura: 10, alcance: 5.5, bonus: .1, viaja: .55, descanso: 5 };
+// V160: prende 1 (o mais perto, até 6,5 casas) e as raízes PULAM dele, como o raio, para até mais 4 inimigos
+// em volta do primeiro — num raio de 60% do alcance da Bombarda (12 × 0,6 = 7,2 casas)
+const DRUIDA = { presos: 5, laterais: 4, cadeia: .6, segura: 10, alcance: 6.5, bonus: .1, viaja: .55, salto: .35, descanso: 5 };
+const druidaCadeia = () => (typeof UNIT_TYPES !== "undefined" && UNIT_TYPES.bombarda ? UNIT_TYPES.bombarda.range : 12) * DRUIDA.cadeia;
 // V156: para testar contra o inimigo, a partida começa com UM esquadrão de cada tropa nova:
 // 5 Raiozeiros, 4 Geleiros e 2 Druidas. Para desligar uma: ponha 0 no número dela.
 const TROPAS_TESTE = [["raiozeiros", 5, 0], ["geleiros", 4, -1], ["druidas", 2, 1], ["aguadeiros", 4, -1, 1], ["lancachamas", 2, 1, 1]]; // V157: + maré e lança-chamas (segunda fileira)
@@ -26781,20 +26784,22 @@ const TropasMagicas = (() => {
   let proxId = 1;
   function lancar(v, d, alvoPreferido) {
     const t = v.time, probe = { team: d.team }, ja = new Set((v.amarras || []).filter(a => !a.fim).map(a => a.u));
-    const cand = [];
-    for (const u of vitimas(v)) {
-      if (ja.has(u) || !v.isAlive(u) || u.isBuilding || !v.hostileTo(probe, u)) continue;
-      const dd = Math.hypot(u.x - d.x, u.y - d.y); if (dd <= DRUIDA.alcance + .6) cand.push([dd, u]);
-    }
-    cand.sort((a, b) => a[0] - b[0]);
-    const escolhidos = cand.slice(0, DRUIDA.presos).map(c => c[1]);
-    if (!escolhidos.length) return false;
-    let fimMax = t;
-    for (const u of escolhidos) {
-      const dist = Math.hypot(u.x - d.x, u.y - d.y), chega = t + .25 + DRUIDA.viaja * dist / DRUIDA.alcance;
-      const a = { id: proxId++, d, u, t0: t, chega, ate: chega + DRUIDA.segura, x0: d.x, y0: d.y, fim: false };
-      (v.amarras || (v.amarras = [])).push(a); fimMax = Math.max(fimMax, a.ate);
-    }
+    const livres = vitimas(v).filter(u => !ja.has(u) && v.isAlive(u) && !u.isBuilding && v.hostileTo(probe, u));
+    // 1) o primeiro: o mais perto do Druida, no alcance dele
+    let primeiro = null, melhor = DRUIDA.alcance + .6;
+    for (const u of livres) { const dd = Math.hypot(u.x - d.x, u.y - d.y); if (dd <= melhor) { melhor = dd; primeiro = u; } }
+    if (!primeiro) return false;
+    const R = druidaCadeia(), lista = (v.amarras || (v.amarras = []));
+    const chega1 = t + .25 + DRUIDA.viaja * melhor / DRUIDA.alcance;
+    const a1 = { id: proxId++, d, u: primeiro, t0: t, chega: chega1, ate: chega1 + DRUIDA.segura, x0: d.x, y0: d.y, ox: d.x, oy: d.y, fim: false };
+    lista.push(a1); let fimMax = a1.ate;
+    // 2) as laterais: as raízes saem do primeiro e pulam para os mais perto dele (até 4)
+    const outros = livres.filter(u => u !== primeiro).map(u => [Math.hypot(u.x - primeiro.x, u.y - primeiro.y), u]).filter(c => c[0] <= R).sort((a, b) => a[0] - b[0]).slice(0, DRUIDA.laterais);
+    outros.forEach(([dd, u], i) => {
+      const chega = chega1 + .1 + i * .08 + DRUIDA.salto * dd / R;
+      const a = { id: proxId++, d, u, t0: chega1, chega, ate: chega + DRUIDA.segura, x0: d.x, y0: d.y, ox: primeiro.x, oy: primeiro.y, de: a1, fim: false };
+      lista.push(a); fimMax = Math.max(fimMax, a.ate);
+    });
     d._canalizando = true; d._canalDesde = t;
     d.cooldown = fimMax - t + DRUIDA.descanso;
     v.sound?.("crack", d.x, d.y, null, { gain: .5 });
@@ -26911,9 +26916,9 @@ const TropasMagicasVisual = (() => {
   }
   // caminho da raiz por baixo da terra (do Druida até o alvo), com zigue-zague
   function caminho(a) {
-    const pts = [], dx = a.u.x - a.x0, dy = a.u.y - a.y0, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L, N = Math.max(5, Math.round(L * 3));
+    const ox = a.ox ?? a.x0, oy = a.oy ?? a.y0, pts = [], dx = a.u.x - ox, dy = a.u.y - oy, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L, N = Math.max(5, Math.round(L * 3));
     let s = a.id * 97 + 13; const r = () => ((s = (s * 9301 + 49297) % 233280) / 233280) - .5;
-    for (let i = 0; i <= N; i++) { const k = i / N, o = i === 0 || i === N ? 0 : r() * .35; pts.push([a.x0 + dx * k + nx * o, a.y0 + dy * k + ny * o]); }
+    for (let i = 0; i <= N; i++) { const k = i / N, o = i === 0 || i === N ? 0 : r() * .35; pts.push([ox + dx * k + nx * o, oy + dy * k + ny * o]); }
     return pts;
   }
   function estadoAmarra(a) {
@@ -26923,7 +26928,7 @@ const TropasMagicasVisual = (() => {
       // garras: as grandes brotam ATRÁS do preso (na tela) e se curvam por cima dele; duas baixinhas na frente
       garras: [0, 1, 2, 3, 4, 5].map(i => {
         const atras = i < 4, d = atras ? Math.PI * .75 + (i + .5) / 4 * Math.PI + rnd(-.2, .2) : (i === 4 ? -.2 : Math.PI * .5 + .2) + rnd(-.2, .2), r = atras ? rnd(.5, .7) : rnd(.45, .6);
-        return { dir: d + Math.PI + rnd(-.4, .4), curva: rnd(-.5, .5), tipo: atras ? (i % 2 ? "garra" : "arco") : "garra", H: atras ? rnd(16, 24) : rnd(6, 9), L: atras ? rnd(.3, .45) : rnd(.15, .25), dx: Math.cos(d) * r, dy: Math.sin(d) * r, larg: atras ? rnd(3, 4) : rnd(2.2, 2.8), fase: rnd(0, 6), atraso: .08 + i * .06, folhas: true };
+        return { dir: d + Math.PI + rnd(-.4, .4), curva: rnd(-.5, .5), tipo: atras ? (i % 2 ? "garra" : "arco") : "garra", H: atras ? rnd(16, 24) : rnd(6, 9), L: atras ? rnd(.3, .45) : rnd(.15, .25), dx: Math.cos(d) * r, dy: Math.sin(d) * r, larg: atras ? rnd(5, 6.4) : rnd(3.6, 4.4), fase: rnd(0, 6), atraso: .08 + i * .06, folhas: true };
       }),
       cabeca: 0, decos: {} };
     estados.set(a.id, st); return st;
@@ -26983,10 +26988,7 @@ const TropasMagicasVisual = (() => {
       if (a.preso && !a.fim) {
         if (Math.random() < dt * 7) motas(ux, uy, 1, 22);
         if (Math.random() < dt * 2.5) folhas(ux, uy, 1, 20);
-        if (Math.random() < dt * 16 && cena.isAlive(a.d)) {
-          const [sx, sy] = project(a.d.x, a.d.y), [ex, ey] = project(ux, uy), dur = rnd(.45, .7);
-          p({ tipo: "fio", x: sx + 9, y: sy - 37, ex, ey: ey - 12, dur, tam: rnd(1.2, 2), cor: "#b8ff7a", curva: rnd(-14, -26) });
-        }
+        // V160: sem a bolinha de energia voando até a cabeça do preso — só a raiz
       }
       if (a.fim && cena.time - a.soltoEm > .8) estados.delete(a.id);
     }
@@ -27039,8 +27041,11 @@ const TropasMagicasVisual = (() => {
     if (abre <= 0 || fecha <= 0) return;
     const pts = st.pts.slice(0, n).map(q => project(q[0], q[1])); if (abre < 1) pts.push(project(...ponto(st.pts, abre)));
     ctx.save();
-    ctx.globalAlpha = .5 * fecha; line(ctx, pts.map(([x, y]) => [x, y + 1]), "#8a6a44", 4.5);
-    ctx.globalAlpha = .9 * fecha; line(ctx, pts, "#2a1c10", 2.6);
+    ctx.globalAlpha = .5 * fecha; line(ctx, pts.map(([x, y]) => [x, y + 1]), "#8a6a44", 8);
+    ctx.globalAlpha = .9 * fecha; line(ctx, pts, "#2a1c10", 4.6);
+    // V160: a raiz grossa aparecendo na rachadura (casca e brilho de cima)
+    ctx.globalAlpha = .95 * fecha; line(ctx, pts.map(([x, y]) => [x, y - 1]), "#5b3d22", 3.2);
+    ctx.globalAlpha = .6 * fecha; line(ctx, pts.map(([x, y]) => [x - .6, y - 2]), "#9a7246", 1.2);
     // brilho verde correndo dentro da rachadura
     const pul = .5 + .5 * Math.sin(t * 7 + a.id);
     ctx.globalAlpha = (.35 + .35 * pul) * fecha; ctx.globalCompositeOperation = "lighter"; line(ctx, pts, "#7fe03a", 1.2); ctx.globalCompositeOperation = "source-over";
@@ -27067,7 +27072,7 @@ const TropasMagicasVisual = (() => {
     const V = typeof PocoesV146Visual !== "undefined" ? PocoesV146Visual : null;
     for (const st of estados.values()) {
       const a = st.a, [ux, uy] = pos(st);
-      const c = deco(st, "caminho", ctx => caminhoChao(ctx, st)); c.x = ux; c.y = uy; c.depth = Math.min(a.x0 + a.y0, ux + uy) - 3; usados.add(c);
+      const c = deco(st, "caminho", ctx => caminhoChao(ctx, st)); c.x = ux; c.y = uy; c.depth = Math.min((a.ox ?? a.x0) + (a.oy ?? a.y0), ux + uy) - 3; usados.add(c);
       if (!V || !(a.preso || a.fim)) continue;
       st.garras.forEach((gz, i) => {
         const d = deco(st, "garra" + i, ctx => { const g = brotado(st, gz.atraso); if (g <= .02) return; const [x, y] = pos(st), rz = Object.assign({}, gz, { bx: x + gz.dx, by: y + gz.dy }); const pts = V.pontosSolta(rz, g, cena.time); V.desenharRaiz(ctx, pts, gz.larg, null, true, cena.time, gz.fase); veia(ctx, pts, g * (.6 + .4 * Math.sin(cena.time * 5 + gz.fase))); });
@@ -27076,8 +27081,8 @@ const TropasMagicasVisual = (() => {
       st.enrolos.forEach((e, i) => {
         const g = () => brotado(st, e.atraso);
         const atras = (p0, p1) => Math.cos(p1[4] ?? 0) + Math.sin(p1[4] ?? 0) <= 0 || p1[3] < .25 && (p1[0] + p1[1]) < pos(st)[0] + pos(st)[1];
-        const tras = deco(st, "enroloT" + i, ctx => { const k = g(); if (k > .02) { const [x, y] = pos(st); V.desenharRaiz(ctx, baixa(V.pontosEnrolo(e, k, cena.time, x, y)), 3.2, atras, false, cena.time, e.fase); } });
-        const frente = deco(st, "enroloF" + i, ctx => { const k = g(); if (k > .02) { const [x, y] = pos(st), pts = baixa(V.pontosEnrolo(e, k, cena.time, x, y)); V.desenharRaiz(ctx, pts, 3.2, (p0, p1) => !atras(p0, p1), true, cena.time, e.fase); veia(ctx, pts.filter(q => !atras(null, q)), k * (.55 + .45 * Math.sin(cena.time * 6 + e.fase))); } });
+        const tras = deco(st, "enroloT" + i, ctx => { const k = g(); if (k > .02) { const [x, y] = pos(st); V.desenharRaiz(ctx, baixa(V.pontosEnrolo(e, k, cena.time, x, y)), 5, atras, false, cena.time, e.fase); } });
+        const frente = deco(st, "enroloF" + i, ctx => { const k = g(); if (k > .02) { const [x, y] = pos(st), pts = baixa(V.pontosEnrolo(e, k, cena.time, x, y)); V.desenharRaiz(ctx, pts, 5, (p0, p1) => !atras(p0, p1), true, cena.time, e.fase); veia(ctx, pts.filter(q => !atras(null, q)), k * (.55 + .45 * Math.sin(cena.time * 6 + e.fase))); } });
         tras.x = frente.x = ux; tras.y = frente.y = uy; tras.depth = ux + uy - .003; frente.depth = ux + uy + .003; usados.add(tras); usados.add(frente);
       });
     }
@@ -27201,8 +27206,13 @@ if (typeof location !== "undefined" && typeof village !== "undefined" && village
 //   Visual: jato com brilho, núcleo branco, bolhas de fogo correndo, fumaça e faíscas; no chão,
 //   poça de combustível, línguas de fogo em camadas, brasas, fumaça e a LUZ do fogo no chão.
 // =========================================================
-const AGUA = { largura: 1.7, ergue: .35, vel: 4.2, quebra: .6, poca: 2.6, alcanceExtra: 2.2, alcanceMax: 8, empurrao: 1.5, empurraTempo: .38, danoPor: 5, recarga: 7, alturaBase: 24 };
-const FOGO = { jorro: 4.5, descanso: 10, varre: 1.9, voo: .32, queima: 9, chamuscado: 4, raioFogo: .5, dps: 6, dpsJato: 10, pegaFogo: 2, dpsCorpo: 3, passoMancha: .28 };
+const AGUA = { largura: 1.7, ergue: .35, vel: 4.2, quebra: .6, poca: 2.6, alcanceExtra: 2.2, alcanceMax: 8, empurrao: 2.2, empurraTempo: .5, danoPor: 5, recarga: 7, alturaBase: 24,
+  // V160: ARRASTO — quem a onda pega vai junto com ela (surfando na frente da crista) até ela quebrar,
+  // apanhando o tempo todo; se bater numa parede/casa no caminho, leva uma pancada
+  arrastoDps: 9, pancada: 6, molhaChao: 5 };
+// V160: +20% de alcance (range 5 → 6, em combate.js), jato 25% mais rápido (voo .32 → .256),
+// varre mais longe (1,9 → 2,9 para cada lado) e o traço é GROSSO: 3 faixas de fogo e dano em área maior
+const FOGO = { jorro: 4.5, descanso: 10, varre: 2.9, voo: .256, queima: 9, chamuscado: 4, raioFogo: .8, raioJato: 1.05, faixa: .38, dps: 6, dpsJato: 10, pegaFogo: 2, dpsCorpo: 3, passoMancha: .3 };
 
 const AguaFogo = (() => {
   const vitimas = v => [...v.units, ...v.workers, ...(v.rival?.workers || []), ...(v.gnomes?.workers || [])];
@@ -27257,7 +27267,8 @@ const AguaFogo = (() => {
         w.atingidos.add(u);
         ferir(v, u, Math.max(1, Math.round(w.dano * (e.fase === "quebra" ? .6 : 1))), w.quem.find(m => v.isAlive(m)), Math.atan2(w.dy, w.dx));
         if (v.isAlive(u)) {
-          u._empurrado = { vx: w.dx * AGUA.empurrao / AGUA.empurraTempo, vy: w.dy * AGUA.empurrao / AGUA.empurraTempo, ate: t + AGUA.empurraTempo };
+          if (e.fase === "corre") (w.arrastados || (w.arrastados = [])).push({ u, l });   // V160: vai junto com a onda
+          else empurrar(v, u, w, t);
           u._rooted = Math.max(u._rooted || 0, t + AGUA.empurraTempo + .15); u.cooldown = Math.max(u.cooldown || 0, .7); u.pending = false; u.pendingThrow = null;
           u._molhado = t + 3;
         }
@@ -27265,6 +27276,28 @@ const AguaFogo = (() => {
       }
     }
     if (v.ondas?.length) v.ondas = v.ondas.filter(w => !w.fim);
+  }
+  function empurrar(v, u, w, t) {
+    u._empurrado = { vx: w.dx * AGUA.empurrao / AGUA.empurraTempo, vy: w.dy * AGUA.empurrao / AGUA.empurraTempo, ate: t + AGUA.empurraTempo, w };
+  }
+  // V160: arrasto — o preso na onda é levado na frente da crista e apanha enquanto vai
+  function passoArrasto(v, dt) {
+    const t = v.time;
+    for (const w of v.ondas || []) {
+      if (!w.arrastados?.length) continue;
+      const e = ondaEstado(w, t), dono = w.quem.find(m => v.isAlive(m));
+      for (const a of w.arrastados) {
+        const u = a.u; if (a.solto || !v.isAlive(u)) { a.solto = true; continue; }
+        if (e.fase !== "corre") { a.solto = true; empurrar(v, u, w, t); continue; }
+        const s = e.s + .3, nx = w.ox + w.dx * s - w.dy * a.l, ny = w.oy + w.dy * s + w.dx * a.l;
+        if (v.blocked(Math.floor(nx), Math.floor(ny))) { a.solto = true; ferir(v, u, AGUA.pancada, dono, Math.atan2(w.dy, w.dx)); evento(v, { tipo: "molha", x: u.x, y: u.y, dx: w.dx, dy: w.dy }); continue; }
+        if (Math.hypot(nx - u.x, ny - u.y) < 1.2) { u.x = nx; u.y = ny; }   // só puxa para a frente, sem teleportar
+        u.vx = u.vy = 0; u._rooted = Math.max(u._rooted || 0, t + .3); u.cooldown = Math.max(u.cooldown || 0, .5); u.pending = false; u.pendingThrow = null; u._molhado = t + 3; u._arrastado = t + .1;
+        u._aguaAcc = (u._aguaAcc || 0) + AGUA.arrastoDps * dt;
+        if (u._aguaAcc >= 1) { const n = Math.floor(u._aguaAcc); u._aguaAcc -= n; ferir(v, u, n, dono, Math.atan2(w.dy, w.dx)); }
+      }
+      w.arrastados = w.arrastados.filter(a => !a.solto);
+    }
   }
   // empurrão: desliza para trás sem atravessar parede, casa ou água funda
   function passoEmpurrao(v, dt) {
@@ -27274,7 +27307,8 @@ const AguaFogo = (() => {
       if (t >= e.ate || u.dead) { u._empurrado = null; continue; }
       const k = Math.max(.25, (e.ate - t) / AGUA.empurraTempo) * 1.4;
       const nx = u.x + e.vx * k * dt, ny = u.y + e.vy * k * dt;
-      if (!v.blocked(Math.floor(nx), Math.floor(ny))) { u.x = nx; u.y = ny; } else u._empurrado = null;
+      if (!v.blocked(Math.floor(nx), Math.floor(ny))) { u.x = nx; u.y = ny; }
+      else { u._empurrado = null; if (v.isAlive(u)) ferir(v, u, AGUA.pancada, e.w?.quem?.find(m => v.isAlive(m)), Math.atan2(e.vy, e.vx)); }
     }
   }
 
@@ -27311,9 +27345,14 @@ const AguaFogo = (() => {
       if (!inside(Math.floor(lx), Math.floor(ly))) continue;
       if (!j.ultimo || Math.hypot(lx - j.ultimo[0], ly - j.ultimo[1]) >= FOGO.passoMancha) {
         j.ultimo = [lx, ly];
-        fogos.push({ id: proxId++, x: lx, y: ly, t0: t, ate: t + FOGO.queima, team: u.team, dono: u, seed: Math.random() * 1000 });
+        fogos.push({ id: proxId++, x: lx, y: ly, t0: t, ate: t + FOGO.queima, team: u.team, dono: u, seed: Math.random() * 1000, esc: 1.25 });
+        // V160: traço grosso — mais duas faixas de fogo, uma antes e uma depois da linha
+        for (const lado of [-1, 1]) {
+          const fx = lx + j.dx * FOGO.faixa * lado + (Math.random() - .5) * .12, fy = ly + j.dy * FOGO.faixa * lado + (Math.random() - .5) * .12;
+          if (inside(Math.floor(fx), Math.floor(fy)) && !v.blocked(Math.floor(fx), Math.floor(fy))) fogos.push({ id: proxId++, x: fx, y: fy, t0: t + .05, ate: t + FOGO.queima * .9, team: u.team, dono: u, seed: Math.random() * 1000, esc: .95 });
+        }
       }
-      queimarEm(v, lx, ly, .6, FOGO.dpsJato * dt, u, u.team);
+      queimarEm(v, lx, ly, FOGO.raioJato, FOGO.dpsJato * dt, u, u.team);
     }
     for (const f of fogos) queimarEm(v, f.x, f.y, FOGO.raioFogo, FOGO.dps * dt, f.dono, f.team);
     if (fogos.length) v.fogos = fogos.filter(f => t < f.ate);
@@ -27336,7 +27375,7 @@ const AguaFogo = (() => {
   }
 
   function passo(v, dt) {
-    if (v.ondas?.length) passoOndas(v);
+    if (v.ondas?.length) { passoOndas(v); passoArrasto(v, dt); }
     passoEmpurrao(v, dt);
     if (v.fogos?.length || v.units.some(u => u._jorro) || v._queimando > v.time) {
       passoFogo(v, dt);
@@ -27385,6 +27424,8 @@ const AguaFogoVisual = (() => {
   const TAU = Math.PI * 2, rnd = (a, b) => a + Math.random() * (b - a), clamp01 = k => Math.max(0, Math.min(1, k));
   const parts = [];             // partículas em pixels do mapa
   const chamuscados = [];       // chão queimado que fica depois do fogo
+  const marcas = [];            // V160: água que fica no chão por onde a onda passou (com espuma)
+  const ultimaMarca = new Map();
   let cena = null, relogio = null, vistos = 0, evRef = null;
   const fogosVistos = new Map();
   function p(o) { if (parts.length < 1800) parts.push(Object.assign({ vx: 0, vy: 0, g: 0, vida: 0, dur: 1, tam: 2, rot: 0, vr: 0, chao: null, tipo: "gota", cor: "#fff" }, o)); }
@@ -27418,6 +27459,51 @@ const AguaFogoVisual = (() => {
   }
   function fumaca(x, y, n, escura = .5) {
     for (let i = 0; i < n; i++) p({ tipo: "fumaca", x: x + rnd(-5, 5), y: y - rnd(4, 14), vx: rnd(-6, 10), vy: -rnd(14, 30), dur: rnd(1.2, 2.2), tam: rnd(4, 7), cor: escura > .5 ? "#2c2622" : "#5a524a" });
+  }
+
+  // ------------------------------------------------------------- V160: água no chão e espuma no rastro
+  function rastroAgua(w, e, dt) {
+    const t = cena.time, ult = ultimaMarca.get(w.id) ?? .2;
+    if (e.s - ult >= .32 && e.fase !== "ergue") {
+      ultimaMarca.set(w.id, e.s);
+      const n = 4 + (Math.random() < .5 ? 1 : 0);
+      for (let i = 0; i < n; i++) {
+        const l = (-1 + 2 * (i + Math.random() * .8 + .1) / n) * w.W * .95, a = e.s - .35 + rnd(-.12, .12);
+        marcas.push({ x: w.ox + w.dx * a - w.dy * l, y: w.oy + w.dy * a + w.dx * l, t0: t, dur: AGUA.molhaChao * rnd(.8, 1.2), r: rnd(.38, .62), seed: rnd(0, 1000), dx: w.dx, dy: w.dy });
+      }
+    }
+    // espuma na base da onda escorrendo para trás (o rastro branco)
+    if (e.h > 2) {
+      const k = Math.random() < dt * 45 % 1 ? Math.ceil(dt * 45) : Math.floor(dt * 45);
+      for (let i = 0; i < k; i++) {
+        const l = rnd(-w.W, w.W) * env(w, 0) * .95, [x, y] = P(w, e.s - rnd(.05, .5), l, 0), [bx, by] = P(w, e.s - 1, l, 0), [ax, ay] = P(w, e.s, l, 0);
+        p({ tipo: "espuma", x, y, vx: (bx - ax) * rnd(.2, .6), vy: (by - ay) * rnd(.2, .6), dur: rnd(.6, 1.3), tam: rnd(1.6, 3) });
+      }
+    }
+  }
+  function marcaChao(ctx, m) {
+    const t = cena.time, i = t - m.t0, k = i / m.dur; if (k >= 1) return;
+    const [x, y] = project(m.x, m.y), [x2] = project(m.x + .5, m.y + .5), [x3] = project(m.x + .5, m.y - .5);
+    const px = Math.max(8, Math.abs(x3 - x2)) * m.r * 1.15, py = px * .5, entra = Math.min(1, i / .25), seca = 1 - Math.pow(k, 1.4), s = m.seed;
+    const forma = (esc, amp) => { const pts = []; for (let q = 0; q < 18; q++) { const an = q / 18 * TAU, b = 1 + amp * Math.sin(an * 3 + s) + amp * .6 * Math.sin(an * 5 + s * 2); pts.push([x + Math.cos(an) * px * esc * b, y + Math.sin(an) * py * esc * b]); } return pts; };
+    ctx.save();
+    // terra molhada (escura) e a água por cima, em camadas
+    ctx.globalAlpha = .3 * entra * seca; poly(ctx, forma(1.15 * (1 - .25 * k), .12), "#1e3646");
+    ctx.globalAlpha = .26 * entra * seca; poly(ctx, forma(.92 * (1 - .35 * k), .1), "#3a78a8");
+    ctx.globalAlpha = .22 * entra * seca; poly(ctx, forma(.62 * (1 - .45 * k), .14), "#5fa6d8");
+    // reflexo do céu
+    ctx.globalAlpha = (.22 + .08 * Math.sin(t * 2.4 + s)) * entra * seca; poly(ctx, forma(.3 * (1 - .4 * k), .2).map(([a, b]) => [a - px * .25, b - py * .3]), "#dff2ff");
+    // renda de espuma na borda, se desfazendo
+    const esp = Math.max(0, 1 - k * 1.6);
+    if (esp > 0) {
+      ctx.globalAlpha = .6 * esp * entra;
+      for (let q = 0; q < 7; q++) {
+        const an = q / 7 * TAU + s, b = .85 + .2 * Math.sin(q * 2.3 + s), r = (1.3 + (q % 3) * .5) * (.4 + .6 * esp);
+        oval(ctx, x + Math.cos(an) * px * b, y + Math.sin(an) * py * b, r * 1.4, r * .7, "#ffffff");
+      }
+      ctx.globalAlpha = .45 * esp * entra; oval(ctx, x, y, px * .9, py * .9, null, "#f2fbff", 1);
+    }
+    ctx.restore();
   }
 
   // ------------------------------------------------------------- onda: fatias em camadas
@@ -27474,12 +27560,20 @@ const AguaFogoVisual = (() => {
     // rastro molhado: faixas sobrepostas (mais larga = mais fraca), some nas bordas e com o tempo
     const fim = Math.max(.2, e.s - .9);
     if (fim > .3) {
-      for (const [lw, al] of [[1, .05], [.75, .06], [.5, .07]]) {
+      for (const [lw, al] of [[1.1, .07], [.85, .08], [.6, .09], [.35, .08]]) {
         const [ax, ay] = P(w, 0, 0), [bx, by] = P(w, fim, 0), g = ctx.createLinearGradient(ax, ay, bx, by);
         g.addColorStop(0, "rgba(30,60,80,0)"); g.addColorStop(.6, "rgba(30,70,100,1)"); g.addColorStop(1, "rgba(50,100,140,1)");
         ctx.globalAlpha = al * some * 1.6; poly(ctx, [P(w, .2, -W * .6 * lw), P(w, .2, W * .6 * lw), P(w, fim, W * .95 * lw), P(w, fim + .15, 0), P(w, fim, -W * .95 * lw)], g);
       }
       ctx.globalAlpha = .18 * some; for (let r = 0; r < 4; r++) { const ll = -W * .6 + r * W * .4, k = (t * .3 + r * .23) % 1; line(ctx, [P(w, fim * k, ll), P(w, fim * Math.min(1, k + .1), ll + .05)], "#dff2ff", .7); }
+      // V160: faixas de espuma no rastro (linhas brancas onduladas que vão ficando para trás e se desfazem)
+      for (let r = 0; r < 5; r++) {
+        const a = fim - .25 - r * .45; if (a < .3) break;
+        const fade = (1 - r / 5) * some, pts = [];
+        for (let q = 0; q <= 10; q++) { const ll = -W * .9 + q * W * .18; pts.push(P(w, a + .08 * Math.sin(q * 1.7 + t * 2 + r), ll)); }
+        ctx.globalAlpha = .55 * fade; line(ctx, pts, "#ffffff", 2.2 - r * .3);
+        ctx.globalAlpha = .25 * fade; line(ctx, pts.map(([x, y]) => [x, y + 2]), "#cfeaff", 3);
+      }
     }
     // poça do fim: várias camadas (borda clarinha e larga, miolo mais escuro), encolhe enquanto a terra bebe a água
     if (e.fase === "quebra" || e.fase === "poca") {
@@ -27526,8 +27620,8 @@ const AguaFogoVisual = (() => {
   }
   function manchaFogo(ctx, f) {
     const t = cena.time, I = intensidade(f, t); if (I <= 0) return;
-    const [x, y] = project(f.x, f.y), s = f.seed;
-    ctx.save();
+    const [x, y] = project(f.x, f.y), s = f.seed, E = f.esc || 1;
+    ctx.save(); ctx.translate(x, y); ctx.scale(E, E); ctx.translate(-x, -y);   // V160: manchas maiores (traço grosso)
     // combustível grudado no chão, em brasa
     ctx.globalAlpha = .75; oval(ctx, x, y, 11, 4.6, "#2a0e06");
     ctx.globalAlpha = .85 * I; oval(ctx, x, y, 8.5, 3.4, "#b8360c");
@@ -27592,7 +27686,7 @@ const AguaFogoVisual = (() => {
   function preparar(view) {
     const v = view.village; if (!v || v.world) return;
     const t = v.time, dt = Math.max(0, Math.min(.1, t - (relogio ?? t))); relogio = t;
-    if (cena !== v) { parts.length = 0; chamuscados.length = 0; fogosVistos.clear(); vistos = 0; decoCache.clear(); }
+    if (cena !== v) { parts.length = 0; chamuscados.length = 0; marcas.length = 0; ultimaMarca.clear(); fogosVistos.clear(); vistos = 0; decoCache.clear(); }
     cena = v;
     const ev = v.eventosElementais || [];
     if (evRef !== ev) { evRef = ev; vistos = 0; } if (vistos > ev.length) vistos = 0;
@@ -27604,7 +27698,15 @@ const AguaFogoVisual = (() => {
       else if (e.tipo === "apaga") { const [x, y] = project(e.x, e.y, 15); fumaca(x, y, 4, .3); }
     }
     // ondas: borrifos e névoa na crista
-    for (const w of v.ondas || []) { const e = AguaFogo.ondaEstado(w, t); if (e.fase === "ergue" || e.fase === "corre" || e.fase === "quebra") borrifosCrista(w, e, dt); }
+    for (const w of v.ondas || []) { const e = AguaFogo.ondaEstado(w, t); if (e.fase === "ergue" || e.fase === "corre" || e.fase === "quebra") { borrifosCrista(w, e, dt); rastroAgua(w, e, dt); } }
+    // V160: quem está sendo arrastado pela onda espirra água e espuma
+    for (const u of v.units) if (u._arrastado > t && !u.dead) {
+      const [x, y] = project(u.x, u.y);
+      if (Math.random() < dt * 40) p({ tipo: "gota", x: x + rnd(-8, 8), y: y - rnd(0, 10), vx: rnd(-40, 40), vy: -rnd(40, 100), g: 320, chao: y + rnd(-2, 3), dur: rnd(.4, .8), tam: rnd(1, 2.2), cor: Math.random() < .5 ? "#ffffff" : "#9fd6ff" });
+      if (Math.random() < dt * 14) p({ tipo: "espuma", x: x + rnd(-10, 10), y: y + rnd(-2, 4), vx: rnd(-6, 6), vy: rnd(-2, 2), dur: rnd(1, 1.8), tam: rnd(2, 3.6) });
+    }
+    for (let i = marcas.length - 1; i >= 0; i--) if (t - marcas[i].t0 > marcas[i].dur) marcas.splice(i, 1);
+    for (const id of ultimaMarca.keys()) if (!(v.ondas || []).some(w => w.id === id)) ultimaMarca.delete(id);
     // fogo: brasas e fumaça das manchas; o chão queimado fica um tempo depois
     for (const f of v.fogos || []) {
       if (!fogosVistos.has(f.id)) fogosVistos.set(f.id, f);
@@ -27627,6 +27729,7 @@ const AguaFogoVisual = (() => {
       q.vy += q.g * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.rot += q.vr * dt;
       if (q.tipo === "brasa") q.x += Math.sin(q.vida * 6 + q.fase) * 14 * dt;
       if (q.tipo === "fumaca") { q.vx *= 1 - dt * .6; q.vy *= 1 - dt * .4; }
+      if (q.tipo === "espuma") { q.vx *= 1 - dt * 2.5; q.vy *= 1 - dt * 2.5; }
       if (q.chao != null && q.y > q.chao && q.vy > 0) { q.y = q.chao; q.vy = 0; q.vx *= .3; q.g = 0; if (q.tipo === "gota") { q.tipo = "pingo"; q.vida = Math.max(q.vida, q.dur - .35); } }
       parts[k++] = q;
     }
@@ -27645,6 +27748,7 @@ const AguaFogoVisual = (() => {
         d.x = ax; d.y = ay; d.depth = ax + ay + (w.dx + w.dy > 0 ? .25 : -.25); usados.add(d);
       }
     }
+    for (const m of marcas) { const d = deco("agua-chao-" + m.t0 + "-" + m.seed, ctx => marcaChao(ctx, m)); d.x = m.x; d.y = m.y; d.depth = m.x + m.y - 2.6; usados.add(d); }
     for (const c of chamuscados) { const d = deco("chamusca-" + c.t0 + "-" + c.seed, ctx => chamuscado(ctx, c)); d.x = c.x; d.y = c.y; d.depth = c.x + c.y - 2; usados.add(d); }
     for (const f of v.fogos || []) {
       const ch = deco("fogo-chao-" + f.id, ctx => chamuscado(ctx, { x: f.x, y: f.y, t0: cena.time, seed: f.seed })); ch.x = f.x; ch.y = f.y; ch.depth = f.x + f.y - 2; usados.add(ch);
@@ -27669,6 +27773,7 @@ const AguaFogoVisual = (() => {
     for (const q of parts) {
       const k = q.vida / q.dur, fade = Math.min(1, (1 - k) * 2.5);
       if (q.tipo === "gota") { ctx.globalAlpha = fade; ctx.fillStyle = q.cor; const s = Math.max(1, Math.round(q.tam)); ctx.fillRect(Math.round(q.x), Math.round(q.y), s, s); }
+      else if (q.tipo === "espuma") { const enc = 1 - k * .6; ctx.globalAlpha = .85 * fade; oval(ctx, q.x, q.y, q.tam * 1.4 * enc, q.tam * .65 * enc, "#ffffff"); ctx.globalAlpha = .35 * fade; oval(ctx, q.x + .5, q.y + .8, q.tam * 1.7 * enc, q.tam * .8 * enc, "#cfeaff"); }
       else if (q.tipo === "pingo") { ctx.globalAlpha = .6 * fade; oval(ctx, q.x, q.y, 2.4 * (1 + k), 1 * (1 + k), null, "#dff2ff", .7); }
       else if (q.tipo === "nevoa") { ctx.globalAlpha = .32 * (1 - k) * Math.min(1, k * 6); oval(ctx, q.x, q.y, q.tam * (1 + k), q.tam * (1 + k) * .7, q.cor); }
       else if (q.tipo === "brasa") { const quente = q.vida < q.dur * .5; ctx.globalAlpha = .35 * fade; oval(ctx, q.x, q.y, q.tam * 1.8, q.tam * 1.8, "#ff6a12"); ctx.globalAlpha = fade; ctx.fillStyle = quente ? "#ffe08a" : q.cor === "#ffd24a" ? "#ff9a2a" : "#d8401a"; const s2 = Math.max(1, Math.round(q.tam)); ctx.fillRect(Math.round(q.x), Math.round(q.y), s2, s2); }
@@ -27676,7 +27781,7 @@ const AguaFogoVisual = (() => {
     }
     ctx.restore();
   }
-  return { preparar, topo, parts, chamuscados };
+  return { preparar, topo, parts, chamuscados, marcas };
 })();
 
 if (typeof VillageMap !== "undefined") Ganchos.camada(VillageMap.prototype, "prepareDrawables", "agua-fogo:camadas", base => function (...a) {

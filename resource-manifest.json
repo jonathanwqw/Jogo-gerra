@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "c061741305ceb968",
+    "version": "e688e7fb6bad49b0",
     "dependencies": []
   },
   {
@@ -220,7 +220,7 @@
     "path": "compressao.js",
     "type": "other",
     "group": "engine",
-    "version": "c80e98a2e61bb318",
+    "version": "6839634efddec519",
     "dependencies": []
   },
   {
@@ -3170,7 +3170,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "07697d7d6eca4bad",
+    "version": "a2f32fbe6adf9811",
     "dependencies": []
   },
   {

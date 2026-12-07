@@ -722,7 +722,7 @@ Object.assign(Village.prototype, {
     }
     if (target.team === "fera") this.onMessage("Lobo abatido.");
     if (target.team === "inimigo") {
-      this.onMessage(target.voss ? "Soldado do Caldrogo derrotado." : "Bandido derrotado.");
+      if (!target.ondaAtaque) this.onMessage(target.voss ? "Soldado do Caldrogo derrotado." : "Bandido derrotado."); // V158: nas ondas, só o aviso de onda derrotada
       if (target.camp && !this.units.some(u => u.camp === target.camp)) {
         this.stock.ouro = Math.min(this.level.storage, this.stock.ouro + 100);
         this.effect(target.camp.x, target.camp.y, "+100 ouro (saque)", RESOURCE.ouro.color);

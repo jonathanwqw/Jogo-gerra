@@ -1,0 +1,26 @@
+V158 — ONDAS DE ATAQUE (a partir do minuto 2)
+
+O exército inimigo já nasce pronto, acampado a uns 35–45 tiles da aldeia
+(do lado do Caldrogo), em 5 blocos separados — dá pra ir lá ver antes.
+
+  Onda 1:  5  espadachins
+  Onda 2: 10  variados (espadachim, lanceiro, arqueiro, dardeiro)
+  Onda 3: 20  variados (+ batedores e cavaleiros)
+  Onda 4: 25  variados
+  Onda 5: 30  variados
+  Total: 90 soldados do Caldrogo
+
+Tempo:
+  - 1:40 aviso "o exército se move"; 2:00 sai a onda 1.
+  - A próxima onda sai 20 s depois que a anterior for derrotada,
+    ou no máximo 90 s depois que a anterior saiu (se você demorar, elas se juntam).
+  - Cada onda marcha até a aldeia, ataca quem estiver perto (tropas e aldeões
+    num raio de 7), senão prédios, senão o salão principal.
+  - Mensagem + alarme a cada onda e "Onda N derrotada!" quando acaba.
+
+Detalhes:
+  - São soldados do Caldrogo (time inimigo), não mexem na IA do rival.
+  - As tropas de teste do início podem derrubar a onda 1 sozinhas.
+  - Para desligar: ONDAS_ATAQUE.ativo = false em ondas-ataque.js.
+
+Arquivos: ondas-ataque.js (novo), combate.js, index-dev.html, testes/ondas-ataque.cjs.

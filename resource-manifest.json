@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "3c5d0a3c6c3d0980",
+    "version": "e71c0183fc922c72",
     "dependencies": []
   },
   {
@@ -212,7 +212,7 @@
     "path": "combate.js",
     "type": "other",
     "group": "engine",
-    "version": "b2ae882bf8ed00bd",
+    "version": "a15ef5c8a79e724b",
     "dependencies": []
   },
   {
@@ -585,7 +585,7 @@
     "path": "index-dev.html",
     "type": "other",
     "group": "engine",
-    "version": "a049e9f49f8bb627",
+    "version": "9d6c7624cf0978e3",
     "dependencies": [
       "file:manifest.webmanifest",
       "file:icones/icone.svg",
@@ -711,6 +711,7 @@
       "file:raiozeiro.js",
       "file:tropas-magicas.js",
       "file:tropas-elementais.js",
+      "file:ondas-ataque.js",
       "file:bussolas.js"
     ]
   },
@@ -904,6 +905,14 @@
     "type": "other",
     "group": "engine",
     "version": "793b18c41a6246c4",
+    "dependencies": []
+  },
+  {
+    "id": "file:ondas-ataque.js",
+    "path": "ondas-ataque.js",
+    "type": "other",
+    "group": "engine",
+    "version": "cd6ceeff43c01135",
     "dependencies": []
   },
   {
@@ -3071,7 +3080,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "882a4a05be40e7f9",
+    "version": "f86dba76a6862331",
     "dependencies": []
   },
   {

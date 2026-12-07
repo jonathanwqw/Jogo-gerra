@@ -21,10 +21,12 @@ const SOUND_SAMPLES={
   pocaoAreia:{variants:[407],fallback:'crack',gain:.85},
   raioCai:{variants:[409],fallback:'explode',gain:.95},          // V152: raio.mp3 — o estalo do raio batendo no chão
   raioTrovoada:{variants:[410],fallback:'explode',gain:.7},      // V152: trovoada depois do raio (vai sumindo sozinha)
-  raioCorrente:{variants:[408],fallback:'clash',gain:.6}         // V151 raio_ao_cair.ogg: agora é o chiado da corrente pulando
+  raioCorrente:{variants:[408],fallback:'clash',gain:.6},         // V151 raio_ao_cair.ogg: agora é o chiado da corrente pulando
+  raiozinho:{variants:[411],fallback:'troopBow',gain:.55},       // V154: Raiozeiro arremessa o raiozinho (recorte do chiado elétrico)
+  choqueSalto:{variants:[412],fallback:'clash',gain:.45}          // V154: a corrente pula de um inimigo para outro
 };
 Object.assign(SOUND_RULES,{purchase:{gap:.12,max:2},towerArrowImpact:{gap:.09,max:3},constructionPlace:{gap:.2,max:2},workerSelect:{gap:.12,max:2},swordHit:{gap:.1,max:4,src:.3},woodDeposit:{gap:.1,max:3},troopBow:{gap:.1,max:4,src:.3},warriorDie:{gap:.14,max:3},catapultBreak:{gap:.2,max:2},
-  pocaoFuria:{gap:.3,max:2},pocaoCura:{gap:.3,max:2},pocaoCuraLoop:{gap:.5,max:2},pocaoGelo:{gap:.3,max:2},pocaoVeneno:{gap:.25,max:3},pocaoAreia:{gap:.3,max:2},raioCai:{gap:.3,max:2},raioTrovoada:{gap:1,max:2},raioCorrente:{gap:.3,max:2}});
+  pocaoFuria:{gap:.3,max:2},pocaoCura:{gap:.3,max:2},pocaoCuraLoop:{gap:.5,max:2},pocaoGelo:{gap:.3,max:2},pocaoVeneno:{gap:.25,max:3},pocaoAreia:{gap:.3,max:2},raioCai:{gap:.3,max:2},raioTrovoada:{gap:1,max:2},raioCorrente:{gap:.3,max:2},raiozinho:{gap:.08,max:3},choqueSalto:{gap:.06,max:4}});
 function sampleFile(number){return typeof ResourceCatalog !== 'undefined' ? ResourceCatalog.path('audio:'+number) : 'sons/audio_'+String(number).padStart(3,'0')+'.ogg';}
 Object.assign(SoundEngine.prototype,{
   initSamples(){

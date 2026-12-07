@@ -1048,7 +1048,7 @@ const TAU = Math.PI * 2, pxPhase = (v, n) => Math.floor((((v % TAU) + TAU) % TAU
   }
   // o desenho do soldado só lê tipo, time, lado, passo, golpe, velocidade, rota e alvo:
   // um soldado-modelo basta para preparar as poses de quem ainda nem existe
-  const DEFAULTS = [["jogador", ["espadachim", "lanceiro", "arqueiro", "dardeiro", "batedor", "cavaleiro"]], ["rival", ["espadachim", "lanceiro", "arqueiro", "dardeiro", "batedor", "cavaleiro"]],
+  const DEFAULTS = [["jogador", ["espadachim", "lanceiro", "arqueiro", "dardeiro", "raiozeiro", "batedor", "cavaleiro"]], ["rival", ["espadachim", "lanceiro", "arqueiro", "dardeiro", "batedor", "cavaleiro"]],
     ["fera", ["lobo"]], ["inimigo", ["bandido", "saqueador"]]];
   const enqueue = (unit, front) => {
     const k = unit.type + "|" + unit.team + "|" + pxBodyScale();

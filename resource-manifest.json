@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "305698870848625b",
+    "version": "86f07fa027dd776c",
     "dependencies": []
   },
   {
@@ -100,7 +100,7 @@
     "path": "audio-arquivos.js",
     "type": "other",
     "group": "engine",
-    "version": "ab2df03026461926",
+    "version": "a8fae3a91d54bfb1",
     "dependencies": []
   },
   {
@@ -204,7 +204,7 @@
     "path": "combate-visual.js",
     "type": "other",
     "group": "engine",
-    "version": "d569c749ae97b1d8",
+    "version": "e9f921d761555635",
     "dependencies": []
   },
   {
@@ -212,7 +212,7 @@
     "path": "combate.js",
     "type": "other",
     "group": "engine",
-    "version": "6c4bd431fb0bfece",
+    "version": "20b5b52c4f8942c9",
     "dependencies": []
   },
   {
@@ -585,7 +585,7 @@
     "path": "index-dev.html",
     "type": "other",
     "group": "engine",
-    "version": "2d842a189fa36411",
+    "version": "aedb6ff381ab8730",
     "dependencies": [
       "file:manifest.webmanifest",
       "file:icones/icone.svg",
@@ -708,6 +708,7 @@
       "file:pocao-areia.js",
       "file:pocoes-v150.js",
       "file:pocao-rebeliao.js",
+      "file:raiozeiro.js",
       "file:bussolas.js"
     ]
   },
@@ -956,7 +957,7 @@
     "path": "pixel-arte.js",
     "type": "other",
     "group": "engine",
-    "version": "6633d500d6607ce2",
+    "version": "d1a26f3ca7467083",
     "dependencies": []
   },
   {
@@ -1173,6 +1174,14 @@
     "type": "other",
     "group": "engine",
     "version": "00e79690e4c53405",
+    "dependencies": []
+  },
+  {
+    "id": "file:raiozeiro.js",
+    "path": "raiozeiro.js",
+    "type": "other",
+    "group": "engine",
+    "version": "231bc97043b5533a",
     "dependencies": []
   },
   {
@@ -1509,6 +1518,22 @@
     "type": "audio",
     "group": "sons",
     "version": "4c9f99574344c782",
+    "dependencies": []
+  },
+  {
+    "id": "audio:411",
+    "path": "sons/audio_411.ogg",
+    "type": "audio",
+    "group": "sons",
+    "version": "f820c9da2c2b8ebf",
+    "dependencies": []
+  },
+  {
+    "id": "audio:412",
+    "path": "sons/audio_412.ogg",
+    "type": "audio",
+    "group": "sons",
+    "version": "a9b9b3b1f4c99995",
     "dependencies": []
   },
   {
@@ -3044,7 +3069,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "b920642773a3d23f",
+    "version": "df6467db4fba6780",
     "dependencies": []
   },
   {

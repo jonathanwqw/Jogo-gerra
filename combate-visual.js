@@ -59,7 +59,7 @@ function paintUnitBody(ctx,unit,kind,draw){
 }
 function drawHumanBody(ctx,unit){
   const team=TEAM_COLORS[unit.team]||TEAM_COLORS.jogador,type=unit.type;
-  const archer=type==="arqueiro",bandit=type==="bandido",spear=type==="lanceiro",javelin=type==="dardeiro",gunner=type==="artilheiro",ranged=archer||javelin;
+  const archer=type==="arqueiro",bandit=type==="bandido",spear=type==="lanceiro"||type==="raiozeiro",javelin=type==="dardeiro",gunner=type==="artilheiro",ranged=archer||javelin;
   // Costas: aljava (arqueiro) ou feixe de dardos (dardeiro)
   if (archer) {
     polygon(ctx, [[-7, -22], [-4, -23], [-3, -10], [-6, -9]], "#7a5432", "#3d2a18", .9);
@@ -125,10 +125,10 @@ function drawHuman(ctx, unit, time, opts = {}) {
   const type = unit.type;
   const motion = opts.moving ? Math.sin(unit.step) : 0;
   const archer = type === "arqueiro", bandit = type === "bandido", spear = type === "lanceiro";
-  const javelin = type === "dardeiro", gunner = type === "artilheiro";
+  const javelin = type === "dardeiro", gunner = type === "artilheiro", bolt = type === "raiozeiro";
   const ranged = archer || javelin;
   // V145: lanceiro e dardeiro inclinam o corpo no golpe (cisalhamento a partir dos pés)
-  const sp = spear ? spearPose(opts) : null, jp = javelin ? javelinPose(opts) : null;
+  const sp = spear ? spearPose(opts) : null, jp = javelin || bolt ? javelinPose(opts) : null;
   const lean = sp ? sp.lean : jp ? jp.lean : 0, stride = sp ? sp.step * 3.5 : jp && (jp.phase === "throw" || jp.phase === "follow") ? 3 : 0;
   // Pernas e botas
   line(ctx, [[-3, -9], [-3 + motion * 4.5 - stride * .6, 0]], "#3b3026", 3.4);
@@ -156,6 +156,8 @@ function drawHuman(ctx, unit, time, opts = {}) {
     line(ctx, [[-2, -18], [pull[0], hy]], "#e2b083", 2.2);
   } else if (javelin) {
     drawJavelinThrower(ctx, jp, team);
+  } else if (bolt) {
+    if (typeof drawBoltCaster === "function") drawBoltCaster(ctx, jp, team, time); // V154: raiozinho na mão
   } else if (spear) {
     drawSpearThrust(ctx, sp, team);
   } else if (gunner) {
@@ -533,6 +535,12 @@ function drawProjectile(ctx,p){
     for(const [px2,al,w] of [[34,.14,6],[24,.26,2.8],[16,.6,1.1]]){const pts=[];for(let i=0;i<=6;i++)pts.push(at(Math.max(0,f-px2/len*i/6)));ctx.globalAlpha=al*Math.min(1,f*6);line(ctx,pts,"#fbf3d6",w);}
     ctx.globalAlpha=1;
     drawJavelinShape(ctx,x,y,a+Math.sin(p.t*38)*.035,TEAM_COLORS[p.team],1.4,Math.sin(p.t*30)*1.3);
+  }else if(p.kind==="raiozinho"&&typeof raiozinhoZigue==="function"){
+    // V154: o raiozinho corre da mão até o alvo; a cauda some atrás dele
+    const [tx,ty]=at(Math.max(0,f-.45));
+    ctx.globalAlpha=.35;oval(ctx,x,y,7,7,"#9fd0ff");ctx.globalAlpha=1;
+    raiozinhoZigue(ctx,tx,ty,x,y,Math.floor(p.t*40)+p.x0*7,.8,true);
+    oval(ctx,x,y,2,2,"#ffffff");
   }else{
     const [nx,ny]=at(Math.min(1,f+.03)),[px,py]=at(Math.max(0,f-.03)),a=Math.atan2(ny-py,nx-px);
     ctx.translate(x,y);ctx.rotate(a);line(ctx,[[-12,0],[6,0]],"#9a7148",1.5);polygon(ctx,[[6,-1.8],[10,0],[6,1.8]],"#cfd4d8","#555",.5);

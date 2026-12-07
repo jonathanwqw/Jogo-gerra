@@ -1623,6 +1623,7 @@ const UNIT_TYPES = {
   lanceiro: { name: "Lanceiro", hp: 45, attack: 3, armor: [0, 0], range: .95, reload: 3, speed: 1, los: 4, melee: true, cls: "infantaria", bonus: { cavalaria: 15 } },
   arqueiro: { name: "Arqueiro", hp: 30, attack: 4, armor: [0, 0], range: 8, reload: 2, speed: .96, los: 8, accuracy: .8, cls: "arqueiro", projectile: "arrow" },
   dardeiro: { name: "Dardeiro", hp: 30, attack: 2, armor: [0, 3], range: 4, reload: 3, speed: .96, los: 6, accuracy: .9, cls: "arqueiro", projectile: "javelin", bonus: { arqueiro: 3 } },
+  raiozeiro: { name: "Raiozeiro", hp: 45, attack: 5, armor: [0, 0], range: 5, reload: 2.6, speed: 1, los: 6, accuracy: 1, cls: "arqueiro", projectile: "raiozinho" }, // V154: raiozinho com choque em cadeia (raiozeiro.js)
   batedor: { name: "Batedor", hp: 45, attack: 3, armor: [0, 2], range: .85, reload: 2, speed: 1.55, los: 6, melee: true, cls: "cavalaria", mounted: true },
   cavaleiro: { name: "Cavaleiro de Ferro", hp: 100, attack: 10, armor: [2, 2], range: .9, reload: 1.8, speed: 1.35, los: 4, melee: true, cls: "cavalaria", mounted: true, heavy: true },
   bombarda: { name: "Bombarda", hp: 80, attack: 40, armor: [2, 5], range: 12, minRange: 5, reload: 6.5, speed: .7, los: 14, accuracy: .92, cls: "cerco", projectile: "ball", splash: .8 },
@@ -1678,6 +1679,7 @@ const SQUADS = {
   lanceiros: { name: "Esquadrão de lanceiros", short: "Lanceiros", unit: "lanceiro", count: 5, cost: { comida: 175, madeira: 125 }, time: 50, symbol: "spear" },
   arqueiros: { minLevel: 2, name: "Dupla de arqueiros", short: "Arqueiros", unit: "arqueiro", count: 2, cost: { madeira: 50, ouro: 90 }, time: 40, symbol: "bow" },
   dardeiros: { name: "Trio de dardeiros", short: "Dardeiros", unit: "dardeiro", count: 3, cost: { comida: 75, madeira: 105 }, time: 45, symbol: "javelin" },
+  raiozeiros: { name: "Esquadrão de raiozeiros", short: "Raiozeiros", unit: "raiozeiro", count: 5, cost: { comida: 150, ouro: 150 }, time: 50, symbol: "javelin" }, // V154: por enquanto só nasce no começo (teste)
   batedores: { name: "Patrulha de batedores", short: "Batedores", unit: "batedor", count: 3, cost: { comida: 240 }, time: 60, symbol: "horse" },
   cavaleiros: { name: "Dupla de cavaleiros de ferro", short: "Cavaleiros", unit: "cavaleiro", count: 2, cost: { comida: 120, ouro: 150 }, time: 55, symbol: "knight" },
   bombarda: { minLevel: 3, name: "Bombarda", short: "Bombarda", unit: "bombarda", count: 1, cost: { madeira: 225, ouro: 225 }, time: 56, symbol: "cannon" }
@@ -1969,8 +1971,10 @@ Object.assign(Village.prototype, {
       }
       if (p.hit && this.isAlive(target) && this.targetDistanceSq(p.x1, p.y1, target) < 1.1 ** 2) {
         this.damage(target, p.damage, p.shooter, Math.atan2(p.y1 - p.y0, p.x1 - p.x0));
+        if (p.kind === "raiozinho") { if (typeof Raiozeiro !== "undefined") Raiozeiro.acertou(this, p, target); continue; } // V154: choque em cadeia
         this.fx.push({ kind: p.kind === "javelin" ? "javelinHit" : "arrowHit", x: target.x, y: target.y, angle: Math.atan2(p.y1 - p.y0, p.x1 - p.x0) });
         this.sound(p.fromTower?"towerArrowImpact":"arrowHit", target.x, target.y);
+      } else if (p.kind === "raiozinho") { if (typeof Raiozeiro !== "undefined") Raiozeiro.errou(this, p);
       } else {
         this.sound(p.fromTower?"towerArrowImpact":"arrowLand", p.x1, p.y1);
         this.fx.push({ kind: p.kind === "javelin" ? "javelinLand" : "arrowLand", x: p.x1, y: p.y1, angle: Math.atan2(p.y1 - p.y0, p.x1 - p.x0), team: p.team });
@@ -1989,7 +1993,7 @@ Object.assign(Village.prototype, {
     // V145: o dardeiro embala o braço e só solta o dardo em .22 s.
     if (unit.pendingThrow && unit.anim >= .22) {
       const t = unit.pendingThrow; unit.pendingThrow = null;
-      if (this.isAlive(t)) { this.shoot(unit, t, spec, 21); this.fx.push({ kind: "stamp", x: unit.x, y: unit.y, angle: Math.atan2(t.y - unit.y, t.x - unit.x) }); }
+      if (this.isAlive(t)) { this.shoot(unit, t, spec, 21); if (spec.projectile !== "raiozinho") this.fx.push({ kind: "stamp", x: unit.x, y: unit.y, angle: Math.atan2(t.y - unit.y, t.x - unit.x) }); }
     }
     // Golpe corpo a corpo: o dano entra no meio da animação.
     if (unit.pending && unit.anim >= .3) {
@@ -2115,7 +2119,7 @@ Object.assign(Village.prototype, {
           unit.cooldown = spec.reload;
           unit.anim = 0;
           if (spec.melee) { unit.pending = true; this.sound(spec.beast ? "bite" : "swing", unit.x, unit.y, "u" + unit.id); }
-          else if (spec.projectile === "javelin") unit.pendingThrow = target; // V145: o dardo sai da mão no fim do embalo
+          else if (spec.projectile === "javelin" || spec.projectile === "raiozinho") unit.pendingThrow = target; // V145: o dardo sai da mão no fim do embalo
           else this.shoot(unit, target, spec);
         }
       }
@@ -2220,7 +2224,7 @@ Object.assign(Village.prototype, {
     const aim = this.targetPoint(unit.x, unit.y, target);
     const dist = Math.hypot(aim.x - unit.x, aim.y - unit.y);
     const kind = spec.projectile || "arrow";
-    const speed = kind === "ball" ? 9 : kind === "rock" ? 5.5 : kind === "javelin" ? 6.5 : ARROW_SPEED;
+    const speed = kind === "ball" ? 9 : kind === "rock" ? 5.5 : kind === "javelin" ? 6.5 : kind === "raiozinho" ? 16 : ARROW_SPEED;
     // Mira um pouco à frente se o alvo estiver andando.
     const lead = dist / speed;
     const x1 = aim.x + (target.vx || 0) * lead * .5, y1 = aim.y + (target.vy || 0) * lead * .5;
@@ -2228,12 +2232,12 @@ Object.assign(Village.prototype, {
     const miss = hit ? [0, 0] : [(Math.random() - .5) * 1.6, (Math.random() - .5) * 1.6];
     this.projectiles.push({
       kind, x0: unit.x, y0: unit.y, z0, x1: (hit ? aim.x : x1) + miss[0], y1: (hit ? aim.y : y1) + miss[1],
-      t: 0, dur: Math.max(.25, dist / speed), arc: kind === "ball" ? 10 + dist * 3 : kind === "rock" ? 34 + dist * 10 : 14 + dist * 7, target, hit,
+      t: 0, dur: Math.max(.25, dist / speed), arc: kind === "ball" ? 10 + dist * 3 : kind === "rock" ? 34 + dist * 10 : kind === "raiozinho" ? 4 + dist : 14 + dist * 7, target, hit,
       fromTower: Boolean(unit.isBuilding && (spec.projectile || 'arrow') === 'arrow'),
       damage: this.calcDamage(spec, target), spec, team, shooter: unit.sourceBuilding || unit
     });
     if (kind === "ball") this.fx.push({ kind: "muzzle", x: unit.x, y: unit.y, angle: Math.atan2(target.y - unit.y, target.x - unit.x) });
-    this.sound({ ball: "cannon", rock: "catapult", javelin: "throw" }[kind] || (unit.isBuilding?"bow":"troopBow"), unit.x, unit.y, unit.isBuilding ? "torre" : "u" + unit.id);
+    this.sound({ ball: "cannon", rock: "catapult", javelin: "throw", raiozinho: "raiozinho" }[kind] || (unit.isBuilding?"bow":"troopBow"), unit.x, unit.y, unit.isBuilding ? "torre" : "u" + unit.id);
   },
 
   updateTowers(dt) {
@@ -3910,7 +3914,7 @@ function paintUnitBody(ctx,unit,kind,draw){
 }
 function drawHumanBody(ctx,unit){
   const team=TEAM_COLORS[unit.team]||TEAM_COLORS.jogador,type=unit.type;
-  const archer=type==="arqueiro",bandit=type==="bandido",spear=type==="lanceiro",javelin=type==="dardeiro",gunner=type==="artilheiro",ranged=archer||javelin;
+  const archer=type==="arqueiro",bandit=type==="bandido",spear=type==="lanceiro"||type==="raiozeiro",javelin=type==="dardeiro",gunner=type==="artilheiro",ranged=archer||javelin;
   // Costas: aljava (arqueiro) ou feixe de dardos (dardeiro)
   if (archer) {
     polygon(ctx, [[-7, -22], [-4, -23], [-3, -10], [-6, -9]], "#7a5432", "#3d2a18", .9);
@@ -3976,10 +3980,10 @@ function drawHuman(ctx, unit, time, opts = {}) {
   const type = unit.type;
   const motion = opts.moving ? Math.sin(unit.step) : 0;
   const archer = type === "arqueiro", bandit = type === "bandido", spear = type === "lanceiro";
-  const javelin = type === "dardeiro", gunner = type === "artilheiro";
+  const javelin = type === "dardeiro", gunner = type === "artilheiro", bolt = type === "raiozeiro";
   const ranged = archer || javelin;
   // V145: lanceiro e dardeiro inclinam o corpo no golpe (cisalhamento a partir dos pés)
-  const sp = spear ? spearPose(opts) : null, jp = javelin ? javelinPose(opts) : null;
+  const sp = spear ? spearPose(opts) : null, jp = javelin || bolt ? javelinPose(opts) : null;
   const lean = sp ? sp.lean : jp ? jp.lean : 0, stride = sp ? sp.step * 3.5 : jp && (jp.phase === "throw" || jp.phase === "follow") ? 3 : 0;
   // Pernas e botas
   line(ctx, [[-3, -9], [-3 + motion * 4.5 - stride * .6, 0]], "#3b3026", 3.4);
@@ -4007,6 +4011,8 @@ function drawHuman(ctx, unit, time, opts = {}) {
     line(ctx, [[-2, -18], [pull[0], hy]], "#e2b083", 2.2);
   } else if (javelin) {
     drawJavelinThrower(ctx, jp, team);
+  } else if (bolt) {
+    if (typeof drawBoltCaster === "function") drawBoltCaster(ctx, jp, team, time); // V154: raiozinho na mão
   } else if (spear) {
     drawSpearThrust(ctx, sp, team);
   } else if (gunner) {
@@ -4384,6 +4390,12 @@ function drawProjectile(ctx,p){
     for(const [px2,al,w] of [[34,.14,6],[24,.26,2.8],[16,.6,1.1]]){const pts=[];for(let i=0;i<=6;i++)pts.push(at(Math.max(0,f-px2/len*i/6)));ctx.globalAlpha=al*Math.min(1,f*6);line(ctx,pts,"#fbf3d6",w);}
     ctx.globalAlpha=1;
     drawJavelinShape(ctx,x,y,a+Math.sin(p.t*38)*.035,TEAM_COLORS[p.team],1.4,Math.sin(p.t*30)*1.3);
+  }else if(p.kind==="raiozinho"&&typeof raiozinhoZigue==="function"){
+    // V154: o raiozinho corre da mão até o alvo; a cauda some atrás dele
+    const [tx,ty]=at(Math.max(0,f-.45));
+    ctx.globalAlpha=.35;oval(ctx,x,y,7,7,"#9fd0ff");ctx.globalAlpha=1;
+    raiozinhoZigue(ctx,tx,ty,x,y,Math.floor(p.t*40)+p.x0*7,.8,true);
+    oval(ctx,x,y,2,2,"#ffffff");
   }else{
     const [nx,ny]=at(Math.min(1,f+.03)),[px,py]=at(Math.max(0,f-.03)),a=Math.atan2(ny-py,nx-px);
     ctx.translate(x,y);ctx.rotate(a);line(ctx,[[-12,0],[6,0]],"#9a7148",1.5);polygon(ctx,[[6,-1.8],[10,0],[6,1.8]],"#cfd4d8","#555",.5);
@@ -5916,10 +5928,12 @@ const SOUND_SAMPLES={
   pocaoAreia:{variants:[407],fallback:'crack',gain:.85},
   raioCai:{variants:[409],fallback:'explode',gain:.95},          // V152: raio.mp3 — o estalo do raio batendo no chão
   raioTrovoada:{variants:[410],fallback:'explode',gain:.7},      // V152: trovoada depois do raio (vai sumindo sozinha)
-  raioCorrente:{variants:[408],fallback:'clash',gain:.6}         // V151 raio_ao_cair.ogg: agora é o chiado da corrente pulando
+  raioCorrente:{variants:[408],fallback:'clash',gain:.6},         // V151 raio_ao_cair.ogg: agora é o chiado da corrente pulando
+  raiozinho:{variants:[411],fallback:'troopBow',gain:.55},       // V154: Raiozeiro arremessa o raiozinho (recorte do chiado elétrico)
+  choqueSalto:{variants:[412],fallback:'clash',gain:.45}          // V154: a corrente pula de um inimigo para outro
 };
 Object.assign(SOUND_RULES,{purchase:{gap:.12,max:2},towerArrowImpact:{gap:.09,max:3},constructionPlace:{gap:.2,max:2},workerSelect:{gap:.12,max:2},swordHit:{gap:.1,max:4,src:.3},woodDeposit:{gap:.1,max:3},troopBow:{gap:.1,max:4,src:.3},warriorDie:{gap:.14,max:3},catapultBreak:{gap:.2,max:2},
-  pocaoFuria:{gap:.3,max:2},pocaoCura:{gap:.3,max:2},pocaoCuraLoop:{gap:.5,max:2},pocaoGelo:{gap:.3,max:2},pocaoVeneno:{gap:.25,max:3},pocaoAreia:{gap:.3,max:2},raioCai:{gap:.3,max:2},raioTrovoada:{gap:1,max:2},raioCorrente:{gap:.3,max:2}});
+  pocaoFuria:{gap:.3,max:2},pocaoCura:{gap:.3,max:2},pocaoCuraLoop:{gap:.5,max:2},pocaoGelo:{gap:.3,max:2},pocaoVeneno:{gap:.25,max:3},pocaoAreia:{gap:.3,max:2},raioCai:{gap:.3,max:2},raioTrovoada:{gap:1,max:2},raioCorrente:{gap:.3,max:2},raiozinho:{gap:.08,max:3},choqueSalto:{gap:.06,max:4}});
 function sampleFile(number){return typeof ResourceCatalog !== 'undefined' ? ResourceCatalog.path('audio:'+number) : 'sons/audio_'+String(number).padStart(3,'0')+'.ogg';}
 Object.assign(SoundEngine.prototype,{
   initSamples(){
@@ -16366,7 +16380,7 @@ const TAU = Math.PI * 2, pxPhase = (v, n) => Math.floor((((v % TAU) + TAU) % TAU
   }
   // o desenho do soldado só lê tipo, time, lado, passo, golpe, velocidade, rota e alvo:
   // um soldado-modelo basta para preparar as poses de quem ainda nem existe
-  const DEFAULTS = [["jogador", ["espadachim", "lanceiro", "arqueiro", "dardeiro", "batedor", "cavaleiro"]], ["rival", ["espadachim", "lanceiro", "arqueiro", "dardeiro", "batedor", "cavaleiro"]],
+  const DEFAULTS = [["jogador", ["espadachim", "lanceiro", "arqueiro", "dardeiro", "raiozeiro", "batedor", "cavaleiro"]], ["rival", ["espadachim", "lanceiro", "arqueiro", "dardeiro", "batedor", "cavaleiro"]],
     ["fera", ["lobo"]], ["inimigo", ["bandido", "saqueador"]]];
   const enqueue = (unit, front) => {
     const k = unit.type + "|" + unit.team + "|" + pxBodyScale();
@@ -26484,6 +26498,166 @@ if (typeof VillageMap !== "undefined") Ganchos.camada(VillageMap.prototype, "pre
   try { RebeliaoVisual.preparar(this); } catch (e) { if (!this.rebeliaoErro) { this.rebeliaoErro = true; console.error(e); } }
   return base.apply(this, a);
 });
+
+// ===== raiozeiro.js =====
+"use strict";
+// =========================================================
+// Aldeia CC — V154: RAIOZEIRO
+// O corpo é o do lanceiro (gibão acolchoado, chapéu de ferro, escudinho no braço de trás),
+// mas no lugar da lança ele segura um RAIOZINHO que estala na mão. No ataque ele embala e
+// arremessa: o raiozinho sai da mão e corre até o alvo como uma flecha (mas é um raio:
+// zigue-zague com brilho, sempre acerta). Onde acerta:
+//   • o alvo leva o dano e fica em CHOQUE por um instante (anda a 35%, para de atacar)
+//   • a corrente PULA para o inimigo mais perto dele, dentro de um raio fixo de 2,5 casas,
+//     e dali para o próximo — até 3 pulos, cada um com 75% do dano e o mesmo choque
+// Som: recortes do som elétrico do Raio (o chiado da corrente), um no arremesso e outro
+// em cada pulo.
+// (o tipo raiozeiro e o esquadrão raiozeiros ficam em combate.js: UNIT_TYPES é congelado)
+// Para testes: a partida começa com 5 Raiozeiros perto do Centro (RAIOZEIRO.inicialTeste).
+// =========================================================
+const RAIOZEIRO = { saltos: 3, alcanceSalto: 2.5, danoSalto: .75, intervalo: .14, choque: .6, inicialTeste: 5 };
+
+const Raiozeiro = (() => {
+  const vitimas = v => [...v.units, ...v.workers, ...(v.rival?.workers || []), ...(v.gnomes?.workers || [])];
+  function choque(v, u) {
+    const t = v.time;
+    u._shock = Math.max(u._shock || 0, t + RAIOZEIRO.choque); u._choqueRaio = t;
+    u.cooldown = Math.max(u.cooldown || 0, .3);
+  }
+  function arco(v, a, b, forte) { (v.arcosRaiozinho || (v.arcosRaiozinho = [])).push({ a: [a.x, a.y], b: [b.x, b.y], t0: v.time, forte, seed: Math.random() * 1000 }); }
+  // o raiozinho chegou no alvo (o dano normal já foi aplicado em combate.js)
+  function acertou(v, p, alvo) {
+    choque(v, alvo);
+    (v.correntes || (v.correntes = [])).push({ team: p.team, shooter: p.shooter, spec: p.spec, dano: p.damage * RAIOZEIRO.danoSalto, atual: alvo, ja: new Set([alvo]), faltam: RAIOZEIRO.saltos, proximo: v.time + RAIOZEIRO.intervalo });
+    (v.faiscasRaiozinho || (v.faiscasRaiozinho = [])).push({ x: alvo.x, y: alvo.y, t0: v.time });
+  }
+  function errou(v, p) { (v.faiscasRaiozinho || (v.faiscasRaiozinho = [])).push({ x: p.x1, y: p.y1, t0: v.time, chao: true }); }
+  function passo(v) {
+    const t = v.time;
+    for (const c of v.correntes || []) {
+      if (t < c.proximo) continue;
+      if (c.faltam <= 0) { c.fim = true; continue; }
+      const probe = { team: c.team }, de = c.atual;
+      let melhor = null, d0 = RAIOZEIRO.alcanceSalto;
+      for (const u of vitimas(v)) {
+        if (c.ja.has(u) || !v.isAlive(u) || !v.hostileTo(probe, u)) continue;
+        const d = Math.hypot(u.x - de.x, u.y - de.y); if (d <= d0) { d0 = d; melhor = u; }
+      }
+      if (!melhor) { c.fim = true; continue; }
+      arco(v, de, melhor, false);
+      const nFx = v.fx.length; v.damage(melhor, Math.max(1, Math.round(c.dano)), v.isAlive(c.shooter) ? c.shooter : null, Math.atan2(melhor.y - de.y, melhor.x - de.x));
+      for (let i = v.fx.length - 1; i >= nFx; i--) if (v.fx[i].kind === "hit") v.fx.splice(i, 1); // choque, não corte: sem jorro de sangue
+      if (v.isAlive(melhor)) choque(v, melhor);
+      (v.faiscasRaiozinho || (v.faiscasRaiozinho = [])).push({ x: melhor.x, y: melhor.y, t0: t });
+      v.sound?.("choqueSalto", melhor.x, melhor.y);
+      c.ja.add(melhor); c.atual = melhor; c.faltam--; c.proximo = t + RAIOZEIRO.intervalo;
+    }
+    if (v.correntes?.length) v.correntes = v.correntes.filter(c => !c.fim);
+    if (v.arcosRaiozinho?.length) v.arcosRaiozinho = v.arcosRaiozinho.filter(a => t - a.t0 < .35);
+    if (v.faiscasRaiozinho?.length) v.faiscasRaiozinho = v.faiscasRaiozinho.filter(f => t - f.t0 < .5);
+  }
+  // tropa de teste: 5 Raiozeiros perto do Centro, como um esquadrão comum
+  function tropa(v, n = RAIOZEIRO.inicialTeste) {
+    // na frente do Centro, um pouco afastados (encostados no telhado ficam escondidos atrás dele)
+    const H = v.hall, S = H.size || 4, fx = H.x + S / 2, fy = H.y + S + 3.5, tiles = [];
+    for (let y = Math.floor(fy) - 4; y <= Math.floor(fy) + 6; y++) for (let x = Math.floor(fx) - 6; x <= Math.floor(fx) + 6; x++)
+      if (inside(x, y) && !v.blocked(x, y) && (x < H.x - 1 || x > H.x + S || y < H.y - 1 || y > H.y + S + 1)) tiles.push([x, y]);
+    tiles.sort((a, b) => Math.hypot(a[0] + .5 - fx, a[1] + .5 - fy) - Math.hypot(b[0] + .5 - fx, b[1] + .5 - fy));
+    const squad = { id: v.squads.length ? v.squads[v.squads.length - 1].id + 1 : 1, key: "raiozeiros", name: SQUADS.raiozeiros.name, members: [] };
+    for (let i = 0; i < n; i++) { const [x, y] = tiles[i % Math.max(1, tiles.length)] || [H.x + 5, H.y + 5]; const u = v.makeUnit("raiozeiro", v.team || "jogador", x + .5, y + .5); u.squad = squad; squad.members.push(u); }
+    v.squads.push(squad); return squad;
+  }
+  return { acertou, errou, passo, tropa, choque };
+})();
+
+Ganchos.camada(Village.prototype, "update", "raiozeiro:corrente", update => function (dt) {
+  const out = update.call(this, dt);
+  if (this.world) return out;
+  if (this.correntes?.length || this.arcosRaiozinho?.length || this.faiscasRaiozinho?.length) Raiozeiro.passo(this);
+  return out;
+});
+
+// =================================================================== visual
+// raiozinho: zigue-zague entre dois pontos da tela, com 3 camadas (brilho azul largo, meio
+// azul-claro, núcleo branco). O desenho muda a cada quadro (o raio "treme").
+function raiozinhoZigue(ctx, ax, ay, bx, by, seed, larg = 1, forte = true) {
+  const dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L, n = Math.max(3, Math.round(L / 7));
+  let s = seed; const rnd = () => ((s = (s * 9301 + 49297) % 233280) / 233280) - .5;
+  const pts = [[ax, ay]];
+  for (let i = 1; i < n; i++) { const k = i / n, o = rnd() * Math.min(9, L * .25) * larg; pts.push([ax + dx * k + nx * o, ay + dy * k + ny * o]); }
+  pts.push([bx, by]);
+  for (const [w, cor, al] of [[6 * larg, "#4a8cff", .22], [3 * larg, "#9fd0ff", .6], [1.2 * larg, "#ffffff", 1]]) {
+    ctx.globalAlpha = al * (forte ? 1 : .85); line(ctx, pts, cor, w);
+  }
+  ctx.globalAlpha = 1;
+  return pts;
+}
+// o raiozinho na mão do Raiozeiro (pose do arremesso do dardeiro, braço de trás com escudinho)
+function drawBoltCaster(ctx, jp, team, time) {
+  const mix = (p, q, k) => [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k];
+  const REST = [10, -14], BACK = [-4, -31], FRONT = [12, -19], LOW = [9, -12];
+  let hand = REST, show = 1;
+  if (jp.phase === "wind") hand = mix(REST, BACK, jp.k);
+  else if (jp.phase === "throw") { hand = [BACK[0] + (FRONT[0] - BACK[0]) * jp.k, BACK[1] + (FRONT[1] - BACK[1]) * jp.k - 5 * Math.sin(Math.PI * jp.k)]; show = jp.k < .25 ? 1 : 0; }
+  else if (jp.phase === "follow") { hand = mix(FRONT, LOW, jp.k); show = 0; }
+  else if (jp.phase === "reload") { hand = mix(LOW, REST, jp.k); show = Math.max(0, (jp.k - .3) / .7); }
+  // escudinho no braço de trás (como o lanceiro)
+  oval(ctx, -2.5, -14, 3.6, 4.6, team.tunic, "#1f1a14", 1); oval(ctx, -2.5, -14, 1, 1.2, team.trim);
+  line(ctx, [[-1, -18], [-2.5, -14]], "#c79670", 2.3);
+  line(ctx, [[4, -17.5], hand], "#e2b083", 2.4); const ergue = jp.phase === "rest" || jp.phase === "reload" ? 1 : .7; oval(ctx, hand[0], hand[1], 1.5, 1.5, "#e2b083");
+  if (show > 0) {
+    // brilho em volta da mão e o raiozinho de pé na palma, estalando
+    const topo = [hand[0] + 2.5, hand[1] - 11 * show * ergue];
+    ctx.globalAlpha = .22 * show; oval(ctx, hand[0] + 1, hand[1] - 5, 3.5 * show, 6 * show, "#9fd0ff"); ctx.globalAlpha = 1;
+    raiozinhoZigue(ctx, hand[0], hand[1] - 1, topo[0], topo[1], Math.floor(time * 12) + 7, .4 * show + .15);
+    ctx.globalAlpha = show; oval(ctx, topo[0], topo[1], 1.3, 1.3, "#fff6c8"); ctx.globalAlpha = 1;
+    ctx.globalAlpha = show; ctx.fillStyle = "#ffffff";
+    for (let i = 0; i < 3; i++) { const a = time * 9 + i * 2.1; ctx.fillRect(Math.round(hand[0] + 1.5 + Math.cos(a) * 3.5), Math.round(hand[1] - 5 + Math.sin(a) * 4), 1, 1); }
+    ctx.globalAlpha = 1;
+  }
+}
+// arcos da corrente, faíscas no impacto e o crepitar no corpo de quem está em choque:
+// entram como decos ordenados por profundidade, como os efeitos das poções
+const RaiozeiroVisual = (() => {
+  function deco(nome, x, y, depth, draw) { return { x, y, depth, raiozeiro: nome, draw: ctx => { try { ctx.save(); draw(ctx); ctx.restore(); } catch (e) { if (!deco.erro) { deco.erro = true; console.error("raiozeiro", nome, e); } } return null; } }; }
+  function preparar(view) {
+    const v = view.village; if (!v || v.world) return;
+    const t = v.time, lista = v.decos || (v.decos = []);
+    for (let i = lista.length - 1; i >= 0; i--) if (lista[i].raiozeiro) lista.splice(i, 1);
+    for (const a of v.arcosRaiozinho || []) lista.push(deco("arco", a.b[0], a.b[1], Math.max(a.a[0] + a.a[1], a.b[0] + a.b[1]) + 1, ctx => {
+      const k = (v.time - a.t0) / .35; if (k > 1) return;
+      const [ax, ay] = project(a.a[0], a.a[1], 14), [bx, by] = project(a.b[0], a.b[1], 14);
+      ctx.globalAlpha = 1 - k; raiozinhoZigue(ctx, ax, ay, bx, by, Math.floor(a.seed + v.time * 30), 1, a.forte);
+    }));
+    for (const f of v.faiscasRaiozinho || []) lista.push(deco("faisca", f.x, f.y, f.x + f.y + .7, ctx => {
+      const k = (v.time - f.t0) / .5; if (k > 1) return;
+      const [x, y] = project(f.x, f.y, f.chao ? 0 : 12);
+      ctx.globalAlpha = (1 - k) * .55; oval(ctx, x, y, 6 + k * 10, (6 + k * 10) * (f.chao ? .45 : 1), "#9fd0ff");
+      ctx.globalAlpha = 1 - k;
+      for (let i = 0; i < 6; i++) { const ang = i / 6 * Math.PI * 2 + f.t0, r = 4 + k * 14; line(ctx, [[x + Math.cos(ang) * r * .4, y + Math.sin(ang) * r * .4], [x + Math.cos(ang + .3) * r, y + Math.sin(ang + .3) * r]], "#ffffff", 1); }
+    }));
+    for (const u of [...v.units, ...v.workers]) {
+      if (!(u._choqueRaio > t - RAIOZEIRO.choque) || u.dead) continue;
+      lista.push(deco("choque", u.x, u.y, u.x + u.y + .6, ctx => {
+        const k = (v.time - u._choqueRaio) / RAIOZEIRO.choque; if (k > 1 || u.dead) return;
+        const [x, y] = project(u.x, u.y);
+        ctx.globalAlpha = (1 - k) * .3; oval(ctx, x, y - 13, 9, 14, "#9fd0ff");
+        for (let i = 0; i < 2; i++) { const s = Math.floor(v.time * 24) + i * 31 + (u.id || 0), a0 = (s % 7) / 7 * Math.PI * 2; ctx.globalAlpha = 1 - k;
+          raiozinhoZigue(ctx, x + Math.cos(a0) * 7, y - 14 + Math.sin(a0) * 11, x + Math.cos(a0 + 2) * 7, y - 14 + Math.sin(a0 + 2) * 11, s, .45); }
+      }));
+    }
+  }
+  return { preparar };
+})();
+if (typeof VillageMap !== "undefined") Ganchos.camada(VillageMap.prototype, "prepareDrawables", "raiozeiro:camadas", base => function (...a) {
+  try { RaiozeiroVisual.preparar(this); } catch (e) { if (!this.raiozeiroErro) { this.raiozeiroErro = true; console.error(e); } }
+  return base.apply(this, a);
+});
+
+// para testes: 5 Raiozeiros no começo da partida (só na página do jogo)
+if (typeof location !== "undefined" && typeof village !== "undefined" && village?.hall && RAIOZEIRO.inicialTeste > 0 && !village.world) {
+  try { Raiozeiro.tropa(village); } catch (e) { console.error(e); }
+}
 
 // ===== bussolas.js =====
 "use strict";

@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "e9651081ce7d944f",
+    "version": "2cd6a17680da5681",
     "dependencies": []
   },
   {
@@ -1182,7 +1182,7 @@
     "path": "raiozeiro.js",
     "type": "other",
     "group": "engine",
-    "version": "231bc97043b5533a",
+    "version": "597599a259107ad9",
     "dependencies": []
   },
   {
@@ -3070,7 +3070,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "8fe7fcf66db91028",
+    "version": "c162d92547443aae",
     "dependencies": []
   },
   {
@@ -3094,7 +3094,7 @@
     "path": "tropas-magicas.js",
     "type": "other",
     "group": "engine",
-    "version": "a6f61f79729ab9b6",
+    "version": "200bb97b4cc90392",
     "dependencies": []
   },
   {

@@ -11,9 +11,9 @@
 // Som: recortes do som elétrico do Raio (o chiado da corrente), um no arremesso e outro
 // em cada pulo.
 // (o tipo raiozeiro e o esquadrão raiozeiros ficam em combate.js: UNIT_TYPES é congelado)
-// Para testes: a partida começa com 5 Raiozeiros perto do Centro (RAIOZEIRO.inicialTeste).
+// Para testes: a partida começa com 5 Raiozeiros perto do Centro (TROPAS_TESTE em tropas-magicas.js).
 // =========================================================
-const RAIOZEIRO = { saltos: 3, alcanceSalto: 2.5, danoSalto: .75, intervalo: .14, choque: .6, inicialTeste: 5 };
+const RAIOZEIRO = { saltos: 3, alcanceSalto: 2.5, danoSalto: .75, intervalo: .14, choque: .6 };
 
 const Raiozeiro = (() => {
   const vitimas = v => [...v.units, ...v.workers, ...(v.rival?.workers || []), ...(v.gnomes?.workers || [])];
@@ -55,7 +55,7 @@ const Raiozeiro = (() => {
     if (v.faiscasRaiozinho?.length) v.faiscasRaiozinho = v.faiscasRaiozinho.filter(f => t - f.t0 < .5);
   }
   // tropa de teste: 5 Raiozeiros perto do Centro, como um esquadrão comum
-  function tropa(v, n = RAIOZEIRO.inicialTeste) {
+  function tropa(v, n = 5) {
     // na frente do Centro, um pouco afastados (encostados no telhado ficam escondidos atrás dele)
     const H = v.hall, S = H.size || 4, fx = H.x + S / 2, fy = H.y + S + 3.5, tiles = [];
     for (let y = Math.floor(fy) - 4; y <= Math.floor(fy) + 6; y++) for (let x = Math.floor(fx) - 6; x <= Math.floor(fx) + 6; x++)
@@ -152,7 +152,4 @@ if (typeof VillageMap !== "undefined") Ganchos.camada(VillageMap.prototype, "pre
   return base.apply(this, a);
 });
 
-// para testes: 5 Raiozeiros no começo da partida (só na página do jogo)
-if (typeof location !== "undefined" && typeof village !== "undefined" && village?.hall && RAIOZEIRO.inicialTeste > 0 && !village.world) {
-  try { Raiozeiro.tropa(village); } catch (e) { console.error(e); }
-}
+// para testes: os Raiozeiros do começo da partida nascem em tropas-magicas.js (TROPAS_TESTE), junto com as outras tropas novas

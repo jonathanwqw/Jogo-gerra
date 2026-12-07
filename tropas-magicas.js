@@ -15,8 +15,11 @@
 // Para testes: a partida começa com 4 Geleiros e 2 Druidas na frente do Centro.
 // (os tipos e esquadrões ficam em combate.js: UNIT_TYPES é congelado)
 // =========================================================
-const GELEIRO = { vezEntre: 1.25, congela: 2, inicialTeste: 4 };
-const DRUIDA = { presos: 3, segura: 10, alcance: 5.5, bonus: .1, viaja: .55, descanso: 5, inicialTeste: 2 };
+const GELEIRO = { vezEntre: 1.25, congela: 2 };
+const DRUIDA = { presos: 3, segura: 10, alcance: 5.5, bonus: .1, viaja: .55, descanso: 5 };
+// V156: para testar contra o inimigo, a partida começa com UM esquadrão de cada tropa nova:
+// 5 Raiozeiros, 4 Geleiros e 2 Druidas. Para desligar uma: ponha 0 no número dela.
+const TROPAS_TESTE = [["raiozeiros", 5, 0], ["geleiros", 4, -1], ["druidas", 2, 1]];
 
 const TropasMagicas = (() => {
   const vitimas = v => [...v.units, ...v.workers, ...(v.rival?.workers || []), ...(v.gnomes?.workers || [])];
@@ -108,7 +111,7 @@ const TropasMagicas = (() => {
 
   // ---------------------------------------------------------------- tropa de teste
   function tropa(v, key, n, lado) {
-    const H = v.hall, S = H.size || 4, fx = H.x + S / 2 + lado * 5.5, fy = H.y + S + 3.5, tiles = [];
+    const H = v.hall, S = H.size || 4, fx = H.x + S / 2 + lado * 7, fy = H.y + S + 4, tiles = [];
     const ocupado = (x, y) => v.units.some(u => Math.abs(u.x - x - .5) < .9 && Math.abs(u.y - y - .5) < .9);
     for (let y = Math.floor(fy) - 4; y <= Math.floor(fy) + 6; y++) for (let x = Math.floor(fx) - 6; x <= Math.floor(fx) + 6; x++)
       if (inside(x, y) && !v.blocked(x, y) && !ocupado(x, y) && (x < H.x - 1 || x > H.x + S || y < H.y - 1 || y > H.y + S + 1)) tiles.push([x, y]);
@@ -440,10 +443,10 @@ function drawDruidStaff(ctx, jp, team, time) {
   line(ctx, [[4, -17.5], hand], "#e2b083", 2.4); oval(ctx, hand[0], hand[1], 1.6, 1.6, "#e2b083");
 }
 
-// para testes: 4 Geleiros (à esquerda dos Raiozeiros) e 2 Druidas (à direita), só na página do jogo
+// para testes: um esquadrão de cada tropa nova na frente do Centro (só na página do jogo)
 if (typeof location !== "undefined" && typeof village !== "undefined" && village?.hall && !village.world) {
-  try {
-    if (GELEIRO.inicialTeste > 0) TropasMagicas.tropa(village, "geleiros", GELEIRO.inicialTeste, -1);
-    if (DRUIDA.inicialTeste > 0) TropasMagicas.tropa(village, "druidas", DRUIDA.inicialTeste, 1);
-  } catch (e) { console.error(e); }
+  for (const [key, total, lado] of TROPAS_TESTE) {
+    try { for (let falta = total; falta > 0;) { const n = Math.min(SQUADS[key].count, falta); TropasMagicas.tropa(village, key, n, lado); falta -= n; } }
+    catch (e) { console.error(e); }
+  }
 }

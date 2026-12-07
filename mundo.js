@@ -113,7 +113,7 @@ class Village {
   get nextLevel() { return LEVELS[this.hall.level + 1]; }
   get houses() { return this.buildings.filter(building => building.done && building.kind === "casa").length; }
   get popCap() { return Math.min(POP_MAX, this.level.pop + this.houses * housePopulationForLevel(this.hall.level)); }
-  get soldiers() { return this.units.filter(unit => unit.team === "jogador").length; }
+  get soldiers() { return this.units.filter(unit => unit.team === "jogador" && !unit.fantasma).length; } // V153: fantasmas não ocupam população
   get population() { return this.workers.length + this.soldiers + (this.jornada?.refugiadosAbrigados || 0); }
   get populationBlocked() { return this.hall.queue > 0 && this.population >= this.popCap; }
   get builders() { return this.workers.filter(worker => worker.state === "construindo").length; }

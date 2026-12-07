@@ -125,7 +125,7 @@ class KingsHand {
     // fim de partida
     if (v.result && !m.resultSpoken) { m.resultSpoken = true; return this.pick([/^Vit/.test(v.result) ? "vitoria" : "derrota"], t, true); }
     if (v.result) return null;
-    const army = v.units.filter(u => u.team === "jogador" && !u.dead && !u.boat);
+    const army = v.units.filter(u => u.team === "jogador" && !u.dead && !u.boat && !u.fantasma); // V153: fantasmas não são recrutas nem baixas
     const fighters = army.filter(u => u.type !== "bombarda" && u.type !== "catapulta");
     const hostile = v.units.filter(u => !u.dead && (u.team === "rival" || (u.team === "inimigo" && !UNIT_TYPES[u.type]?.beast)));
     const near = hostile.filter(u => d2H(u.x, u.y) < 22 ** 2).length;

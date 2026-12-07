@@ -37,7 +37,8 @@ const POCAO_EMBLEMA = {
   areia: { cor: "#5a3e1c", px: [[6, 9], [7, 9], [8, 9], [9, 9], [10, 9], [7, 10], [8, 10], [9, 10], [8, 11]] }, // V149: redemoinho de areia (funil)
   nevoa: { cor: "#ffffff", px: [[7, 9], [8, 9], [6, 10], [7, 10], [8, 10], [9, 10], [10, 10], [7, 11], [8, 11], [9, 11]] }, // V150: nuvem
   gelo: { cor: "#ffffff", px: [[8, 8], [8, 9], [8, 10], [8, 11], [8, 12], [6, 10], [7, 10], [9, 10], [10, 10], [7, 9], [9, 9], [7, 11], [9, 11]] }, // V150: floco de neve
-  veneno: { cor: "#eaffc0", px: [[7, 8], [8, 8], [9, 8], [6, 9], [8, 9], [10, 9], [7, 10], [8, 10], [9, 10], [7, 11], [9, 11]] } // V150: caveirinha
+  veneno: { cor: "#eaffc0", px: [[7, 8], [8, 8], [9, 8], [6, 9], [8, 9], [10, 9], [7, 10], [8, 10], [9, 10], [7, 11], [9, 11]] }, // V150: caveirinha
+  rebeliao: { cor: "#eef4ff", px: [[8, 7], [8, 8], [8, 9], [8, 10], [6, 10], [7, 10], [9, 10], [10, 10], [8, 11], [8, 12]] } // V153: espada
 };
 const pocaoSprites = {};
 function pocaoSprite(kind) {
@@ -67,6 +68,7 @@ const pocaoURL = kind => { const c = pocaoSprite(kind); return c ? c.toDataURL()
     if (kind === "redemoinho") return typeof Redemoinho !== "undefined" && Redemoinho.jogar(this, x, y); // V144: regras próprias
     if (kind === "raio" || kind === "raizes") return typeof PocoesV146 !== "undefined" && PocoesV146.jogar(this, kind, x, y); // V146
     if (kind === "areia") return typeof AreiaMovedica !== "undefined" && AreiaMovedica.jogar(this, x, y); // V149
+    if (kind === "rebeliao") return typeof Rebeliao !== "undefined" && Rebeliao.jogar(this, x, y); // V153
     if (kind === "nevoa" || kind === "gelo" || kind === "veneno") return typeof PocoesV150 !== "undefined" && PocoesV150.jogar(this, kind, x, y); // V150
     const s = this.potionStock(); if (!POCOES.tipos[kind] || !(s[kind] > 0) || !inside(Math.floor(x), Math.floor(y))) return false;
     s[kind]--;
@@ -376,6 +378,7 @@ const Pocoes = { armed: null };
     // V149: afundando na areia movediça: o corpo desce e é cortado na linha da areia
     if (typeof AreiaVisual !== "undefined" && AreiaVisual.corpo(ctx, unit, time, () => drawUnit(ctx, unit, time, selected))) return;
     // V150: névoa (meio transparente), gelo (azulado), veneno (esverdeado)
+    if (typeof RebeliaoVisual !== "undefined" && RebeliaoVisual.corpo(ctx, unit, time, c => drawUnit(c, unit, time, c === ctx && selected))) return; // V153: fantasma
     if (typeof PocoesV150Visual !== "undefined" && PocoesV150Visual.corpo(ctx, unit, time, c => drawUnit(c, unit, time, c === ctx && selected))) return;
     const fury = unit._fury > time, haste = unit._haste > time;
     if (unit.team !== "jogador" || (!fury && !haste)) return base(ctx, unit, time, selected);

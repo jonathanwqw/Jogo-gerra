@@ -29,7 +29,9 @@ const POCOES = {
     // V150: névoa, gelo e pântano venenoso (regras e animação em pocoes-v150.js)
     nevoa: { nome: "Névoa", especial: true, preco: 100, cor: "#9aa3ad", claro: "#eef1f4", escuro: "#4a525c", texto: "Uma nuvem de fumaça cobre o círculo: suas tropas e aldeões lá dentro ficam escondidos. O inimigo e as torres não os escolhem como alvo, e quem já atacava perde o alvo." },
     gelo: { nome: "Gelo", especial: true, preco: 115, cor: "#7fd0f0", claro: "#e8f8ff", escuro: "#2a5d80", texto: "O chão congela: inimigos no círculo andam a 30%, atacam na metade do ritmo e levam +30% de dano de tudo. Combina com o Raio." },
-    veneno: { nome: "Pântano Venenoso", especial: true, preco: 105, cor: "#7fbf3a", claro: "#d6f59a", escuro: "#2f4a14", texto: "Uma poça venenosa por 15 s: fere quem pisa e deixa envenenado por mais 4 s depois de sair. Boa para fechar uma passagem." }
+    veneno: { nome: "Pântano Venenoso", especial: true, preco: 105, cor: "#7fbf3a", claro: "#d6f59a", escuro: "#2f4a14", texto: "Uma poça venenosa por 15 s: fere quem pisa e deixa envenenado por mais 4 s depois de sair. Boa para fechar uma passagem." },
+    // V153: rebelião (regras e animação em pocao-rebeliao.js)
+    rebeliao: { nome: "Rebelião", especial: true, preco: 160, cor: "#7fa8ff", claro: "#e0ecff", escuro: "#2a3f7a", texto: "Sobem do chão 10 espadachins fantasmas que lutam por você por 2 minutos: metade da vida de um espadachim, o mesmo dano. Dê ordens como a qualquer tropa." }
   },
   inicialTeste: 2,    // V147: poções de cada tipo no começo da partida (só para testes)
   healPulse: .5, healShare: .05, furia: 1.5, celeridade: 1.6

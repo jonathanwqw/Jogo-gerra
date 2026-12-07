@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "7014c0666e3a8c72",
+    "version": "305698870848625b",
     "dependencies": []
   },
   {
@@ -60,7 +60,7 @@
     "path": "alquimia-definicoes.js",
     "type": "other",
     "group": "engine",
-    "version": "04c4a348a53aaec2",
+    "version": "a60c3a801be1ad88",
     "dependencies": []
   },
   {
@@ -212,7 +212,7 @@
     "path": "combate.js",
     "type": "other",
     "group": "engine",
-    "version": "2a5bd9f27b576ce2",
+    "version": "6c4bd431fb0bfece",
     "dependencies": []
   },
   {
@@ -585,7 +585,7 @@
     "path": "index-dev.html",
     "type": "other",
     "group": "engine",
-    "version": "8ec982f65eee6f5a",
+    "version": "2d842a189fa36411",
     "dependencies": [
       "file:manifest.webmanifest",
       "file:icones/icone.svg",
@@ -707,6 +707,7 @@
       "file:pocoes-v146.js",
       "file:pocao-areia.js",
       "file:pocoes-v150.js",
+      "file:pocao-rebeliao.js",
       "file:bussolas.js"
     ]
   },
@@ -819,7 +820,7 @@
     "path": "mao-do-rei.js",
     "type": "other",
     "group": "engine",
-    "version": "e7c07a0e02c1b842",
+    "version": "fd78bad31eca5f9f",
     "dependencies": []
   },
   {
@@ -859,7 +860,7 @@
     "path": "mundo.js",
     "type": "other",
     "group": "engine",
-    "version": "740239fa8f271335",
+    "version": "660cb88f6f462cef",
     "dependencies": []
   },
   {
@@ -967,6 +968,14 @@
     "dependencies": []
   },
   {
+    "id": "file:pocao-rebeliao.js",
+    "path": "pocao-rebeliao.js",
+    "type": "other",
+    "group": "engine",
+    "version": "930020dec74b934e",
+    "dependencies": []
+  },
+  {
     "id": "file:pocao-redemoinho.js",
     "path": "pocao-redemoinho.js",
     "type": "other",
@@ -995,7 +1004,7 @@
     "path": "pocoes.js",
     "type": "other",
     "group": "engine",
-    "version": "edd366c8579ecc3a",
+    "version": "b8556677b0643594",
     "dependencies": []
   },
   {
@@ -1203,7 +1212,7 @@
     "path": "santuario.js",
     "type": "other",
     "group": "engine",
-    "version": "4b7841300ad843b3",
+    "version": "e22e599584898aa8",
     "dependencies": []
   },
   {
@@ -3035,7 +3044,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "517c051cf35ba5ae",
+    "version": "b920642773a3d23f",
     "dependencies": []
   },
   {

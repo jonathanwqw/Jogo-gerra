@@ -37,10 +37,11 @@ function militarySpec(world, unit) {
   Object.freeze(spec); militaryBonusCache.set(key,spec); return spec;
 }
 function syncMilitaryHealth(unit,spec) {
-  if (!unit.dead && unit.maxHp !== spec.hp) {
-    const old = unit.maxHp || spec.hp;
-    unit.hp = Math.min(spec.hp, unit.hp/old*spec.hp);
-    unit.maxHp = spec.hp;
+  const max = spec.hp * (unit.hpScale ?? 1); // V153: fantasma da Rebelião tem metade da vida
+  if (!unit.dead && unit.maxHp !== max) {
+    const old = unit.maxHp || max;
+    unit.hp = Math.min(max, unit.hp/old*max);
+    unit.maxHp = max;
   }
 }
 // A Atalaia (Torre de Vigia do AoE2) atira com o arqueiro que fica no topo.

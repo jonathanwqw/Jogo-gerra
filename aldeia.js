@@ -28128,6 +28128,18 @@ const Compressao = (() => {
         v.sound?.("cuboImplode", c.x, c.y); v.sound?.("raioCai", c.x, c.y, null, { gain: .5 });
       }
     }
+    // ninguém fica em pé dentro do buraco: quem está na boca é empurrado para a borda mais perto
+    for (const b of v.buracosCubo || []) {
+      const L = b.lado + .3;
+      for (const u of vitimas(v)) {
+        if (!v.isAlive(u) || u.isBuilding) continue;
+        const dx = u.x - b.x, dy = u.y - b.y;
+        if (Math.abs(dx) >= L || Math.abs(dy) >= L) continue;
+        const opc = [[b.x + (dx >= 0 ? L : -L), u.y, L - Math.abs(dx)], [u.x, b.y + (dy >= 0 ? L : -L), L - Math.abs(dy)], [b.x + (dx >= 0 ? -L : L), u.y, L + Math.abs(dx)], [u.x, b.y + (dy >= 0 ? -L : L), L + Math.abs(dy)]].sort((a, q) => a[2] - q[2]);
+        const ok = opc.find(([x, y]) => !v.blocked(Math.floor(x), Math.floor(y)));
+        if (ok) { u.x = ok[0]; u.y = ok[1]; }
+      }
+    }
     if (v.cubos?.length) v.cubos = v.cubos.filter(c => !c.fim);
     if (v.buracosCubo?.length) v.buracosCubo = v.buracosCubo.filter(b => t - b.t0 < CUBO.buracoDura);
   }
@@ -28397,10 +28409,12 @@ const CompressaoVisual = (() => {
     const desce = q => [q[0], q[1] + fundo];
     ctx.save(); ctx.globalAlpha = alfa;
     // sombra/chão pisado em volta
-    ctx.globalAlpha = .35 * alfa; poly(ctx, quadrado(b.x, b.y, L * 1.2), "#2e2416");
+    ctx.globalAlpha = .3 * alfa; poly(ctx, quadrado(b.x, b.y, L * 1.06), "#4a3a22");   // terra pisada fininha na beira (sem halo borrado)
     ctx.globalAlpha = alfa;
-    // fundo
-    poly(ctx, [W, N, E, S], "#141008");
+    // tudo de dentro do buraco é recortado pela BOCA (o losango da borda): as paredes não vazam para fora
+    ctx.save(); ctx.beginPath(); ctx.moveTo(...W); ctx.lineTo(...N); ctx.lineTo(...E); ctx.lineTo(...S); ctx.closePath(); ctx.clip();
+    // fundo (lá embaixo, deslocado pela profundidade)
+    poly(ctx, [W, N, E, S], "#0c0905"); poly(ctx, [desce(W), desce(N), desce(E), desce(S)], "#1a140c");
     // paredes de trás (as que dá para ver por dentro), em faixas: raiz/grama, terra, terra escura, pedra
     const faixas = [[0, .14, "#3d2b18"], [.14, .45, "#6b5236"], [.45, .75, "#55402a"], [.75, 1, "#4a4e55"]];
     for (const [A, B] of [[W, N], [N, E]]) {
@@ -28417,6 +28431,7 @@ const CompressaoVisual = (() => {
     // brilho que sobrou no fundo (resto da energia) — some nos primeiros segundos
     const resto = Math.max(0, 1 - (cena.time - b.t0) / 6);
     if (resto > 0) { ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = .4 * resto * alfa; oval(ctx, cx, cy + fundo * .6, 12, 5, COR.violeta); ctx.globalAlpha = .6 * resto * alfa; line(ctx, [W, N, E, S, W], "#cfefff", 1); ctx.restore(); }
+    ctx.restore();
     // borda: corte reto, com lascas e grama arrancada na boca
     ctx.globalAlpha = alfa; line(ctx, [W, N, E], "#2a1d10", 1.2); line(ctx, [E, S, W], "#8a7a5a", 1.3);
     let sd = Math.floor(b.seed * 31) % 233280 + 3; const r = () => ((sd = (sd * 9301 + 49297) % 233280) / 233280);

@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "e688e7fb6bad49b0",
+    "version": "9973e92ce5c65b84",
     "dependencies": []
   },
   {
@@ -220,7 +220,7 @@
     "path": "compressao.js",
     "type": "other",
     "group": "engine",
-    "version": "6839634efddec519",
+    "version": "c85825e60daa830a",
     "dependencies": []
   },
   {

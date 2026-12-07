@@ -39,7 +39,7 @@ if (typeof buildingMarkup === "function") {
     if (b.kind !== "santuario" || !b.done || !BUILDINGS.santuario.trains) return html;
     const botoes = '<div class="command-grid" role="group" aria-label="Tropas mágicas">' + BUILDINGS.santuario.trains.map((key, i) => {
       const sq = SQUADS[key];
-      return '<button type="button" class="cmd" data-action="train-squad" data-squad="' + key + '" id="sq-' + key + '" aria-label="Treinar ' + sq.name + '">' +
+      return '<button type="button" class="cmd" data-action="train-squad" data-squad="' + key + '" id="sq-' + key + '" title="' + sq.name + '" aria-label="Treinar ' + sq.name + '">' +
         '<kbd>' + TRAIN_KEYS[i] + '</kbd>' + iconIn(sq.symbol) + cardPadlock + '<span class="cmd-badge">×' + sq.count + '</span><span class="cmd-name">' + sq.short + '</span>' +
         '<span class="cmd-costs">' + costChips(sq.cost) + '</span><span class="cmd-costs cmd-ingredientes">' + TropasArcanas.chips(TropasArcanas.receita(key)) + '</span></button>';
     }).join("") + '</div><div id="cmd-info" class="cmd-info" aria-live="polite"></div>';

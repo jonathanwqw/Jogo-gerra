@@ -9,12 +9,12 @@ const UNIT_TYPES = {
   lanceiro: { name: "Lanceiro", hp: 45, attack: 3, armor: [0, 0], range: .95, reload: 3, speed: 1, los: 4, melee: true, cls: "infantaria", bonus: { cavalaria: 15 } },
   arqueiro: { name: "Arqueiro", hp: 30, attack: 4, armor: [0, 0], range: 8, reload: 2, speed: .96, los: 8, accuracy: .8, cls: "arqueiro", projectile: "arrow" },
   dardeiro: { name: "Dardeiro", hp: 30, attack: 2, armor: [0, 3], range: 4, reload: 3, speed: .96, los: 6, accuracy: .9, cls: "arqueiro", projectile: "javelin", bonus: { arqueiro: 3 } },
-  raiozeiro: { name: "Raiozeiro", hp: 45, attack: 5, armor: [0, 0], range: 5, reload: 2.6, speed: 1, los: 6, accuracy: 1, cls: "arqueiro", projectile: "raiozinho" }, // V154: raiozinho com choque em cadeia (raiozeiro.js)
-  geleiro: { name: "Geleiro", hp: 35, attack: 3, armor: [0, 1], range: 6, reload: 5, speed: .95, los: 7, accuracy: 1, cls: "arqueiro", projectile: "bolaGelo" }, // V155: bolinha de gelo congela 2 s (tropas-magicas.js)
-  druida: { name: "Druida", hp: 40, attack: 1, armor: [0, 1], range: 6, reload: 3, speed: .9, los: 7, accuracy: 1, cls: "arqueiro", projectile: "raizes" }, // V155: raízes seguram por 10 s; V160: 1 + até 4 em volta dele (60% do alcance da Bombarda)
-  compressor: { name: "Compressor", hp: 45, attack: 1, armor: [0, 1], range: 6, reload: 14, speed: .9, los: 7, accuracy: 1, cls: "arqueiro", projectile: "cubo" }, // V161: o grupo de 5 lança um cubo só (compressao.js)
-  aguadeiro: { name: "Aguadeiro", hp: 40, attack: 5, armor: [0, 1], range: 6, reload: 7, speed: .95, los: 7, accuracy: 1, cls: "arqueiro", projectile: "onda" }, // V157: o grupo lança uma onda só (tropas-elementais.js)
-  lancachamas: { name: "Lança-chamas", hp: 55, attack: 6, armor: [1, 1], range: 6, reload: 14.5, speed: .85, los: 7, accuracy: 1, cls: "arqueiro", projectile: "chamas" }, // V157: jorra 4,5 s, descansa 10 s
+  raiozeiro: { name: "Trovejante", hp: 45, attack: 5, armor: [0, 0], range: 5, reload: 2.6, speed: 1, los: 6, accuracy: 1, cls: "arqueiro", projectile: "raiozinho" }, // V154: raiozinho com choque em cadeia (raiozeiro.js)
+  geleiro: { name: "Arauto do Gelo", hp: 35, attack: 3, armor: [0, 1], range: 6, reload: 5, speed: .95, los: 7, accuracy: 1, cls: "arqueiro", projectile: "bolaGelo" }, // V155: bolinha de gelo congela 2 s (tropas-magicas.js)
+  druida: { name: "Völva", hp: 40, attack: 1, armor: [0, 1], range: 6, reload: 3, speed: .9, los: 7, accuracy: 1, cls: "arqueiro", projectile: "raizes" }, // V155: raízes seguram por 10 s; V160: 1 + até 4 em volta dele (60% do alcance da Bombarda)
+  compressor: { name: "Tecelão do Vazio", hp: 45, attack: 1, armor: [0, 1], range: 6, reload: 14, speed: .9, los: 7, accuracy: 1, cls: "arqueiro", projectile: "cubo" }, // V161: o grupo de 5 lança um cubo só (compressao.js)
+  aguadeiro: { name: "Filho de Ægir", hp: 40, attack: 5, armor: [0, 1], range: 6, reload: 7, speed: .95, los: 7, accuracy: 1, cls: "arqueiro", projectile: "onda" }, // V157: o grupo lança uma onda só (tropas-elementais.js)
+  lancachamas: { name: "Filho de Muspel", hp: 55, attack: 6, armor: [1, 1], range: 6, reload: 14.5, speed: .85, los: 7, accuracy: 1, cls: "arqueiro", projectile: "chamas" }, // V157: jorra 4,5 s, descansa 10 s
   batedor: { name: "Batedor", hp: 45, attack: 3, armor: [0, 2], range: .85, reload: 2, speed: 1.55, los: 6, melee: true, cls: "cavalaria", mounted: true },
   cavaleiro: { name: "Cavaleiro de Ferro", hp: 100, attack: 10, armor: [2, 2], range: .9, reload: 1.8, speed: 1.35, los: 4, melee: true, cls: "cavalaria", mounted: true, heavy: true },
   bombarda: { name: "Bombarda", hp: 80, attack: 40, armor: [2, 5], range: 12, minRange: 5, reload: 6.5, speed: .7, los: 14, accuracy: .92, cls: "cerco", projectile: "ball", splash: .8 },
@@ -70,12 +70,12 @@ const SQUADS = {
   lanceiros: { name: "Esquadrão de lanceiros", short: "Lanceiros", unit: "lanceiro", count: 5, cost: { comida: 175, madeira: 125 }, time: 50, symbol: "spear" },
   arqueiros: { minLevel: 2, name: "Dupla de arqueiros", short: "Arqueiros", unit: "arqueiro", count: 2, cost: { madeira: 50, ouro: 90 }, time: 40, symbol: "bow" },
   dardeiros: { name: "Trio de dardeiros", short: "Dardeiros", unit: "dardeiro", count: 3, cost: { comida: 75, madeira: 105 }, time: 45, symbol: "javelin" },
-  raiozeiros: { name: "Esquadrão de raiozeiros", short: "Raiozeiros", unit: "raiozeiro", count: 5, cost: { comida: 150, ouro: 150 }, time: 50, symbol: "javelin" }, // V154: por enquanto só nasce no começo (teste)
-  geleiros: { name: "Quarteto de geleiros", short: "Geleiros", unit: "geleiro", count: 4, cost: { comida: 120, ouro: 160 }, time: 55, symbol: "javelin" }, // V155 (teste)
-  druidas: { name: "Dupla de druidas", short: "Druidas", unit: "druida", count: 2, cost: { comida: 100, ouro: 180 }, time: 60, symbol: "javelin" }, // V155 (teste)
-  compressores: { name: "Quinteto do Cubo", short: "Cubo", unit: "compressor", count: 5, cost: { comida: 160, ouro: 220 }, time: 70, symbol: "cubo" }, // V161 · V163: treinado no Santuário (+ ingredientes)
-  aguadeiros: { name: "Quarteto da maré", short: "Maré", unit: "aguadeiro", count: 4, cost: { comida: 140, ouro: 160 }, time: 60, symbol: "javelin" }, // V157 (teste)
-  lancachamas: { name: "Dupla de lança-chamas", short: "Lança-chamas", unit: "lancachamas", count: 2, cost: { comida: 120, ouro: 200 }, time: 60, symbol: "javelin" }, // V157 (teste)
+  raiozeiros: { name: "Fúria de Thor", short: "Thor", unit: "raiozeiro", count: 5, cost: { comida: 150, ouro: 150 }, time: 50, symbol: "trovao" }, // V154: por enquanto só nasce no começo (teste)
+  geleiros: { name: "Guarda de Niflheim", short: "Niflheim", unit: "geleiro", count: 4, cost: { comida: 120, ouro: 160 }, time: 55, symbol: "geada" }, // V155 (teste)
+  druidas: { name: "Völvas de Yggdrasil", short: "Yggdrasil", unit: "druida", count: 2, cost: { comida: 100, ouro: 180 }, time: 60, symbol: "arvore" }, // V155 (teste)
+  compressores: { name: "Abismo de Ginnungagap", short: "Ginnungagap", unit: "compressor", count: 5, cost: { comida: 160, ouro: 220 }, time: 70, symbol: "cubo" }, // V161 · V163: treinado no Santuário (+ ingredientes)
+  aguadeiros: { name: "Ondas de Ægir", short: "Ægir", unit: "aguadeiro", count: 4, cost: { comida: 140, ouro: 160 }, time: 60, symbol: "mare" }, // V157 (teste)
+  lancachamas: { name: "Chamas de Surtr", short: "Surtr", unit: "lancachamas", count: 2, cost: { comida: 120, ouro: 200 }, time: 60, symbol: "chama" }, // V157 (teste)
   batedores: { name: "Patrulha de batedores", short: "Batedores", unit: "batedor", count: 3, cost: { comida: 240 }, time: 60, symbol: "horse" },
   cavaleiros: { name: "Dupla de cavaleiros de ferro", short: "Cavaleiros", unit: "cavaleiro", count: 2, cost: { comida: 120, ouro: 150 }, time: 55, symbol: "knight" },
   bombarda: { minLevel: 3, name: "Bombarda", short: "Bombarda", unit: "bombarda", count: 1, cost: { madeira: 225, ouro: 225 }, time: 56, symbol: "cannon" }

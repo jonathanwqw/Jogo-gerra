@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "0453b046c79d977a",
+    "version": "97f9765eb42829ab",
     "dependencies": []
   },
   {
@@ -212,7 +212,7 @@
     "path": "combate.js",
     "type": "other",
     "group": "engine",
-    "version": "3d89299106760609",
+    "version": "7de144b1da3494b7",
     "dependencies": []
   },
   {
@@ -537,7 +537,7 @@
     "path": "icones.js",
     "type": "other",
     "group": "engine",
-    "version": "cb403083e224cf9e",
+    "version": "71cf57f3ca64d485",
     "dependencies": []
   },
   {
@@ -3151,6 +3151,14 @@
     "dependencies": []
   },
   {
+    "id": "file:sprites/ui/magicas-v164.png",
+    "path": "sprites/ui/magicas-v164.png",
+    "type": "image",
+    "group": "sprites",
+    "version": "3243ab14aaf224f1",
+    "dependencies": []
+  },
+  {
     "id": "file:sprites/ui/predios-v138.png",
     "path": "sprites/ui/predios-v138.png",
     "type": "image",
@@ -3179,7 +3187,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "4953f4d7d3ff2dea",
+    "version": "0737e7b059d0274b",
     "dependencies": []
   },
   {
@@ -3203,7 +3211,7 @@
     "path": "tropas-arcanas.js",
     "type": "other",
     "group": "engine",
-    "version": "fa0f4c70cc78a58f",
+    "version": "636b0af49c1172ab",
     "dependencies": []
   },
   {

@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('assert'),fs=require('fs'),path=require('path');const {boot}=require('./interface.cjs');const a=boot(),root=path.resolve(__dirname,'..');
 a.run(`
- assert.equal(Object.keys(ICONES_PNG).length,33);
+ assert.equal(Object.keys(ICONES_PNG).length,38);
  for(const [nome,p]of Object.entries(ICONES_PNG)){
   const html=icon(nome);assert(html.includes('data-png-icon="'+nome+'"'),nome);assert(html.includes(p.arquivo));assert(!html.includes('<svg'),nome+' usa PNG');
  }
@@ -20,5 +20,5 @@ a.run(`
  assert(byId('selection-panel').querySelector('.subject-icon')?.querySelector('.panel-png'),'cabeçalho PNG');
  assert(byId('selection-panel').querySelector('.subject-icon')?.querySelector('.panel-png').getAttribute('data-png-icon')==='lumbercamp');
 `);
-for(const file of ['predios-v138.png','comandos-v138.png','cubo-v162.png']){const bytes=fs.readFileSync(path.join(root,'sprites/ui',file));assert.equal(bytes.subarray(1,4).toString(),'PNG');assert(fs.readFileSync(path.join(root,'sw.js'),'utf8').includes(file));}
-console.log('PAINÉIS PNG: 33 símbolos (+ cubo) / 15 construções / 8 treinamentos / custos / cabeçalho / ações de construir / controles simples e PNGs offline OK');
+for(const file of ['predios-v138.png','comandos-v138.png','cubo-v162.png','magicas-v164.png']){const bytes=fs.readFileSync(path.join(root,'sprites/ui',file));assert.equal(bytes.subarray(1,4).toString(),'PNG');assert(fs.readFileSync(path.join(root,'sw.js'),'utf8').includes(file));}
+console.log('PAINÉIS PNG: 38 símbolos (+ cubo e tropas mágicas) / 15 construções / 8 treinamentos / custos / cabeçalho / ações de construir / controles simples e PNGs offline OK');

@@ -203,7 +203,7 @@ const BUILDING_ICONS = { curral:"sheep", cais: "boat", casa: "house", quartel: "
   moinho: "windmill", fazenda: "wheat", palicada: "palisade", muralha: "wall", madeireira: "lumbercamp", pedreira: "quarry", mina: "mine", santuario: "sanctuary" };
 const BUILD_GROUPS = [["eco", "Economia"], ["mil", "Militar"], ["def", "Defesa"]];
 const buildLocked = item => item.locked || Boolean(village.buildRequirement(item.id));
-const TRAIN_KEYS = ["Q", "W", "E", "R"];
+const TRAIN_KEYS = ["Q", "W", "E", "R", "T", "Y"]; // V163: o Santuário treina 6 tropas mágicas
 const costChips = cost => Object.entries(cost).map(([type, amount]) =>
   '<span class="cmd-cost" style="--res:' + RESOURCE[type].color + '">' + iconIn(type) + amount + '</span>').join("");
 const commandCard = () =>
@@ -259,7 +259,7 @@ function squadButtons(building) {
 const MILITARY_INFO = {
   quartel: ["Treinamento militar", "Infantaria e arqueiros"],
   cavalarica: ["Cavalaria", "Cavalos e cavaleiros"],
-  fundicao: ["Armas de cerco", "Canhões e o Cubo"]
+  fundicao: ["Armas de cerco", "Canhões"]
 };
 
 function barracksMarkup(building) {

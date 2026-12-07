@@ -18,5 +18,16 @@ const ALQUIMIA = {
 };
 for(const [kind,s] of Object.entries(ALQUIMIA.postos))BUILDINGS[kind]={name:s.nome,cost:{madeira:80,pedra:20},time:30,hp:1000,pop:0,size:2,minLevel:2,alchemy:s.material,message:s.nome+" pronta. Os coletores do Comandante trabalham aqui."};
 function alquimiaLiberada(v){return Boolean(v.jornada?.gnomosDesbloqueados||(typeof GnomosJornada!=="undefined"&&GnomosJornada.liberados()));}
+// V163: tropas mágicas — treinadas no Santuário Arcano com o valor normal + os coletáveis da vila do Comandante.
+// Quantias grandes de propósito (uma poção grande gasta ~38): cada esquadrão custa de 75 a 135 ingredientes.
+ALQUIMIA.tropas={
+  raiozeiros:{poOuro:40,fungo:25,casca:15},
+  geleiros:{fungo:35,ervas:25,poOuro:15},
+  druidas:{ervas:40,casca:30,fungo:15},
+  aguadeiros:{ervas:35,fungo:30,casca:15},
+  lancachamas:{casca:40,poOuro:30,ervas:15},
+  compressores:{fungo:50,poOuro:45,casca:20,ervas:20}
+};
+BUILDINGS.santuario.trains=Object.keys(ALQUIMIA.tropas);
 POCOES.pack=1;
 BUILDINGS.santuario.message="Santuário Arcano pronto! Prepare poções com os ingredientes comprados do Comandante.";

@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "41dad3123b242bbc",
+    "version": "0453b046c79d977a",
     "dependencies": []
   },
   {
@@ -60,7 +60,7 @@
     "path": "alquimia-definicoes.js",
     "type": "other",
     "group": "engine",
-    "version": "a60c3a801be1ad88",
+    "version": "2a36cc8179ee36bf",
     "dependencies": []
   },
   {
@@ -212,7 +212,7 @@
     "path": "combate.js",
     "type": "other",
     "group": "engine",
-    "version": "8823fb250b6b4354",
+    "version": "3d89299106760609",
     "dependencies": []
   },
   {
@@ -330,7 +330,7 @@
     "path": "economia.js",
     "type": "other",
     "group": "engine",
-    "version": "1cf5494b4052897d",
+    "version": "e751ab6c40039be0",
     "dependencies": []
   },
   {
@@ -593,7 +593,7 @@
     "path": "index-dev.html",
     "type": "other",
     "group": "engine",
-    "version": "4d7107f1c37d9141",
+    "version": "df428c7a28157efe",
     "dependencies": [
       "file:manifest.webmanifest",
       "file:icones/icone.svg",
@@ -721,6 +721,7 @@
       "file:tropas-elementais.js",
       "file:ondas-ataque.js",
       "file:compressao.js",
+      "file:tropas-arcanas.js",
       "file:sons-v159.js",
       "file:bussolas.js"
     ]
@@ -765,7 +766,7 @@
     "path": "jogo.js",
     "type": "other",
     "group": "engine",
-    "version": "7d9256a111345c4c",
+    "version": "f9f07b7cefecea85",
     "dependencies": []
   },
   {
@@ -1058,7 +1059,7 @@
     "path": "politica/dossie.js",
     "type": "other",
     "group": "politica",
-    "version": "893aa224d7cc019b",
+    "version": "95197c6a058b9190",
     "dependencies": []
   },
   {
@@ -3178,7 +3179,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "3077918562c0caa8",
+    "version": "4953f4d7d3ff2dea",
     "dependencies": []
   },
   {
@@ -3195,6 +3196,14 @@
     "type": "other",
     "group": "engine",
     "version": "d1d0054f8167b23b",
+    "dependencies": []
+  },
+  {
+    "id": "file:tropas-arcanas.js",
+    "path": "tropas-arcanas.js",
+    "type": "other",
+    "group": "engine",
+    "version": "fa0f4c70cc78a58f",
     "dependencies": []
   },
   {

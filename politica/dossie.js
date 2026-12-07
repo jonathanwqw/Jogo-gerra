@@ -731,12 +731,11 @@ class Dossier {
     if (S) S._troops = true;
     try { return reserve.call(this); } finally { if (S) S._troops = false; }
   };
-  const trainSquad = Village.prototype.trainSquad;
-  Village.prototype.trainSquad = function (building, key, funding) {
+  Ganchos.camada(Village.prototype, "trainSquad", "dossie:tropas-do-estado", trainSquad => function (building, key, funding) { // V163: virou gancho
     const S = this.statePlan;
     if (S) S._troops = true;
     try { return trainSquad.call(this, building, key, funding); } finally { if (S) S._troops = false; }
-  };
+  });
   // 5. Correio: textos das cartas de empréstimo interceptadas.
   const text = ProvincePost.prototype.text;
   ProvincePost.prototype.text = function (m) {

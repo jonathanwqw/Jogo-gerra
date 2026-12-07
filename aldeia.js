@@ -1695,7 +1695,7 @@ const SQUADS = {
   raiozeiros: { name: "Esquadrão de raiozeiros", short: "Raiozeiros", unit: "raiozeiro", count: 5, cost: { comida: 150, ouro: 150 }, time: 50, symbol: "javelin" }, // V154: por enquanto só nasce no começo (teste)
   geleiros: { name: "Quarteto de geleiros", short: "Geleiros", unit: "geleiro", count: 4, cost: { comida: 120, ouro: 160 }, time: 55, symbol: "javelin" }, // V155 (teste)
   druidas: { name: "Dupla de druidas", short: "Druidas", unit: "druida", count: 2, cost: { comida: 100, ouro: 180 }, time: 60, symbol: "javelin" }, // V155 (teste)
-  compressores: { name: "Quinteto do Cubo", short: "Cubo", unit: "compressor", count: 5, cost: { comida: 160, ouro: 220 }, time: 70, symbol: "cubo" }, // V161 · V162: treinado na Fundição
+  compressores: { name: "Quinteto do Cubo", short: "Cubo", unit: "compressor", count: 5, cost: { comida: 160, ouro: 220 }, time: 70, symbol: "cubo" }, // V161 · V163: treinado no Santuário (+ ingredientes)
   aguadeiros: { name: "Quarteto da maré", short: "Maré", unit: "aguadeiro", count: 4, cost: { comida: 140, ouro: 160 }, time: 60, symbol: "javelin" }, // V157 (teste)
   lancachamas: { name: "Dupla de lança-chamas", short: "Lança-chamas", unit: "lancachamas", count: 2, cost: { comida: 120, ouro: 200 }, time: 60, symbol: "javelin" }, // V157 (teste)
   batedores: { name: "Patrulha de batedores", short: "Batedores", unit: "batedor", count: 3, cost: { comida: 240 }, time: 60, symbol: "horse" },
@@ -2490,7 +2490,7 @@ Object.assign(Village.prototype, {
 UNIT_TYPES.catapulta = { name: "Catapulta", hp: 50, attack: 40, armor: [0, 6], range: 7, minRange: 3, reload: 6, speed: .6, los: 9,
   accuracy: .9, cls: "cerco", projectile: "rock", splash: 1 };
 SQUADS.catapulta = { minLevel: 3, name: "Catapulta", short: "Catapulta", unit: "catapulta", count: 1, cost: { madeira: 160, ouro: 135 }, time: 46, symbol: "catapult" };
-BUILDINGS.fundicao.trains.push("catapulta", "compressores"); // V162: Quinteto do Cubo na Fundição (tecla E)
+BUILDINGS.fundicao.trains.push("catapulta");
 
 // ===== acampamentos.js =====
 "use strict";
@@ -11409,12 +11409,11 @@ class Dossier {
     if (S) S._troops = true;
     try { return reserve.call(this); } finally { if (S) S._troops = false; }
   };
-  const trainSquad = Village.prototype.trainSquad;
-  Village.prototype.trainSquad = function (building, key, funding) {
+  Ganchos.camada(Village.prototype, "trainSquad", "dossie:tropas-do-estado", trainSquad => function (building, key, funding) { // V163: virou gancho
     const S = this.statePlan;
     if (S) S._troops = true;
     try { return trainSquad.call(this, building, key, funding); } finally { if (S) S._troops = false; }
-  };
+  });
   // 5. Correio: textos das cartas de empréstimo interceptadas.
   const text = ProvincePost.prototype.text;
   ProvincePost.prototype.text = function (m) {
@@ -17169,6 +17168,17 @@ const ALQUIMIA = {
 };
 for(const [kind,s] of Object.entries(ALQUIMIA.postos))BUILDINGS[kind]={name:s.nome,cost:{madeira:80,pedra:20},time:30,hp:1000,pop:0,size:2,minLevel:2,alchemy:s.material,message:s.nome+" pronta. Os coletores do Comandante trabalham aqui."};
 function alquimiaLiberada(v){return Boolean(v.jornada?.gnomosDesbloqueados||(typeof GnomosJornada!=="undefined"&&GnomosJornada.liberados()));}
+// V163: tropas mágicas — treinadas no Santuário Arcano com o valor normal + os coletáveis da vila do Comandante.
+// Quantias grandes de propósito (uma poção grande gasta ~38): cada esquadrão custa de 75 a 135 ingredientes.
+ALQUIMIA.tropas={
+  raiozeiros:{poOuro:40,fungo:25,casca:15},
+  geleiros:{fungo:35,ervas:25,poOuro:15},
+  druidas:{ervas:40,casca:30,fungo:15},
+  aguadeiros:{ervas:35,fungo:30,casca:15},
+  lancachamas:{casca:40,poOuro:30,ervas:15},
+  compressores:{fungo:50,poOuro:45,casca:20,ervas:20}
+};
+BUILDINGS.santuario.trains=Object.keys(ALQUIMIA.tropas);
 POCOES.pack=1;
 BUILDINGS.santuario.message="Santuário Arcano pronto! Prepare poções com os ingredientes comprados do Comandante.";
 
@@ -17859,7 +17869,7 @@ const BUILDING_ICONS = { curral:"sheep", cais: "boat", casa: "house", quartel: "
   moinho: "windmill", fazenda: "wheat", palicada: "palisade", muralha: "wall", madeireira: "lumbercamp", pedreira: "quarry", mina: "mine", santuario: "sanctuary" };
 const BUILD_GROUPS = [["eco", "Economia"], ["mil", "Militar"], ["def", "Defesa"]];
 const buildLocked = item => item.locked || Boolean(village.buildRequirement(item.id));
-const TRAIN_KEYS = ["Q", "W", "E", "R"];
+const TRAIN_KEYS = ["Q", "W", "E", "R", "T", "Y"]; // V163: o Santuário treina 6 tropas mágicas
 const costChips = cost => Object.entries(cost).map(([type, amount]) =>
   '<span class="cmd-cost" style="--res:' + RESOURCE[type].color + '">' + iconIn(type) + amount + '</span>').join("");
 const commandCard = () =>
@@ -17915,7 +17925,7 @@ function squadButtons(building) {
 const MILITARY_INFO = {
   quartel: ["Treinamento militar", "Infantaria e arqueiros"],
   cavalarica: ["Cavalaria", "Cavalos e cavaleiros"],
-  fundicao: ["Armas de cerco", "Canhões e o Cubo"]
+  fundicao: ["Armas de cerco", "Canhões"]
 };
 
 function barracksMarkup(building) {
@@ -28642,6 +28652,74 @@ function drawCubeCaster(ctx, jp, team, time) {
     ctx.restore();
   }
   line(ctx, [[4, -17.5], a], "#e2b083", 2.4); oval(ctx, a[0], a[1], 1.5, 1.5, "#e2b083");
+}
+
+// ===== tropas-arcanas.js =====
+"use strict";
+// =========================================================
+// Aldeia CC — V163: TROPAS MÁGICAS NO SANTUÁRIO ARCANO
+//   As 6 tropas mágicas (Raiozeiros, Geleiros, Druidas, Maré, Lança-chamas e o Quinteto do Cubo)
+//   são treinadas no Santuário Arcano. Cada uma custa o valor normal (comida/ouro) MAIS os
+//   coletáveis da vila do Comandante (casca, ervas, pó de ouro e fungo) — receitas em
+//   ALQUIMIA.tropas (alquimia-definicoes.js), em quantias grandes para serem difíceis de ter.
+//   Cancelar o treino devolve os recursos e os ingredientes.
+// =========================================================
+const TropasArcanas = (() => {
+  const receita = k => ALQUIMIA.tropas?.[k] || null;
+  const P = Village.prototype;
+  P.troopIngredientProblem = function (key) {
+    const r = receita(key); if (!r) return null;
+    const s = this.alchemyStock(), falta = Object.entries(r).filter(([m, n]) => s[m] + 1e-6 < n);
+    return falta.length ? "Faltam ingredientes do Comandante: " + falta.map(([m, n]) => (n - Math.floor(s[m])) + " " + ALQUIMIA.materiais[m].nome).join(" · ") + "." : null;
+  };
+  Ganchos.camada(P, "trainSquad", "tropas-arcanas:ingredientes", base => function (building, key, funding = null) {
+    const r = receita(key);
+    if (!r || !building?.done || !(BUILDINGS[building.kind].trains || []).includes(key)) return base.call(this, building, key, funding);
+    const falta = this.troopIngredientProblem(key); if (falta) return falta;
+    const out = base.call(this, building, key, funding);
+    if (!out) { const s = this.alchemyStock(); for (const [m, n] of Object.entries(r)) s[m] -= n; }
+    return out;
+  });
+  Ganchos.camada(P, "refundSquadOrder", "tropas-arcanas:devolve", base => function (order) {
+    const out = base.call(this, order), r = receita(squadOrderKey(order));
+    if (r) { const s = this.alchemyStock(); for (const [m, n] of Object.entries(r)) s[m] += n; }
+    return out;
+  });
+  const chips = r => Object.entries(r).map(([m, n]) => '<span class="cmd-cost ingrediente" title="' + n + ' ' + ALQUIMIA.materiais[m].nome + '" style="--res:' + ALQUIMIA.materiais[m].cor + '">' + iconIn(ALQUIMIA.materiais[m].icone) + n + '</span>').join("");
+  return { receita, chips };
+})();
+
+if (typeof buildingMarkup === "function") {
+  // painel do Santuário: poções (como antes) + a seção de tropas mágicas com a receita de cada uma
+  Ganchos.camada(globalThis, "buildingMarkup", "tropas-arcanas:painel", markup => function (b) {
+    const html = markup(b);
+    if (b.kind !== "santuario" || !b.done || !BUILDINGS.santuario.trains) return html;
+    const botoes = '<div class="command-grid" role="group" aria-label="Tropas mágicas">' + BUILDINGS.santuario.trains.map((key, i) => {
+      const sq = SQUADS[key];
+      return '<button type="button" class="cmd" data-action="train-squad" data-squad="' + key + '" id="sq-' + key + '" aria-label="Treinar ' + sq.name + '">' +
+        '<kbd>' + TRAIN_KEYS[i] + '</kbd>' + iconIn(sq.symbol) + cardPadlock + '<span class="cmd-badge">×' + sq.count + '</span><span class="cmd-name">' + sq.short + '</span>' +
+        '<span class="cmd-costs">' + costChips(sq.cost) + '</span><span class="cmd-costs cmd-ingredientes">' + TropasArcanas.chips(TropasArcanas.receita(key)) + '</span></button>';
+    }).join("") + '</div><div id="cmd-info" class="cmd-info" aria-live="polite"></div>';
+    const k = html.indexOf('id="action-demolish"'), corte = k > 0 ? html.lastIndexOf("<button", k) : -1, antes = corte > 0 ? html.slice(0, corte) : html, depois = corte > 0 ? html.slice(corte) : "";
+    return antes + '<section class="panel-group"><h3>Tropas mágicas <small>valor + ingredientes do Comandante</small></h3>' + botoes +
+      '<div id="bk-training"><ul class="queue" id="bk-list"></ul><progress id="bk-progress" aria-label="Progresso do treino" max="1"></progress>' +
+      '<p id="bk-note" class="note"></p>' + action("cancel-squad", "Cancelar último da fila", "close", "action-sub") + '</div>' +
+      '<p id="bk-rally" class="note"></p></section>' + depois;
+  });
+  Ganchos.camada(globalThis, "updateBuildingPanel", "tropas-arcanas:atualizar", update => function (b) {
+    const out = update(b);
+    if (b.kind !== "santuario" || !b.done || !BUILDINGS.santuario.trains || !byId("bk-list")) return out;
+    updateBarracksPanel(b);
+    for (const key of BUILDINGS.santuario.trains) {
+      const falta = village.troopIngredientProblem(key); if (!falta) continue;
+      const button = byId("sq-" + key);
+      uiClass(button, "short", true); uiAttr(button, "aria-disabled", "true"); uiWrite(button, "title", falta);
+    }
+    return out;
+  });
+  const css = document.createElement("style");
+  css.textContent = ".sidebar .cmd .cmd-ingredientes .cmd-cost.ingrediente{color:var(--res);font-size:11px;font-weight:700}.cmd-ingredientes{border-top:1px solid #ffffff1a;padding-top:2px}";
+  (document.head || document.body)?.appendChild?.(css);
 }
 
 // ===== sons-v159.js =====

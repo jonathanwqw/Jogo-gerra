@@ -12,6 +12,7 @@ const UNIT_TYPES = {
   raiozeiro: { name: "Raiozeiro", hp: 45, attack: 5, armor: [0, 0], range: 5, reload: 2.6, speed: 1, los: 6, accuracy: 1, cls: "arqueiro", projectile: "raiozinho" }, // V154: raiozinho com choque em cadeia (raiozeiro.js)
   geleiro: { name: "Geleiro", hp: 35, attack: 3, armor: [0, 1], range: 6, reload: 5, speed: .95, los: 7, accuracy: 1, cls: "arqueiro", projectile: "bolaGelo" }, // V155: bolinha de gelo congela 2 s (tropas-magicas.js)
   druida: { name: "Druida", hp: 40, attack: 1, armor: [0, 1], range: 6, reload: 3, speed: .9, los: 7, accuracy: 1, cls: "arqueiro", projectile: "raizes" }, // V155: raízes seguram por 10 s; V160: 1 + até 4 em volta dele (60% do alcance da Bombarda)
+  compressor: { name: "Compressor", hp: 45, attack: 1, armor: [0, 1], range: 6, reload: 14, speed: .9, los: 7, accuracy: 1, cls: "arqueiro", projectile: "cubo" }, // V161: o grupo de 5 lança um cubo só (compressao.js)
   aguadeiro: { name: "Aguadeiro", hp: 40, attack: 5, armor: [0, 1], range: 6, reload: 7, speed: .95, los: 7, accuracy: 1, cls: "arqueiro", projectile: "onda" }, // V157: o grupo lança uma onda só (tropas-elementais.js)
   lancachamas: { name: "Lança-chamas", hp: 55, attack: 6, armor: [1, 1], range: 6, reload: 14.5, speed: .85, los: 7, accuracy: 1, cls: "arqueiro", projectile: "chamas" }, // V157: jorra 4,5 s, descansa 10 s
   batedor: { name: "Batedor", hp: 45, attack: 3, armor: [0, 2], range: .85, reload: 2, speed: 1.55, los: 6, melee: true, cls: "cavalaria", mounted: true },
@@ -72,6 +73,7 @@ const SQUADS = {
   raiozeiros: { name: "Esquadrão de raiozeiros", short: "Raiozeiros", unit: "raiozeiro", count: 5, cost: { comida: 150, ouro: 150 }, time: 50, symbol: "javelin" }, // V154: por enquanto só nasce no começo (teste)
   geleiros: { name: "Quarteto de geleiros", short: "Geleiros", unit: "geleiro", count: 4, cost: { comida: 120, ouro: 160 }, time: 55, symbol: "javelin" }, // V155 (teste)
   druidas: { name: "Dupla de druidas", short: "Druidas", unit: "druida", count: 2, cost: { comida: 100, ouro: 180 }, time: 60, symbol: "javelin" }, // V155 (teste)
+  compressores: { name: "Quinteto do Cubo", short: "Cubo", unit: "compressor", count: 5, cost: { comida: 160, ouro: 220 }, time: 70, symbol: "javelin" }, // V161 (teste)
   aguadeiros: { name: "Quarteto da maré", short: "Maré", unit: "aguadeiro", count: 4, cost: { comida: 140, ouro: 160 }, time: 60, symbol: "javelin" }, // V157 (teste)
   lancachamas: { name: "Dupla de lança-chamas", short: "Lança-chamas", unit: "lancachamas", count: 2, cost: { comida: 120, ouro: 200 }, time: 60, symbol: "javelin" }, // V157 (teste)
   batedores: { name: "Patrulha de batedores", short: "Batedores", unit: "batedor", count: 3, cost: { comida: 240 }, time: 60, symbol: "horse" },
@@ -517,6 +519,7 @@ Object.assign(Village.prototype, {
           if (spec.melee) { unit.pending = true; this.sound(spec.beast ? "bite" : "swing", unit.x, unit.y, "u" + unit.id); }
           else if (spec.projectile === "javelin" || spec.projectile === "raiozinho" || spec.projectile === "bolaGelo") unit.pendingThrow = target;
           else if (spec.projectile === "raizes") { if (typeof Druida !== "undefined") Druida.lancar(this, unit, target); } // V155: raízes por baixo da terra
+          else if (spec.projectile === "cubo") { if (typeof Compressao !== "undefined") Compressao.lancar(this, unit, target); } // V161: cubo de compressão do grupo
           else if (spec.projectile === "onda") { if (typeof AguaFogo !== "undefined") AguaFogo.onda(this, unit, target); } // V157: ataque do grupo
           else if (spec.projectile === "chamas") { if (typeof AguaFogo !== "undefined") AguaFogo.jorrar(this, unit, target); } // V157: lança-chamas // V145: o dardo sai da mão no fim do embalo
           else this.shoot(unit, target, spec);

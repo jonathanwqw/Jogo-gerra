@@ -22,7 +22,7 @@ const DRUIDA = { presos: 5, laterais: 4, cadeia: .6, segura: 10, alcance: 6.5, b
 const druidaCadeia = () => (typeof UNIT_TYPES !== "undefined" && UNIT_TYPES.bombarda ? UNIT_TYPES.bombarda.range : 12) * DRUIDA.cadeia;
 // V156: para testar contra o inimigo, a partida começa com UM esquadrão de cada tropa nova:
 // 5 Raiozeiros, 4 Geleiros e 2 Druidas. Para desligar uma: ponha 0 no número dela.
-const TROPAS_TESTE = [["raiozeiros", 5, 0], ["geleiros", 4, -1], ["druidas", 2, 1], ["aguadeiros", 4, -1, 1], ["lancachamas", 2, 1, 1]]; // V157: + maré e lança-chamas (segunda fileira)
+const TROPAS_TESTE = [["raiozeiros", 5, 0], ["geleiros", 4, -1], ["druidas", 2, 1], ["aguadeiros", 4, -1, 1], ["lancachamas", 2, 1, 1], ["compressores", 5, 0, 1]]; // V161: + Quinteto do Cubo // V157: + maré e lança-chamas (segunda fileira)
 
 const TropasMagicas = (() => {
   const vitimas = v => [...v.units, ...v.workers, ...(v.rival?.workers || []), ...(v.gnomes?.workers || [])];

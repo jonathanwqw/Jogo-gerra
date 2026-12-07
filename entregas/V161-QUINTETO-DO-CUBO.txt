@@ -1,0 +1,32 @@
+V161 — QUINTETO DO CUBO (tropa nova, 5 Compressores)
+
+Inspirado no jutsu de compressão do velhinho da Pedra, refeito do nosso jeito
+(nome e visual próprios do jogo).
+
+COMO FUNCIONA
+  - 5 Compressores. Igual à onda: o ataque é do GRUPO, os cinco lançam UM cubo juntos.
+  - Alcance igual ao das raízes (6 casas). Recarga do grupo: 14 s.
+  - De cada mão sai um brilhinho dourado; os cinco voam em arco e se encontram no inimigo
+    (seguem o alvo se ele andar).
+  - No choque: clarão maior e nasce o QUADRADO de linhas douradas elétricas, com um feixe
+    de luz no centro. Ele gira cada vez mais rápido até parecer um bloco sólido, INFLA e
+    DESINFLA 3 vezes (cada vez mais forte) — quem está dentro fica preso e vai sendo puxado
+    para o meio — e então dá um último inflar e COMPRIME de vez.
+  - Na compressão: o inimigo que levou o choque MORRE na hora; os outros que o quadrado
+    pegou levam 50% da vida máxima deles. Quem está fora não leva nada. Prédios não.
+
+EFEITOS EM CAMADAS
+  Chão: poça de luz dourada, quadrado marcado no chão, rachaduras que se abrem com a pressão,
+  e depois a cicatriz (quadrado queimado com borda dourada e um buraco escuro no meio).
+  Cubo: faces de vidro dourado bem fracas, arestas em 4 camadas (brilho largo, faixa amarela
+  tremendo como eletricidade, faixa clara e núcleo branco reto), "fantasmas" do giro, nós de
+  energia nos cantos — as arestas de trás ficam atrás do inimigo e as da frente na frente.
+  Centro: feixe de luz do chão até o topo com núcleo branco piscando.
+  Partículas: rastro dos brilhinhos, faíscas do choque, arquinhos elétricos pulando das arestas,
+  pontinhos de luz sendo sugados para o centro, faíscas nos presos.
+  Compressão: clarão branco, dois anéis de onda de choque no chão, risco de luz subindo ao céu,
+  raios em volta, 90 faíscas, poeira e o morto se desfazendo em lascas douradas.
+  Sons: lançamento, choque (+ chiado elétrico gravado), zumbido que infla e desinfla e a
+  implosão (+ estalo do raio gravado).
+
+Para testar: a partida já começa com um Quinteto do Cubo na frente do Centro.

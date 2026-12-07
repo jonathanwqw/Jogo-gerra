@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "756e77748a548b2e",
+    "version": "c061741305ceb968",
     "dependencies": []
   },
   {
@@ -204,7 +204,7 @@
     "path": "combate-visual.js",
     "type": "other",
     "group": "engine",
-    "version": "16c9e69f260b78c0",
+    "version": "c578df96351b14ab",
     "dependencies": []
   },
   {
@@ -212,7 +212,15 @@
     "path": "combate.js",
     "type": "other",
     "group": "engine",
-    "version": "727d1f91115b7887",
+    "version": "a7d826df9f93bf18",
+    "dependencies": []
+  },
+  {
+    "id": "file:compressao.js",
+    "path": "compressao.js",
+    "type": "other",
+    "group": "engine",
+    "version": "c80e98a2e61bb318",
     "dependencies": []
   },
   {
@@ -585,7 +593,7 @@
     "path": "index-dev.html",
     "type": "other",
     "group": "engine",
-    "version": "fcaf183f50bbde83",
+    "version": "4d7107f1c37d9141",
     "dependencies": [
       "file:manifest.webmanifest",
       "file:icones/icone.svg",
@@ -712,6 +720,7 @@
       "file:tropas-magicas.js",
       "file:tropas-elementais.js",
       "file:ondas-ataque.js",
+      "file:compressao.js",
       "file:sons-v159.js",
       "file:bussolas.js"
     ]
@@ -969,7 +978,7 @@
     "path": "pixel-arte.js",
     "type": "other",
     "group": "engine",
-    "version": "64f518dc5c534d50",
+    "version": "0689a83937e82bf6",
     "dependencies": []
   },
   {
@@ -3161,7 +3170,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "db6d8b63500f777d",
+    "version": "07697d7d6eca4bad",
     "dependencies": []
   },
   {
@@ -3193,7 +3202,7 @@
     "path": "tropas-magicas.js",
     "type": "other",
     "group": "engine",
-    "version": "8a85946d134808d3",
+    "version": "156297a0ec964d6f",
     "dependencies": []
   },
   {

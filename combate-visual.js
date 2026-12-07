@@ -59,7 +59,11 @@ function paintUnitBody(ctx,unit,kind,draw){
 }
 function drawHumanBody(ctx,unit){
   const team=TEAM_COLORS[unit.team]||TEAM_COLORS.jogador,type=unit.type;
-  const archer=type==="arqueiro",bandit=type==="bandido",spear=type==="lanceiro"||type==="raiozeiro",javelin=type==="dardeiro",gunner=type==="artilheiro",ranged=archer||javelin,ice=type==="geleiro",druid=type==="druida",water=type==="aguadeiro",flame=type==="lancachamas";
+  const archer=type==="arqueiro",bandit=type==="bandido",spear=type==="lanceiro"||type==="raiozeiro",javelin=type==="dardeiro",gunner=type==="artilheiro",ranged=archer||javelin,ice=type==="geleiro",druid=type==="druida",water=type==="aguadeiro",flame=type==="lancachamas",cube=type==="compressor";
+  if (cube) { // V161: manto de pedra até a canela, com barra dourada
+    polygon(ctx, [[-6, -20], [6, -20], [8.5, -3], [-8, -2.5]], "#6b5a44", "#2a2016", 1);
+    polygon(ctx, [[-8, -4.5], [8.4, -5], [8.5, -3], [-8, -2.5]], "#d4a63a", "#5a4416", .6);
+  }
   if (flame) { // V157: dois tanques de combustível nas costas, com alças
     for (const xx of [-7.2, -4.4]) { line(ctx, [[xx, -26], [xx, -10]], "#3a2a12", 4.6); line(ctx, [[xx, -25.5], [xx, -10.5]], "#c9963a", 3); line(ctx, [[xx - .6, -25], [xx - .6, -11]], "#f2cf7a", .7); oval(ctx, xx, -26, 2.2, 1, "#8a6a2a"); }
     line(ctx, [[-8.5, -18], [-3, -18]], "#2a1a0c", 1.2);
@@ -87,6 +91,9 @@ function drawHumanBody(ctx,unit){
     for (const yy of [-17.5, -15, -12.6]) line(ctx, [[-5.4, yy], [5.8, yy]], "#8f7c55", .7);
   } else if (ranged) {
     polygon(ctx, [[-4, -20], [4, -20], [5, -10], [-5, -10]], "#7a5a36", "#3d2a18", .8);
+  } else if (cube) { // V161: peitoral de couro com um quadrado dourado no peito
+    polygon(ctx, [[-5.5, -20], [5.5, -20], [6.8, -8], [-6.3, -8]], "#8a7458", "#2a2016", .9);
+    polygon(ctx, [[-2.2, -17], [2.8, -17], [2.8, -12.2], [-2.2, -12.2]], null, "#ffd84a", 1); oval(ctx, .3, -14.6, .7, .7, "#fff6c8");
   } else if (water) { // V157: manto azul com barra de ondas brancas
     polygon(ctx, [[-5.5, -20], [5.5, -20], [7, -8], [-6.5, -7]], "#2d6fb0", "#163a60", .9);
     ctx.beginPath(); for (let q = 0; q < 4; q++) { const x0 = -5.8 + q * 3.2; ctx.moveTo(x0, -9); ctx.quadraticCurveTo(x0 + .8, -11.2, x0 + 1.6, -9.6); ctx.quadraticCurveTo(x0 + 2.4, -8.4, x0 + 3.2, -9.4); }
@@ -125,6 +132,10 @@ function drawHumanBody(ctx,unit){
     oval(ctx, 1, -27.2, 7.6, 1.8, "#8d9196", "#454a4f", .9);
     ctx.beginPath(); ctx.ellipse(1, -27.6, 4.4, 3.8, 0, Math.PI, 0); ctx.closePath();
     ctx.fillStyle = "#a3a9ae"; ctx.fill(); ctx.strokeStyle = "#454a4f"; ctx.lineWidth = .9; ctx.stroke();
+  } else if (cube) { // V161: chapéu largo de palha cinza com a pedra quadrada na frente
+    oval(ctx, 1, -27.4, 8.2, 2.2, "#9a9080", "#3a342a", .9);
+    ctx.beginPath(); ctx.moveTo(-3.5, -27.8); ctx.lineTo(1, -33.5); ctx.lineTo(5.5, -27.8); ctx.closePath(); ctx.fillStyle = "#b0a690"; ctx.fill(); ctx.strokeStyle = "#3a342a"; ctx.lineWidth = .8; ctx.stroke();
+    polygon(ctx, [[2.2, -29.6], [4, -29.6], [4, -27.9], [2.2, -27.9]], "#ffd84a", "#7a5a14", .5);
   } else if (water) { // capuz azul-turquesa com a ponta em forma de onda
     ctx.beginPath(); ctx.ellipse(1, -25.5, 5.8, 5.8, 0, Math.PI * 1.05, Math.PI * 2.05); ctx.closePath();
     ctx.fillStyle = "#3a8fb8"; ctx.fill(); ctx.strokeStyle = "#163a60"; ctx.lineWidth = .9; ctx.stroke();
@@ -161,10 +172,10 @@ function drawHuman(ctx, unit, time, opts = {}) {
   const type = unit.type;
   const motion = opts.moving ? Math.sin(unit.step) : 0;
   const archer = type === "arqueiro", bandit = type === "bandido", spear = type === "lanceiro";
-  const javelin = type === "dardeiro", gunner = type === "artilheiro", bolt = type === "raiozeiro", ice = type === "geleiro", druid = type === "druida", water = type === "aguadeiro", flame = type === "lancachamas";
+  const javelin = type === "dardeiro", gunner = type === "artilheiro", bolt = type === "raiozeiro", ice = type === "geleiro", druid = type === "druida", water = type === "aguadeiro", flame = type === "lancachamas", cube = type === "compressor";
   const ranged = archer || javelin;
   // V145: lanceiro e dardeiro inclinam o corpo no golpe (cisalhamento a partir dos pés)
-  const sp = spear ? spearPose(opts) : null, jp = javelin || bolt || ice || druid || water || flame ? javelinPose(opts) : null;
+  const sp = spear ? spearPose(opts) : null, jp = javelin || bolt || ice || druid || water || flame || cube ? javelinPose(opts) : null;
   const lean = sp ? sp.lean : jp ? jp.lean : 0, stride = sp ? sp.step * 3.5 : jp && (jp.phase === "throw" || jp.phase === "follow") ? 3 : 0;
   // Pernas e botas
   line(ctx, [[-3, -9], [-3 + motion * 4.5 - stride * .6, 0]], "#3b3026", 3.4);
@@ -198,6 +209,8 @@ function drawHuman(ctx, unit, time, opts = {}) {
     if (typeof drawIceCaster === "function") drawIceCaster(ctx, jp, team, time); // V155: bolinha de gelo na mão
   } else if (druid) {
     if (typeof drawDruidStaff === "function") drawDruidStaff(ctx, jp, team, time); // V155: cajado de galho
+  } else if (cube) {
+    if (typeof drawCubeCaster === "function") drawCubeCaster(ctx, jp, team, time); // V161: cubinho dourado entre as mãos
   } else if (water) {
     if (typeof drawWaterCaster === "function") drawWaterCaster(ctx, jp, team, time); // V157: bola d'água entre as mãos
   } else if (flame) {

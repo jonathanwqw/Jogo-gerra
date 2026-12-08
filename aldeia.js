@@ -1765,6 +1765,13 @@ function guardReset(world,u) {
 function guardReturn(world,u) {
   guardReset(world,u);u.target=null;u.order=null;u.guardReturning=true;u.guardRetry=0;
 }
+// V174: vai atrás de quem atacou, como uma ordem de ataque (sem a corrente do ponto de guarda).
+// Quando esse alvo morre, o ponto de guarda passa a ser onde a tropa está.
+function revidar(world,u,from) {
+  if(!world.isAlive(from)||u.target===from&&u.order?.revide)return;
+  guardReset(world,u);u.guardReturning=false;u.guardIgnored=null;u.returning=false;
+  u.target=from;u.order={kind:"attack",explicit:true,revide:true};u.guardEngaged=true;u.guardPoint=[u.x,u.y];
+}
 function guardTargetAllowed(world,u,t,spec) {
   if(!world.isAlive(t)||!world.hostileTo(u,t))return false;
   const h=u.guardPoint, r=militaryLeash(u,spec), reach=spec.range+(spec.melee?.25:0);
@@ -2349,9 +2356,20 @@ Object.assign(Village.prototype, {
         // ordem por levar dano no caminho — antes ela trocava de alvo, perdia a ordem e voltava ao ponto
         // de partida (a "corrente" do ponto de guarda) no meio do caminho.
         const comOrdem=target.order?.kind==="attack"&&target.order.explicit===true&&this.isAlive(target.target);
-        if(!comOrdem&&(!target.guardReturning || this.targetDistanceSq(target.x,target.y,from)<=spec.range**2) && (target.order?.explicit===true || guardTargetAllowed(this,target,from,spec)) && (!this.isAlive(target.target)||this.targetDistanceSq(target.x,target.y,target.target)>spec.range**2)){
-          // revida a partir de ONDE ESTÁ: o ponto de guarda vem junto (não corre de volta para o começo)
-          guardReset(this,target);target.guardReturning=false;target.target=from;target.order=null;target.guardEngaged=true;target.guardPoint=[target.x,target.y];
+        // V174: REVIDE. Quem leva um ataque sabe de onde ele veio, mesmo fora da sua visão (um arqueiro
+        // de longe), e vai atrás de quem atacou — sem a "corrente" do ponto de guarda. Não larga:
+        // uma ordem de ataque do jogador, um inimigo que já está no alcance dele, nem uma ordem de
+        // andar (o jogador pode estar recuando a tropa). Os colegas PARADOS por perto vêm ajudar.
+        const ocupado=this.isAlive(target.target)&&this.targetDistanceSq(target.x,target.y,target.target)<=(spec.range+.4)**2;
+        const andando=target.order?.kind==="move"&&!target.order.patrol;
+        if(!comOrdem&&!ocupado&&!andando)revidar(this,target,from);
+        const raio=8;   // colegas a até 8 casas ouvem a luta e vêm ajudar
+        for(const amigo of this.units){
+          if(amigo===target||amigo.dead||amigo.team!==target.team||amigo.stance==="ronda"||amigo.order?.kind==="move"||amigo.order?.explicit)continue;
+          if(this.isAlive(amigo.target)||amigo.guardReturning&&this.isAlive(amigo.guardIgnored))continue;
+          if((amigo.x-target.x)**2+(amigo.y-target.y)**2>raio*raio)continue;
+          const aspec=militarySpec(this,amigo);if(!aspec||aspec.cls==="cerco"||UNIT_TYPES[amigo.type]?.cls==="cerco")continue;
+          revidar(this,amigo,from);
         }
       } else if(!target.target&&!target.returning&&target.order?.kind!=="move")target.target=from;
     }
@@ -29451,7 +29469,7 @@ if (typeof village !== "undefined" && village && !village.world) { Missoes.inici
 //             o save é COPIADO por cima dela, objeto por objeto, mantendo as funções da partida
 //             nova. Objetos que só existem no save nascem com a classe certa.
 // =========================================================
-const VERSAO_JOGO = "V173";
+const VERSAO_JOGO = "V174";
 const SAVE = { banco: "aldeia-cc", loja: "saves", chave: "continuar", autosave: 120, manter: new Set(["decos", "listeners"]),
   // classes que são só "máquina" (filas de caminho, áreas de trabalho): ficam as da partida nova, vazias
   classesNovas: new Set(["NavigationQueue", "RouteWorkspace", "SeparationGrid", "CombatSectors", "AIProximity"]) };

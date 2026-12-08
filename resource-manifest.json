@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "64f5342df37645b9",
+    "version": "7240338206f65e10",
     "dependencies": []
   },
   {
@@ -220,7 +220,7 @@
     "path": "combate.js",
     "type": "other",
     "group": "engine",
-    "version": "8cc837fa9ff36493",
+    "version": "6ca707725dc371d1",
     "dependencies": []
   },
   {
@@ -601,7 +601,7 @@
     "path": "index-dev.html",
     "type": "other",
     "group": "engine",
-    "version": "99da88c588fef4b1",
+    "version": "fdbac89753be96d9",
     "dependencies": [
       "file:manifest.webmanifest",
       "file:icones/icone.svg",
@@ -743,7 +743,7 @@
     "path": "index.html",
     "type": "other",
     "group": "engine",
-    "version": "d30fc4515f092e4c",
+    "version": "975eb7b2d949c163",
     "dependencies": [
       "file:manifest.webmanifest",
       "file:icones/icone.svg",
@@ -1263,7 +1263,7 @@
     "path": "salvar.js",
     "type": "other",
     "group": "engine",
-    "version": "1d8f71e9778d5fb7",
+    "version": "8be6045d48f1563a",
     "dependencies": []
   },
   {
@@ -3287,7 +3287,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "393f81ef3f05c2f9",
+    "version": "00782d8127706f54",
     "dependencies": []
   },
   {

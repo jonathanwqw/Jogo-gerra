@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "652bc3a42d710031",
+    "version": "e3400af6016909ae",
     "dependencies": []
   },
   {
@@ -52,7 +52,7 @@
     "path": "aldeoes-seguranca-v70.js",
     "type": "other",
     "group": "engine",
-    "version": "48d0694ff7016ced",
+    "version": "3d8a264789347b92",
     "dependencies": []
   },
   {
@@ -457,7 +457,7 @@
     "path": "ganchos.js",
     "type": "other",
     "group": "engine",
-    "version": "54b4bfbbc50fdf90",
+    "version": "d3e9adf2c06003f7",
     "dependencies": []
   },
   {
@@ -601,7 +601,7 @@
     "path": "index-dev.html",
     "type": "other",
     "group": "engine",
-    "version": "238caf1de56ad53d",
+    "version": "8dfbbac5f39ab80e",
     "dependencies": [
       "file:manifest.webmanifest",
       "file:icones/icone.svg",
@@ -733,7 +733,9 @@
       "file:sons-v159.js",
       "file:bussolas.js",
       "file:missoes.js",
-      "file:dragao.js"
+      "file:dragao.js",
+      "file:salvar.js",
+      "file:menu.js"
     ]
   },
   {
@@ -741,7 +743,7 @@
     "path": "index.html",
     "type": "other",
     "group": "engine",
-    "version": "fa3a47c530fa5233",
+    "version": "b57208005bcbe198",
     "dependencies": [
       "file:manifest.webmanifest",
       "file:icones/icone.svg",
@@ -776,7 +778,7 @@
     "path": "jogo.js",
     "type": "other",
     "group": "engine",
-    "version": "359a72553ee201f0",
+    "version": "9ac6a6f5c14c4c7f",
     "dependencies": []
   },
   {
@@ -800,7 +802,7 @@
     "path": "jornada-vozes.js",
     "type": "other",
     "group": "engine",
-    "version": "ee9af3b4fb4345ec",
+    "version": "67223a4a11387a0e",
     "dependencies": []
   },
   {
@@ -845,7 +847,7 @@
     "path": "mao-do-rei.js",
     "type": "other",
     "group": "engine",
-    "version": "fd78bad31eca5f9f",
+    "version": "e6d666d091f90446",
     "dependencies": []
   },
   {
@@ -853,7 +855,7 @@
     "path": "mapa.js",
     "type": "other",
     "group": "engine",
-    "version": "6f39b2aa287cd4e0",
+    "version": "e0215edf62b4c82d",
     "dependencies": []
   },
   {
@@ -862,6 +864,14 @@
     "type": "other",
     "group": "engine",
     "version": "681096e507c919df",
+    "dependencies": []
+  },
+  {
+    "id": "file:menu.js",
+    "path": "menu.js",
+    "type": "other",
+    "group": "engine",
+    "version": "e03cc843f7819a94",
     "dependencies": []
   },
   {
@@ -1246,6 +1256,14 @@
     "type": "other",
     "group": "engine",
     "version": "69a875c227bda500",
+    "dependencies": []
+  },
+  {
+    "id": "file:salvar.js",
+    "path": "salvar.js",
+    "type": "other",
+    "group": "engine",
+    "version": "216754e0c6715a93",
     "dependencies": []
   },
   {
@@ -3065,6 +3083,62 @@
     "dependencies": []
   },
   {
+    "id": "file:sprites/menu/aldeia-v171.png",
+    "path": "sprites/menu/aldeia-v171.png",
+    "type": "image",
+    "group": "sprites",
+    "version": "fb2b79f79113e979",
+    "dependencies": []
+  },
+  {
+    "id": "file:sprites/menu/ceu-v171.png",
+    "path": "sprites/menu/ceu-v171.png",
+    "type": "image",
+    "group": "sprites",
+    "version": "2a0d1eb9d0f6bef3",
+    "dependencies": []
+  },
+  {
+    "id": "file:sprites/menu/fortaleza-v171.png",
+    "path": "sprites/menu/fortaleza-v171.png",
+    "type": "image",
+    "group": "sprites",
+    "version": "6927d9aa5fe39816",
+    "dependencies": []
+  },
+  {
+    "id": "file:sprites/menu/frente-v171.png",
+    "path": "sprites/menu/frente-v171.png",
+    "type": "image",
+    "group": "sprites",
+    "version": "fc1614e9771d2c03",
+    "dependencies": []
+  },
+  {
+    "id": "file:sprites/menu/logo-v171.png",
+    "path": "sprites/menu/logo-v171.png",
+    "type": "image",
+    "group": "sprites",
+    "version": "c960065261ab0bdd",
+    "dependencies": []
+  },
+  {
+    "id": "file:sprites/menu/montanhas-v171.png",
+    "path": "sprites/menu/montanhas-v171.png",
+    "type": "image",
+    "group": "sprites",
+    "version": "1d6348ad4c2467f0",
+    "dependencies": []
+  },
+  {
+    "id": "file:sprites/menu/nuvens-v171.png",
+    "path": "sprites/menu/nuvens-v171.png",
+    "type": "image",
+    "group": "sprites",
+    "version": "63f1e94a3cbd2ee1",
+    "dependencies": []
+  },
+  {
     "id": "file:sprites/postos/madeireira-v111-rival.png",
     "path": "sprites/postos/madeireira-v111-rival.png",
     "type": "image",
@@ -3229,7 +3303,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "8551b2594e8974d1",
+    "version": "f886619854a2f502",
     "dependencies": []
   },
   {

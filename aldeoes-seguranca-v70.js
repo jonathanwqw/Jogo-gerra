@@ -36,8 +36,16 @@
     }
     return v.around(h.x,h.y,size).find(([x,y])=>!occupied.has(key(x,y)))||null;
   }
+  // V171: antes de fugir, guarda o que o aldeão fazia (para voltar quando sair do Centro)
+  function lembrar(w){
+    if(w.refugeAntes)return;
+    const t=w.target;
+    w.refugeAntes={task:w.task,target:t,post:w.post||null,node:w.task==='coletar'&&t&&t.amount>0?t:null,
+      obra:w.task==='construir'&&t&&!t.dead?t:null,fazenda:w.task==='cultivar'&&t&&!t.dead?t:null};
+  }
   function shelter(v,w){
     if(!w.refuge){
+      lembrar(w);
       if(w.pecJob&&typeof finishPec==='function')finishPec(v,w.pecJob,false);
       v.clear(w);w.refuge=true;w.refugeSlot=null;w.refugeRetry=0;
     }
@@ -61,7 +69,7 @@
   P.updateWorker=function(w,dt){
     const root=this.world||this;
     if(w.dead)return;
-    if(this.hall.dead)return updateWorker.call(this,w,dt);
+    if(this.hall.dead){if(w.noCentro){w.noCentro=false;w.embarked=false;w.refuge=false;}return updateWorker.call(this,w,dt);}
     const recentlyHit=Number.isFinite(w.threatAt)&&root.time-w.threatAt<2;
     if(w.visionNext==null||this.time>=w.visionNext||recentlyHit&&!w.refuge){
       w.visionNext=this.time+.35+(w.id%5)*.025;
@@ -70,6 +78,7 @@
       else if(w.refugeSafeSince==null)w.refugeSafeSince=this.time;
     }
     if(!w.refuge)return updateWorker.call(this,w,dt);
+    if(w.noCentro)return;   // V171: está dentro do Centro, esperando a ordem de sair
     if(w._navigationPending)return;
     const slot=w.refugeSlot;
     if(slot&&w.route.length){
@@ -79,12 +88,30 @@
     }
     if(slot&&Math.hypot(w.x-slot[0]-.5,w.y-slot[1]-.5)<.4){
       w.task='refugio';w.state='refugiado';w.arrival=null;
+      // V171: chegou na porta: ENTRA no Centro (some do mapa e os inimigos não o acham mais)
+      if(!w.noCentro&&(this.team||'jogador')==='jogador'&&!this.isGnomeFaction){w.noCentro=true;w.embarked=true;w.route=[];w.goal=null;w.x=slot[0]+.5;w.y=slot[1]+.5;}
       // A IA pode voltar a trabalhar após 5 s seguros. Jogador aguarda ordem.
-      if(((this.team||'jogador')==='rival'||this.isGnomeFaction)&&!w.refugeDanger&&this.time-(w.refugeSafeSince??this.time)>=5){w.refuge=false;w.refugeSlot=null;this.clear(w);}
+      if(((this.team||'jogador')==='rival'||this.isGnomeFaction)&&!w.refugeDanger&&this.time-(w.refugeSafeSince??this.time)>=5){w.refuge=false;w.refugeSlot=null;w.noCentro=false;w.embarked=false;w.refugeAntes=null;this.clear(w);}
       return;
     }
     if(this.time>=(w.refugeRetry||0))shelter(this,w);
   };
+  // V171: "Retirar aldeões" — todos saem do Centro (e da fila da porta) e voltam ao que faziam antes
+  Object.assign(P,{abrigados:function(){return this.workers.filter(w=>!w.dead&&w.refuge);}});
+  Object.assign(P,{retirarAldeoes:function(){
+    let n=0;const v=this;
+    for(const w of v.abrigados()){
+      const a=w.refugeAntes;
+      w.refuge=false;w.refugeSlot=null;w.refugeRetry=0;w.noCentro=false;w.embarked=false;w.refugeAntes=null;
+      w.refugeDanger=false;w.refugeSafeSince=v.time;w.visionNext=v.time+3;   // 3 s para sair sem voltar correndo
+      v.clear(w);w.state='ocioso';w.task=null;n++;
+      if(!a)continue;
+      if(a.node&&a.node.amount>0){if(a.post)w.post=a.post;if(v.gather(w,a.node))continue;}
+      if(a.obra&&!a.obra.dead&&!a.obra.done&&v.sendToBuild(w,a.obra))continue;
+      if(a.fazenda&&!a.fazenda.dead&&typeof v.assignFarm==='function'){try{v.assignFarm(w,a.fazenda);continue;}catch(_){}}
+    }
+    return n;
+  }});
   // V72: sem separação geral entre aldeões; eles podem se sobrepor andando ou
   // parados. Na coleta, árvore, pedra e ouro têm um aldeão por vez (mundo.js,
   // gather). O refúgio continua com posições próprias na frente do Centro.

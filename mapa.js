@@ -606,6 +606,14 @@ class VillageMap {
     this.village = village;
     this.chunks = new Map();
     this.overview = renderOverview(village);
+    // V171: se o navegador/placa de vídeo apagar os canvases (troca de aba, driver reiniciado,
+    // pouca memória), o chão sumia e ficava só o fundo azul-esverdeado com tudo "flutuando".
+    // Agora o chão é refeito sozinho: pelo aviso do navegador e por uma conferência a cada 2,5 s.
+    if (canvas.addEventListener) {
+      canvas.addEventListener("contextrestored", () => this.recuperarChao("contexto"));
+      canvas.addEventListener("contextlost", e => { e.preventDefault?.(); this.chaoPerdido = true; });
+    }
+    if (typeof document !== "undefined" && document.addEventListener) document.addEventListener("visibilitychange", () => { if (!document.hidden) this.chaoConferirEm = 0; });
     this.particles = [];
     this.splats = [];
     this.decals = [];
@@ -692,18 +700,24 @@ class VillageMap {
       }
       if (best) return best;
     }
+    // V171: gente sempre antes de coisa. Aldeões, tropas, ovelhas e barcos têm prioridade sobre
+    // prédios, pedras e árvores: se a figura de um aldeão está em cima (ou atrás) de uma casa,
+    // o clique pega o aldeão — o mais perto do clique, se houver vários.
+    let gente = null, perto = Infinity;
     for (const hit of this.hits) {
-      if (hit.boat) {
-        if (distanceSq(x, y, ...hit.center) < Math.max(28, 24 / this.scale) ** 2) return hit;
-      } else if (hit.unit) {
-        if (distanceSq(x, y, ...hit.center) < 13 ** 2) return hit;
-      } else if (hit.sheep) {
-        if (distanceSq(x, y, ...hit.center) < 12 ** 2) return hit;
-      } else if (hit.worker) {
-        if (!skipWorkers && distanceSq(x, y, ...hit.center) < 15 ** 2) return hit;
-      } else if (hasPoint(hit.shape, x, y)) {
-        return hit;
-      }
+      let r = 0;
+      if (hit.boat) r = Math.max(28, 24 / this.scale);
+      else if (hit.unit) r = 13;
+      else if (hit.sheep) r = 12;
+      else if (hit.worker && !skipWorkers) r = 15;
+      if (!r) continue;
+      const d = distanceSq(x, y, ...hit.center) / (r * r);
+      if (d < 1 && d < perto) { gente = hit; perto = d; }
+    }
+    if (gente) return gente;
+    for (const hit of this.hits) {
+      if (hit.boat || hit.unit || hit.sheep || hit.worker) continue;
+      if (hit.shape && hasPoint(hit.shape, x, y)) return hit;
     }
     const [tx, ty] = unproject(x, y).map(Math.floor);
     if (this.village.inHall(tx, ty)) return { hall: true };
@@ -747,6 +761,7 @@ class VillageMap {
     const village = this.village;
     const far = s < .34;
     this.drawGround(ctx, far);
+    if (!far) this.conferirChao(); // V171: o chão foi apagado pelo navegador? refaz
     const hall = village.hall;
     this.hits = [];
     // Efeitos de combate (sangue, flechas) seguem o relógio do jogo: param na pausa.
@@ -894,7 +909,7 @@ class VillageMap {
     this.hits.reverse();
     const behind = (sum, px, py, tx, ty) => { for (let i = 0; i < covers.length; i++) { const c = covers[i]; if (sum < c.depth && this.podeCobrir(c.area, tx, ty) && hasPoint(c.shape, px, py)) return true; } return false; };
     for (const list of [village.workers, village.rival?.workers, village.gnomes?.workers]) if (list) for (const worker of list) {
-      if (!this.visibleAt(worker.x, worker.y)) continue;
+      if (worker.noCentro || !this.visibleAt(worker.x, worker.y)) continue;
       const wx = (worker.x - worker.y) * TILE_X, wy = (worker.x + worker.y) * TILE_Y - 16;
       if (behind(worker.x + worker.y, wx, wy, worker.x, worker.y)) {
         drawWorker(ctx, worker, village.time, selected.has(worker), true);
@@ -1037,6 +1052,45 @@ class VillageMap {
     ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(this.terrainFrame,0,0);ctx.restore();
   }
 
+  // V171: refaz tudo do chão (blocos, visão de longe, camadas com margem e a água)
+  recuperarChao(motivo) {
+    if (this.chunks) { for (const c of this.chunks.values()) if (c.canvas) { c.canvas.width = 0; c.canvas.height = 0; } this.chunks.clear(); }
+    this.overview = renderOverview(this.village); this.overviewAgua = this.village.water;
+    this.terrainFrameKey = null; this.terrainPending = true; this.chaoPerdido = false;
+    if (this.chaoCamadas) { this.chaoCamadas.reset = true; this.chaoCamadas.T.key = ""; this.chaoCamadas.A.key = ""; }
+    if (this.groundLayer) this.groundLayer.key = null;
+    this.waterRenderer = null;
+    this.chaoRefeito = (this.chaoRefeito || 0) + 1; this.chaoUltimoMotivo = motivo; this.chaoRefeitoEm = performance.now();
+  }
+  // olha o chão onde certamente há terra (Centro e meio da tela) no bloco pronto e na camada:
+  // se ali o pixel ficou transparente, a imagem foi apagada — refaz tudo
+  conferirChao() {
+    if (this.chaoPerdido) return this.recuperarChao("perdido");
+    const agora = performance.now();
+    if (agora < (this.chaoConferirEm || 0) || typeof document === "undefined" || !this.rect) return;
+    this.chaoConferirEm = agora + 2500;
+    if (agora - (this.chaoRefeitoEm || -1e9) < 6000) return;      // acabou de refazer: dá um tempo
+    const ler = (c, x, y) => { if (!c || x < 0 || y < 0 || x >= c.width || y >= c.height) return -1; try { return c.getContext("2d").getImageData(Math.floor(x), Math.floor(y), 1, 1).data[3]; } catch (e) { return -1; } };
+    const h = this.village.hall, pts = [];
+    if (h) pts.push([h.x + (h.size || 4) / 2, h.y + (h.size || 4) + 1.5]);
+    pts.push(unproject(this.camera.x, this.camera.y));
+    for (const [wx, wy] of pts) {
+      const tx = Math.floor(wx), ty = Math.floor(wy); if (!inside(tx, ty) || this.village.water?.waterAt?.(tx, ty)) continue;
+      const [px, py] = project(tx + .5, ty + .5);
+      // 1) o bloco do terreno daquele ponto
+      const ch = this.chunks?.get(Math.floor(tx / CHUNK) + "," + Math.floor(ty / CHUNK));
+      if (ch?.ready && ch.canvas) { const k = ch.res || 1; if (ler(ch.canvas, (px - ch.bounds.left) * k, (py - ch.bounds.top) * k) === 0) return this.recuperarChao("bloco vazio"); }
+      // 2) a camada com margem já montada (chao-camadas.js)
+      const T = this.chaoCamadas?.T;
+      if (T?.key && T.camX !== undefined) {
+        const d = this.dpr, s = this.scale, sx = (this.rect.x + (px - this.camera.x) * s) * d, sy = (this.rect.y + (py - this.camera.y) * s) * d;
+        const ox = (T.mx + (this.camera.x - T.camX) * s) * d, oy = (T.my + (this.camera.y - T.camY) * s) * d;
+        if (sx >= 0 && sy >= 0 && sx < this.width * d && sy < this.height * d && ler(T.canvas, ox + sx, oy + sy) === 0) return this.recuperarChao("camada vazia");
+      }
+      return;
+    }
+  }
+
   drawTerrain(ctx, far) {
     const ov = this.overview;
     for (const node of this.village.removed.splice(0)) {
@@ -1113,7 +1167,7 @@ class VillageMap {
     for(const buildings of [w.buildings,w.rival?.buildings||[],w.gnomes?.buildings||[]])for(const b of buildings)if(b.kind!=="fazenda")this.addDrawable(list,b,"building",buildingDepth(b),b.size/2);
     for(const u of w.units)this.addDrawable(list,u,"unit",u.x+u.y);
     for(const b of w.boats||[])this.addDrawable(list,b,"boat",b.x+b.y);
-    for(const workers of [w.workers,w.rival?.workers||[],w.gnomes?.workers||[]])for(const a of workers)this.addDrawable(list,a,"worker",a.x+a.y);
+    for(const workers of [w.workers,w.rival?.workers||[],w.gnomes?.workers||[]])for(const a of workers)if(!a.noCentro)this.addDrawable(list,a,"worker",a.x+a.y); // V171: dentro do Centro não aparece
     for(const a of w.sheep)this.addDrawable(list,a,"sheep",a.x+a.y);
     // V112: objetos de cenário (casa da senhora, personagens da Jornada...): {x, y, depth, draw(ctx, view) -> contorno}
     if(w.decos)for(const d of w.decos)if(!d.hidden)this.addDrawable(list,d,"deco",d.depth??d.x+d.y);
@@ -1250,7 +1304,7 @@ class VillageMap {
       const color = b.team === "gnomos" ? "#5b8fd0" : b.team === "rival" ? "#e95349" : b.kind === "fazenda" ? (b.exhausted ? "#8a6a42" : "#d9c25a") : BUILDINGS[b.kind].wall ? "#cfc8b4" : b.done ? "#e9b56c" : "#a08a5e";
       polygon(ctx, diamond(b.x, b.y, b.size), color, BUILDINGS[b.kind].wall ? null : "#f6d797", 4);
     }
-    for (const worker of [...this.village.workers, ...(this.village.rival?.workers || []),...(this.village.gnomes?.workers || [])]) oval(ctx, ...project(worker.x, worker.y), dot, dot * .75, worker.team === "gnomos" ? "#e6e2d6" : worker.team === "rival" ? "#ff7866" : "#8fe3ff", "#0b2a33", dot * .25);
+    for (const worker of [...this.village.workers, ...(this.village.rival?.workers || []),...(this.village.gnomes?.workers || [])]) if (!worker.noCentro) oval(ctx, ...project(worker.x, worker.y), dot, dot * .75, worker.team === "gnomos" ? "#e6e2d6" : worker.team === "rival" ? "#ff7866" : "#8fe3ff", "#0b2a33", dot * .25);
     if (typeof drawFishingMinimap === "function") drawFishingMinimap(this);
     const [left, top] = this.worldAt(0, 0);
     ctx.strokeStyle = "#fbebba";

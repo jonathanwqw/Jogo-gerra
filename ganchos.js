@@ -19,6 +19,14 @@
 // V167: MODO TESTE — atalhos de teste (2 de cada poção, um esquadrão de cada tropa mágica no
 // começo) só valem nos testes automáticos (sem página) ou abrindo o jogo com ?teste no endereço.
 // O jogo normal segue a história: tropas mágicas e poções só pelo Santuário + ingredientes do Comandante.
+// V171: AJUSTES do menu (ficam no navegador): legendas das falas e dublagem (vozes gravadas)
+const AJUSTES = (() => {
+  const padrao = { legendas: true, dublagem: true };
+  let a = { ...padrao };
+  try { Object.assign(a, JSON.parse(localStorage.getItem("aldeia-ajustes") || "{}")); } catch (e) { /* sem armazenamento */ }
+  a.salvar = () => { try { localStorage.setItem("aldeia-ajustes", JSON.stringify({ legendas: a.legendas, dublagem: a.dublagem })); } catch (e) { /* ok */ } };
+  return a;
+})();
 const MODO_TESTE = typeof location === "undefined" || /[?&]teste(?:[=&]|$)/.test(location.search || "");
 const Ganchos = (() => {
   const pontos = [];                 // { alvo, metodo, chave, original, camadas[], atual }

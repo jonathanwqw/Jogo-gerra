@@ -284,7 +284,7 @@ const JornadaVoice = (() => {
     const ticket = pedido, s = motor();
     pendente = { quem, texto };
     if (!s?.ctx || s.ctx.state !== "running") return false;
-    if (s.settings.muted) { pendente = null; return false; }
+    if (s.settings.muted || (typeof AJUSTES !== "undefined" && !AJUSTES.dublagem)) { pendente = null; return false; }   // V171: dublagem desligada no menu
     if (typeof KingsVoice !== "undefined") KingsVoice.stop();
     try {
       const buffer = await carregar(s.ctx, arquivo);

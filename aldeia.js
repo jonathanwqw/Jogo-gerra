@@ -23,6 +23,14 @@
 // V167: MODO TESTE — atalhos de teste (2 de cada poção, um esquadrão de cada tropa mágica no
 // começo) só valem nos testes automáticos (sem página) ou abrindo o jogo com ?teste no endereço.
 // O jogo normal segue a história: tropas mágicas e poções só pelo Santuário + ingredientes do Comandante.
+// V171: AJUSTES do menu (ficam no navegador): legendas das falas e dublagem (vozes gravadas)
+const AJUSTES = (() => {
+  const padrao = { legendas: true, dublagem: true };
+  let a = { ...padrao };
+  try { Object.assign(a, JSON.parse(localStorage.getItem("aldeia-ajustes") || "{}")); } catch (e) { /* sem armazenamento */ }
+  a.salvar = () => { try { localStorage.setItem("aldeia-ajustes", JSON.stringify({ legendas: a.legendas, dublagem: a.dublagem })); } catch (e) { /* ok */ } };
+  return a;
+})();
 const MODO_TESTE = typeof location === "undefined" || /[?&]teste(?:[=&]|$)/.test(location.search || "");
 const Ganchos = (() => {
   const pontos = [];                 // { alvo, metodo, chave, original, camadas[], atual }
@@ -3234,6 +3242,14 @@ class VillageMap {
     this.village = village;
     this.chunks = new Map();
     this.overview = renderOverview(village);
+    // V171: se o navegador/placa de vídeo apagar os canvases (troca de aba, driver reiniciado,
+    // pouca memória), o chão sumia e ficava só o fundo azul-esverdeado com tudo "flutuando".
+    // Agora o chão é refeito sozinho: pelo aviso do navegador e por uma conferência a cada 2,5 s.
+    if (canvas.addEventListener) {
+      canvas.addEventListener("contextrestored", () => this.recuperarChao("contexto"));
+      canvas.addEventListener("contextlost", e => { e.preventDefault?.(); this.chaoPerdido = true; });
+    }
+    if (typeof document !== "undefined" && document.addEventListener) document.addEventListener("visibilitychange", () => { if (!document.hidden) this.chaoConferirEm = 0; });
     this.particles = [];
     this.splats = [];
     this.decals = [];
@@ -3320,18 +3336,24 @@ class VillageMap {
       }
       if (best) return best;
     }
+    // V171: gente sempre antes de coisa. Aldeões, tropas, ovelhas e barcos têm prioridade sobre
+    // prédios, pedras e árvores: se a figura de um aldeão está em cima (ou atrás) de uma casa,
+    // o clique pega o aldeão — o mais perto do clique, se houver vários.
+    let gente = null, perto = Infinity;
     for (const hit of this.hits) {
-      if (hit.boat) {
-        if (distanceSq(x, y, ...hit.center) < Math.max(28, 24 / this.scale) ** 2) return hit;
-      } else if (hit.unit) {
-        if (distanceSq(x, y, ...hit.center) < 13 ** 2) return hit;
-      } else if (hit.sheep) {
-        if (distanceSq(x, y, ...hit.center) < 12 ** 2) return hit;
-      } else if (hit.worker) {
-        if (!skipWorkers && distanceSq(x, y, ...hit.center) < 15 ** 2) return hit;
-      } else if (hasPoint(hit.shape, x, y)) {
-        return hit;
-      }
+      let r = 0;
+      if (hit.boat) r = Math.max(28, 24 / this.scale);
+      else if (hit.unit) r = 13;
+      else if (hit.sheep) r = 12;
+      else if (hit.worker && !skipWorkers) r = 15;
+      if (!r) continue;
+      const d = distanceSq(x, y, ...hit.center) / (r * r);
+      if (d < 1 && d < perto) { gente = hit; perto = d; }
+    }
+    if (gente) return gente;
+    for (const hit of this.hits) {
+      if (hit.boat || hit.unit || hit.sheep || hit.worker) continue;
+      if (hit.shape && hasPoint(hit.shape, x, y)) return hit;
     }
     const [tx, ty] = unproject(x, y).map(Math.floor);
     if (this.village.inHall(tx, ty)) return { hall: true };
@@ -3375,6 +3397,7 @@ class VillageMap {
     const village = this.village;
     const far = s < .34;
     this.drawGround(ctx, far);
+    if (!far) this.conferirChao(); // V171: o chão foi apagado pelo navegador? refaz
     const hall = village.hall;
     this.hits = [];
     // Efeitos de combate (sangue, flechas) seguem o relógio do jogo: param na pausa.
@@ -3522,7 +3545,7 @@ class VillageMap {
     this.hits.reverse();
     const behind = (sum, px, py, tx, ty) => { for (let i = 0; i < covers.length; i++) { const c = covers[i]; if (sum < c.depth && this.podeCobrir(c.area, tx, ty) && hasPoint(c.shape, px, py)) return true; } return false; };
     for (const list of [village.workers, village.rival?.workers, village.gnomes?.workers]) if (list) for (const worker of list) {
-      if (!this.visibleAt(worker.x, worker.y)) continue;
+      if (worker.noCentro || !this.visibleAt(worker.x, worker.y)) continue;
       const wx = (worker.x - worker.y) * TILE_X, wy = (worker.x + worker.y) * TILE_Y - 16;
       if (behind(worker.x + worker.y, wx, wy, worker.x, worker.y)) {
         drawWorker(ctx, worker, village.time, selected.has(worker), true);
@@ -3665,6 +3688,45 @@ class VillageMap {
     ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(this.terrainFrame,0,0);ctx.restore();
   }
 
+  // V171: refaz tudo do chão (blocos, visão de longe, camadas com margem e a água)
+  recuperarChao(motivo) {
+    if (this.chunks) { for (const c of this.chunks.values()) if (c.canvas) { c.canvas.width = 0; c.canvas.height = 0; } this.chunks.clear(); }
+    this.overview = renderOverview(this.village); this.overviewAgua = this.village.water;
+    this.terrainFrameKey = null; this.terrainPending = true; this.chaoPerdido = false;
+    if (this.chaoCamadas) { this.chaoCamadas.reset = true; this.chaoCamadas.T.key = ""; this.chaoCamadas.A.key = ""; }
+    if (this.groundLayer) this.groundLayer.key = null;
+    this.waterRenderer = null;
+    this.chaoRefeito = (this.chaoRefeito || 0) + 1; this.chaoUltimoMotivo = motivo; this.chaoRefeitoEm = performance.now();
+  }
+  // olha o chão onde certamente há terra (Centro e meio da tela) no bloco pronto e na camada:
+  // se ali o pixel ficou transparente, a imagem foi apagada — refaz tudo
+  conferirChao() {
+    if (this.chaoPerdido) return this.recuperarChao("perdido");
+    const agora = performance.now();
+    if (agora < (this.chaoConferirEm || 0) || typeof document === "undefined" || !this.rect) return;
+    this.chaoConferirEm = agora + 2500;
+    if (agora - (this.chaoRefeitoEm || -1e9) < 6000) return;      // acabou de refazer: dá um tempo
+    const ler = (c, x, y) => { if (!c || x < 0 || y < 0 || x >= c.width || y >= c.height) return -1; try { return c.getContext("2d").getImageData(Math.floor(x), Math.floor(y), 1, 1).data[3]; } catch (e) { return -1; } };
+    const h = this.village.hall, pts = [];
+    if (h) pts.push([h.x + (h.size || 4) / 2, h.y + (h.size || 4) + 1.5]);
+    pts.push(unproject(this.camera.x, this.camera.y));
+    for (const [wx, wy] of pts) {
+      const tx = Math.floor(wx), ty = Math.floor(wy); if (!inside(tx, ty) || this.village.water?.waterAt?.(tx, ty)) continue;
+      const [px, py] = project(tx + .5, ty + .5);
+      // 1) o bloco do terreno daquele ponto
+      const ch = this.chunks?.get(Math.floor(tx / CHUNK) + "," + Math.floor(ty / CHUNK));
+      if (ch?.ready && ch.canvas) { const k = ch.res || 1; if (ler(ch.canvas, (px - ch.bounds.left) * k, (py - ch.bounds.top) * k) === 0) return this.recuperarChao("bloco vazio"); }
+      // 2) a camada com margem já montada (chao-camadas.js)
+      const T = this.chaoCamadas?.T;
+      if (T?.key && T.camX !== undefined) {
+        const d = this.dpr, s = this.scale, sx = (this.rect.x + (px - this.camera.x) * s) * d, sy = (this.rect.y + (py - this.camera.y) * s) * d;
+        const ox = (T.mx + (this.camera.x - T.camX) * s) * d, oy = (T.my + (this.camera.y - T.camY) * s) * d;
+        if (sx >= 0 && sy >= 0 && sx < this.width * d && sy < this.height * d && ler(T.canvas, ox + sx, oy + sy) === 0) return this.recuperarChao("camada vazia");
+      }
+      return;
+    }
+  }
+
   drawTerrain(ctx, far) {
     const ov = this.overview;
     for (const node of this.village.removed.splice(0)) {
@@ -3741,7 +3803,7 @@ class VillageMap {
     for(const buildings of [w.buildings,w.rival?.buildings||[],w.gnomes?.buildings||[]])for(const b of buildings)if(b.kind!=="fazenda")this.addDrawable(list,b,"building",buildingDepth(b),b.size/2);
     for(const u of w.units)this.addDrawable(list,u,"unit",u.x+u.y);
     for(const b of w.boats||[])this.addDrawable(list,b,"boat",b.x+b.y);
-    for(const workers of [w.workers,w.rival?.workers||[],w.gnomes?.workers||[]])for(const a of workers)this.addDrawable(list,a,"worker",a.x+a.y);
+    for(const workers of [w.workers,w.rival?.workers||[],w.gnomes?.workers||[]])for(const a of workers)if(!a.noCentro)this.addDrawable(list,a,"worker",a.x+a.y); // V171: dentro do Centro não aparece
     for(const a of w.sheep)this.addDrawable(list,a,"sheep",a.x+a.y);
     // V112: objetos de cenário (casa da senhora, personagens da Jornada...): {x, y, depth, draw(ctx, view) -> contorno}
     if(w.decos)for(const d of w.decos)if(!d.hidden)this.addDrawable(list,d,"deco",d.depth??d.x+d.y);
@@ -3878,7 +3940,7 @@ class VillageMap {
       const color = b.team === "gnomos" ? "#5b8fd0" : b.team === "rival" ? "#e95349" : b.kind === "fazenda" ? (b.exhausted ? "#8a6a42" : "#d9c25a") : BUILDINGS[b.kind].wall ? "#cfc8b4" : b.done ? "#e9b56c" : "#a08a5e";
       polygon(ctx, diamond(b.x, b.y, b.size), color, BUILDINGS[b.kind].wall ? null : "#f6d797", 4);
     }
-    for (const worker of [...this.village.workers, ...(this.village.rival?.workers || []),...(this.village.gnomes?.workers || [])]) oval(ctx, ...project(worker.x, worker.y), dot, dot * .75, worker.team === "gnomos" ? "#e6e2d6" : worker.team === "rival" ? "#ff7866" : "#8fe3ff", "#0b2a33", dot * .25);
+    for (const worker of [...this.village.workers, ...(this.village.rival?.workers || []),...(this.village.gnomes?.workers || [])]) if (!worker.noCentro) oval(ctx, ...project(worker.x, worker.y), dot, dot * .75, worker.team === "gnomos" ? "#e6e2d6" : worker.team === "rival" ? "#ff7866" : "#8fe3ff", "#0b2a33", dot * .25);
     if (typeof drawFishingMinimap === "function") drawFishingMinimap(this);
     const [left, top] = this.worldAt(0, 0);
     ctx.strokeStyle = "#fbebba";
@@ -17640,8 +17702,16 @@ function jzHighlight(ctx, view) {
     }
     return v.around(h.x,h.y,size).find(([x,y])=>!occupied.has(key(x,y)))||null;
   }
+  // V171: antes de fugir, guarda o que o aldeão fazia (para voltar quando sair do Centro)
+  function lembrar(w){
+    if(w.refugeAntes)return;
+    const t=w.target;
+    w.refugeAntes={task:w.task,target:t,post:w.post||null,node:w.task==='coletar'&&t&&t.amount>0?t:null,
+      obra:w.task==='construir'&&t&&!t.dead?t:null,fazenda:w.task==='cultivar'&&t&&!t.dead?t:null};
+  }
   function shelter(v,w){
     if(!w.refuge){
+      lembrar(w);
       if(w.pecJob&&typeof finishPec==='function')finishPec(v,w.pecJob,false);
       v.clear(w);w.refuge=true;w.refugeSlot=null;w.refugeRetry=0;
     }
@@ -17665,7 +17735,7 @@ function jzHighlight(ctx, view) {
   P.updateWorker=function(w,dt){
     const root=this.world||this;
     if(w.dead)return;
-    if(this.hall.dead)return updateWorker.call(this,w,dt);
+    if(this.hall.dead){if(w.noCentro){w.noCentro=false;w.embarked=false;w.refuge=false;}return updateWorker.call(this,w,dt);}
     const recentlyHit=Number.isFinite(w.threatAt)&&root.time-w.threatAt<2;
     if(w.visionNext==null||this.time>=w.visionNext||recentlyHit&&!w.refuge){
       w.visionNext=this.time+.35+(w.id%5)*.025;
@@ -17674,6 +17744,7 @@ function jzHighlight(ctx, view) {
       else if(w.refugeSafeSince==null)w.refugeSafeSince=this.time;
     }
     if(!w.refuge)return updateWorker.call(this,w,dt);
+    if(w.noCentro)return;   // V171: está dentro do Centro, esperando a ordem de sair
     if(w._navigationPending)return;
     const slot=w.refugeSlot;
     if(slot&&w.route.length){
@@ -17683,12 +17754,30 @@ function jzHighlight(ctx, view) {
     }
     if(slot&&Math.hypot(w.x-slot[0]-.5,w.y-slot[1]-.5)<.4){
       w.task='refugio';w.state='refugiado';w.arrival=null;
+      // V171: chegou na porta: ENTRA no Centro (some do mapa e os inimigos não o acham mais)
+      if(!w.noCentro&&(this.team||'jogador')==='jogador'&&!this.isGnomeFaction){w.noCentro=true;w.embarked=true;w.route=[];w.goal=null;w.x=slot[0]+.5;w.y=slot[1]+.5;}
       // A IA pode voltar a trabalhar após 5 s seguros. Jogador aguarda ordem.
-      if(((this.team||'jogador')==='rival'||this.isGnomeFaction)&&!w.refugeDanger&&this.time-(w.refugeSafeSince??this.time)>=5){w.refuge=false;w.refugeSlot=null;this.clear(w);}
+      if(((this.team||'jogador')==='rival'||this.isGnomeFaction)&&!w.refugeDanger&&this.time-(w.refugeSafeSince??this.time)>=5){w.refuge=false;w.refugeSlot=null;w.noCentro=false;w.embarked=false;w.refugeAntes=null;this.clear(w);}
       return;
     }
     if(this.time>=(w.refugeRetry||0))shelter(this,w);
   };
+  // V171: "Retirar aldeões" — todos saem do Centro (e da fila da porta) e voltam ao que faziam antes
+  Object.assign(P,{abrigados:function(){return this.workers.filter(w=>!w.dead&&w.refuge);}});
+  Object.assign(P,{retirarAldeoes:function(){
+    let n=0;const v=this;
+    for(const w of v.abrigados()){
+      const a=w.refugeAntes;
+      w.refuge=false;w.refugeSlot=null;w.refugeRetry=0;w.noCentro=false;w.embarked=false;w.refugeAntes=null;
+      w.refugeDanger=false;w.refugeSafeSince=v.time;w.visionNext=v.time+3;   // 3 s para sair sem voltar correndo
+      v.clear(w);w.state='ocioso';w.task=null;n++;
+      if(!a)continue;
+      if(a.node&&a.node.amount>0){if(a.post)w.post=a.post;if(v.gather(w,a.node))continue;}
+      if(a.obra&&!a.obra.dead&&!a.obra.done&&v.sendToBuild(w,a.obra))continue;
+      if(a.fazenda&&!a.fazenda.dead&&typeof v.assignFarm==='function'){try{v.assignFarm(w,a.fazenda);continue;}catch(_){}}
+    }
+    return n;
+  }});
   // V72: sem separação geral entre aldeões; eles podem se sobrepor andando ou
   // parados. Na coleta, árvore, pedra e ouro têm um aldeão por vez (mundo.js,
   // gather). O refúgio continua com posições próprias na frente do Centro.
@@ -17806,6 +17895,7 @@ function hallPanel() {
   return subject("Centro da Cidade", "Nível " + hall.level + " " + levelPips(hall.level), "hall") +
     '<dl class="stats">' + stat("Vida", "hall-hp") + stat("População", "hall-pop") + stat("Armazém", "hall-storage") + '</dl>' +
     training + '<section class="panel-group"><h3>Bônus do Centro</h3><p class="note">Tropas: +' + ((hall.level-1)*10) + '% · Carga dos aldeões: +' + ((hall.level-1)*5) + '%</p></section><section class="panel-group">' + project + '</section>' +
+    '<section class="panel-group"><h3>Abrigo</h3><p id="abrigo-note" class="note"></p>' + action("retirar-aldeoes", "Retirar aldeões", "people", "action-primary") + '</section>' + // V171
     '<section class="panel-group"><h3>Moradia</h3><p id="housing-note" class="note"></p></section>' +
     '<section class="panel-group"><h3>Ponto de encontro</h3><p id="rally-note" class="note"></p>' +
     action("rally", "Remover ponto", "flag", "action-sub") + '</section>';
@@ -17817,6 +17907,9 @@ function updateHallPanel() {
   uiWrite(byId("hall-hp"), "textContent", format(hall.hp) + "/" + format(village.level.hp));
   uiWrite(byId("hall-pop"), "textContent", uiSummary.population + "/" + uiSummary.popCap);
   uiWrite(byId("hall-storage"), "textContent", format(village.level.storage));
+  { const ab = village.abrigados ? village.abrigados() : [], dentro = ab.filter(w => w.noCentro).length; // V171
+    uiWrite(byId("abrigo-note"), "textContent", ab.length ? dentro + " dentro do Centro" + (ab.length > dentro ? " · " + (ab.length - dentro) + " chegando" : "") + ". Tire-os quando o perigo passar: cada um volta ao que fazia." : "Quando um aldeão vê inimigo, ele corre e entra aqui.");
+    uiWrite(byId("action-retirar-aldeoes"), "disabled", !ab.length); }
 
   if (hall.upgrading) {
     const count = village.buildersOf(hall);
@@ -18499,6 +18592,7 @@ const panelActions = {
   "pec-order":()=>livestockOrder(village,selection.sheep,Math.max(1,Math.floor(Number(byId("pec-workers").value)||1))),
   "pec-abate":()=>{const b=selection.building,n=Math.min(curralCount(b)-(b.pecSlaughter||0),Math.max(1,Math.floor(Number(byId("pec-count").value)||1)));if(n>0){if(!b.pecSlaughter)b.pecTimer=15;b.pecSlaughter=(b.pecSlaughter||0)+n;}else showToast("Sem ovelhas disponíveis.");},
   "pec-upgrade":()=>{const b=selection.building,l=curralLevel(b),cost={madeira:60*l};if(l>=4||b.pecUpgrade||!village.canPay(cost))return showToast("Evolução indisponível.");village.pay(cost);b.pecUpgrade=30*l;},
+  "retirar-aldeoes": () => { const n = village.retirarAldeoes ? village.retirarAldeoes() : 0; showToast(n ? n + (n === 1 ? " aldeão saiu" : " aldeões saíram") + " do Centro e voltaram ao trabalho." : "Ninguém está abrigado no Centro."); }, // V171
   train: () => village.train(),
   "cancel-train": () => village.cancelTrain(),
   upgrade: () => village.upgrade(),
@@ -21264,6 +21358,7 @@ const KingsVoice = (() => {
   }
   function caption(text, seconds, top = false) {
     if (typeof document === "undefined" || !document.body?.appendChild) return;
+    if (typeof AJUSTES !== "undefined" && !AJUSTES.legendas && AJUSTES.dublagem) return;   // V171: legendas desligadas (com dublagem ligada)
     style();
     if (!box) {
       box = document.createElement("div"); box.id = "mao-do-rei"; box.setAttribute("role", "status"); box.setAttribute("aria-live", "polite");
@@ -21288,7 +21383,7 @@ const KingsVoice = (() => {
     const pickV = chosen || { file: base.voices[0][0], text: base.voices[0][1] };
     const line = { text: pickV.text, priority: base.priority }; key = pickV.file;
     const s = typeof sound !== "undefined" ? sound : null;
-    if (!s?.ctx || s.settings.muted) { caption(line.text, line.text.length / 14); return true; } // sem áudio liberado: só a legenda
+    if (!s?.ctx || s.settings.muted || (typeof AJUSTES !== "undefined" && !AJUSTES.dublagem)) { caption(line.text, line.text.length / 14); return true; } // sem áudio liberado (ou dublagem desligada): só a legenda
     if (current && !line.priority) return false;
     const buffer = await load(s.ctx, key);
     if (ticket !== pedido || bloqueado()) return false;
@@ -22456,7 +22551,7 @@ const JornadaVoice = (() => {
     const ticket = pedido, s = motor();
     pendente = { quem, texto };
     if (!s?.ctx || s.ctx.state !== "running") return false;
-    if (s.settings.muted) { pendente = null; return false; }
+    if (s.settings.muted || (typeof AJUSTES !== "undefined" && !AJUSTES.dublagem)) { pendente = null; return false; }   // V171: dublagem desligada no menu
     if (typeof KingsVoice !== "undefined") KingsVoice.stop();
     try {
       const buffer = await carregar(s.ctx, arquivo);
@@ -29429,4 +29524,521 @@ const DragaoTeste = (() => {
 })();
 if (typeof location !== "undefined" && globalThis.ALDEIA_TESTE_DRAGAO && typeof village !== "undefined" && village?.hall && !village.world) {
   try { DragaoTeste.preparar(village); } catch (e) { console.error(e); }
+}
+
+// ===== salvar.js =====
+"use strict";
+// =========================================================
+// Aldeia CC — V171: SAVE NO NAVEGADOR (por versão)
+// - Guarda a partida inteira no IndexedDB do navegador (cabe bem mais que o localStorage).
+// - Cada save leva a VERSÃO do jogo. Abriu uma versão nova? Os saves de versões antigas são
+//   apagados (uma versão nova pode ter mudado as regras e um save velho quebraria a partida).
+// - Salva sozinho a cada 2 minutos de jogo, e quando você volta ao menu ("Salvar e sair").
+// - "Continuar" no menu inicial carrega o último save; "Novo jogo" começa outra partida.
+//
+// Como funciona por dentro:
+//   salvar  → percorre todos os objetos a partir da vila (unidades, prédios, IA do Caldrogo,
+//             história, missões...) e grava uma lista de "nós" com referências entre eles.
+//             Funções, imagens e canvases não vão (são refeitos).
+//   carregar → o jogo já montou uma partida nova (com todas as funções e ligações certas);
+//             o save é COPIADO por cima dela, objeto por objeto, mantendo as funções da partida
+//             nova. Objetos que só existem no save nascem com a classe certa.
+// =========================================================
+const VERSAO_JOGO = "V171";
+const SAVE = { banco: "aldeia-cc", loja: "saves", chave: "continuar", autosave: 120, manter: new Set(["decos", "listeners"]),
+  // classes que são só "máquina" (filas de caminho, áreas de trabalho): ficam as da partida nova, vazias
+  classesNovas: new Set(["NavigationQueue", "RouteWorkspace", "SeparationGrid", "CombatSectors", "AIProximity"]) };
+
+const Salvar = (() => {
+  const MANTER = { $x: 1 };          // "fica o que a partida nova tem" (canvas, imagem, áudio...)
+  const nomeDe = o => (o && o.constructor && o.constructor !== Object ? o.constructor.name : null);
+  function ehTela(o) {
+    const c = o.constructor?.name || "";
+    return (typeof Node !== "undefined" && o instanceof Node) || /Canvas|Context|Image|Audio|WebGL|Worker|Bitmap|Element|Path2D|Promise|Gradient|Pattern/.test(c) || o instanceof WeakMap || o instanceof WeakSet;
+  }
+  // tabelas fixas do jogo: salvas como nome ("UNIT_TYPES.espadachim"), não como cópia
+  function global(nome) { try { return Function('return typeof ' + nome + ' !== "undefined" ? ' + nome + ' : undefined')(); } catch (e) { return undefined; } }
+  let K = null;
+  function constantes() {
+    if (K) return K;
+    K = new Map();
+    const add = (o, p) => { if (o && typeof o === "object" && !K.has(o)) K.set(o, p); };
+    for (const nome of ["UNIT_TYPES", "BUILDINGS", "SQUADS", "RESOURCE", "ALQUIMIA", "MISSOES"]) {
+      const t = global(nome); if (!t) continue; add(t, nome);
+      for (const k of Object.keys(t)) add(t[k], nome + "." + k);
+    }
+    const P = global("POCOES"); if (P?.tipos) for (const k of Object.keys(P.tipos)) add(P.tipos[k], "POCOES.tipos." + k);
+    return K;
+  }
+  function constante(caminho) { const [g, ...resto] = caminho.split("."); let o = global(g); for (const k of resto) o = o?.[k]; return o; }
+
+  // ------------------------------------------------------------ salvar
+  function serializar(raiz) {
+    const ids = new Map(), nos = [], fila = [], KK = constantes();
+    const ref = v => {
+      if (v === null || typeof v !== "object") return typeof v === "number" && !Number.isFinite(v) ? { $n: String(v) } : v;
+      if (KK.has(v)) return { $k: KK.get(v) };
+      if (Object.prototype.toString.call(v) === "[object Generator]") return null;   // tarefa em andamento (gerador): recomeça do zero
+      if (ehTela(v)) return MANTER;
+      if (SAVE.classesNovas.has(nomeDe(v))) return MANTER;
+      // cache de desenho (um objeto que guarda um canvas, ex.: renderSprite): não vai; é refeito
+      if (Object.getPrototypeOf(v) === Object.prototype && Object.keys(v).length <= 12) for (const k in v) { const x = v[k]; if (x && typeof x === "object" && ehTela(x)) return MANTER; }
+      let id = ids.get(v); if (id === undefined) { id = nos.length; ids.set(v, id); nos.push(null); fila.push(v); }
+      return { $r: id };
+    };
+    // propriedades próprias de um Map/Set de classe própria (ex.: TerrainNodes.revision)
+    const extras = o => { const p = {}; for (const k of Object.keys(o)) { const x = o[k]; if (typeof x !== "function") p[k] = ref(x); } return p; };
+    ref(raiz);
+    for (let i = 0; i < fila.length; i++) {
+      const o = fila[i], id = ids.get(o);
+      let no;
+      if (ArrayBuffer.isView(o)) no = { t: "ta", c: o.constructor.name, v: o.slice() };
+      else if (Array.isArray(o)) no = { t: "a", c: nomeDe(o) === "Array" ? null : nomeDe(o), v: o.map(ref) };
+      else if (o instanceof Map) no = { t: "m", c: nomeDe(o) === "Map" ? null : nomeDe(o), v: [...o].map(([k, x]) => [ref(k), ref(x)]), p: extras(o) };
+      else if (o instanceof Set) no = { t: "s", c: nomeDe(o) === "Set" ? null : nomeDe(o), v: [...o].map(ref), p: extras(o) };
+      else {
+        const p = {};
+        for (const k of Object.keys(o)) { const x = o[k]; if (typeof x === "function" || SAVE.manter.has(k)) continue; p[k] = ref(x); }
+        no = { t: "o", c: nomeDe(o), p };
+      }
+      nos[id] = no;
+    }
+    return nos;
+  }
+
+  // ------------------------------------------------------------ carregar (copia por cima da partida nova)
+  function restaurar(nos, vivo) {
+    const alvo = new Array(nos.length), usados = new Set();
+    // protótipos e objetos "com funções próprias" da partida nova, por nome de classe
+    const prototipos = new Map(), comFuncoes = new Map();
+    {
+      const vistos = new Set(), pilha = [vivo];
+      while (pilha.length) {
+        const o = pilha.pop(); if (!o || typeof o !== "object" || vistos.has(o) || ehTela(o)) continue; vistos.add(o);
+        const n = nomeDe(o);
+        if (n && !prototipos.has(n)) prototipos.set(n, Object.getPrototypeOf(o));
+        if (n && !Array.isArray(o) && Object.keys(o).some(k => typeof o[k] === "function")) { if (!comFuncoes.has(n)) comFuncoes.set(n, []); comFuncoes.get(n).push(o); }
+        if (ArrayBuffer.isView(o)) continue;
+        if (o instanceof Map) { for (const [k, v] of o) { pilha.push(k); pilha.push(v); } continue; }
+        if (o instanceof Set) { for (const v of o) pilha.push(v); continue; }
+        for (const k of Object.keys(o)) { const v = o[k]; if (v && typeof v === "object") pilha.push(v); }
+      }
+    }
+    const mesmoTipo = (n, f) => {
+      if (!f || typeof f !== "object" || usados.has(f) || Object.isFrozen(f) || ehTela(f)) return false;
+      if (n.t === "a") return Array.isArray(f) && (n.c || "Array") === f.constructor.name;
+      if (n.t === "m") return f instanceof Map && (n.c || "Map") === f.constructor.name;
+      if (n.t === "s") return f instanceof Set && (n.c || "Set") === f.constructor.name;
+      if (n.t === "ta") return ArrayBuffer.isView(f) && f.constructor.name === n.c && f.length === n.v.length;
+      return !Array.isArray(f) && !(f instanceof Map) && !(f instanceof Set) && !ArrayBuffer.isView(f) && nomeDe(f) === (n.c || null);
+    };
+    const novo = (n, dados) => {
+      // Map/Set/Array de classe própria: cria com a classe certa sem rodar o construtor dela
+      const sub = (Base) => { const C = n.c && (global(n.c) || prototipos.get(n.c)?.constructor); return C ? Reflect.construct(Base, [], C) : new Base(); };
+      if (n.t === "a") return sub(Array); if (n.t === "m") return sub(Map); if (n.t === "s") return sub(Set);
+      if (n.t === "ta") return n.v;
+      if (!n.c) return {};
+      // uma instância da partida nova que tem funções próprias (ex.: o Caldrogo, o comandante dele): reaproveita
+      const lista = comFuncoes.get(n.c);
+      if (lista) { const time = dados?.p?.team; const i = lista.findIndex(o => !usados.has(o) && (time === undefined || o.team === time)); if (i >= 0) { const o = lista[i]; usados.add(o); return o; } }
+      const C = global(n.c), proto = C?.prototype || prototipos.get(n.c);
+      return proto ? Object.create(proto) : {};
+    };
+    // fase 1: casa cada nó com um objeto (o do mesmo lugar na partida nova, ou um novo)
+    // em largura (BFS): o caminho mais curto até cada objeto decide com quem ele casa
+    const pilha = [[0, vivo]];
+    for (let qi = 0; qi < pilha.length; qi++) {
+      const [id, f] = pilha[qi];
+      if (alvo[id] !== undefined) continue;
+      const n = nos[id], igual = mesmoTipo(n, f);
+      let t;
+      if (igual) { t = f; usados.add(f); } else t = novo(n, n);
+      alvo[id] = t;
+      const filho = (r, ff) => { if (r && typeof r === "object" && r.$r !== undefined && alvo[r.$r] === undefined) pilha.push([r.$r, ff]); };
+      if (n.t === "o") for (const k in n.p) filho(n.p[k], t[k]);
+      else if (n.t === "a") n.v.forEach((r, i) => filho(r, igual ? f[i] : undefined));
+      else if (n.t === "m") for (const [rk, rv] of n.v) { filho(rk); filho(rv, igual && (rk === null || typeof rk !== "object") ? f.get(rk) : undefined); }
+      else if (n.t === "s") for (const r of n.v) filho(r);
+    }
+    for (let id = 0; id < nos.length; id++) if (alvo[id] === undefined) alvo[id] = novo(nos[id], nos[id]);
+    // fase 2: copia os dados
+    const val = r => {
+      if (r === null || typeof r !== "object") return r;
+      if (r.$r !== undefined) return alvo[r.$r];
+      if (r.$k) return constante(r.$k);
+      if (r.$n) return Number(r.$n);
+      if (r.$x) return MANTER;
+      return r;
+    };
+    for (let id = 0; id < nos.length; id++) {
+      const n = nos[id], t = alvo[id];
+      if (n.t === "ta") { if (t !== n.v) t.set(n.v); continue; }
+      if (n.t === "a") { t.length = 0; for (const r of n.v) { const x = val(r); t.push(x === MANTER ? null : x); } continue; }
+      if (n.t === "m") { Map.prototype.clear.call(t); for (const [rk, rv] of n.v) { const x = val(rv); Map.prototype.set.call(t, val(rk), x === MANTER ? null : x); } for (const k in n.p || {}) { const x = val(n.p[k]); if (x !== MANTER) t[k] = x; } continue; }
+      if (n.t === "s") { Set.prototype.clear.call(t); for (const r of n.v) Set.prototype.add.call(t, val(r)); for (const k in n.p || {}) { const x = val(n.p[k]); if (x !== MANTER) t[k] = x; } continue; }
+      for (const k of Object.keys(t)) {
+        if (k in n.p || SAVE.manter.has(k)) continue;
+        const x = t[k]; if (typeof x === "function" || (x && typeof x === "object" && ehTela(x))) continue;
+        try { delete t[k]; } catch (e) { /* propriedade fixa */ }
+      }
+      for (const k in n.p) { const x = val(n.p[k]); if (x === MANTER) continue; try { t[k] = x; } catch (e) { /* só leitura */ } }
+    }
+    return alvo[0];
+  }
+
+  // ------------------------------------------------------------ banco (IndexedDB)
+  function abrir() {
+    return new Promise((ok, erro) => {
+      if (typeof indexedDB === "undefined") return erro(new Error("sem IndexedDB"));
+      let r; try { r = indexedDB.open(SAVE.banco, 1); } catch (e) { return erro(e); }
+      r.onupgradeneeded = () => r.result.createObjectStore(SAVE.loja);
+      r.onsuccess = () => ok(r.result); r.onerror = () => erro(r.error);
+    });
+  }
+  async function op(modo, fn) {
+    const db = await abrir();
+    return new Promise((ok, erro) => {
+      const tx = db.transaction(SAVE.loja, modo), loja = tx.objectStore(SAVE.loja); let out;
+      const r = fn(loja); if (r) r.onsuccess = () => { out = r.result; };
+      tx.oncomplete = () => { db.close(); ok(out); }; tx.onerror = () => { db.close(); erro(tx.error); }; tx.onabort = () => { db.close(); erro(tx.error); };
+    });
+  }
+  // apaga saves de outras versões
+  async function limparVersoesAntigas() {
+    try {
+      const chaves = await op("readonly", l => l.getAllKeys()) || [];
+      for (const k of chaves) { const meta = await op("readonly", l => l.get(k)).then(s => s?.meta); if (!meta || meta.versao !== VERSAO_JOGO) await op("readwrite", l => l.delete(k)); }
+    } catch (e) { /* sem banco: sem save */ }
+  }
+  async function info() {
+    try { const s = await op("readonly", l => l.get(SAVE.chave)); return s?.meta?.versao === VERSAO_JOGO ? s.meta : null; } catch (e) { return null; }
+  }
+  // ------------------------------------------------------------ salvar / carregar a partida atual
+  let salvando = false, ultimoAuto = 0;
+  async function salvar(motivo = "manual") {
+    if (salvando || typeof village === "undefined" || !village?.hall) return false;
+    if (village.result) return false;                         // partida acabou
+    salvando = true;
+    try {
+      const t0 = performance.now(), nos = serializar(village);
+      const j = village.jornada;
+      const meta = { versao: VERSAO_JOGO, quando: Date.now(), tempo: village.time, motivo, modo: typeof MODO_JORNADA !== "undefined" && MODO_JORNADA ? "historia" : "classico",
+        objetivo: j?.objetivo || null, populacao: village.workers.length + village.units.filter(u => u.team === "jogador" && !u.dead).length, ms: 0 };
+      meta.ms = Math.round(performance.now() - t0);
+      await op("readwrite", l => l.put({ meta, nos }, SAVE.chave));
+      ultimoAuto = village.time;
+      return meta;
+    } catch (e) { console.warn("Save falhou:", e); return false; }
+    finally { salvando = false; }
+  }
+  async function carregar() {
+    const s = await op("readonly", l => l.get(SAVE.chave));
+    if (!s || s.meta?.versao !== VERSAO_JOGO) return false;
+    restaurar(s.nos, village);
+    depoisDeCarregar();
+    ultimoAuto = village.time;
+    return s.meta;
+  }
+  // o navegador deixa salvar? (no link do Claude e em aba anônima pode não deixar)
+  let podeCache = null;
+  async function disponivel() { if (podeCache !== null) return podeCache; try { await op("readonly", l => l.count()); podeCache = true; } catch (e) { podeCache = false; } return podeCache; }
+  async function apagar() { try { await op("readwrite", l => l.delete(SAVE.chave)); } catch (e) { /* ok */ } }
+  // refaz o que é só de tela depois de carregar
+  function depoisDeCarregar() {
+    const v = village;
+    v.decos = Array.isArray(v.decos) ? v.decos : [];
+    // pedidos de caminho em andamento ficaram na fila antiga: quem esperava pede de novo
+    for (const lista of [v.workers, v.units, v.rival?.workers, v.gnomes?.workers]) for (const e of lista || []) {
+      const esperava = e._navigationPending;
+      if (esperava) { e._navigationPending = false; if (e.goal && !e.route?.length) e._navigationFailed = false; }
+      if (e.isWorker && esperava && !e.route?.length) {
+        const dono = (v.rival?.workers || []).includes(e) ? v.rival : v, t = e.target;
+        try {
+          if (e.task === "coletar" && t?.amount > 0 && dono.gather(e, t)) continue;
+          if (e.task === "construir" && t && !t.dead && dono.sendToBuild(e, t)) continue;
+        } catch (err) { /* segue ocioso */ }
+        if (e.state === "andando") e.state = "ocioso";
+      }
+    }
+    if (v.nodes && typeof v.nodes.revision === "number") v.nodes.revision++;
+    if (v.jornada?.nevoa) v.jornada.nevoa.dirty = true;
+    if (typeof view !== "undefined" && view) {
+      view.recuperarChao?.("carregar");
+      view.coastLayers = undefined;
+      const h = v.hall; if (h) view.centerOn?.(h.x + 2, h.y + 2);
+    }
+    if (typeof selection !== "undefined") try { setSelection({ kind: "none" }); } catch (e) { /* ok */ }
+    if (typeof gameClock !== "undefined") gameClock.reset(performance.now());
+    try { if (v.jornada?.objetivo && v.jornada.ui?.objetivo) v.jornada.ui.objetivo(v.jornada.objetivo); } catch (e) { /* ok */ }
+    try { if (typeof updateInterface === "function") updateInterface(); } catch (e) { /* ok */ }
+  }
+  // autosave a cada 2 minutos de jogo (não no meio de uma conversa da história)
+  function passo() {
+    if (typeof village === "undefined" || !village?.hall || village.result || salvando) return;
+    if (typeof MenuInicial !== "undefined" && MenuInicial.aberto) return;
+    if (village.jornada?.dialogo) return;
+    if (village.time - ultimoAuto >= SAVE.autosave) { ultimoAuto = village.time; salvar("auto").then(m => { if (m) Salvar.avisar?.("Jogo salvo"); }); }
+  }
+  return { serializar, restaurar, salvar, carregar, apagar, info, disponivel, limparVersoesAntigas, passo, depoisDeCarregar, avisar: null };
+})();
+
+if (typeof globalThis.updateInterface === "function") {
+  Ganchos.camada(globalThis, "updateInterface", "salvar:auto", ui => function (...args) { const out = ui(...args); Salvar.passo(); return out; });
+}
+if (typeof document !== "undefined" && typeof indexedDB !== "undefined") Salvar.limparVersoesAntigas();
+
+// ===== menu.js =====
+"use strict";
+// =========================================================
+// Aldeia CC — V171: MENU INICIAL (pixel art em camadas)
+// Camadas (sprites/menu/*-v171.png, testes/gerar-menu-v171*): céu, nuvens (andando), montanhas,
+// fortaleza do Caldrogo, aldeia, mato da frente e logo — cada uma no seu lugar, para servir em
+// qualquer tela (larga, quadrada ou de celular em pé). Por cima: fagulhas da fogueira, vaga-lumes
+// e o dragãozinho passando de vez em quando.
+// Botões: Continuar (se houver save desta versão) · Novo jogo · Configurações (Gráficos, Sons,
+// Legendas, Dublagem) · Sair. Rodapé: versão e Estúdios Mercury.
+// No jogo: botão "Menu" na barra de cima (Continuar jogando · Salvar · Configurações · Salvar e sair).
+// O menu só aparece no jogo principal (história); os modos de teste abrem direto.
+// =========================================================
+const MenuInicial = (() => {
+  const ARTE = n => "sprites/menu/" + n + "-v171.png";
+  let raiz = null, aberto = false, noJogo = false, pausadoAntes = false, tela = "principal", fx = null, info = null;
+  const $ = s => raiz?.querySelector(s);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const clique = () => { try { sound?.ui?.("click"); } catch (e) { /* sem som */ } };
+
+  // ------------------------------------------------------------ montagem
+  function montar() {
+    if (raiz || typeof document === "undefined" || !document.body || typeof innerWidth !== "number") return;
+    const css = document.createElement("style"); css.id = "menu-css"; css.textContent = CSS_MENU; (document.head || document.body).appendChild(css);
+    raiz = document.createElement("div"); raiz.id = "menu-inicial"; raiz.setAttribute("role", "dialog"); raiz.setAttribute("aria-label", "Menu inicial");
+    raiz.innerHTML = `
+      <div class="mi-cena" aria-hidden="true">
+        <div class="mi-l mi-ceu"></div><div class="mi-l mi-nuvens"></div><div class="mi-l mi-montanhas"></div>
+        <div class="mi-l mi-fortaleza"></div><div class="mi-l mi-aldeia"></div><canvas class="mi-fx"></canvas><div class="mi-l mi-frente"></div>
+      </div>
+      <div class="mi-conteudo">
+        <img class="mi-logo" src="${ARTE("logo")}" alt="Aldeia CC">
+        <div class="mi-painel" id="mi-painel"></div>
+      </div>
+      <footer class="mi-rodape"><span>${esc(typeof VERSAO_JOGO !== "undefined" ? VERSAO_JOGO : "")}</span><span>·</span><span>Estúdios Mercury</span></footer>`;
+    document.body.appendChild(raiz);
+    raiz.addEventListener("click", e => { const b = e.target.closest("[data-mi]"); if (b && !b.disabled) { clique(); acao(b.dataset.mi, b); } });
+    raiz.addEventListener("input", e => mudou(e.target)); raiz.addEventListener("change", e => mudou(e.target));
+    addEventListener("resize", ajustar);
+    ajustar();
+    // botão "Menu" na barra de cima do jogo
+    // fica no topo da coluna de atalhos da esquerda (sempre visível)
+    const coluna = document.getElementById("clean-shortcuts-left") || document.querySelector(".shortcuts");
+    if (coluna && !document.getElementById("menu-jogo")) {
+      const b = document.createElement("button"); b.id = "menu-jogo"; b.className = "map-button"; b.type = "button"; b.title = "Menu (salvar, configurações, sair)"; b.setAttribute("aria-label", "Menu");
+      b.innerHTML = '<span class="mi-menu-ico" aria-hidden="true"><svg viewBox="0 0 16 16" shape-rendering="crispEdges"><path fill="#2a1608" d="M2 3h12v3H2zM2 7h12v3H2zM2 11h12v3H2z"/><path fill="#f2c14e" d="M3 4h10v1H3zM3 8h10v1H3zM3 12h10v1H3z"/></svg></span><span>Menu</span>';
+      b.addEventListener("click", e => { e.stopPropagation(); abrir(true); });
+      coluna.insertBefore(b, coluna.firstChild);
+    }
+  }
+  // posiciona as camadas para o tamanho da tela (pixel art: escala pela altura)
+  function ajustar() {
+    if (!raiz) return;
+    const W = innerWidth, H = innerHeight, s = H / 270;
+    const coloca = (sel, w, h, opts = {}) => {
+      const el = $(sel); if (!el) return; const k = opts.k || s;
+      el.style.height = Math.round(h * k) + "px";
+      el.style.backgroundSize = Math.round(w * k) + "px " + Math.round(h * k) + "px";
+      if (opts.y != null) el.style.top = Math.round(opts.y * s) + "px";
+    };
+    coloca(".mi-nuvens", 480, 90, { y: 34 });
+    coloca(".mi-montanhas", 480, 150);
+    coloca(".mi-frente", 480, 70);
+    // aldeia (esquerda) e fortaleza (direita): em tela estreita encolhem para caber as duas
+    const kk = Math.min(s, W / 300);
+    for (const [sel, h] of [[".mi-aldeia", 130], [".mi-fortaleza", 170]]) { const el = $(sel); el.style.height = Math.round(h * kk) + "px"; el.style.width = Math.round(480 * kk) + "px"; el.style.backgroundSize = "100% 100%"; }
+    const ld = $(".mi-logo"); if (ld) ld.style.width = Math.round(Math.min(W * .86, 200 * Math.min(s, W / 230) * .95)) + "px";
+    const c = $(".mi-fx"); if (c) { c.width = Math.ceil(W / Math.max(1, Math.floor(s))); c.height = Math.ceil(H / Math.max(1, Math.floor(s))); c.dataset.k = Math.max(1, Math.floor(s)); }
+  }
+
+  // ------------------------------------------------------------ telas
+  function botao(id, texto, extra = "") { return `<button type="button" class="mi-b" data-mi="${id}" ${extra}>${texto}</button>`; }
+  async function render() {
+    const p = $("#mi-painel"); if (!p) return;
+    if (tela === "principal") {
+      if (!noJogo) info = typeof Salvar !== "undefined" ? await Salvar.info() : null;
+      const resumo = info ? `<small class="mi-info">${esc(new Date(info.quando).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }))} · ${Math.floor(info.tempo / 60)} min de jogo${info.objetivo ? "<br>" + esc(info.objetivo) : ""}</small>` : "";
+      p.innerHTML = noJogo
+        ? botao("voltar-jogo", "Continuar jogando", "autofocus") + botao("salvar", "Salvar agora") + botao("config", "Configurações") + botao("salvar-sair", "Salvar e voltar ao menu")
+        : (info ? botao("continuar", "Continuar" + resumo, "autofocus") : "") + botao("novo", "Novo jogo", info ? "" : "autofocus") + botao("config", "Configurações") + botao("sair", "Sair") +
+          ((typeof Salvar === "undefined" || !(await Salvar.disponivel())) ? '<p class="mi-aviso">Este navegador não deixa salvar a partida (aba anônima ou página incorporada). Dá para jogar, mas o progresso não fica guardado.</p>' : "");
+    } else if (tela === "novo") {
+      p.innerHTML = `<p class="mi-texto">Começar uma partida nova? <b>O jogo salvo será apagado.</b></p>` + botao("novo-sim", "Sim, começar do zero") + botao("principal", "Voltar");
+    } else if (tela === "sair") {
+      p.innerHTML = `<p class="mi-texto">Obrigado por jogar!<br>Pode fechar esta aba quando quiser.</p>` + botao("principal", "Voltar ao menu");
+    } else if (tela.startsWith("config")) {
+      const aba = tela.split(":")[1] || "graficos";
+      const abas = [["graficos", "Gráficos"], ["sons", "Sons"], ["legendas", "Legendas"], ["dublagem", "Dublagem"]];
+      const ck = (id, txt, on) => `<label class="mi-ck"><input type="checkbox" data-alvo="${id}" ${on ? "checked" : ""}><span>${txt}</span></label>`;
+      const sl = (id, txt) => { const el = document.getElementById(id); return `<label class="mi-sl"><span>${txt}</span><input type="range" min="0" max="100" data-alvo="${id}" value="${el ? el.value : 80}"><b>${el ? el.value : 80}</b></label>`; };
+      const marcado = id => Boolean(document.getElementById(id)?.checked);
+      let corpo = "";
+      if (aba === "graficos") corpo = ck("perf-grid", "Grade de pixels no mapa", marcado("perf-grid")) + ck("clean-minimap", "Mostrar minimapa", marcado("clean-minimap")) + ck("perf-30", "Limitar a 30 FPS (esquenta menos)", marcado("perf-30")) + ck("perf-meter-on", "Mostrar medidor de FPS", marcado("perf-meter-on")) + ck("perf-gpu", "Chão pela placa de vídeo (experimental; recarrega)", marcado("perf-gpu"));
+      if (aba === "sons") corpo = sl("snd-master", "Volume geral") + sl("snd-sfx", "Efeitos") + sl("snd-amb", "Ambiente") + sl("snd-rei-vol", "Vozes") + ck("snd-muted", "Sem som", marcado("snd-muted"));
+      if (aba === "legendas") corpo = ck("@legendas", "Mostrar legendas das falas", AJUSTES.legendas) + `<p class="mi-nota">As legendas aparecem embaixo quando a Mão do Rei e os personagens falam.</p>`;
+      if (aba === "dublagem") corpo = ck("@dublagem", "Vozes gravadas (dublagem)", AJUSTES.dublagem) + ck("snd-rei", "Conselhos da Mão do Rei", marcado("snd-rei")) + `<p class="mi-nota">Sem dublagem, as falas aparecem só escritas.</p>`;
+      p.innerHTML = `<div class="mi-abas" role="tablist">${abas.map(([k, t]) => `<button type="button" role="tab" aria-selected="${k === aba}" class="mi-aba" data-mi="config:${k}">${t}</button>`).join("")}</div><div class="mi-cfg">${corpo}</div>` + botao("principal", "Voltar");
+    }
+    p.querySelector("[autofocus]")?.focus?.();
+  }
+  // espelha os controles do menu nos do jogo (painel de som/tela/desempenho)
+  function mudou(el) {
+    const alvo = el?.dataset?.alvo; if (!alvo) return;
+    if (alvo === "@legendas" || alvo === "@dublagem") { AJUSTES[alvo.slice(1)] = el.checked; AJUSTES.salvar(); return; }
+    const orig = document.getElementById(alvo); if (!orig) return;
+    if (el.type === "range") { orig.value = el.value; const b = el.parentNode.querySelector("b"); if (b) b.textContent = el.value; orig.dispatchEvent(new Event("input", { bubbles: true })); orig.dispatchEvent(new Event("change", { bubbles: true })); }
+    else if (orig.checked !== el.checked) { orig.checked = el.checked; orig.dispatchEvent(new Event("change", { bubbles: true })); orig.dispatchEvent(new Event("input", { bubbles: true })); }
+  }
+  async function acao(id) {
+    if (id.startsWith("config")) { tela = id === "config" ? "config:graficos" : id; return render(); }
+    if (id === "principal") { tela = "principal"; return render(); }
+    if (id === "novo") { if (info) { tela = "novo"; return render(); } return fechar(); }
+    if (id === "novo-sim") { await Salvar?.apagar(); info = null; return fechar(); }
+    if (id === "continuar") {
+      const p = $("#mi-painel"); if (p) p.innerHTML = '<p class="mi-texto">Carregando…</p>';
+      try { const m = await Salvar.carregar(); if (!m) { tela = "principal"; info = null; return render(); } } catch (e) { console.error(e); if (p) p.innerHTML = '<p class="mi-texto">Não deu para carregar este save.</p>' + botao("principal", "Voltar"); return; }
+      return fechar();
+    }
+    if (id === "sair") { try { window.close(); } catch (e) { /* abas abertas pelo usuário não fecham */ } tela = "sair"; return render(); }
+    if (id === "voltar-jogo") return fechar();
+    if (id === "salvar") { const m = await Salvar.salvar("manual"); avisar(m ? "Jogo salvo" : "Não foi possível salvar"); return fechar(); }
+    if (id === "salvar-sair") {
+      const p = $("#mi-painel"); if (p) p.innerHTML = '<p class="mi-texto">Salvando…</p>';
+      const m = await Salvar.salvar("menu");
+      if (m) return location.reload();
+      if (p) p.innerHTML = '<p class="mi-texto">Não foi possível salvar neste navegador.<br>Se voltar ao menu agora, a partida se perde.</p>' + botao("voltar-jogo", "Voltar ao jogo") + botao("sair-sem-salvar", "Voltar ao menu sem salvar");
+      return;
+    }
+    if (id === "sair-sem-salvar") return location.reload();
+  }
+
+  // ------------------------------------------------------------ abrir / fechar
+  function abrir(dentroDoJogo = false) {
+    montar(); if (!raiz) return;
+    noJogo = dentroDoJogo; tela = "principal"; aberto = true;
+    raiz.classList.toggle("mi-no-jogo", noJogo); raiz.hidden = false;
+    if (typeof paused !== "undefined") { pausadoAntes = paused; paused = true; }
+    if (typeof gameClock !== "undefined") gameClock.reset(performance.now());
+    render(); iniciarFx();
+  }
+  function fechar() {
+    if (!raiz) return;
+    aberto = false; raiz.classList.add("mi-sai");
+    setTimeout(() => { raiz.hidden = true; raiz.classList.remove("mi-sai"); pararFx(); }, 350);
+    if (typeof paused !== "undefined") paused = noJogo ? pausadoAntes : false;
+    if (typeof gameClock !== "undefined") gameClock.reset(performance.now());
+    try { if (typeof sound !== "undefined") sound.unlock?.(); } catch (e) { /* ok */ }
+  }
+  function avisar(txt) {
+    if (typeof document === "undefined") return;
+    let a = document.getElementById("mi-salvo");
+    if (!a) { a = document.createElement("div"); a.id = "mi-salvo"; a.setAttribute("role", "status"); document.body.appendChild(a); }
+    a.textContent = "💾 " + txt; a.classList.add("on"); clearTimeout(a._t); a._t = setTimeout(() => a.classList.remove("on"), 2200);
+  }
+
+  // ------------------------------------------------------------ efeitos (fagulhas, vaga-lumes, dragão)
+  function iniciarFx() {
+    if (fx) return;
+    const c = $(".mi-fx"), g = c?.getContext("2d"); if (!g) return;
+    const parts = [], img = new Image(); img.src = typeof DRAGAO_ARTE !== "undefined" ? DRAGAO_ARTE.arquivo : "sprites/dragao/dragao-v169.png";
+    let drag = null, proxDrag = performance.now() + 2500, ult = performance.now();
+    const reduzir = matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const passo = agora => {
+      if (!fx) return;
+      const dt = Math.min(.05, (agora - ult) / 1000); ult = agora;
+      const W = c.width, H = c.height, k = H / 270;
+      g.clearRect(0, 0, W, H);
+      if (!reduzir) {
+        // fagulhas da fogueira da aldeia e do fogo da fortaleza
+        const kk = Math.min(H / 270, (W / (+c.dataset.k || 1)) / 420 * (+c.dataset.k || 1) / (+c.dataset.k || 1));
+        if (parts.length < 120 && Math.random() < dt * 30) {
+          const daAldeia = Math.random() < .6;
+          const x = daAldeia ? 150 * kk : W - (480 - 395) * kk, y = daAldeia ? H - (130 - 96) * kk : H - (170 - 75) * kk;
+          parts.push({ x: x + (Math.random() - .5) * 6, y, vx: (Math.random() - .5) * 8, vy: -12 - Math.random() * 18, vida: 0, dur: 1.5 + Math.random() * 2, cor: Math.random() < .5 ? "#ffcf5a" : "#ff7a2a", tipo: "f" });
+        }
+        if (parts.filter(p => p.tipo === "v").length < 14 && Math.random() < dt * 2) parts.push({ x: Math.random() * W, y: H * (.6 + Math.random() * .3), vx: 0, vy: 0, vida: 0, dur: 4 + Math.random() * 4, cor: "#d8ff7a", tipo: "v", fase: Math.random() * 6 });
+        for (const p of parts) {
+          p.vida += dt;
+          if (p.tipo === "f") { p.x += (p.vx + Math.sin(p.vida * 4) * 4) * dt; p.y += p.vy * dt; }
+          else { p.x += Math.sin(p.vida * 1.3 + p.fase) * 6 * dt; p.y += Math.cos(p.vida * 1.1 + p.fase) * 4 * dt; }
+          const a = p.tipo === "f" ? 1 - p.vida / p.dur : Math.max(0, Math.sin(p.vida / p.dur * Math.PI)) * (.5 + .5 * Math.sin(p.vida * 6 + p.fase));
+          g.globalAlpha = Math.max(0, a); g.fillStyle = p.cor; g.fillRect(Math.round(p.x), Math.round(p.y), 1, 1);
+          if (p.tipo === "v") { g.globalAlpha = Math.max(0, a) * .3; g.fillRect(Math.round(p.x) - 1, Math.round(p.y) - 1, 3, 3); }
+        }
+        for (let i = parts.length - 1; i >= 0; i--) if (parts[i].vida > parts[i].dur) parts.splice(i, 1);
+        g.globalAlpha = 1;
+        // o dragãozinho cruza o céu de vez em quando
+        if (!drag && agora > proxDrag && img.complete && img.naturalWidth) drag = { x: -80, y: H * (.28 + Math.random() * .18), t: 0, v: 26 + Math.random() * 10 };
+        if (drag) {
+          drag.t += dt; drag.x += drag.v * dt;
+          const q = Math.floor(drag.t * 10) % 6, sz = Math.max(.5, k * .55);
+          g.imageSmoothingEnabled = false;
+          g.drawImage(img, q * 78, 0, 78, 64, Math.round(drag.x), Math.round(drag.y + Math.sin(drag.t * 3) * 3), Math.round(78 * sz), Math.round(64 * sz));
+          if (drag.x > W + 20) { drag = null; proxDrag = agora + 9000 + Math.random() * 9000; }
+        }
+      }
+      fx = requestAnimationFrame(passo);
+    };
+    fx = requestAnimationFrame(passo);
+  }
+  function pararFx() { if (fx) cancelAnimationFrame(fx); fx = null; }
+
+  return { montar, abrir, fechar, avisar, get aberto() { return aberto; } };
+})();
+
+const CSS_MENU = `
+#menu-inicial{position:fixed;inset:0;z-index:5000;overflow:hidden;background:#120a24;color:#f6e7c4;font-family:"Alegreya Sans",system-ui,sans-serif;opacity:1;transition:opacity .35s}
+#menu-inicial[hidden]{display:none}
+#menu-inicial.mi-sai{opacity:0}
+#menu-inicial.mi-no-jogo{background:rgba(10,6,18,.72)}
+#menu-inicial.mi-no-jogo .mi-cena{display:none}
+.mi-cena{position:absolute;inset:0}
+.mi-l{position:absolute;left:0;right:0;image-rendering:pixelated;background-repeat:repeat-x}
+.mi-ceu{inset:0;background:url(sprites/menu/ceu-v171.png) center bottom/cover no-repeat}
+.mi-nuvens{background-image:url(sprites/menu/nuvens-v171.png);animation:miNuvens 90s linear infinite}
+.mi-montanhas{bottom:0;background-image:url(sprites/menu/montanhas-v171.png);background-position:center bottom}
+.mi-fortaleza{bottom:0;left:auto;right:0;background-image:url(sprites/menu/fortaleza-v171.png);background-repeat:no-repeat}
+.mi-aldeia{bottom:0;background-image:url(sprites/menu/aldeia-v171.png);background-repeat:no-repeat}
+.mi-frente{bottom:0;background-image:url(sprites/menu/frente-v171.png);background-position:center bottom}
+.mi-fx{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;pointer-events:none}
+@keyframes miNuvens{from{background-position:0 0}to{background-position:-2400px 0}}
+.mi-conteudo{position:relative;z-index:2;height:100%;display:flex;flex-direction:column;align-items:center;padding:max(18px,5vh) 16px 64px;gap:clamp(10px,3vh,28px);overflow:auto}
+.mi-logo{image-rendering:pixelated;max-width:92vw;filter:drop-shadow(0 6px 0 rgba(0,0,0,.35));animation:miLogo 3.5s ease-in-out infinite}
+@keyframes miLogo{50%{transform:translateY(-4px)}}
+.mi-painel{display:grid;gap:10px;width:min(360px,90vw)}
+.mi-b{font:20px/1.1 "Tiny5",monospace;letter-spacing:1px;color:#2a1608;min-height:48px;padding:10px 16px;border:3px solid #2a1608;border-radius:4px;cursor:pointer;
+ background:linear-gradient(180deg,#ffe08a,#e2a033 60%,#b8741e);box-shadow:inset 0 2px 0 #fff3b0,inset 0 -3px 0 #8a4a12,0 4px 0 #1a0c04;text-align:center}
+.mi-b:hover,.mi-b:focus-visible{background:linear-gradient(180deg,#fff0b0,#f2b84a 60%,#c9842a);outline:none;transform:translateY(-1px)}
+.mi-b:focus-visible{box-shadow:inset 0 2px 0 #fff3b0,inset 0 -3px 0 #8a4a12,0 4px 0 #1a0c04,0 0 0 3px #fff}
+.mi-b:active{transform:translateY(2px);box-shadow:inset 0 2px 0 #fff3b0,inset 0 -3px 0 #8a4a12,0 1px 0 #1a0c04}
+.mi-info{display:block;margin-top:5px;font:13px/1.25 "Alegreya Sans",system-ui;letter-spacing:0;color:#5a3414}
+.mi-texto,.mi-aviso{margin:0;padding:12px 14px;background:rgba(20,12,28,.82);border:2px solid #6b5332;border-radius:4px;text-align:center;font-size:17px;line-height:1.4}
+.mi-aviso{font-size:13px;color:#e8c890}
+.mi-abas{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.mi-aba{font:13px "Tiny5",monospace;min-height:40px;padding:6px 2px;color:#f6e7c4;background:#2b2036;border:2px solid #6b5332;border-bottom:0;border-radius:4px 4px 0 0;cursor:pointer}
+.mi-aba[aria-selected=true]{background:#3e2c22;color:#ffd977}
+.mi-cfg{display:grid;gap:10px;padding:14px;background:rgba(30,20,16,.92);border:2px solid #6b5332;border-radius:0 0 4px 4px}
+.mi-ck,.mi-sl{display:flex;align-items:center;gap:10px;min-height:36px;font-size:16px}
+.mi-ck input{width:22px;height:22px;accent-color:#e2a033}
+.mi-sl span{flex:0 0 110px}.mi-sl input{flex:1;accent-color:#e2a033}.mi-sl b{width:34px;text-align:right;font:13px "Tiny5",monospace}
+.mi-nota{margin:0;font-size:13px;color:#c9b98f}
+.mi-rodape{position:absolute;left:0;right:0;bottom:10px;z-index:3;display:flex;justify-content:center;gap:8px;font:12px "Tiny5",monospace;letter-spacing:1px;color:#f6e7c4;text-shadow:1px 1px 0 #000;opacity:.85}
+#mi-salvo{position:fixed;right:14px;bottom:14px;z-index:4000;padding:8px 12px;background:#2b2036;color:#ffe9a8;border:2px solid #e7b04a;border-radius:4px;font:13px "Tiny5",monospace;opacity:0;transform:translateY(8px);transition:.3s;pointer-events:none}
+#mi-salvo.on{opacity:1;transform:none}
+#menu-jogo .mi-menu-ico{display:block;width:26px;height:26px;margin:auto}#menu-jogo .mi-menu-ico svg{width:100%;height:100%;display:block}
+@media (prefers-reduced-motion:reduce){.mi-nuvens,.mi-logo{animation:none}}
+`;
+
+// abre na partida principal (história); os modos de teste vão direto para o jogo
+if (typeof window !== "undefined" && typeof innerWidth === "number" && typeof document !== "undefined" && typeof village !== "undefined" && village?.hall) {
+  MenuInicial.montar();
+  if (typeof Salvar !== "undefined") Salvar.avisar = t => MenuInicial.avisar(t);
+  const teste = (typeof MODO_JORNADA !== "undefined" && !MODO_JORNADA) || globalThis.ALDEIA_TESTE_DRAGAO || (typeof location !== "undefined" && /[?&]teste\b|[?&]sem-menu\b/.test(location.search));
+  if (!teste) MenuInicial.abrir(false);
 }

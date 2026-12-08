@@ -109,6 +109,7 @@ function hallPanel() {
   return subject("Centro da Cidade", "Nível " + hall.level + " " + levelPips(hall.level), "hall") +
     '<dl class="stats">' + stat("Vida", "hall-hp") + stat("População", "hall-pop") + stat("Armazém", "hall-storage") + '</dl>' +
     training + '<section class="panel-group"><h3>Bônus do Centro</h3><p class="note">Tropas: +' + ((hall.level-1)*10) + '% · Carga dos aldeões: +' + ((hall.level-1)*5) + '%</p></section><section class="panel-group">' + project + '</section>' +
+    '<section class="panel-group"><h3>Abrigo</h3><p id="abrigo-note" class="note"></p>' + action("retirar-aldeoes", "Retirar aldeões", "people", "action-primary") + '</section>' + // V171
     '<section class="panel-group"><h3>Moradia</h3><p id="housing-note" class="note"></p></section>' +
     '<section class="panel-group"><h3>Ponto de encontro</h3><p id="rally-note" class="note"></p>' +
     action("rally", "Remover ponto", "flag", "action-sub") + '</section>';
@@ -120,6 +121,9 @@ function updateHallPanel() {
   uiWrite(byId("hall-hp"), "textContent", format(hall.hp) + "/" + format(village.level.hp));
   uiWrite(byId("hall-pop"), "textContent", uiSummary.population + "/" + uiSummary.popCap);
   uiWrite(byId("hall-storage"), "textContent", format(village.level.storage));
+  { const ab = village.abrigados ? village.abrigados() : [], dentro = ab.filter(w => w.noCentro).length; // V171
+    uiWrite(byId("abrigo-note"), "textContent", ab.length ? dentro + " dentro do Centro" + (ab.length > dentro ? " · " + (ab.length - dentro) + " chegando" : "") + ". Tire-os quando o perigo passar: cada um volta ao que fazia." : "Quando um aldeão vê inimigo, ele corre e entra aqui.");
+    uiWrite(byId("action-retirar-aldeoes"), "disabled", !ab.length); }
 
   if (hall.upgrading) {
     const count = village.buildersOf(hall);
@@ -802,6 +806,7 @@ const panelActions = {
   "pec-order":()=>livestockOrder(village,selection.sheep,Math.max(1,Math.floor(Number(byId("pec-workers").value)||1))),
   "pec-abate":()=>{const b=selection.building,n=Math.min(curralCount(b)-(b.pecSlaughter||0),Math.max(1,Math.floor(Number(byId("pec-count").value)||1)));if(n>0){if(!b.pecSlaughter)b.pecTimer=15;b.pecSlaughter=(b.pecSlaughter||0)+n;}else showToast("Sem ovelhas disponíveis.");},
   "pec-upgrade":()=>{const b=selection.building,l=curralLevel(b),cost={madeira:60*l};if(l>=4||b.pecUpgrade||!village.canPay(cost))return showToast("Evolução indisponível.");village.pay(cost);b.pecUpgrade=30*l;},
+  "retirar-aldeoes": () => { const n = village.retirarAldeoes ? village.retirarAldeoes() : 0; showToast(n ? n + (n === 1 ? " aldeão saiu" : " aldeões saíram") + " do Centro e voltaram ao trabalho." : "Ninguém está abrigado no Centro."); }, // V171
   train: () => village.train(),
   "cancel-train": () => village.cancelTrain(),
   upgrade: () => village.upgrade(),

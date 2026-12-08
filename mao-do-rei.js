@@ -368,6 +368,7 @@ const KingsVoice = (() => {
   }
   function caption(text, seconds, top = false) {
     if (typeof document === "undefined" || !document.body?.appendChild) return;
+    if (typeof AJUSTES !== "undefined" && !AJUSTES.legendas && AJUSTES.dublagem) return;   // V171: legendas desligadas (com dublagem ligada)
     style();
     if (!box) {
       box = document.createElement("div"); box.id = "mao-do-rei"; box.setAttribute("role", "status"); box.setAttribute("aria-live", "polite");
@@ -392,7 +393,7 @@ const KingsVoice = (() => {
     const pickV = chosen || { file: base.voices[0][0], text: base.voices[0][1] };
     const line = { text: pickV.text, priority: base.priority }; key = pickV.file;
     const s = typeof sound !== "undefined" ? sound : null;
-    if (!s?.ctx || s.settings.muted) { caption(line.text, line.text.length / 14); return true; } // sem áudio liberado: só a legenda
+    if (!s?.ctx || s.settings.muted || (typeof AJUSTES !== "undefined" && !AJUSTES.dublagem)) { caption(line.text, line.text.length / 14); return true; } // sem áudio liberado (ou dublagem desligada): só a legenda
     if (current && !line.priority) return false;
     const buffer = await load(s.ctx, key);
     if (ticket !== pedido || bloqueado()) return false;

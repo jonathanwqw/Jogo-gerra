@@ -29,7 +29,7 @@ const START_BONUS = 200;
 for (const k of Object.keys(RESOURCE)) village.stock[k] += START_BONUS;
 // V113: a JORNADA é o jogo principal (começa na névoa; o Caldrogo chega depois, pela história).
 // ?modo=classico abre a partida antiga, direto contra o Caldrogo (testes e comparação).
-const MODO_JORNADA = typeof location !== "undefined" && typeof location.search === "string" && !/[?&]modo=classico\b/.test(location.search) && !globalThis.ALDEIA_CLASSICO; // V170: a página de teste do dragão abre a partida clássica
+const MODO_JORNADA = typeof location !== "undefined" && typeof location.search === "string" && !/[?&]modo=classico\b/.test(location.search);
 if (!MODO_JORNADA) village.startRival();
 const canvas = byId("map");
 let view = new VillageMap(canvas, byId("minimap"), village);

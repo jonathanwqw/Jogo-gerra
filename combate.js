@@ -14,7 +14,6 @@ const UNIT_TYPES = {
   druida: { name: "Völva", hp: 40, attack: 1, armor: [0, 1], range: 6, reload: 3, speed: .9, los: 7, accuracy: 1, cls: "arqueiro", projectile: "raizes" }, // V155: raízes seguram por 10 s; V160: 1 + até 4 em volta dele (60% do alcance da Bombarda)
   compressor: { name: "Tecelão do Vazio", hp: 45, attack: 1, armor: [0, 1], range: 6, reload: 14, speed: .9, los: 7, accuracy: 1, cls: "arqueiro", projectile: "cubo" }, // V161: o grupo de 5 lança um cubo só (compressao.js)
   aguadeiro: { name: "Filho de Ægir", hp: 40, attack: 5, armor: [0, 1], range: 6, reload: 7, speed: .95, los: 7, accuracy: 1, cls: "arqueiro", projectile: "onda" }, // V157: o grupo lança uma onda só (tropas-elementais.js)
-  dragao: { name: "Cria de Níðhöggr", hp: 240, attack: 16, armor: [1, 2], range: 4.5, reload: 1.8, speed: 1.25, los: 7, accuracy: 1, cls: "arqueiro", projectile: "bolaFogo", splash: 1.2, voa: true }, // V170: dragãozinho que voa e cospe bola de fogo (dano em área; dragao.js)
   lancachamas: { name: "Filho de Muspel", hp: 55, attack: 6, armor: [1, 1], range: 6, reload: 14.5, speed: .85, los: 7, accuracy: 1, cls: "arqueiro", projectile: "chamas" }, // V157: jorra 4,5 s, descansa 10 s
   batedor: { name: "Batedor", hp: 45, attack: 3, armor: [0, 2], range: .85, reload: 2, speed: 1.55, los: 6, melee: true, cls: "cavalaria", mounted: true },
   cavaleiro: { name: "Cavaleiro de Ferro", hp: 100, attack: 10, armor: [2, 2], range: .9, reload: 1.8, speed: 1.35, los: 4, melee: true, cls: "cavalaria", mounted: true, heavy: true },
@@ -77,7 +76,6 @@ const SQUADS = {
   compressores: { name: "Abismo de Ginnungagap", short: "Ginnungagap", unit: "compressor", count: 5, cost: { comida: 160, ouro: 220 }, time: 70, symbol: "cubo" }, // V161 · V163: treinado no Santuário (+ ingredientes)
   aguadeiros: { name: "Ondas de Ægir", short: "Ægir", unit: "aguadeiro", count: 4, cost: { comida: 140, ouro: 160 }, time: 60, symbol: "mare" }, // V157 (teste)
   lancachamas: { name: "Chamas de Surtr", short: "Surtr", unit: "lancachamas", count: 2, cost: { comida: 120, ouro: 200 }, time: 60, symbol: "chama" }, // V157 (teste)
-  dragoes: { name: "Ninhada de Níðhöggr", short: "Níðhöggr", unit: "dragao", count: 1, cost: { comida: 200, ouro: 250 }, time: 70, symbol: "chama" }, // V170 (teste: ainda não é treinado em prédio nenhum)
   batedores: { name: "Patrulha de batedores", short: "Batedores", unit: "batedor", count: 3, cost: { comida: 240 }, time: 60, symbol: "horse" },
   cavaleiros: { name: "Dupla de cavaleiros de ferro", short: "Cavaleiros", unit: "cavaleiro", count: 2, cost: { comida: 120, ouro: 150 }, time: 55, symbol: "knight" },
   bombarda: { minLevel: 3, name: "Bombarda", short: "Bombarda", unit: "bombarda", count: 1, cost: { madeira: 225, ouro: 225 }, time: 56, symbol: "cannon" }
@@ -355,16 +353,15 @@ Object.assign(Village.prototype, {
       if (p.t < p.dur) continue;
       p.done = true;
       const target = p.target;
-      if (p.kind === "ball" || p.kind === "rock" || p.kind === "bolaFogo") { // V170: a bola de fogo do dragão também explode em área
+      if (p.kind === "ball" || p.kind === "rock") {
         // Bala de canhão / pedra de catapulta: dano em área no ponto de impacto.
-        this.fx.push({ kind: p.kind === "rock" ? "dust" : "boom", x: p.x1, y: p.y1 });
-        if (p.kind === "bolaFogo") { (this.explosoesDragao || (this.explosoesDragao = [])).push({ x: p.x1, y: p.y1, t: this.time }); this.sound("explode", p.x1, p.y1, null, { gain: .55 }); this.sound("fogoChama", p.x1, p.y1); }
-        else this.sound(p.kind === "ball" ? "explode" : "rockHit", p.x1, p.y1);
+        this.fx.push({ kind: p.kind === "ball" ? "boom" : "dust", x: p.x1, y: p.y1 });
+        this.sound(p.kind === "ball" ? "explode" : "rockHit", p.x1, p.y1);
         const probe = { team: p.team };
         for (const victim of [...this.units, ...this.workers, ...(this.rival?.workers || []), ...(this.gnomes?.workers || []), ...this.combatBuildings()]) {
           if (!this.isAlive(victim) || !this.hostileTo(probe, victim)) continue;
           const d = Math.sqrt(this.targetDistanceSq(p.x1, p.y1, victim));
-          if (d <= p.spec.splash) this.damage(victim, Math.round(this.calcDamage(p.spec, victim) * (d < (p.kind === "bolaFogo" ? .6 : .35) ? 1 : .5)), p.shooter, Math.atan2(victim.y - p.y1, victim.x - p.x1));
+          if (d <= p.spec.splash) this.damage(victim, Math.round(this.calcDamage(p.spec, victim) * (d < .35 ? 1 : .5)), p.shooter, Math.atan2(victim.y - p.y1, victim.x - p.x1));
         }
         continue;
       }
@@ -394,7 +391,7 @@ Object.assign(Village.prototype, {
     // V145: o dardeiro embala o braço e só solta o dardo em .22 s.
     if (unit.pendingThrow && unit.anim >= .22) {
       const t = unit.pendingThrow; unit.pendingThrow = null;
-      if (this.isAlive(t)) { this.shoot(unit, t, spec, spec.projectile === "bolaFogo" ? 38 : 21); if (spec.projectile !== "raiozinho" && spec.projectile !== "bolaGelo" && spec.projectile !== "bolaFogo") this.fx.push({ kind: "stamp", x: unit.x, y: unit.y, angle: Math.atan2(t.y - unit.y, t.x - unit.x) }); }
+      if (this.isAlive(t)) { this.shoot(unit, t, spec, 21); if (spec.projectile !== "raiozinho" && spec.projectile !== "bolaGelo") this.fx.push({ kind: "stamp", x: unit.x, y: unit.y, angle: Math.atan2(t.y - unit.y, t.x - unit.x) }); }
     }
     // Golpe corpo a corpo: o dano entra no meio da animação.
     if (unit.pending && unit.anim >= .3) {
@@ -520,7 +517,7 @@ Object.assign(Village.prototype, {
           unit.cooldown = spec.reload;
           unit.anim = 0;
           if (spec.melee) { unit.pending = true; this.sound(spec.beast ? "bite" : "swing", unit.x, unit.y, "u" + unit.id); }
-          else if (spec.projectile === "javelin" || spec.projectile === "raiozinho" || spec.projectile === "bolaGelo" || spec.projectile === "bolaFogo") unit.pendingThrow = target; // V170: o dragão cospe no meio da animação
+          else if (spec.projectile === "javelin" || spec.projectile === "raiozinho" || spec.projectile === "bolaGelo") unit.pendingThrow = target;
           else if (spec.projectile === "raizes") { if (typeof Druida !== "undefined") Druida.lancar(this, unit, target); } // V155: raízes por baixo da terra
           else if (spec.projectile === "cubo") { if (typeof Compressao !== "undefined") Compressao.lancar(this, unit, target); } // V161: cubo de compressão do grupo
           else if (spec.projectile === "onda") { if (typeof AguaFogo !== "undefined") AguaFogo.onda(this, unit, target); } // V157: ataque do grupo
@@ -629,20 +626,20 @@ Object.assign(Village.prototype, {
     const aim = this.targetPoint(unit.x, unit.y, target);
     const dist = Math.hypot(aim.x - unit.x, aim.y - unit.y);
     const kind = spec.projectile || "arrow";
-    const speed = kind === "ball" ? 9 : kind === "rock" ? 5.5 : kind === "javelin" ? 6.5 : kind === "raiozinho" ? 16 : kind === "bolaGelo" ? 8 : kind === "bolaFogo" ? 7 : ARROW_SPEED;
+    const speed = kind === "ball" ? 9 : kind === "rock" ? 5.5 : kind === "javelin" ? 6.5 : kind === "raiozinho" ? 16 : kind === "bolaGelo" ? 8 : ARROW_SPEED;
     // Mira um pouco à frente se o alvo estiver andando.
     const lead = dist / speed;
     const x1 = aim.x + (target.vx || 0) * lead * .5, y1 = aim.y + (target.vy || 0) * lead * .5;
     const hit = Math.random() < spec.accuracy;
     const miss = hit ? [0, 0] : [(Math.random() - .5) * 1.6, (Math.random() - .5) * 1.6];
     this.projectiles.push({
-      kind, x0: unit.x + (kind === "bolaFogo" && dist > 0 ? (aim.x - unit.x) * .55 / dist : 0), y0: unit.y + (kind === "bolaFogo" && dist > 0 ? (aim.y - unit.y) * .55 / dist : 0), z0, /* V170: a bola sai da boca do dragão */ x1: (hit ? aim.x : x1) + miss[0], y1: (hit ? aim.y : y1) + miss[1],
-      t: 0, dur: Math.max(.25, dist / speed), arc: kind === "ball" ? 10 + dist * 3 : kind === "rock" ? 34 + dist * 10 : kind === "raiozinho" ? 4 + dist : kind === "bolaGelo" ? 16 + dist * 4 : kind === "bolaFogo" ? 4 + dist * 1.5 : 14 + dist * 7, target, hit,
+      kind, x0: unit.x, y0: unit.y, z0, x1: (hit ? aim.x : x1) + miss[0], y1: (hit ? aim.y : y1) + miss[1],
+      t: 0, dur: Math.max(.25, dist / speed), arc: kind === "ball" ? 10 + dist * 3 : kind === "rock" ? 34 + dist * 10 : kind === "raiozinho" ? 4 + dist : kind === "bolaGelo" ? 16 + dist * 4 : 14 + dist * 7, target, hit,
       fromTower: Boolean(unit.isBuilding && (spec.projectile || 'arrow') === 'arrow'),
       damage: this.calcDamage(spec, target), spec, team, shooter: unit.sourceBuilding || unit
     });
     if (kind === "ball") this.fx.push({ kind: "muzzle", x: unit.x, y: unit.y, angle: Math.atan2(target.y - unit.y, target.x - unit.x) });
-    this.sound({ ball: "cannon", rock: "catapult", javelin: "throw", raiozinho: "raiozinho", bolaGelo: "throw", bolaFogo: "fogoChama" }[kind] || (unit.isBuilding?"bow":"troopBow"), unit.x, unit.y, unit.isBuilding ? "torre" : "u" + unit.id);
+    this.sound({ ball: "cannon", rock: "catapult", javelin: "throw", raiozinho: "raiozinho", bolaGelo: "throw" }[kind] || (unit.isBuilding?"bow":"troopBow"), unit.x, unit.y, unit.isBuilding ? "torre" : "u" + unit.id);
   },
 
   updateTowers(dt) {

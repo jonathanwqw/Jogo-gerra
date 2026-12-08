@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "e3400af6016909ae",
+    "version": "89bb24323508168f",
     "dependencies": []
   },
   {
@@ -204,7 +204,7 @@
     "path": "combate-visual.js",
     "type": "other",
     "group": "engine",
-    "version": "c58ca653bbf612f4",
+    "version": "c578df96351b14ab",
     "dependencies": []
   },
   {
@@ -212,7 +212,7 @@
     "path": "combate.js",
     "type": "other",
     "group": "engine",
-    "version": "1ddf02bae505b81d",
+    "version": "7de144b1da3494b7",
     "dependencies": []
   },
   {
@@ -315,14 +315,6 @@
     "type": "other",
     "group": "engine",
     "version": "cc8b62f59c421864",
-    "dependencies": []
-  },
-  {
-    "id": "file:dragao.js",
-    "path": "dragao.js",
-    "type": "other",
-    "group": "engine",
-    "version": "2390503f1581ced5",
     "dependencies": []
   },
   {
@@ -601,7 +593,7 @@
     "path": "index-dev.html",
     "type": "other",
     "group": "engine",
-    "version": "8dfbbac5f39ab80e",
+    "version": "416cc0aac485a139",
     "dependencies": [
       "file:manifest.webmanifest",
       "file:icones/icone.svg",
@@ -733,7 +725,6 @@
       "file:sons-v159.js",
       "file:bussolas.js",
       "file:missoes.js",
-      "file:dragao.js",
       "file:salvar.js",
       "file:menu.js"
     ]
@@ -743,7 +734,7 @@
     "path": "index.html",
     "type": "other",
     "group": "engine",
-    "version": "b57208005bcbe198",
+    "version": "b5c38ec04660ebcd",
     "dependencies": [
       "file:manifest.webmanifest",
       "file:icones/icone.svg",
@@ -778,7 +769,7 @@
     "path": "jogo.js",
     "type": "other",
     "group": "engine",
-    "version": "9ac6a6f5c14c4c7f",
+    "version": "4d5ef49e2b302206",
     "dependencies": []
   },
   {
@@ -855,7 +846,7 @@
     "path": "mapa.js",
     "type": "other",
     "group": "engine",
-    "version": "e0215edf62b4c82d",
+    "version": "23f374bc575f1545",
     "dependencies": []
   },
   {
@@ -871,7 +862,7 @@
     "path": "menu.js",
     "type": "other",
     "group": "engine",
-    "version": "e03cc843f7819a94",
+    "version": "dd3eae9cd92f59f1",
     "dependencies": []
   },
   {
@@ -1007,7 +998,7 @@
     "path": "pixel-arte.js",
     "type": "other",
     "group": "engine",
-    "version": "e7bebf4abd47f0ff",
+    "version": "0689a83937e82bf6",
     "dependencies": []
   },
   {
@@ -1263,7 +1254,7 @@
     "path": "salvar.js",
     "type": "other",
     "group": "engine",
-    "version": "216754e0c6715a93",
+    "version": "aa0a9f4b3e922459",
     "dependencies": []
   },
   {
@@ -3027,22 +3018,6 @@
     "dependencies": []
   },
   {
-    "id": "file:sprites/dragao/dragao-v169.json",
-    "path": "sprites/dragao/dragao-v169.json",
-    "type": "data",
-    "group": "sprites",
-    "version": "e21e20dfdcdf3775",
-    "dependencies": []
-  },
-  {
-    "id": "file:sprites/dragao/dragao-v169.png",
-    "path": "sprites/dragao/dragao-v169.png",
-    "type": "image",
-    "group": "sprites",
-    "version": "f32678ed2f27b89f",
-    "dependencies": []
-  },
-  {
     "id": "file:sprites/floresta/pecas.png",
     "path": "sprites/floresta/pecas.png",
     "type": "image",
@@ -3087,7 +3062,7 @@
     "path": "sprites/menu/aldeia-v171.png",
     "type": "image",
     "group": "sprites",
-    "version": "fb2b79f79113e979",
+    "version": "b4fe9d1087507a14",
     "dependencies": []
   },
   {
@@ -3303,7 +3278,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "f886619854a2f502",
+    "version": "ab071d44571a3405",
     "dependencies": []
   },
   {

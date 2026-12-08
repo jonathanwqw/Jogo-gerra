@@ -48,23 +48,59 @@ function fortaleza() {
     <g opacity=".5" fill="#3a3140"><circle cx="365" cy="30" r="5"/><circle cx="370" cy="20" r="7"/><circle cx="377" cy="8" r="9"/></g>` };
 }
 // ---------------- 5) ALDEIA (480x130): morro da esquerda com casas e o Centro
+// V172: cada casa é assentada na curva do morro (a base acompanha o chão; fundação de pedra
+// desce até abaixo do terreno) e ganhou mais detalhe: enxaimel, telhado em camadas, janelas
+// com moldura e luz, porta em arco, chaminé.
 function aldeia() {
-  const casa = (x, y, s = 1) => `<g transform="translate(${x} ${y}) scale(${s})">
-      <rect x="0" y="10" width="22" height="14" fill="url(#parede)"/><rect x="0" y="10" width="22" height="2" fill="#5a4024"/>
-      <path d="M-3 11 L11 -2 L25 11z" fill="url(#palha)"/><path d="M-3 11 L11 -2" stroke="#e0b060" stroke-width="1"/>
-      <rect x="4" y="15" width="4" height="4" fill="#ffc35a"/><rect x="14" y="15" width="4" height="9" fill="#3a2614"/>
-      <rect x="3" y="14" width="6" height="6" fill="#ffb347" opacity=".25"/></g>`;
-  const centro = `<g transform="translate(96 30)">
-      <rect x="0" y="16" width="44" height="24" fill="url(#parede)"/><rect x="0" y="16" width="44" height="3" fill="#5a4024"/>
-      <path d="M-5 18 L22 -6 L49 18z" fill="url(#palha)"/><rect x="30" y="-4" width="5" height="12" fill="#6b5a4a"/>
-      <rect x="20" y="-22" width="1" height="18" fill="#2a2030"/><path d="M21 -22 l11 2 l-3 3 l3 3 l-11 1z" fill="#3a6fd8"/>
-      <rect x="6" y="23" width="6" height="6" fill="#ffc35a"/><rect x="32" y="23" width="6" height="6" fill="#ffc35a"/><rect x="18" y="26" width="8" height="14" fill="#3a2614"/>
-      <rect x="5" y="22" width="8" height="8" fill="#ffb347" opacity=".25"/><rect x="31" y="22" width="8" height="8" fill="#ffb347" opacity=".25"/></g>`;
-  const cerca = Array.from({ length: 12 }, (_, i) => `<rect x="${20 + i * 7}" y="${86 - i * .6}" width="2" height="7" fill="#4a3620"/>`).join('') + `<path d="M20 89 L100 82" stroke="#5a4024" stroke-width="1.5"/>`;
-  return { w: 480, h: 130, svg: `<defs>${lg('morro', [[0, '#34462a'], [.6, '#1f2c19'], [1, '#121a0f']])}${lg('parede', [[0, '#d9b980'], [1, '#8a6a42']])}${lg('palha', [[0, '#c9913c'], [1, '#6b4418']])}${rg('fogueira', [[0, '#ffd36a', .7], [1, '#ff7a2a', 0]])}</defs>
+  // a curva do morro (as mesmas curvas do desenho), amostrada para achar o chão em cada x
+  const C1 = [[0, 62], [40, 46], [110, 40], [170, 52]], C2 = [[170, 52], [220, 62], [250, 88], [280, 130]];
+  const bez = (P, t) => { const u = 1 - t; return [0, 1].map(i => u * u * u * P[0][i] + 3 * u * u * t * P[1][i] + 3 * u * t * t * P[2][i] + t * t * t * P[3][i]); };
+  const pts = []; for (const C of [C1, C2]) for (let k = 0; k <= 200; k++) pts.push(bez(C, k / 200));
+  const chao = x => { let best = pts[0]; for (const q of pts) if (Math.abs(q[0] - x) < Math.abs(best[0] - x)) best = q; return best[1]; };
+  // uma casa: largura w, parede h; o x é o canto esquerdo; o chão é procurado sob a casa toda
+  let nCasa = 0;
+  const casa = (x, w, h, opts = {}) => {
+    const id = 'telhado' + (nCasa++);
+    const ymin = Math.min(...[0, .25, .5, .75, 1].map(f => chao(x + f * w)));
+    const base = Math.round(ymin) + 1;                       // a casa senta no ponto mais alto do chão sob ela
+    const top = base - h, rh = Math.round(w * .55), mx = x + w / 2;
+    // aterro: terra + grama da base da casa até a curva do morro (não sobra vão nem "pilar")
+    // as beiradas descem em rampa até o chão (sem parede reta)
+    const rampa = lado => { let xx = lado > 0 ? x + w + 5 : x - 5; for (let k = 0; k < 40 && chao(xx) > base + 1.5; k++) xx += lado; return xx; };
+    const xr = rampa(1), xl = rampa(-1);
+    const aterro = [[xl, chao(xl) + 1], [x - 5, base + 1], [x + w + 5, base + 1], [xr, chao(xr) + 1], ...Array.from({ length: 12 }, (_, k) => { const xx = xr - k * (xr - xl) / 11; return [xx, chao(xx) + 2]; })];
+    const jan = (jx, jy) => `<rect x="${jx - 1}" y="${jy - 1}" width="6" height="6" fill="#4a3018"/><rect x="${jx}" y="${jy}" width="4" height="4" fill="#ffd36a"/><rect x="${jx}" y="${jy}" width="4" height="1" fill="#fff3b0"/><rect x="${jx + 1.5}" y="${jy}" width="1" height="4" fill="#8a5a24"/><rect x="${jx - 2}" y="${jy - 2}" width="8" height="8" fill="#ffb347" opacity=".22"/>`;
+    const nB = Math.max(2, Math.floor(w / 7)), beams = Array.from({ length: nB + 1 }, (_, i) => `<rect x="${(x + i * (w - 1.5) / nB).toFixed(1)}" y="${top}" width="1.5" height="${h}" fill="#5a3a1c"/>`).join('');
+    const roof = `M${x - 4} ${top + 2} L${mx} ${top - rh} L${x + w + 4} ${top + 2}z`;
+    return `<g>
+      <path d="M${aterro.map(q => q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join(' L')}z" fill="#3a4a26"/>
+      <path d="M${x - 5} ${base + 1} L${x + w + 5} ${base + 1}" stroke="#5e7a3c" stroke-width="1.5"/>
+      <ellipse cx="${mx}" cy="${base + 1}" rx="${w * .62}" ry="2" fill="#151c10" opacity=".6"/>
+      <rect x="${x - 1}" y="${base - 2}" width="${w + 2}" height="3" fill="url(#pedra)"/>
+      ${Array.from({ length: Math.ceil((w + 2) / 4) }, (_, i) => `<rect x="${x - 1 + i * 4}" y="${base - 2}" width="1" height="3" fill="#3a3238"/>`).join('')}
+      <rect x="${x}" y="${top}" width="${w}" height="${h - 2}" fill="url(#parede)"/>
+      ${beams.replace(/height="${h}"/g, `height="${h - 2}"`)}<rect x="${x}" y="${top}" width="${w}" height="1.5" fill="#5a3a1c"/><rect x="${x}" y="${(top + (h - 2) / 2).toFixed(1)}" width="${w}" height="1.2" fill="#5a3a1c"/>
+      <clipPath id="${id}"><path d="${roof}"/></clipPath>
+      <path d="${roof}" fill="url(#palha)"/>
+      <g clip-path="url(#${id})">${[.25, .5, .75].map(f => `<rect x="${x - 5}" y="${(top + 2 - (rh + 2) * f).toFixed(1)}" width="${w + 10}" height="1" fill="#7a4c1c" opacity=".85"/>`).join('')}
+        ${Array.from({ length: Math.floor((w + 8) / 3) }, (_, i) => `<rect x="${x - 4 + i * 3}" y="${top - rh}" width="1" height="${rh + 2}" fill="#b07a34" opacity=".35"/>`).join('')}</g>
+      <path d="M${x - 4} ${top + 2} L${mx} ${top - rh}" stroke="#f0c070" stroke-width="1.2"/><path d="M${x - 5} ${top + 2.5} L${x + w + 5} ${top + 2.5}" stroke="#4a2c10" stroke-width="1.5"/>
+      ${opts.chamine ? `<rect x="${(x + w * .66).toFixed(1)}" y="${(top - rh * .7).toFixed(1)}" width="4" height="${(rh * .55).toFixed(1)}" fill="url(#pedra)"/><rect x="${(x + w * .66 - .5).toFixed(1)}" y="${(top - rh * .7).toFixed(1)}" width="5" height="1.5" fill="#2a2228"/>` : ''}
+      ${jan(x + 3, top + 4)}${w > 26 ? jan(x + w - 7, top + 4) : ''}
+      <path d="M${mx - 3} ${base - 2} L${mx - 3} ${base - 9} Q${mx} ${base - 12} ${mx + 3} ${base - 9} L${mx + 3} ${base - 2}z" fill="#3a2410"/><rect x="${mx + 1.2}" y="${base - 6}" width="1" height="1" fill="#e0b060"/>
+      ${opts.bandeira ? `<rect x="${mx - .5}" y="${top - rh - 16}" width="1" height="16" fill="#2a2030"/><path d="M${mx + .5} ${top - rh - 16} l11 2 l-3 3 l3 3 l-11 1z" fill="#3a6fd8"/><path d="M${mx + .5} ${top - rh - 16} l11 2 l-11 1z" fill="#6a9af0"/>` : ''}
+    </g>`;
+  };
+  const cerca = Array.from({ length: 11 }, (_, i) => { const x = 22 + i * 7; return `<rect x="${x}" y="${chao(x) + 8}" width="2" height="7" fill="#4a3620"/>`; }).join('') + `<path d="M22 ${chao(22) + 11} ${Array.from({ length: 11 }, (_, i) => `L${22 + i * 7} ${chao(22 + i * 7) + 11}`).join(' ')}" stroke="#5a4024" stroke-width="1.5" fill="none"/>`;
+  const fx = 152, fy = chao(fx) + 22;
+  return { w: 480, h: 130, svg: `<defs>${lg('morro', [[0, '#3a4e2c'], [.5, '#23331c'], [1, '#121a0f']])}${lg('parede', [[0, '#e8d09a'], [1, '#a8885a']])}${lg('palha', [[0, '#d8a048'], [.6, '#9a6424'], [1, '#5e3a14']])}${lg('pedra', [[0, '#8a8088'], [1, '#4a4248']])}${rg('fogueira', [[0, '#ffd36a', .7], [1, '#ff7a2a', 0]])}</defs>
     <path d="M0 130 L0 62 C40 46 110 40 170 52 C220 62 250 88 280 130z" fill="url(#morro)"/>
-    ${casa(18, 46)}${casa(56, 38, .9)}${centro}${casa(160, 56, .85)}${cerca}
-    <ellipse cx="150" cy="96" rx="20" ry="10" fill="url(#fogueira)"/><path d="M146 98 l4 -8 l4 8z" fill="#ffb02a"/><path d="M148 98 l2 -5 l2 5z" fill="#fff0a0"/>` };
+    <path d="M0 63 C40 47 110 41 170 53 C220 63 250 89 280 131" stroke="#56703a" stroke-width="1.5" fill="none"/>
+    ${casa(10, 24, 13, { chamine: true })}${casa(48, 22, 12)}${casa(92, 44, 20, { chamine: true, bandeira: true })}${casa(150, 26, 13, { chamine: true })}${casa(196, 22, 11)}
+    ${cerca}
+    <path d="M118 ${chao(118) + 1} Q130 ${chao(130) + 14} 150 ${fy - 2}" stroke="#6b5434" stroke-width="3" fill="none" opacity=".7"/>
+    <ellipse cx="${fx}" cy="${fy}" rx="20" ry="9" fill="url(#fogueira)"/><path d="M${fx - 5} ${fy + 2} l5 -9 l5 9z" fill="#ffb02a"/><path d="M${fx - 2} ${fy + 2} l2 -5 l2 5z" fill="#fff0a0"/>
+    <path d="M${fx - 7} ${fy + 3} h14" stroke="#4a2c10" stroke-width="2"/>` };
 }
 // ---------------- 6) FRENTE (480x70): mato e árvores escuras
 function frente() {

@@ -492,7 +492,6 @@ function drawUnit(ctx, unit, time, selected) {
     if (spec.beast) drawWolfShape(target, unit, time, opts);
     else if (spec.mounted) drawMounted(target, unit, time, opts);
     else if (unit.type === "bombarda") drawCannon(target, unit, time, opts);
-    else if (unit.type === "dragao" && typeof DragaoVisual !== "undefined") DragaoVisual.corpo(target, unit, time, opts); // V170
     else drawHuman(target, unit, time, opts);
   };
   if(hurt)paintLocalUnitFilter(ctx,'brightness(1.8) saturate(.4)',paint);else paint(ctx);
@@ -593,8 +592,6 @@ function drawProjectile(ctx,p){
     for(const [px2,al,w] of [[34,.14,6],[24,.26,2.8],[16,.6,1.1]]){const pts=[];for(let i=0;i<=6;i++)pts.push(at(Math.max(0,f-px2/len*i/6)));ctx.globalAlpha=al*Math.min(1,f*6);line(ctx,pts,"#fbf3d6",w);}
     ctx.globalAlpha=1;
     drawJavelinShape(ctx,x,y,a+Math.sin(p.t*38)*.035,TEAM_COLORS[p.team],1.4,Math.sin(p.t*30)*1.3);
-  }else if(p.kind==="bolaFogo"&&typeof DragaoVisual!=="undefined"){
-    DragaoVisual.bola(ctx,p,x,y,at,f); // V170: bola de fogo do dragão
   }else if(p.kind==="bolaGelo"){
     // V155: bolinha de gelo — halo frio, núcleo branco e cristais girando (o rastro de neve vem das partículas)
     const r=3.6;ctx.globalAlpha=.3;oval(ctx,x,y,r+5,r+5,"#bfe8ff");ctx.globalAlpha=.55;oval(ctx,x,y,r+2.2,r+2.2,"#dff4ff");ctx.globalAlpha=1;

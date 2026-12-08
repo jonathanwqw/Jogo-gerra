@@ -3,8 +3,7 @@
 // Aldeia CC — V171: MENU INICIAL (pixel art em camadas)
 // Camadas (sprites/menu/*-v171.png, testes/gerar-menu-v171*): céu, nuvens (andando), montanhas,
 // fortaleza do Caldrogo, aldeia, mato da frente e logo — cada uma no seu lugar, para servir em
-// qualquer tela (larga, quadrada ou de celular em pé). Por cima: fagulhas da fogueira, vaga-lumes
-// e o dragãozinho passando de vez em quando.
+// qualquer tela (larga, quadrada ou de celular em pé). Por cima: fagulhas da fogueira e vaga-lumes.
 // Botões: Continuar (se houver save desta versão) · Novo jogo · Configurações (Gráficos, Sons,
 // Legendas, Dublagem) · Sair. Rodapé: versão e Estúdios Mercury.
 // No jogo: botão "Menu" na barra de cima (Continuar jogando · Salvar · Configurações · Salvar e sair).
@@ -152,12 +151,12 @@ const MenuInicial = (() => {
     a.textContent = "💾 " + txt; a.classList.add("on"); clearTimeout(a._t); a._t = setTimeout(() => a.classList.remove("on"), 2200);
   }
 
-  // ------------------------------------------------------------ efeitos (fagulhas, vaga-lumes, dragão)
+  // ------------------------------------------------------------ efeitos (fagulhas e vaga-lumes)
   function iniciarFx() {
     if (fx) return;
     const c = $(".mi-fx"), g = c?.getContext("2d"); if (!g) return;
-    const parts = [], img = new Image(); img.src = typeof DRAGAO_ARTE !== "undefined" ? DRAGAO_ARTE.arquivo : "sprites/dragao/dragao-v169.png";
-    let drag = null, proxDrag = performance.now() + 2500, ult = performance.now();
+    const parts = [];
+    let ult = performance.now();
     const reduzir = matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     const passo = agora => {
       if (!fx) return;
@@ -166,10 +165,11 @@ const MenuInicial = (() => {
       g.clearRect(0, 0, W, H);
       if (!reduzir) {
         // fagulhas da fogueira da aldeia e do fogo da fortaleza
-        const kk = Math.min(H / 270, (W / (+c.dataset.k || 1)) / 420 * (+c.dataset.k || 1) / (+c.dataset.k || 1));
+        // posição na tela das camadas (mesma conta do ajustar): canvas = tela / K
+        const K = +c.dataset.k || 1, SW = W * K, SH = H * K, kk = Math.min(SH / 270, SW / 300);
         if (parts.length < 120 && Math.random() < dt * 30) {
           const daAldeia = Math.random() < .6;
-          const x = daAldeia ? 150 * kk : W - (480 - 395) * kk, y = daAldeia ? H - (130 - 96) * kk : H - (170 - 75) * kk;
+          const x = daAldeia ? 152 * kk / K : (SW - (480 - 395) * kk) / K, y = daAldeia ? (SH - (130 - 70) * kk) / K : (SH - (170 - 72) * kk) / K;
           parts.push({ x: x + (Math.random() - .5) * 6, y, vx: (Math.random() - .5) * 8, vy: -12 - Math.random() * 18, vida: 0, dur: 1.5 + Math.random() * 2, cor: Math.random() < .5 ? "#ffcf5a" : "#ff7a2a", tipo: "f" });
         }
         if (parts.filter(p => p.tipo === "v").length < 14 && Math.random() < dt * 2) parts.push({ x: Math.random() * W, y: H * (.6 + Math.random() * .3), vx: 0, vy: 0, vida: 0, dur: 4 + Math.random() * 4, cor: "#d8ff7a", tipo: "v", fase: Math.random() * 6 });
@@ -183,15 +183,6 @@ const MenuInicial = (() => {
         }
         for (let i = parts.length - 1; i >= 0; i--) if (parts[i].vida > parts[i].dur) parts.splice(i, 1);
         g.globalAlpha = 1;
-        // o dragãozinho cruza o céu de vez em quando
-        if (!drag && agora > proxDrag && img.complete && img.naturalWidth) drag = { x: -80, y: H * (.28 + Math.random() * .18), t: 0, v: 26 + Math.random() * 10 };
-        if (drag) {
-          drag.t += dt; drag.x += drag.v * dt;
-          const q = Math.floor(drag.t * 10) % 6, sz = Math.max(.5, k * .55);
-          g.imageSmoothingEnabled = false;
-          g.drawImage(img, q * 78, 0, 78, 64, Math.round(drag.x), Math.round(drag.y + Math.sin(drag.t * 3) * 3), Math.round(78 * sz), Math.round(64 * sz));
-          if (drag.x > W + 20) { drag = null; proxDrag = agora + 9000 + Math.random() * 9000; }
-        }
       }
       fx = requestAnimationFrame(passo);
     };
@@ -249,6 +240,6 @@ const CSS_MENU = `
 if (typeof window !== "undefined" && typeof innerWidth === "number" && typeof document !== "undefined" && typeof village !== "undefined" && village?.hall) {
   MenuInicial.montar();
   if (typeof Salvar !== "undefined") Salvar.avisar = t => MenuInicial.avisar(t);
-  const teste = (typeof MODO_JORNADA !== "undefined" && !MODO_JORNADA) || globalThis.ALDEIA_TESTE_DRAGAO || (typeof location !== "undefined" && /[?&]teste\b|[?&]sem-menu\b/.test(location.search));
+  const teste = (typeof MODO_JORNADA !== "undefined" && !MODO_JORNADA) || (typeof location !== "undefined" && /[?&]teste\b|[?&]sem-menu\b/.test(location.search));
   if (!teste) MenuInicial.abrir(false);
 }

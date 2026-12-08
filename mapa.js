@@ -859,11 +859,13 @@ class VillageMap {
       if (sx < left || sx > right || sy < top || sy > bottom) continue;
       if (isHall) {
         hallShape = drawHall(ctx, village);
+        if (typeof Bandeiras !== "undefined") Bandeiras.mastro(ctx, village, hall, village.time); // V175: bandeira da vila
         this.hits.push(this.hitRec(this, "hall", hallShape, undefined, undefined, true));
         cover(hallShape, hall.x + hall.y + 6.5, [hall.x, hall.y, hall.x + (hall.size || HALL_SIZE), hall.y + (hall.size || HALL_SIZE)]);
       } else if (enemyHall) {
         const g = enemyHall.owner?.isGnomeFaction ? enemyHall.owner : null;
         const shape = g ? PaletaComandante.desenhar(ctx, g.hall, [enemyHall.x, enemyHall.y, HALL_SIZE], "hall," + PaletaComandante.chave(enemyHall, g), c => drawHall(c, gnomoHallArt(g))) : drawHall(ctx, village.rival);
+        if (typeof Bandeiras !== "undefined") Bandeiras.mastro(ctx, g || village.rival, enemyHall, village.time); // V175: Caldrogo / Comandante
         this.hits.push(this.hitRec(enemyHall, "enemyTarget", shape));
         cover(shape, enemyHall.x + enemyHall.y + 6.5, [enemyHall.x, enemyHall.y, enemyHall.x + (enemyHall.size || HALL_SIZE), enemyHall.y + (enemyHall.size || HALL_SIZE)]);
         drawOwnership(ctx, enemyHall, 140);

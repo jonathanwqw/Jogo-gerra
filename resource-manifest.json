@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "7240338206f65e10",
+    "version": "028c1cecbfb16efb",
     "dependencies": []
   },
   {
@@ -141,6 +141,14 @@
     "type": "other",
     "group": "engine",
     "version": "46f417a7eb822e77",
+    "dependencies": []
+  },
+  {
+    "id": "file:bandeiras.js",
+    "path": "bandeiras.js",
+    "type": "other",
+    "group": "engine",
+    "version": "3963cda6412cdb9b",
     "dependencies": []
   },
   {
@@ -601,7 +609,7 @@
     "path": "index-dev.html",
     "type": "other",
     "group": "engine",
-    "version": "fdbac89753be96d9",
+    "version": "67bf48345182e46c",
     "dependencies": [
       "file:manifest.webmanifest",
       "file:icones/icone.svg",
@@ -735,7 +743,8 @@
       "file:missoes.js",
       "file:salvar.js",
       "file:menu.js",
-      "file:bloqueios.js"
+      "file:bloqueios.js",
+      "file:bandeiras.js"
     ]
   },
   {
@@ -743,7 +752,7 @@
     "path": "index.html",
     "type": "other",
     "group": "engine",
-    "version": "975eb7b2d949c163",
+    "version": "7b16bfb8c4550f91",
     "dependencies": [
       "file:manifest.webmanifest",
       "file:icones/icone.svg",
@@ -778,7 +787,7 @@
     "path": "jogo.js",
     "type": "other",
     "group": "engine",
-    "version": "4d5ef49e2b302206",
+    "version": "cd6b6824b25ce25b",
     "dependencies": []
   },
   {
@@ -855,7 +864,7 @@
     "path": "mapa.js",
     "type": "other",
     "group": "engine",
-    "version": "23f374bc575f1545",
+    "version": "c36f0d4e80451f30",
     "dependencies": []
   },
   {
@@ -1263,7 +1272,7 @@
     "path": "salvar.js",
     "type": "other",
     "group": "engine",
-    "version": "8be6045d48f1563a",
+    "version": "22295424f4858359",
     "dependencies": []
   },
   {
@@ -3287,7 +3296,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "00782d8127706f54",
+    "version": "62cf93aebc68ae7f",
     "dependencies": []
   },
   {

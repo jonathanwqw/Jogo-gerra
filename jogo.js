@@ -109,6 +109,7 @@ function hallPanel() {
   return subject("Centro da Cidade", "Nível " + hall.level + " " + levelPips(hall.level), "hall") +
     '<dl class="stats">' + stat("Vida", "hall-hp") + stat("População", "hall-pop") + stat("Armazém", "hall-storage") + '</dl>' +
     training + '<section class="panel-group"><h3>Bônus do Centro</h3><p class="note">Tropas: +' + ((hall.level-1)*10) + '% · Carga dos aldeões: +' + ((hall.level-1)*5) + '%</p></section><section class="panel-group">' + project + '</section>' +
+    '<section class="panel-group"><h3>Bandeira da vila</h3>' + action("bandeira", "Criar a bandeira", "flag", "action-sub") + '</section>' + // V175
     '<section class="panel-group"><h3>Abrigo</h3><p id="abrigo-note" class="note"></p>' + action("retirar-aldeoes", "Retirar aldeões", "people", "action-primary") + '</section>' + // V171
     '<section class="panel-group"><h3>Moradia</h3><p id="housing-note" class="note"></p></section>' +
     '<section class="panel-group"><h3>Ponto de encontro</h3><p id="rally-note" class="note"></p>' +
@@ -806,6 +807,7 @@ const panelActions = {
   "pec-order":()=>livestockOrder(village,selection.sheep,Math.max(1,Math.floor(Number(byId("pec-workers").value)||1))),
   "pec-abate":()=>{const b=selection.building,n=Math.min(curralCount(b)-(b.pecSlaughter||0),Math.max(1,Math.floor(Number(byId("pec-count").value)||1)));if(n>0){if(!b.pecSlaughter)b.pecTimer=15;b.pecSlaughter=(b.pecSlaughter||0)+n;}else showToast("Sem ovelhas disponíveis.");},
   "pec-upgrade":()=>{const b=selection.building,l=curralLevel(b),cost={madeira:60*l};if(l>=4||b.pecUpgrade||!village.canPay(cost))return showToast("Evolução indisponível.");village.pay(cost);b.pecUpgrade=30*l;},
+  bandeira: () => { if (typeof EditorBandeira !== "undefined") EditorBandeira.abrir(); }, // V175
   "retirar-aldeoes": () => { const n = village.retirarAldeoes ? village.retirarAldeoes() : 0; showToast(n ? n + (n === 1 ? " aldeão saiu" : " aldeões saíram") + " do Centro e voltaram ao trabalho." : "Ninguém está abrigado no Centro."); }, // V171
   train: () => village.train(),
   "cancel-train": () => village.cancelTrain(),

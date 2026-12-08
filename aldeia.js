@@ -147,6 +147,249 @@ const Ganchos = (() => {
   return Object.freeze(api);
 })();
 
+// ===== lockstep.js =====
+"use strict";
+// Multiplayer — etapa 1: simulação determinística (lockstep).
+// Numa partida online cada computador roda o jogo inteiro e só as ORDENS viajam pela rede.
+// Para os dois mundos ficarem idênticos, cada passo da simulação:
+//   · dura sempre PASSO segundos (não depende do FPS);
+//   · usa um sorteio com semente combinada (Math.random só é trocado DENTRO do passo,
+//     então partículas, nuvens e menus continuam com o sorteio normal);
+//   · enxerga um relógio congelado (performance.now / Date.now), para que filas de caminho
+//     e a IA trabalhem por contagem e não pelo tempo da máquina;
+//   · aplica as ordens do turno antes de andar.
+// Lockstep.hash(mundo) resume o estado; se os dois lados derem hashes diferentes, dessincronizou.
+const Lockstep = (() => {
+  const PASSO = 0.05;            // 20 passos por segundo de jogo
+  const PASSOS_POR_TURNO = 2;    // o servidor fecha um turno a cada 100 ms
+
+  // mulberry32: rápido, 32 bits, igual em qualquer navegador (só inteiros)
+  function gerador(semente) {
+    let a = semente >>> 0;
+    const f = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    f.estado = () => a >>> 0; f.restaurar = s => { a = s >>> 0; };
+    return f;
+  }
+
+  const estado = { ativo: false, semente: 0, sorte: null, passo: 0, dentro: false };
+
+  function sementeDaURL() {
+    if (typeof LOCKSTEP_SEMENTE !== "undefined" && Number.isFinite(+LOCKSTEP_SEMENTE)) return +LOCKSTEP_SEMENTE >>> 0;
+    try { const m = typeof location !== "undefined" && /[?&]semente=(\d+)/.exec(location.search || ""); return m ? (+m[1] >>> 0) : null; } catch (e) { return null; }
+  }
+
+  function ativar(semente) {
+    estado.ativo = true; estado.semente = semente >>> 0; estado.sorte = gerador(estado.semente); estado.passo = 0;
+  }
+
+  // Roda fn com o sorteio da partida e o relógio congelado; devolve o que fn devolver.
+  function executar(fn) {
+    if (!estado.ativo || estado.dentro) return fn();
+    const M = Math, mr = M.random, perf = typeof performance !== "undefined" ? performance : null, pn = perf && perf.now, dn = Date.now;
+    const congelado = estado.passo * PASSO * 1000;
+    estado.dentro = true; M.random = estado.sorte;
+    try { if (perf) perf.now = () => congelado; } catch (e) { /* somente leitura */ }
+    Date.now = () => 1700000000000 + congelado;
+    try { return fn(); }
+    finally {
+      M.random = mr; Date.now = dn;
+      try { if (perf) { if (pn && Object.prototype.hasOwnProperty.call(perf, "now")) delete perf.now; if (perf.now !== pn) perf.now = pn; } } catch (e) { /* ok */ }
+      estado.dentro = false;
+    }
+  }
+
+  // Cria o mundo da partida com a semente (mesmo mapa, mesmas ovelhas, mesmo ouro nos dois lados).
+  function mundo(criar) {
+    return executar(criar);
+  }
+
+  // ---------------------------------------------------------------- ordens
+  // Ordens são dados puros (vão pela rede). Tudo é achado por id ou coordenada.
+  const acharAldeoes = (v, ids) => (ids || []).map(id => v.workers.find(w => w.id === id)).filter(Boolean);
+  const acharPredio = (v, id) => v.buildings.find(b => b.id === id && !b.dead);
+  const acharEsquadrao = (v, id) => (v.squads || []).find(s => s.id === id);
+  const esquadroes = (v, id) => id === "todos" ? (v.squads || []).filter(s => s.team !== "rival" && s.members?.length) : [acharEsquadrao(v, id)].filter(Boolean);
+  const acharNo = (v, x, y) => { for (const n of v.nodes.values()) if (n.x === x && n.y === y && n.amount > 0) return n; return null; };
+  function acharAlvo(v, a) {
+    if (!a) return null;
+    if (a.tipo === "u") return v.units.find(u => u.id === a.id && !u.dead) || null;
+    const lado = a.lado === "gnomos" ? v.gnomes : v.rival;
+    if (!lado) return null;
+    if (a.tipo === "centro") return lado.hall;
+    if (a.tipo === "b") return lado.buildings.find(b => b.id === a.id && !b.dead) || null;
+    return null;
+  }
+  const ORDENS = {
+    treinarAldeao: (v) => v.train(),
+    melhorarCentro: (v) => v.upgrade(),
+    coletar: (v, o) => { const n = acharNo(v, o.x, o.y); if (n) for (const w of acharAldeoes(v, o.aldeoes)) v.gather(w, n); },
+    andar: (v, o) => { for (const w of acharAldeoes(v, o.aldeoes)) v.walk(w, [[o.x, o.y]]); },
+    construir: (v, o) => { const b = v.placeBuilding(o.tipo, o.x, o.y, [], true); if (b && typeof b === "object") for (const w of acharAldeoes(v, o.aldeoes)) v.sendToBuild(w, b); return b; },
+    ajudarObra: (v, o) => { const b = acharPredio(v, o.predio); if (b) for (const w of acharAldeoes(v, o.aldeoes)) v.sendToBuild(w, b); },
+    treinarTropa: (v, o) => { const b = acharPredio(v, o.predio); if (b) v.trainSquad(b, o.tropa); },
+    moverTropa: (v, o) => { for (const s of esquadroes(v, o.esquadrao)) v.moveSquad(s, o.x, o.y); },
+    atacar: (v, o) => { const alvo = acharAlvo(v, o.alvo); if (alvo) for (const s of esquadroes(v, o.esquadrao)) v.attackWith(s, alvo); },
+    pararTropa: (v, o) => { for (const s of esquadroes(v, o.esquadrao)) v.stopSquad(s); }
+  };
+  function aplicar(v, ordem) {
+    const f = ORDENS[ordem && ordem.t];
+    if (!f) return false;
+    try { f(v, ordem); return true; } catch (e) { if (typeof console !== "undefined") console.warn("ordem falhou", ordem.t, e); return false; }
+  }
+
+  // Um passo da simulação: zera as cotas por passo (caminhos e IA), aplica ordens, anda PASSO s.
+  function passo(v, ordens = []) {
+    return executar(() => {
+      if (v.navigationQueue) v.navigationQueue().beginFrame();
+      if (v.ai && v.ai.beginFrame) v.ai.beginFrame();
+      for (const o of ordens) aplicar(v, o);
+      v.update(PASSO);
+      estado.passo++;
+    });
+  }
+
+  // ---------------------------------------------------------------- resumo do estado
+  function fnv(texto) {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < texto.length; i++) { h ^= texto.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+    return (h >>> 0).toString(16).padStart(8, "0");
+  }
+  function resumo(v) {
+    const p = [];
+    const lado = (w, rot) => {
+      if (!w) return;
+      p.push(rot, w.time, JSON.stringify(w.stock), w.hall.level, w.hall.hp, w.hall.queue, w.hall.training, w.hall.progress);
+      for (const a of w.workers) p.push("w", a.id, a.x, a.y, a.hp, a.cargo, a.state);
+      for (const b of w.buildings) p.push("b", b.id, b.kind, b.hp, b.progress, b.done ? 1 : 0, (b.queue || []).length);
+    };
+    lado(v, "J"); lado(v.rival, "R"); lado(v.gnomes, "G");
+    if (v.water) p.push("agua", v.waterSeed);
+    for (const u of v.units) p.push("u", u.id, u.team, u.type, u.x, u.y, u.hp);
+    let recursos = 0; for (const n of v.nodes.values()) recursos += n.amount;
+    p.push("n", recursos, (v.sheep || []).length);
+    return p.join("|");
+  }
+  const hash = v => fnv(resumo(v));
+
+  // ---------------------------------------------------------------- partida em rede
+  // Recebe os turnos do servidor e anda a simulação só até onde já tem ordens.
+  // Turno n cobre os passos n*2 e n*2+1; as ordens do turno entram no primeiro deles.
+  // A cada HASH_A_CADA passos, manda o resumo do estado para o servidor conferir.
+  const HASH_A_CADA = 40;
+  function partida(v, { enviarHash = null, aoAvancar = null } = {}) {
+    const turnos = new Map(); let ultimo = -1;
+    const p = {
+      receber(n, ordens) { turnos.set(n, ordens || []); if (n > ultimo) ultimo = n; },
+      get passosDisponiveis() { return (ultimo + 1) * PASSOS_POR_TURNO - estado.passo; },
+      get turnoRecebido() { return ultimo; },
+      // anda no máximo `limite` passos (atrasado, alcança aos poucos sem travar a tela)
+      avancar(limite = 6) {
+        let feitos = 0;
+        while (feitos < limite && estado.passo < (ultimo + 1) * PASSOS_POR_TURNO) {
+          const n = Math.floor(estado.passo / PASSOS_POR_TURNO), primeiro = estado.passo % PASSOS_POR_TURNO === 0;
+          const ordens = primeiro ? (turnos.get(n) || []) : [];
+          if (primeiro) turnos.delete(n);
+          passo(v, ordens); feitos++;
+          if (estado.passo % HASH_A_CADA === 0) {
+            if (typeof LOCKSTEP_DEPURAR !== "undefined" && LOCKSTEP_DEPURAR) (globalThis.__resumos || (globalThis.__resumos = {}))[estado.passo] = resumo(v);
+            if (enviarHash) enviarHash(estado.passo, hash(v));
+          }
+        }
+        if (feitos && aoAvancar) aoAvancar(feitos);
+        return feitos;
+      }
+    };
+    return p;
+  }
+
+  // Partida online pedida pela URL (?semente=...): liga já, antes do mundo ser criado.
+  { const s = sementeDaURL(); if (s !== null) ativar(s); }
+
+  return {
+    partidaAtual: null,
+    PASSO, PASSOS_POR_TURNO, HASH_A_CADA, gerador, partida, ativar, executar, mundo, passo, aplicar, hash, resumo, ORDENS,
+    get ativo() { return estado.ativo; }, get dentro() { return estado.dentro; }, get semente() { return estado.semente; }, get numeroPasso() { return estado.passo; },
+    sorteEstado: () => estado.sorte && estado.sorte.estado()
+  };
+})();
+
+// ===== rede.js =====
+"use strict";
+// Multiplayer — etapa 2: conexão do navegador com o servidor de salas.
+// Fluxo: Criar sala / Entrar com código → os dois tocam "Pronto" → o servidor manda "comecar"
+// com a semente → a página recarrega com ?semente=&sala=&chave= (mundo novo, idêntico nos dois)
+// → ao carregar, pede "voltar" e recebe os turnos (o mesmo caminho serve para reconectar).
+const Rede = (() => {
+  const CHAVE_LOCAL = "aldeia-sala";
+  function urlPadrao() {
+    if (typeof location === "undefined" || !location.host) return null;
+    return (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws";
+  }
+  function conectar(url = urlPadrao(), eventos = {}) {
+    const Ws = typeof WebSocket !== "undefined" ? WebSocket : null;
+    if (!Ws || !url) throw new Error("Sem WebSocket neste ambiente.");
+    const ws = new Ws(url), fila = [], info = { codigo: null, voce: null, semente: null, chave: null, jogadores: [], partida: null };
+    const emitir = (nome, dado) => { try { eventos[nome] && eventos[nome](dado, info); } catch (e) { console.warn("evento", nome, e); } };
+    const mandar = m => { const t = JSON.stringify(m); if (ws.readyState === 1) ws.send(t); else fila.push(t); };
+    ws.onopen = () => { while (fila.length) ws.send(fila.shift()); emitir("aberta"); };
+    ws.onclose = () => emitir("fechada");
+    ws.onerror = () => emitir("falha");
+    ws.onmessage = ev => {
+      let m; try { m = JSON.parse(typeof ev.data === "string" ? ev.data : String(ev.data)); } catch (e) { return; }
+      switch (m.t) {
+        case "sala":
+          Object.assign(info, { codigo: m.codigo, voce: m.voce, semente: m.semente, chave: m.chave, jogadores: m.jogadores });
+          try { localStorage.setItem(CHAVE_LOCAL, JSON.stringify({ codigo: m.codigo, chave: m.chave })); } catch (e) { /* sem armazenamento */ }
+          break;
+        case "jogadores": case "caiu": case "voltou": info.jogadores = m.jogadores || info.jogadores; break;
+        case "retomar":
+          Object.assign(info, { codigo: m.codigo, voce: m.voce, semente: m.semente, jogadores: m.jogadores });
+          if (info.partida) for (const t of m.turnos) info.partida.receber(t.n, t.ordens);
+          break;
+        case "turno": if (info.partida) info.partida.receber(m.n, m.ordens); break;
+      }
+      emitir(m.t, m);
+    };
+    return {
+      info,
+      criar: nome => mandar({ t: "criar", nome }),
+      entrar: (codigo, nome) => mandar({ t: "entrar", codigo, nome }),
+      pronto: (sim = true) => mandar({ t: "pronto", pronto: sim }),
+      voltar: (codigo, chave) => { info.chave = chave; mandar({ t: "voltar", codigo, chave }); },
+      ordem: ordem => mandar({ t: "ordem", ordem }),
+      hash: (passo, h) => mandar({ t: "hash", passo, h }),
+      // liga a simulação local aos turnos da sala
+      jogar(v) { info.partida = Lockstep.partida(v, { enviarHash: (p, h) => mandar({ t: "hash", passo: p, h }) }); Lockstep.partidaAtual = info.partida; return info.partida; },
+      fechar: () => { try { ws.close(); } catch (e) { /* ok */ } },
+      get aberta() { return ws.readyState === 1; }
+    };
+  }
+  // URL para (re)carregar a página já dentro da partida
+  const urlDaPartida = (semente, codigo, chave) => "?semente=" + semente + "&sala=" + encodeURIComponent(codigo) + "&chave=" + encodeURIComponent(chave);
+  function salaDaURL() {
+    try { const q = new URLSearchParams(location.search); return q.get("sala") && q.get("chave") ? { codigo: q.get("sala"), chave: q.get("chave"), semente: +q.get("semente") } : null; } catch (e) { return null; }
+  }
+  return { conectar, urlPadrao, urlDaPartida, salaDaURL };
+})();
+// Página aberta com ?semente=&sala=&chave=: entra direto na partida (começo ou reconexão).
+if (typeof document !== "undefined" && typeof innerWidth === "number" && typeof location !== "undefined") {
+  const sala = Rede.salaDaURL();
+  if (sala) {
+    const ligar = () => {
+      if (typeof village === "undefined") return;
+      const r = Rede.conectar(undefined, {
+        fechada: () => typeof showToast === "function" && showToast("Conexão com a sala perdida. Recarregue para voltar."),
+        dessincronia: m => console.error("Dessincronia no passo", m.passo, m.hashes),
+        caiu: m => typeof showToast === "function" && showToast("O outro jogador caiu. A partida espera por ele."),
+        voltou: () => typeof showToast === "function" && showToast("O outro jogador voltou."),
+        erro: m => typeof showToast === "function" && showToast(m.motivo)
+      });
+      r.jogar(village); r.voltar(sala.codigo, sala.chave); globalThis.salaAtual = r;
+    };
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", ligar); else setTimeout(ligar, 0);
+  }
+}
+
 // ===== icones.js =====
 "use strict";
 
@@ -13986,6 +14229,7 @@ class Hydrology {
 }
 
 function freshWaterSeed(){
+  if(typeof Lockstep!=="undefined"&&Lockstep.ativo)return (Math.random()*4294967296)>>>0; // multiplayer: a água sai da semente da partida
   if(globalThis.crypto?.getRandomValues){const values=new Uint32Array(1);globalThis.crypto.getRandomValues(values);return values[0];}
   return (Math.random()*4294967296)>>>0;
 }
@@ -17832,14 +18076,14 @@ function showToast(text) {
   toastTimer = setTimeout(() => { uiWrite(byId("toast"), "hidden", true); }, 2800);
 }
 
-let village = new Village(showToast);
+let village = Lockstep.mundo(() => new Village(showToast)); // multiplayer: mesmo mapa com a mesma semente
 // V92: o rei começa com +200 de cada recurso (o Rival continua igual)
 const START_BONUS = 200;
 for (const k of Object.keys(RESOURCE)) village.stock[k] += START_BONUS;
 // V113: a JORNADA é o jogo principal (começa na névoa; o Caldrogo chega depois, pela história).
 // ?modo=classico abre a partida antiga, direto contra o Caldrogo (testes e comparação).
-const MODO_JORNADA = typeof location !== "undefined" && typeof location.search === "string" && !/[?&]modo=classico\b/.test(location.search);
-if (!MODO_JORNADA) village.startRival();
+const MODO_JORNADA = !(typeof Lockstep !== "undefined" && Lockstep.ativo) && typeof location !== "undefined" && typeof location.search === "string" && !/[?&]modo=classico\b/.test(location.search);
+if (!MODO_JORNADA) Lockstep.mundo(() => village.startRival());
 const canvas = byId("map");
 let view = new VillageMap(canvas, byId("minimap"), village);
 view.centerOn(village.hall.x + 2, village.hall.y + 2);
@@ -19131,7 +19375,8 @@ function frameBody(now) {
   const realDt = Math.min(Math.max((now - lastFrame) / 1000, 0), .25);
   if (village.navigationQueue) village.navigationQueue().beginFrame();
   if (village.ai) village.ai.beginFrame();
-  gameClock.tick(now, speed, paused || hidden, step=>village.update(step));
+  if (typeof Lockstep !== "undefined" && Lockstep.partidaAtual) Lockstep.partidaAtual.avancar(Lockstep.partidaAtual.passosDisponiveis > 40 ? 40 : 6); // multiplayer: o servidor dita o ritmo
+  else gameClock.tick(now, speed, paused || hidden, step=>village.update(step));
   const auditUpdate=audit?performance.now()-auditStart:0;
   lastFrame = now;
   if(selectionDirtyV49){selectionDirtyV49=false;updateInterface();}
@@ -29539,7 +29784,7 @@ const CSS = `
 if (typeof globalThis.updateInterface === "function") {
   Ganchos.camada(globalThis, "updateInterface", "missoes:painel", ui => function (...args) {
     const out = ui(...args);
-    if (typeof village !== "undefined" && village && !village.world) {
+    if (typeof village !== "undefined" && village && !village.world && !(typeof Lockstep !== "undefined" && Lockstep.ativo)) { // multiplayer: missões viram ordens na etapa 3
       if (!village.missoes) Missoes.iniciar(village);
       Missoes.passo(village);
       Missoes.Tela.atualizar();
@@ -29567,7 +29812,7 @@ if (typeof village !== "undefined" && village && !village.world) { Missoes.inici
 //             o save é COPIADO por cima dela, objeto por objeto, mantendo as funções da partida
 //             nova. Objetos que só existem no save nascem com a classe certa.
 // =========================================================
-const VERSAO_JOGO = "V177";
+const VERSAO_JOGO = "V178";
 const SAVE = { banco: "aldeia-cc", loja: "saves", chave: "continuar", autosave: 120, manter: new Set(["decos", "listeners"]),
   // classes que são só "máquina" (filas de caminho, áreas de trabalho): ficam as da partida nova, vazias
   classesNovas: new Set(["NavigationQueue", "RouteWorkspace", "SeparationGrid", "CombatSectors", "AIProximity"]) };
@@ -29798,6 +30043,7 @@ const Salvar = (() => {
   // autosave a cada 2 minutos de jogo (não no meio de uma conversa da história)
   function passo() {
     if (typeof village === "undefined" || !village?.hall || village.result || salvando) return;
+    if (typeof Lockstep !== "undefined" && Lockstep.ativo) return; // multiplayer: a partida vive no servidor (turnos), não no save
     if (typeof MenuInicial !== "undefined" && MenuInicial.aberto) return;
     if (village.jornada?.dialogo) return;
     if (village.time - ultimoAuto >= SAVE.autosave) { ultimoAuto = village.time; salvar("auto").then(m => { if (m) Salvar.avisar?.("Jogo salvo"); }); }

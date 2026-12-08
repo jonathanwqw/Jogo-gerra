@@ -1,0 +1,66 @@
+'use strict';
+// Multiplayer etapa 2: servidor de salas + dois jogos em lockstep pela rede.
+// Sala (criar/entrar/erros/pronto), turnos, ordens, conferência de hash, queda e volta no meio da partida.
+const assert=require('assert'),http=require('http');const {boot}=require('./interface.cjs');
+const {criarServidor}=require('../servidor/servidor.js');
+const espera=ms=>new Promise(r=>setTimeout(r,ms));
+const get=(porta,caminho)=>new Promise(ok=>http.get({port:porta,path:caminho},r=>{let d='';r.on('data',c=>d+=c);r.on('end',()=>ok({status:r.statusCode,corpo:d}));}));
+function cliente(url){ // cliente "de menu" simples
+ const ws=new WebSocket(url),msgs=[];ws.onmessage=e=>msgs.push(JSON.parse(e.data));
+ const aberta=new Promise(ok=>ws.onopen=ok);
+ return {ws,msgs,aberta,mandar:m=>ws.send(JSON.stringify(m)),
+  esperar:async(t,ms=4000)=>{const fim=Date.now()+ms;for(;;){const m=msgs.find(x=>x.t===t);if(m){msgs.splice(msgs.indexOf(m),1);return m;}if(Date.now()>fim)throw new Error('sem '+t+' | '+JSON.stringify(msgs));await espera(10);}}};
+}
+function jogo(url,semente,codigo,chave,rotulo){
+ const app=boot(undefined,undefined,{seed:rotulo==='A'?3:rotulo==='B'?91:17,globals:{LOCKSTEP_SEMENTE:semente,WebSocket}});
+ app.run(`globalThis.__ev={conferido:0,dessincronia:[],retomar:0};globalThis.__r=Rede.conectar(${JSON.stringify(url)},{conferido:()=>__ev.conferido++,dessincronia:m=>__ev.dessincronia.push(m),retomar:()=>__ev.retomar++});__r.jogar(village);__r.voltar(${JSON.stringify(codigo)},${JSON.stringify(chave)});`);
+ let parado=false;
+ const laco=(async()=>{while(!parado){app.run('Lockstep.partidaAtual.avancar(40)');await espera(15);}})();
+ return {app,ler:c=>app.run(c),parar:async()=>{parado=true;await laco;app.run('__r.fechar()');}};
+}
+(async()=>{
+ const srv=criarServidor({porta:0,registrar:()=>{}});const porta=await srv.ouvir();const url='ws://127.0.0.1:'+porta+'/ws';
+ try{
+ // HTTP: entrega o jogo, esconde o que não é do jogo
+ assert.equal((await get(porta,'/saude')).status,200);
+ const idx=await get(porta,'/');assert.equal(idx.status,200);assert(idx.corpo.includes('aldeia.js'),'index do jogo');
+ assert.equal((await get(porta,'/aldeia.js')).status,200);
+ for(const c of ['/servidor/servidor.js','/testes/lockstep.cjs','/.git/config','/../etc/passwd','/entregas/x.zip'])assert.equal((await get(porta,c)).status,404,'bloqueado: '+c);
+ // salas
+ const a=cliente(url),b=cliente(url),c=cliente(url);await Promise.all([a.aberta,b.aberta,c.aberta]);
+ c.mandar({t:'entrar',codigo:'ZZZZ'});assert.match((await c.esperar('erro')).motivo,/não encontrada/);
+ a.mandar({t:'criar',nome:'Rei A'});const sa=await a.esperar('sala');assert.match(sa.codigo,/^[A-Z2-9]{4}$/);assert.equal(sa.voce,1);
+ b.mandar({t:'entrar',codigo:sa.codigo.toLowerCase(),nome:'Rei B'});const sb=await b.esperar('sala');assert.equal(sb.voce,2);assert.equal(sb.semente,sa.semente);
+ c.mandar({t:'entrar',codigo:sa.codigo});assert.match((await c.esperar('erro')).motivo,/cheia/);
+ a.mandar({t:'pronto'});await espera(50);assert.equal(a.msgs.some(m=>m.t==='comecar'),false,'só começa com os dois prontos');
+ b.mandar({t:'pronto'});const ca=await a.esperar('comecar');await b.esperar('comecar');assert.equal(ca.semente,sa.semente);
+ // o menu fecha (como a página recarregando) e os jogos entram pela "volta"
+ a.ws.close();b.ws.close();c.ws.close();await espera(150);
+ const sala=srv.salas.get(sa.codigo);const turnoParado=sala.turno;await espera(300);assert.equal(sala.turno,turnoParado,'sem os dois conectados, a partida espera');
+ const A=jogo(url,sa.semente,sa.codigo,sa.chave,'A'),B=jogo(url,sa.semente,sa.codigo,sb.chave,'B');
+ await espera(1500);
+ // jogador 1 dá ordens pela rede
+ const plano=A.ler(`(()=>{const v=village,h=v.hall;const n=[...v.nodes.values()].filter(n=>n.type==='madeira'&&n.amount>0).sort((a,b)=>Math.hypot(a.x-h.x,a.y-h.y)-Math.hypot(b.x-h.x,b.y-h.y))[0];return {ws:v.workers.map(w=>w.id),x:n.x,y:n.y};})()`);
+ A.ler(`__r.ordem({t:'coletar',aldeoes:${JSON.stringify(plano.ws)},x:${plano.x},y:${plano.y}});__r.ordem({t:'treinarAldeao'});`);
+ await espera(4000);
+ // o jogador 2 cai no meio da partida e volta com um jogo novo (refaz tudo pelos turnos)
+ await B.parar();await espera(400);
+ const passoA1=A.ler('Lockstep.numeroPasso');await espera(400);assert.equal(A.ler('Lockstep.numeroPasso'),passoA1,'com o outro fora, ninguém anda');
+ const B2=jogo(url,sa.semente,sa.codigo,sb.chave,'B2');
+ await espera(4000);
+ assert.equal(B2.ler('__ev.retomar'),1,'retomou');
+ await A.parar();await B2.parar();
+ const pa=A.ler('Lockstep.numeroPasso'),pb=B2.ler('Lockstep.numeroPasso');
+ // deixa o mais adiantado parado e alcança o outro no mesmo passo para comparar
+ const ha=A.ler('Lockstep.hash(village)'),hb=B2.ler(`(()=>{while(Lockstep.numeroPasso<${pa}&&Lockstep.partidaAtual.avancar(1)){}return Lockstep.hash(village);})()`);
+ const pa2=A.ler(`(()=>{while(Lockstep.numeroPasso<${pb}&&Lockstep.partidaAtual.avancar(1)){}return Lockstep.numeroPasso;})()`);
+ const fimA=A.ler('Lockstep.numeroPasso'),fimB=B2.ler('Lockstep.numeroPasso');
+ const hashA=A.ler('Lockstep.hash(village)'),hashB=B2.ler('Lockstep.hash(village)');
+ assert.equal(fimA,fimB,'mesmo passo ('+fimA+' x '+fimB+')');assert.equal(hashA,hashB,'mesmo estado depois de cair e voltar');
+ const conf=A.ler('__ev.conferido'),des=A.ler('__ev.dessincronia.length')+B2.ler('__ev.dessincronia.length');
+ assert(conf>=3,'o servidor conferiu os hashes: '+conf);assert.equal(des,0,'sem dessincronia');
+ assert(A.ler('village.workers.length+village.hall.queue')>=4,'a ordem de treinar chegou');assert(A.ler('village.workers.some(w=>w.task==="coletar"||w.state==="coletando")'),'a ordem de coletar chegou');
+ console.log('SERVIDOR-SALAS: HTTP ok, salas ok (código '+sa.codigo+'), '+fimA+' passos em rede, '+conf+' conferências sem dessincronia, queda e volta ok, hash '+hashA);
+ }finally{await srv.fechar();}
+ process.exit(0);
+})().catch(e=>{console.error(e);process.exit(1);});

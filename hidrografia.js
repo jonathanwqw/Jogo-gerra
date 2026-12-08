@@ -88,6 +88,7 @@ class Hydrology {
 }
 
 function freshWaterSeed(){
+  if(typeof Lockstep!=="undefined"&&Lockstep.ativo)return (Math.random()*4294967296)>>>0; // multiplayer: a água sai da semente da partida
   if(globalThis.crypto?.getRandomValues){const values=new Uint32Array(1);globalThis.crypto.getRandomValues(values);return values[0];}
   return (Math.random()*4294967296)>>>0;
 }

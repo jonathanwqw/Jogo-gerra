@@ -400,7 +400,7 @@ const CSS = `
 if (typeof globalThis.updateInterface === "function") {
   Ganchos.camada(globalThis, "updateInterface", "missoes:painel", ui => function (...args) {
     const out = ui(...args);
-    if (typeof village !== "undefined" && village && !village.world) {
+    if (typeof village !== "undefined" && village && !village.world && !(typeof Lockstep !== "undefined" && Lockstep.ativo)) { // multiplayer: missões viram ordens na etapa 3
       if (!village.missoes) Missoes.iniciar(village);
       Missoes.passo(village);
       Missoes.Tela.atualizar();

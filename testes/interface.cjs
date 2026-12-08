@@ -1,6 +1,6 @@
 "use strict";
 const fs=require('fs'),path=require('path'),vm=require('vm'),assert=require('assert');
-function boot(root=path.join(__dirname,'..'),htmlName='index.html'){
+function boot(root=path.join(__dirname,'..'),htmlName='index.html',opts={}){
  const noop=()=>{},metrics={html:0,text:0,attrs:0,classes:0},ids=new Map();let doc;
  const paint=new Proxy({measureText:t=>({width:String(t).length*7}),createLinearGradient:()=>({addColorStop:noop}),createRadialGradient:()=>({addColorStop:noop}),getImageData:()=>({data:new Uint8ClampedArray(4)}),canvas:{}},{get:(o,k)=>k in o?o[k]:noop,set:(o,k,v)=>(o[k]=v,true)});
  const voids=new Set(['input','link','meta','br','hr','img','source']);
@@ -27,8 +27,8 @@ function boot(root=path.join(__dirname,'..'),htmlName='index.html'){
  }
  function parse(html,parent){const stack=[parent];for(const token of html.match(/<!--[\s\S]*?-->|<[^>]+>|[^<]+/g)||[]){if(token.startsWith('<!'))continue;if(token.startsWith('</')){if(stack.length>1)stack.pop();continue;}if(token[0]==='<'){const tag=token.match(/^<([\w-]+)/)?.[1];if(!tag)continue;const el=new Element(tag);for(const m of token.slice(tag.length+1).matchAll(/([\w:-]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g))el.setAttribute(m[1],decode(m[2]??m[3]??m[4]??''));stack[stack.length-1].append(el);if(!voids.has(tag)&&!token.endsWith('/>'))stack.push(el);}else{const node=new Element('#text');node._text=decode(token);stack[stack.length-1].append(node);}}}
  doc=new Element('document');doc.createElement=tag=>new Element(tag);doc.getElementById=id=>{const el=ids.get(id);return el?.isConnected?el:null;};doc.innerHTML=fs.readFileSync(path.join(root,htmlName),'utf8');doc.body=doc.querySelector('body');
- let seed=42;const math=Object.create(Math);math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
- const context=vm.createContext({console,assert,Math:math,performance,document:doc,navigator:{},devicePixelRatio:1,localStorage:{getItem:()=>null,setItem:noop},ResizeObserver:class{observe(){}},requestAnimationFrame:fn=>{context.nextFrame=fn;},setTimeout:()=>1,clearTimeout:noop,addEventListener:noop,getComputedStyle:()=>({getPropertyValue:()=>''}),matchMedia:()=>({matches:false,addEventListener:noop})});vm.runInContext('window=globalThis;',context);
+ let seed=opts.seed??42;const math=Object.create(Math);math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+ const context=vm.createContext({console,assert,Math:math,performance,document:doc,navigator:{},devicePixelRatio:1,localStorage:{getItem:()=>null,setItem:noop},ResizeObserver:class{observe(){}},requestAnimationFrame:fn=>{context.nextFrame=fn;},setTimeout:()=>1,clearTimeout:noop,addEventListener:noop,getComputedStyle:()=>({getPropertyValue:()=>''}),matchMedia:()=>({matches:false,addEventListener:noop})});vm.runInContext('window=globalThis;',context);Object.assign(context,opts.globals||{});
  const html=fs.readFileSync(path.join(root,htmlName),'utf8');for(const m of html.matchAll(/<script[^>]*src="([^"]+)"/g))vm.runInContext(fs.readFileSync(path.join(root,m[1]),'utf8'),context,{filename:m[1]});
  return {context,doc,metrics,run:code=>vm.runInContext(code,context,{timeout:120000})};
 }

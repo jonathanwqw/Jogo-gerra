@@ -1,0 +1,13 @@
+# Render: um único serviço web entrega o jogo e as salas do multiplayer.
+services:
+  - type: web
+    name: aldeia-cc
+    runtime: node
+    rootDir: servidor
+    buildCommand: npm ci
+    startCommand: node servidor.js
+    healthCheckPath: /saude
+    envVars:
+      - key: RAIZ_JOGO
+        value: ..
+    autoDeploy: true

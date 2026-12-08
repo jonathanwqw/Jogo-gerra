@@ -23,14 +23,14 @@ function showToast(text) {
   toastTimer = setTimeout(() => { uiWrite(byId("toast"), "hidden", true); }, 2800);
 }
 
-let village = new Village(showToast);
+let village = Lockstep.mundo(() => new Village(showToast)); // multiplayer: mesmo mapa com a mesma semente
 // V92: o rei começa com +200 de cada recurso (o Rival continua igual)
 const START_BONUS = 200;
 for (const k of Object.keys(RESOURCE)) village.stock[k] += START_BONUS;
 // V113: a JORNADA é o jogo principal (começa na névoa; o Caldrogo chega depois, pela história).
 // ?modo=classico abre a partida antiga, direto contra o Caldrogo (testes e comparação).
-const MODO_JORNADA = typeof location !== "undefined" && typeof location.search === "string" && !/[?&]modo=classico\b/.test(location.search);
-if (!MODO_JORNADA) village.startRival();
+const MODO_JORNADA = !(typeof Lockstep !== "undefined" && Lockstep.ativo) && typeof location !== "undefined" && typeof location.search === "string" && !/[?&]modo=classico\b/.test(location.search);
+if (!MODO_JORNADA) Lockstep.mundo(() => village.startRival());
 const canvas = byId("map");
 let view = new VillageMap(canvas, byId("minimap"), village);
 view.centerOn(village.hall.x + 2, village.hall.y + 2);
@@ -1322,7 +1322,8 @@ function frameBody(now) {
   const realDt = Math.min(Math.max((now - lastFrame) / 1000, 0), .25);
   if (village.navigationQueue) village.navigationQueue().beginFrame();
   if (village.ai) village.ai.beginFrame();
-  gameClock.tick(now, speed, paused || hidden, step=>village.update(step));
+  if (typeof Lockstep !== "undefined" && Lockstep.partidaAtual) Lockstep.partidaAtual.avancar(Lockstep.partidaAtual.passosDisponiveis > 40 ? 40 : 6); // multiplayer: o servidor dita o ritmo
+  else gameClock.tick(now, speed, paused || hidden, step=>village.update(step));
   const auditUpdate=audit?performance.now()-auditStart:0;
   lastFrame = now;
   if(selectionDirtyV49){selectionDirtyV49=false;updateInterface();}

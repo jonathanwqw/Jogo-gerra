@@ -15,7 +15,7 @@
 //             o save é COPIADO por cima dela, objeto por objeto, mantendo as funções da partida
 //             nova. Objetos que só existem no save nascem com a classe certa.
 // =========================================================
-const VERSAO_JOGO = "V177";
+const VERSAO_JOGO = "V178";
 const SAVE = { banco: "aldeia-cc", loja: "saves", chave: "continuar", autosave: 120, manter: new Set(["decos", "listeners"]),
   // classes que são só "máquina" (filas de caminho, áreas de trabalho): ficam as da partida nova, vazias
   classesNovas: new Set(["NavigationQueue", "RouteWorkspace", "SeparationGrid", "CombatSectors", "AIProximity"]) };
@@ -246,6 +246,7 @@ const Salvar = (() => {
   // autosave a cada 2 minutos de jogo (não no meio de uma conversa da história)
   function passo() {
     if (typeof village === "undefined" || !village?.hall || village.result || salvando) return;
+    if (typeof Lockstep !== "undefined" && Lockstep.ativo) return; // multiplayer: a partida vive no servidor (turnos), não no save
     if (typeof MenuInicial !== "undefined" && MenuInicial.aberto) return;
     if (village.jornada?.dialogo) return;
     if (village.time - ultimoAuto >= SAVE.autosave) { ultimoAuto = village.time; salvar("auto").then(m => { if (m) Salvar.avisar?.("Jogo salvo"); }); }

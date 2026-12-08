@@ -4,7 +4,7 @@
     "path": ".gitignore",
     "type": "other",
     "group": "engine",
-    "version": "641715541d3ff9f0",
+    "version": "97a8d0df5a9cef07",
     "dependencies": []
   },
   {
@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "e53d311dca4980e5",
+    "version": "a3ff360222f2217b",
     "dependencies": []
   },
   {
@@ -489,7 +489,7 @@
     "path": "hidrografia.js",
     "type": "other",
     "group": "engine",
-    "version": "4b8ce09048816624",
+    "version": "be271ded3ca7e89e",
     "dependencies": []
   },
   {
@@ -617,7 +617,7 @@
     "path": "index-dev.html",
     "type": "other",
     "group": "engine",
-    "version": "ba73d4755e5d09b5",
+    "version": "6c3a08fc01818338",
     "dependencies": [
       "file:manifest.webmanifest",
       "file:icones/icone.svg",
@@ -629,6 +629,8 @@
       "file:icones-paineis.css",
       "file:ui-discreta.css",
       "file:ganchos.js",
+      "file:lockstep.js",
+      "file:rede.js",
       "file:icones.js",
       "file:mundo.js",
       "file:combate.js",
@@ -761,7 +763,7 @@
     "path": "index.html",
     "type": "other",
     "group": "engine",
-    "version": "53835bf6fe327d90",
+    "version": "c7952c133fe1ef37",
     "dependencies": [
       "file:manifest.webmanifest",
       "file:icones/icone.svg",
@@ -796,7 +798,7 @@
     "path": "jogo.js",
     "type": "other",
     "group": "engine",
-    "version": "492d6d97197199f7",
+    "version": "ac40870a493192a5",
     "dependencies": []
   },
   {
@@ -845,6 +847,14 @@
     "type": "other",
     "group": "engine",
     "version": "5f663d1662d42d63",
+    "dependencies": []
+  },
+  {
+    "id": "file:lockstep.js",
+    "path": "lockstep.js",
+    "type": "other",
+    "group": "engine",
+    "version": "d8d8d83ab30ce5a1",
     "dependencies": []
   },
   {
@@ -905,7 +915,7 @@
     "path": "missoes.js",
     "type": "other",
     "group": "engine",
-    "version": "2f11449830eabb4c",
+    "version": "1b336cb11105a65f",
     "dependencies": []
   },
   {
@@ -1261,6 +1271,14 @@
     "dependencies": []
   },
   {
+    "id": "file:rede.js",
+    "path": "rede.js",
+    "type": "other",
+    "group": "engine",
+    "version": "f17f82c4a0a715e1",
+    "dependencies": []
+  },
+  {
     "id": "file:resolucao-blocos.js",
     "path": "resolucao-blocos.js",
     "type": "other",
@@ -1281,7 +1299,7 @@
     "path": "salvar.js",
     "type": "other",
     "group": "engine",
-    "version": "1fee3d90c0d0e8a7",
+    "version": "3189d26ae6a8e889",
     "dependencies": []
   },
   {
@@ -3305,7 +3323,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "4c85a899ad835ba0",
+    "version": "4ffe39d180606b74",
     "dependencies": []
   },
   {

@@ -1,0 +1,85 @@
+ALDEIA CC — MULTIPLAYER
+=======================
+
+COMO FUNCIONA (etapas 1 e 2, prontas na V178)
+---------------------------------------------
+Lockstep, o mesmo jeito do Age of Empires:
+- Cada computador roda a partida inteira.
+- Pela internet só passam as ORDENS ("treinar aldeão", "construir quartel em 40,22", "atacar o Centro do Caldrogo").
+- O servidor é o relógio. A cada 100 ms ele fecha um "turno" com as ordens que chegaram e manda para os dois.
+- Cada turno vale 2 passos de simulação de 0,05 s.
+- Ninguém anda sem receber o turno. Se um jogador cai, os dois param juntos.
+
+Para os dois mundos ficarem idênticos (lockstep.js):
+- O sorteio da partida usa a semente da sala (mulberry32). Ele só é trocado DENTRO do passo da simulação. Partículas, nuvens e menus continuam com o sorteio normal.
+- Dentro do passo, o relógio fica congelado. Assim, a fila de caminhos e a IA trabalham por contagem, e não pela velocidade do computador.
+- O passo é sempre fixo (0,05 s), não importa o FPS.
+- O mapa, a água e o Caldrogo nascem da semente da sala.
+- A cada 40 passos (2 s), cada jogador manda um resumo (hash) do estado. Se não bater, o servidor avisa "dessincronia".
+
+O servidor de salas (servidor/servidor.js) é um só serviço:
+- Entrega os arquivos do jogo e cuida das salas por WebSocket (/ws).
+- Salas têm código de 4 letras (sem O/0 nem I/1) e no máximo 2 jogadores. A partida começa quando os dois tocam "Pronto".
+- O servidor carimba quem mandou cada ordem: ninguém consegue mandar ordem pelo outro.
+- Limite de 30 ordens por segundo por jogador e mensagens de até 4 KB.
+- Reconexão: quem cai tem 90 s para voltar. Ao voltar, recebe a partida inteira em ordens e refaz tudo até alcançar.
+- Faxina: conexões mortas caem, e uma sala vazia some depois de 10 minutos.
+- Não entrega nada das pastas servidor/, testes/ e entregas/, nem arquivos escondidos (.git).
+
+Página da partida: ?semente=...&sala=...&chave=...
+- Essa mesma URL serve para começar e para voltar depois de cair.
+
+TESTES
+------
+- testes/lockstep.cjs: dois jogos com a mesma semente e "ruído" diferente fora da simulação, 4 minutos de jogo com casa, quartel, espadachins e ataque ao Centro do Caldrogo. Os 24 pontos de conferência saem idênticos. Com outra semente, o resultado é outro.
+- testes/servidor-salas.cjs: servidor de verdade e dois jogos ligados pela rede. Confere:
+  - criar sala, entrar, código errado, sala cheia;
+  - que a partida só começa com os dois prontos;
+  - ordens chegando pela rede;
+  - um jogador cai no meio, o outro para e espera, e ele volta;
+  - hashes conferidos pelo servidor, sem dessincronia;
+  - arquivos proibidos bloqueados.
+- Teste no Chromium de verdade, uma tela de PC e uma de celular na mesma sala: 9 partidas curtas e 1 de 95 s, sem nenhuma dessincronia.
+
+O QUE ESTÁ DESLIGADO NA PARTIDA ONLINE (por enquanto)
+-----------------------------------------------------
+Estas partes mexem no mundo FORA do passo da simulação. Em rede, cada computador faria isso num momento diferente e os mundos se separariam.
+- A Jornada (prólogo e história): ela derruba árvores para abrir a clareira, com sorteio próprio. A partida online usa o mapa de batalha.
+- Missões: a recompensa entra pelo painel.
+- Save automático: na partida online o estado vive nos turnos do servidor.
+Na etapa 3, a história e as missões viram ORDENS dentro do passo, como você pediu.
+
+SUBIR NO RENDER
+---------------
+1. O repositório precisa estar no GitHub com este código. Hoje o envio do Claude dá erro 403: autorize o app do Claude no repositório jonathanwqw/Jogo-gerra, ou envie você mesmo.
+2. No Render: New → Blueprint → escolha o repositório. Ele lê o render.yaml e cria o serviço "aldeia-cc":
+   - pasta servidor/;
+   - comando "npm ci";
+   - início com "node servidor.js";
+   - checagem de saúde em /saude.
+3. Pronto: o jogo abre no endereço que o Render der (https://aldeia-cc.onrender.com ou parecido).
+   - No plano grátis, o serviço dorme depois de uns 15 minutos sem ninguém, e o primeiro acesso leva cerca de 1 minuto.
+   - Para ficar sempre ligado, use o plano pago mais barato. Confira o preço atual no site do Render.
+
+Rodar no próprio computador:
+  cd servidor && npm install && npm start     (abre em http://localhost:8080)
+
+ETAPA 3 — O JOGO QUE VOCÊ DESCREVEU (a fazer)
+---------------------------------------------
+"Defender os seus, produzir com os seus, defender os dele, comprar os deles e ter de defender os dois."
+- Cada jogador tem a SUA vila e passa pelo PRÓLOGO e pela HISTÓRIA dele, desbloqueando as coisas do mesmo jeito do jogo solo.
+  - A história vira ordens dentro do passo, para os dois mundos continuarem iguais.
+  - As falas e cenas aparecem só para quem está vivendo aquele trecho.
+- A vila do Comandante continua sendo a única que coleta os ingredientes especiais. Cada jogador COMPRA dela para fazer poções e tropas especiais.
+- E tem de DEFENDÊ-LA. O Caldrogo ataca as vilas dos jogadores E a do Comandante.
+- A tensão do jogo:
+  - quem se defende demais deixa o Comandante sozinho;
+  - sem o Comandante, faltam ingredientes;
+  - sem ingredientes, nada de tropas poderosas: só as normais, que seguram a vila, mas não são as tropas bonitas que todo mundo quer.
+- O que muda no código:
+  - ordens com dono (o campo "j", que o servidor já carimba);
+  - vila do jogador 2 no mapa;
+  - câmera, seleção e névoa de guerra por jogador;
+  - menu "Multiplayer → Criar sala / Entrar com código / Pronto";
+  - placar e tela de fim.
+- Pergunta em aberto: os dois jogadores são ALIADOS (juntos contra o Caldrogo, cada um cuidando da sua vila e os dois protegendo o Comandante) ou RIVAIS (disputando os ingredientes do Comandante)?

@@ -168,7 +168,16 @@ function workerWalletMarkup(){
   return '<div id="worker-wallet" class="worker-wallet" role="group" aria-label="Seus recursos">'+TYPES.map(t=>'<span class="wallet-resource" title="'+RESOURCE[t].name+'">'+iconIn(t)+'<strong id="worker-money-'+t+'">'+format(Math.floor(village.stock[t]+.0001))+'</strong></span>').join('')+'</div>';
 }
 function workersMarkup(workers) {
-  return subject(workers.length===1?"Aldeão "+workers[0].id:workers.length+" aldeões","",workers.length===1?"person":"people")+workerWalletMarkup();
+  // V177: ficha curta em quadradinhos com ícone, como no Centro
+  const um = workers.length === 1;
+  const ficha = um
+    ? '<div class="info-tiles aldeao-ficha"><div class="info-tile">' + iconIn("heart") + '<b id="ald-vida"></b><small>vida</small></div>' +
+      '<div class="info-tile">' + iconIn("sack") + '<b id="ald-carga"></b><small>carga</small></div>' +
+      '<div class="info-tile info-tile-largo">' + iconIn("pointer") + '<b id="ald-estado"></b><small>fazendo agora</small></div></div>'
+    : '<div class="info-tiles aldeao-ficha"><div class="info-tile">' + iconIn("people") + '<b>' + workers.length + '</b><small>aldeões</small></div>' +
+      '<div class="info-tile">' + iconIn("hourglass") + '<b id="ald-ociosos"></b><small>ociosos</small></div>' +
+      '<div class="info-tile">' + iconIn("hammer") + '<b id="ald-trabalhando"></b><small>trabalhando</small></div></div>';
+  return subject(um?"Aldeão "+workers[0].id:workers.length+" aldeões","",um?"person":"people")+workerWalletMarkup()+ficha;
 }
 
 const BUILD_MENU = [
@@ -209,18 +218,38 @@ const buildLocked = item => item.locked || Boolean(village.buildRequirement(item
 const TRAIN_KEYS = ["Q", "W", "E", "R", "T", "Y"]; // V163: o Santuário treina 6 tropas mágicas
 const costChips = cost => Object.entries(cost).map(([type, amount]) =>
   '<span class="cmd-cost" style="--res:' + RESOURCE[type].color + '">' + iconIn(type) + amount + '</span>').join("");
+// V177: construções divididas em categorias (estilo Age of Empires) — toca na categoria e abre só ela.
+const BUILD_CATS = [
+  { id: "casa", nome: "Moradia", icone: "house", itens: ["casa"] },
+  { id: "comida", nome: "Comida", icone: "wheat", itens: ["moinho", "fazenda", "curral", "cais"] },
+  { id: "coleta", nome: "Coleta", icone: "lumbercamp", itens: ["madeireira", "pedreira", "mina"] },
+  { id: "mil", nome: "Militar", icone: "barracks", itens: ["quartel", "cavalarica", "fundicao", "santuario"] },
+  { id: "def", nome: "Defesa", icone: "tower", itens: ["torre", "palicada", "muralha"] }
+];
+for (const item of BUILD_MENU) if (!BUILD_CATS.some(c => c.itens.includes(item.id))) BUILD_CATS[2].itens.push(item.id);
+let buildCatAberta = "casa";
+const buildButton = item =>
+  '<button type="button" class="cmd' + (item.locked ? " locked" : "") + '" data-action="build" data-build="' + item.id + '" id="build-' + item.id +
+  '"' + (item.locked ? " disabled" : "") + ' aria-label="' + item.name + (item.locked ? " (bloqueado)" : "") + '">' +
+  (item.hotkey ? '<kbd>' + item.hotkey + '</kbd>' : '') + iconIn(item.symbol) + cardPadlock +
+  '<span class="cmd-name">' + item.name + '</span>' + (item.cost ? '<span class="cmd-costs">' + costChips(village.buildingCost(item.id)) + '</span>' : "") +
+  '</button>';
 const commandCard = () =>
-  BUILD_GROUPS.map(([group, title]) =>
-    '<section class="panel-group"><h3>Construir <small>' + title + '</small></h3><div class="command-grid cols-4" role="group" aria-label="' + title + '">' +
-    BUILD_MENU.filter(item => item.group === group).map(item =>
-      '<button type="button" class="cmd' + (item.locked ? " locked" : "") + '" data-action="build" data-build="' + item.id + '" id="build-' + item.id +
-      '"' + (item.locked ? " disabled" : "") + ' aria-label="' + item.name + (item.locked ? " (bloqueado)" : "") + '">' +
-      (item.hotkey ? '<kbd>' + item.hotkey + '</kbd>' : '') + iconIn(item.symbol) + cardPadlock +
-      '<span class="cmd-name">' + item.name + '</span>' + (item.cost ? '<span class="cmd-costs">' + costChips(village.buildingCost(item.id)) + '</span>' : "") +
-      '</button>').join("") + '</div></section>').join("") +
-  '<section class="panel-group"><h3>Ordens</h3><div class="command-grid cols-4" role="group" aria-label="Ordens">' +
+  '<section class="panel-group build-cats-box"><h3>' + iconIn("hammer") + ' Construir</h3>' +
+  '<div class="build-cats" role="tablist" aria-label="Categorias de construção">' +
+  BUILD_CATS.map(c => '<button type="button" class="build-cat" role="tab" data-action="build-cat" data-cat="' + c.id + '" aria-selected="false" title="' + c.nome + '">' +
+    iconIn(c.icone) + '<span>' + c.nome + '</span></button>').join("") + '</div>' +
+  BUILD_CATS.map(c => '<div class="command-grid cols-4 build-cat-grid" role="tabpanel" data-grid="' + c.id + '" aria-label="' + c.nome + '" hidden>' +
+    c.itens.map(id => BUILD_MENU.find(i => i.id === id)).filter(Boolean).map(buildButton).join("") + '</div>').join("") +
+  '<div id="cmd-info" class="cmd-info" aria-live="polite"></div></section>' +
+  '<section class="panel-group build-ordens"><div class="command-grid cols-4" role="group" aria-label="Ordens">' +
   '<button type="button" class="cmd" data-action="stop" id="cmd-stop" aria-label="Parar"><kbd>S</kbd>' + iconIn("stop") + '<span class="cmd-name">Parar</span></button>' +
-  '</div><div id="cmd-info" class="cmd-info" aria-live="polite"></div></section>';
+  '</div></section>';
+function abrirCategoriaObra(cat) {
+  if (cat) buildCatAberta = cat;
+  for (const g of selectionPanel.querySelectorAll?.("[data-grid]") || []) g.hidden = g.dataset.grid !== buildCatAberta;
+  for (const t of selectionPanel.querySelectorAll?.(".build-cat") || []) { const on = t.dataset.cat === buildCatAberta; t.setAttribute("aria-selected", String(on)); t.classList.toggle("on", on); }
+}
 
 function commandInfo(id) {
   const box=byId("cmd-info");if(!box)return;
@@ -247,6 +276,14 @@ function updateWorkersPanel(workers) {
     uiClass(button,"active",placing?.kind === item.id);
   }
   for(const t of TYPES)uiWrite(byId("worker-money-"+t),"textContent",format(Math.floor(village.stock[t]+.0001)));
+  if (workers?.length === 1) { const w = workers[0];
+    uiWrite(byId("ald-vida"), "textContent", Math.ceil(w.hp) + "/" + WORKER.hp);
+    uiWrite(byId("ald-carga"), "textContent", (w.cargo || 0) ? Math.floor(w.cargo) + " " + (RESOURCE[w.cargoType]?.name.toLowerCase() || "") : "vazio");
+    uiWrite(byId("ald-estado"), "textContent", typeof stateLabel === "function" ? stateLabel(w) : w.state);
+  } else if (workers?.length) {
+    const ociosos = workers.filter(w => w.state === "ocioso").length;
+    uiWrite(byId("ald-ociosos"), "textContent", ociosos); uiWrite(byId("ald-trabalhando"), "textContent", workers.length - ociosos);
+  }
 }
 
 function squadButtons(building) {
@@ -644,7 +681,7 @@ function updateInterface() {
         '<dl class="stats">' + stat("Comida", "sheep-food", "100") + stat("Estado", "sheep-state") + stat("Velocidade", "sheep-speed") + '</dl>' +
         '<label>Aldeões para ordenhar <input id="pec-workers" type="number" min="1" max="200" value="1"></label>'+action("pec-order","Ordenhar (5 madeira + 25 comida por ovelha)","sheep")+'<p class="note">Ovelhas pastam em grupo e fogem quando um aldeão chega perto. Selecione aldeões e toque na ovelha para abatê-la: ela para, e a carcaça rende <strong>100 de comida</strong> (coleta de 0,33/s, como no AoE).</p>');
     }
-    else if (kind === "workers") { uiWrite(selectionPanel, "innerHTML", workersMarkup(workers) + workerHelp); commandInfo(hoveredCommand); }
+    else if (kind === "workers") { uiWrite(selectionPanel, "innerHTML", workersMarkup(workers) + workerHelp); abrirCategoriaObra(); commandInfo(hoveredCommand); }
     else if (kind === "node" && village.jazidaInfo?.(node)) uiWrite(selectionPanel, "innerHTML", jazidaMarkup(node));
     else if (kind === "node") {
       uiWrite(selectionPanel, "innerHTML", subject(resourceNodeTitle(node), RESOURCE[node.type].name,
@@ -722,6 +759,7 @@ let hoveredCommand = null;
 
 function startPlacement(kind = "casa") {
   if (selection.kind !== "workers") { showToast("Selecione um aldeão para construir."); return; }
+  { const cat = BUILD_CATS.find(c => c.itens.includes(kind)); if (cat && cat.id !== buildCatAberta) abrirCategoriaObra(cat.id); } // V177
   const spec = BUILDINGS[kind];
   const requirement = village.buildRequirement(kind);
   if (requirement) { showToast(requirement); return; }
@@ -888,6 +926,7 @@ const panelActions = {
       if (worker.state === "ocioso") village.sendToBuild(worker, selection.building);
     }
   },
+  "build-cat": button => abrirCategoriaObra(button.dataset.cat), // V177
   demolish: () => { village.removeBuilding(selection.building); setSelection({ kind: "none" }); },
   deselect: () => setSelection({ kind: "none" })
 };

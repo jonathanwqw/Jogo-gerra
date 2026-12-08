@@ -140,3 +140,27 @@ body.tela-limpa { --atalhos-largura:44px; }
 .fila-item.parado { filter:saturate(.4); }
 .fila-item.parado::after { content:"";position:absolute;inset:0;border:2px dashed #ff9f88aa;border-radius:4px; }
 @media(max-width:420px) { .fila-item { width:32px;height:32px; } .fila-item svg,.fila-item .panel-png { width:20px;height:20px; } }
+
+/* V177 — Aldeão: ficha em ícones e construções por categoria (estilo Age of Empires) */
+.aldeao-ficha { grid-template-columns:1fr 1fr 2fr;margin:8px 0 2px; }
+.aldeao-ficha .info-tile b { font-size:.86rem; }
+.info-tile-largo b { font-size:.74rem!important;line-height:1.15;color:var(--ice,#f4e8c8); }
+.build-cats-box h3 [data-icon] svg,.build-cats-box h3 .panel-png { width:16px;height:16px;vertical-align:-3px; }
+.build-cats { display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin:6px 0 8px; }
+.build-cat { display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;padding:7px 2px 5px;border:2px solid #0c0704;border-radius:6px;background:linear-gradient(#5b4429,#3a2a18);color:var(--muted,#c2ad86);font:700 .64rem/1.05 var(--font-display,serif);letter-spacing:.01em;box-shadow:inset 0 1px 0 #ffffff2e,0 2px 0 #0008;cursor:pointer; }
+.build-cat>[data-icon] { display:grid;place-items:center; }
+.build-cat svg,.build-cat .panel-png { width:28px;height:28px; }
+.build-cat span:last-child { max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+.build-cat:hover { filter:brightness(1.15); }
+.build-cat.on { color:#fff;background:linear-gradient(#ffffff40 0 3px,#ffffff14 3px 45%,transparent 45% 75%,#00000033 75%),linear-gradient(#e9c66f,#b9832f);text-shadow:1px 1px 0 #4a2c0c;transform:translateY(1px); }
+.build-cat-grid[hidden] { display:none!important; }
+.build-cat-grid { animation:build-cat-in .18s ease-out; }
+@keyframes build-cat-in { from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none} }
+.build-ordens { margin-top:6px; }
+@media(prefers-reduced-motion:reduce) { .build-cat-grid { animation:none; } }
+.build-ordens { padding:6px 8px!important; }
+.build-ordens::before,.build-ordens::after { display:none!important; }
+.build-ordens .command-grid { display:flex!important;padding:0!important;background:none!important;border:0!important;box-shadow:none!important;min-height:0!important; }
+.build-ordens .cmd { display:flex!important;flex-direction:row!important;align-items:center;gap:6px;width:auto!important;min-height:0!important;height:auto!important;padding:5px 12px!important;aspect-ratio:auto!important; }
+.build-ordens .cmd svg,.build-ordens .cmd .panel-png { width:20px!important;height:20px!important; }
+.build-ordens .cmd kbd { position:static!important; }

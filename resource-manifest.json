@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "cda85822d86d8513",
+    "version": "e53d311dca4980e5",
     "dependencies": []
   },
   {
@@ -617,7 +617,7 @@
     "path": "index-dev.html",
     "type": "other",
     "group": "engine",
-    "version": "6e930ad8f778c41a",
+    "version": "ba73d4755e5d09b5",
     "dependencies": [
       "file:manifest.webmanifest",
       "file:icones/icone.svg",
@@ -761,7 +761,7 @@
     "path": "index.html",
     "type": "other",
     "group": "engine",
-    "version": "3c73a537a9b3531e",
+    "version": "53835bf6fe327d90",
     "dependencies": [
       "file:manifest.webmanifest",
       "file:icones/icone.svg",
@@ -796,7 +796,7 @@
     "path": "jogo.js",
     "type": "other",
     "group": "engine",
-    "version": "ea138a4803fd98b7",
+    "version": "492d6d97197199f7",
     "dependencies": []
   },
   {
@@ -836,7 +836,7 @@
     "path": "limpa-tela.css",
     "type": "other",
     "group": "engine",
-    "version": "ef4c28902d4f7980",
+    "version": "2dba41f80bf3385b",
     "dependencies": []
   },
   {
@@ -1281,7 +1281,7 @@
     "path": "salvar.js",
     "type": "other",
     "group": "engine",
-    "version": "4e189513e11636c9",
+    "version": "1fee3d90c0d0e8a7",
     "dependencies": []
   },
   {
@@ -3305,7 +3305,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "e3d13ad9e800f436",
+    "version": "4c85a899ad835ba0",
     "dependencies": []
   },
   {

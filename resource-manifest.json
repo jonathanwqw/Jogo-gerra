@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "1484ea10f09b00fc",
+    "version": "0f57695e38d09655",
     "dependencies": []
   },
   {
@@ -923,7 +923,7 @@
     "path": "ondas-ataque.js",
     "type": "other",
     "group": "engine",
-    "version": "cd6ceeff43c01135",
+    "version": "9181660656d5d9a0",
     "dependencies": []
   },
   {
@@ -3195,7 +3195,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "cfaf98d857a68058",
+    "version": "c5b9e56a5c1ca2b2",
     "dependencies": []
   },
   {

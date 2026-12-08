@@ -137,6 +137,8 @@ Ganchos.camada(Village.prototype, "update", "ondas-ataque:passo", update => func
 });
 
 // o acampamento é montado assim que a partida começa (só na página do jogo)
-if (typeof location !== "undefined" && typeof village !== "undefined" && village?.hall && !village.world) {
+// V167: o acampamento de ondas é de TESTE — só com ?teste. No jogo normal o inimigo é o Caldrogo
+// de verdade, que entra na história depois da visita à casa da senhora.
+if (MODO_TESTE && typeof location !== "undefined" && typeof village !== "undefined" && village?.hall && !village.world) {
   try { OndasAtaque.preparar(village); } catch (e) { console.error(e); }
 }

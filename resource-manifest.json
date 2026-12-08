@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "6fca9daa69914eb4",
+    "version": "62d7a019357fd086",
     "dependencies": []
   },
   {
@@ -220,7 +220,7 @@
     "path": "compressao.js",
     "type": "other",
     "group": "engine",
-    "version": "c85825e60daa830a",
+    "version": "2c92869551a3738e",
     "dependencies": []
   },
   {
@@ -3000,6 +3000,22 @@
     "dependencies": []
   },
   {
+    "id": "file:sprites/dragao/dragao-v169.json",
+    "path": "sprites/dragao/dragao-v169.json",
+    "type": "data",
+    "group": "sprites",
+    "version": "e21e20dfdcdf3775",
+    "dependencies": []
+  },
+  {
+    "id": "file:sprites/dragao/dragao-v169.png",
+    "path": "sprites/dragao/dragao-v169.png",
+    "type": "image",
+    "group": "sprites",
+    "version": "0ba8e069379eb720",
+    "dependencies": []
+  },
+  {
     "id": "file:sprites/floresta/pecas.png",
     "path": "sprites/floresta/pecas.png",
     "type": "image",
@@ -3204,7 +3220,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "4c50f9f0c5cf5653",
+    "version": "02a48c76e312c5de",
     "dependencies": []
   },
   {

@@ -28063,7 +28063,7 @@ const CUBO = {
   nucleo: .7,          // quem está a até 0,7 casa do centro "encosta" no núcleo e é sugado
   suga: 1.0,           // segundos depois do nascer do buraco negro em que os colados são sugados
   dano: .5,            // 50% da vida máxima de quem está na lateral
-  buracoDura: 150, maxBuracos: 14
+  buracoDura: 150, maxBuracos: 2, buracoSome: 1.6   // V169: no máximo 2 buracos; o 3º faz o mais antigo desvanecer (o chão volta)
 };
 
 const Compressao = (() => {
@@ -28165,15 +28165,14 @@ const Compressao = (() => {
           if (u === c.alvo) { c.sumidos.push(sumir(v, u, dono)); continue; }   // (se o do choque ainda estiver aqui)
           v.damage(u, Math.max(1, Math.ceil((u.maxHp || u.hp) * CUBO.dano)), dono, 0);
         }
-        const bs = v.buracosCubo || (v.buracosCubo = []);
-        bs.push({ id: c.id, x: c.x, y: c.y, t0: t, seed: c.seed, lado: CUBO.lado * .92 });
-        while (bs.length > CUBO.maxBuracos) bs.shift();
+        novoBuraco(v, { id: c.id, x: c.x, y: c.y, t0: t, seed: c.seed, lado: CUBO.lado * .92 }, t);
         evento(v, { tipo: "implode", id: c.id, x: c.x, y: c.y });
         v.sound?.("cuboImplode", c.x, c.y); v.sound?.("raioCai", c.x, c.y, null, { gain: .5 });
       }
     }
     // ninguém fica em pé dentro do buraco: quem está na boca é empurrado para a borda mais perto
     for (const b of v.buracosCubo || []) {
+      if (b.saindo != null) continue;   // desvanecendo: já é chão de novo
       const L = b.lado + .3;
       for (const u of vitimas(v)) {
         if (!v.isAlive(u) || u.isBuilding) continue;
@@ -28185,9 +28184,17 @@ const Compressao = (() => {
       }
     }
     if (v.cubos?.length) v.cubos = v.cubos.filter(c => !c.fim);
-    if (v.buracosCubo?.length) v.buracosCubo = v.buracosCubo.filter(b => t - b.t0 < CUBO.buracoDura);
+    if (v.buracosCubo?.length) v.buracosCubo = v.buracosCubo.filter(b => t - b.t0 < CUBO.buracoDura && (b.saindo == null || t - b.saindo < CUBO.buracoSome));
   }
-  return { lancar, estado, marcos, passo, membros, dentro };
+  // V169: só ficam 2 buracos; o 3º faz o mais antigo desvanecer devagar e o chão voltar ao normal
+  function novoBuraco(v, b, t) {
+    const bs = v.buracosCubo || (v.buracosCubo = []);
+    bs.push(b);
+    const firmes = bs.filter(x => x.saindo == null);
+    for (let i = 0; i < firmes.length - CUBO.maxBuracos; i++) firmes[i].saindo = t;
+    return b;
+  }
+  return { lancar, estado, marcos, passo, membros, dentro, novoBuraco };
 })();
 
 Ganchos.camada(Village.prototype, "update", "compressao:passo", update => function (dt) {
@@ -28632,7 +28639,7 @@ const CompressaoVisual = (() => {
   function montar(v) {
     const lista = v.decos || (v.decos = []), usados = new Set(), t = v.time;
     // buracos que ficaram no chão (somem devagar nos últimos 8 s)
-    for (const b of v.buracosCubo || []) { const d = deco("buraco-" + b.id, ctx => buraco(ctx, b, 1, Math.min(1, (CUBO.buracoDura - (cena.time - b.t0)) / 8))); d.x = b.x; d.y = b.y; d.depth = b.x + b.y - 3.2; usados.add(d); }
+    for (const b of v.buracosCubo || []) { const d = deco("buraco-" + b.id, ctx => buraco(ctx, b, 1, Math.max(0, Math.min(1, (CUBO.buracoDura - (cena.time - b.t0)) / 8, b.saindo == null ? 1 : 1 - (cena.time - b.saindo) / CUBO.buracoSome)))); d.x = b.x; d.y = b.y; d.depth = b.x + b.y - 3.2; usados.add(d); }
     for (const c of v.cubos || []) {
       const ch = deco("cubo-chao-" + c.id, ctx => chao(ctx, c)); ch.x = c.x; ch.y = c.y; ch.depth = c.x + c.y - 3; usados.add(ch);
       const tr = deco("cubo-tras-" + c.id, ctx => desenharArestas(ctx, c, false)); tr.x = c.x; tr.y = c.y; tr.depth = c.x + c.y - CUBO.lado; usados.add(tr);

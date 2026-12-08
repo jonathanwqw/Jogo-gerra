@@ -49,6 +49,11 @@ for(const e of [lat1,lat2])assert.equal(hp0[ini.indexOf(e)]-e.hp,Math.ceil(mx[in
 assert.equal(fora.hp,hp0[3],'quem está fora do quadrado não leva nada');
 passo(CUBO.explode+CUBO.some+.2,fixaFora);assert(!(v.cubos||[]).length,'o cubo some');
 assert.equal(v.buracosCubo?.length,1,'fica o buraco no chão');
+// V169: no máximo 2 buracos; o 3º faz o mais antigo desvanecer e o chão voltar
+{const b1=v.buracosCubo[0];Compressao.novoBuraco(v,{id:901,x:P[0]+6,y:P[1],t0:v.time,seed:1,lado:2},v.time);assert.equal(b1.saindo,undefined,'com 2 buracos nenhum some');
+ Compressao.novoBuraco(v,{id:902,x:P[0]-6,y:P[1],t0:v.time,seed:2,lado:2},v.time);assert.equal(b1.saindo,v.time,'o 3º faz o 1º desvanecer');
+ assert.equal(v.buracosCubo.filter(b=>b.saindo==null).length,2,'só 2 firmes');passo(CUBO.buracoSome+.2);
+ assert(!v.buracosCubo.includes(b1),'o 1º sumiu: chão de volta');assert.equal(v.buracosCubo.length,2);v.buracosCubo=[v.buracosCubo[0]];}
 const id0=v.buracosCubo[0].id;passo(CUBO.buracoDura+1);assert(!(v.buracosCubo||[]).some(b=>b.id===id0),'o buraco some depois de 2,5 min');
 // visual: o núcleo cresce, fica no máximo e contrai; as pedras chegam ao núcleo
 assert(CompressaoVisual.raioNucleo(.2)<CompressaoVisual.raioNucleo(1.5)&&CompressaoVisual.raioNucleo(3.55)<CompressaoVisual.raioNucleo(1.5));

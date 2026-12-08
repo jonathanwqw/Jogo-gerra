@@ -449,7 +449,7 @@ function drawDruidStaff(ctx, jp, team, time) {
 }
 
 // para testes: um esquadrão de cada tropa nova na frente do Centro (só na página do jogo)
-if (typeof location !== "undefined" && typeof village !== "undefined" && village?.hall && !village.world) {
+if (MODO_TESTE && typeof location !== "undefined" && typeof village !== "undefined" && village?.hall && !village.world) { // V167: só com ?teste
   for (const [key, total, lado, fila] of TROPAS_TESTE) {
     try { for (let falta = total; falta > 0;) { const n = Math.min(SQUADS[key].count, falta); TropasMagicas.tropa(village, key, n, lado, fila); falta -= n; } }
     catch (e) { console.error(e); }

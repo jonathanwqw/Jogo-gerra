@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "230bc19a38018dab",
+    "version": "1484ea10f09b00fc",
     "dependencies": []
   },
   {
@@ -449,7 +449,7 @@
     "path": "ganchos.js",
     "type": "other",
     "group": "engine",
-    "version": "27f1bbaabb79cafd",
+    "version": "54b4bfbbc50fdf90",
     "dependencies": []
   },
   {
@@ -1243,7 +1243,7 @@
     "path": "santuario.js",
     "type": "other",
     "group": "engine",
-    "version": "06945e4bd5fa9a6c",
+    "version": "3182f6141756c0e1",
     "dependencies": []
   },
   {
@@ -3195,7 +3195,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "d0a79018bc0b48ac",
+    "version": "cfaf98d857a68058",
     "dependencies": []
   },
   {
@@ -3235,7 +3235,7 @@
     "path": "tropas-magicas.js",
     "type": "other",
     "group": "engine",
-    "version": "156297a0ec964d6f",
+    "version": "c740c1fc8e74f64c",
     "dependencies": []
   },
   {

@@ -16,6 +16,10 @@
 // - Ganchos.medir(true)       → tempo de cada camada (inclusivo e só dela); Ganchos.tempos()
 // Regra: um ponto com ganchos não pode mais ser remendado à mão (testes/ganchos.cjs confere).
 // =========================================================
+// V167: MODO TESTE — atalhos de teste (2 de cada poção, um esquadrão de cada tropa mágica no
+// começo) só valem nos testes automáticos (sem página) ou abrindo o jogo com ?teste no endereço.
+// O jogo normal segue a história: tropas mágicas e poções só pelo Santuário + ingredientes do Comandante.
+const MODO_TESTE = typeof location === "undefined" || /[?&]teste(?:[=&]|$)/.test(location.search || "");
 const Ganchos = (() => {
   const pontos = [];                 // { alvo, metodo, chave, original, camadas[], atual }
   const porNome = new Map();

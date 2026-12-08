@@ -33,7 +33,7 @@ const POCOES = {
     // V153: rebelião (regras e animação em pocao-rebeliao.js)
     rebeliao: { nome: "Chamado de Valhalla", especial: true, preco: 160, cor: "#7fa8ff", claro: "#e0ecff", escuro: "#2a3f7a", texto: "Sobem do chão 10 espadachins fantasmas que lutam por você por 2 minutos: metade da vida de um espadachim, o mesmo dano. Dê ordens como a qualquer tropa." }
   },
-  inicialTeste: 2,    // V147: poções de cada tipo no começo da partida (só para testes)
+  inicialTeste: MODO_TESTE ? 2 : 0,    // V147/V167: poções de cada tipo no começo (só no MODO_TESTE)
   healPulse: .5, healShare: .05, furia: 1.5, celeridade: 1.6
 };
 

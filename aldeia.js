@@ -20,6 +20,10 @@
 // - Ganchos.medir(true)       → tempo de cada camada (inclusivo e só dela); Ganchos.tempos()
 // Regra: um ponto com ganchos não pode mais ser remendado à mão (testes/ganchos.cjs confere).
 // =========================================================
+// V167: MODO TESTE — atalhos de teste (2 de cada poção, um esquadrão de cada tropa mágica no
+// começo) só valem nos testes automáticos (sem página) ou abrindo o jogo com ?teste no endereço.
+// O jogo normal segue a história: tropas mágicas e poções só pelo Santuário + ingredientes do Comandante.
+const MODO_TESTE = typeof location === "undefined" || /[?&]teste(?:[=&]|$)/.test(location.search || "");
 const Ganchos = (() => {
   const pontos = [];                 // { alvo, metodo, chave, original, camadas[], atual }
   const porNome = new Map();
@@ -2611,7 +2615,7 @@ const POCOES = {
     // V153: rebelião (regras e animação em pocao-rebeliao.js)
     rebeliao: { nome: "Chamado de Valhalla", especial: true, preco: 160, cor: "#7fa8ff", claro: "#e0ecff", escuro: "#2a3f7a", texto: "Sobem do chão 10 espadachins fantasmas que lutam por você por 2 minutos: metade da vida de um espadachim, o mesmo dano. Dê ordens como a qualquer tropa." }
   },
-  inicialTeste: 2,    // V147: poções de cada tipo no começo da partida (só para testes)
+  inicialTeste: MODO_TESTE ? 2 : 0,    // V147/V167: poções de cada tipo no começo (só no MODO_TESTE)
   healPulse: .5, healShare: .05, furia: 1.5, celeridade: 1.6
 };
 
@@ -27231,7 +27235,7 @@ function drawDruidStaff(ctx, jp, team, time) {
 }
 
 // para testes: um esquadrão de cada tropa nova na frente do Centro (só na página do jogo)
-if (typeof location !== "undefined" && typeof village !== "undefined" && village?.hall && !village.world) {
+if (MODO_TESTE && typeof location !== "undefined" && typeof village !== "undefined" && village?.hall && !village.world) { // V167: só com ?teste
   for (const [key, total, lado, fila] of TROPAS_TESTE) {
     try { for (let falta = total; falta > 0;) { const n = Math.min(SQUADS[key].count, falta); TropasMagicas.tropa(village, key, n, lado, fila); falta -= n; } }
     catch (e) { console.error(e); }

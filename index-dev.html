@@ -140,6 +140,7 @@
   <script src="menu.js" defer></script>
   <script src="bloqueios.js" defer></script>
   <script src="bandeiras.js" defer></script>
+  <script src="fila.js" defer></script>
   <script>
     // Registra o service worker (instalação como app + funcionamento offline).
     // V85: versão nova baixada fica esperando; aparece um aviso e o jogador escolhe atualizar.
@@ -166,6 +167,7 @@
     <div id="inventory" class="inventory" aria-label="Estoques e população"></div>
     <div id="clean-control-dock" class="clean-control-dock">
       <button id="clean-controls-toggle" class="clean-controls-toggle" type="button" aria-label="Abrir controles" aria-controls="clean-carousel" aria-expanded="false" title="Controles"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <div id="fila-producao" class="fila-producao" role="list" aria-label="Fila de produção" hidden></div>
       <div id="clean-carousel" class="clean-carousel" hidden>
       <div class="time-controls">
       <span class="clock"><span data-icon="hourglass" aria-hidden="true"></span><span id="clock" aria-label="Tempo de jogo">00:00</span></span><span id="day-phase" class="day-phase" title="Cada dia dura 24 minutos de jogo">Dia 1</span>
@@ -189,7 +191,7 @@
         <label class="check"><input id="perf-grid" type="checkbox" checked><span>Grade de pixels no mapa</span></label>
         <label class="check"><input id="perf-gpu" type="checkbox"><span>Chão pela placa de vídeo (experimental; recarrega o jogo)</span></label>
         <p>Os sons do mapa vêm de onde acontecem: mais altos perto do centro da tela e abafados ao longe.</p>
-        <p class="versao">Versão do jogo: <b>V175</b> · Estúdios Mercury</p>
+        <p class="versao">Versão do jogo: <b>V176</b> · Estúdios Mercury</p>
       </div>
       </div>
       </div>
@@ -247,10 +249,12 @@
     <aside hidden class="sidebar" aria-label="Informações e comandos">
       <nav class="tabs" aria-label="Painéis">
         <button class="tab" id="selection-tab" aria-pressed="true" aria-controls="selection-panel"><span data-icon="pointer" aria-hidden="true"></span>Seleção</button>
-        <button class="tab" id="economy-tab" aria-pressed="false" aria-controls="economy-panel" title="Economia (D)"><span data-icon="chart" aria-hidden="true"></span>Economia</button>
+        <button class="tab" id="economy-tab" aria-pressed="false" aria-controls="economy-panel" title="Informações (D)"><span data-icon="scroll" aria-hidden="true"></span>Informações</button>
+        <button class="tab" id="flag-tab" aria-pressed="false" aria-controls="flag-panel" title="Bandeira da vila"><span data-icon="flag" aria-hidden="true"></span>Bandeira</button>
       </nav>
       <section id="selection-panel" class="side-content" aria-labelledby="selection-tab"></section>
       <section id="economy-panel" class="side-content" aria-labelledby="economy-tab" hidden></section>
+      <section id="flag-panel" class="side-content" aria-labelledby="flag-tab" hidden></section>
     </aside>
   </main>
 
@@ -273,7 +277,7 @@
       <li><strong>Tropas:</strong> use o botão abaixo de Trabalhadores para marcar grupos ou unidades. Mover pede um destino; Atacar pede um inimigo. No Quartel, Cavalariça ou Fundição prontos, toque no chão ou em um inimigo para encaminhar as próximas tropas.</li>
       <li>Selecione o Centro para treinar ou melhorar. Com o Centro selecionado, toque em um recurso ou no chão para definir o ponto de encontro dos novos aldeões.</li>
     </ol>
-    <p class="keys"><kbd>Espaço</kbd> Pausa <kbd>1</kbd>–<kbd>4</kbd> Velocidade <kbd>D</kbd> Economia <kbd>Q</kbd> Casa <kbd>S</kbd> Parar <kbd>M</kbd> Som <kbd>Esc</kbd> Cancelar / limpar</p>
+    <p class="keys"><kbd>Espaço</kbd> Pausa <kbd>1</kbd>–<kbd>4</kbd> Velocidade <kbd>D</kbd> Informações <kbd>Q</kbd> Casa <kbd>S</kbd> Parar <kbd>M</kbd> Som <kbd>Esc</kbd> Cancelar / limpar</p>
   </dialog>
 </body>
 </html>

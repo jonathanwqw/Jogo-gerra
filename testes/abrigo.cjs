@@ -18,8 +18,8 @@ app.run(`{
  assert(w.noCentro,'entrou no Centro');assert(!v.isAlive(w),'dentro do Centro ninguém acha');
  const x0=w.x;passo(3);assert.equal(w.x,x0,'fica lá dentro esperando');
  assert.equal(v.abrigados().length>=1,true);
- // painel do Centro mostra o abrigo e o botão
- setSelection({kind:'hall'});updateInterface();assert(byId('abrigo-note').textContent.includes('dentro do Centro'));assert(!byId('action-retirar-aldeoes').disabled);
+ // V176: o abrigo fica na aba Informações, com contagem e o botão
+ setSelection({kind:'hall'});setEconomy(true);updateInterface();assert(+byId('info-abrigo-dentro').textContent>=1);assert(!byId('action-retirar-aldeoes').disabled);setEconomy(false);
  const n=v.retirarAldeoes();assert(n>=1);assert(!w.refuge&&!w.noCentro&&v.isAlive(w),'saiu');
  assert.equal(w.task,'coletar','voltou a coletar');assert.equal(w.target,node,'a mesma árvore');
  console.log('ABRIGO: foge / entra e some no Centro / inimigo não acha / Retirar aldeões volta à mesma atividade OK');

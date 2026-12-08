@@ -85,35 +85,38 @@ const costLabel = cost => Object.entries(cost).map(([type, amount]) =>
   '<span style="--res:' + RESOURCE[type].color + '">' + iconIn(type) + amount + " " + RESOURCE[type].name.toLowerCase() + '</span>').join("");
 
 function hallPanel() {
+  // V176: só o essencial na Seleção — dois cartões grandes (treinar / melhorar) e o ponto de encontro.
+  // Bônus, abrigo e moradia foram para a aba Informações; a bandeira tem aba própria.
   const hall = village.hall;
   const upgrade = village.nextLevel;
-  const trainText = costChips(village.trainingCost());
-  const training = hall.upgrading ? "" :
-    '<section class="panel-group"><h3>Treinamento</h3>' + action("train", "Treinar aldeão", "person", "action-primary", trainText) +
-    '<p id="training-note" class="note"></p><progress id="training-progress" aria-label="Progresso do treino" max="25"></progress>' +
-    action("cancel-train", "Cancelar último da fila", "close", "action-sub") + '</section>';
-
-  let project;
+  const treino = hall.upgrading ? "" :
+    '<section class="centro-card" aria-label="Treinamento">' +
+      action("train", "Treinar aldeão", "person", "centro-big action-primary", costChips(village.trainingCost())) +
+      '<div id="train-slots" class="centro-slots" aria-hidden="true"></div>' +
+      '<progress id="training-progress" aria-label="Progresso do treino" max="25"></progress>' +
+      '<p id="training-note" class="note"></p>' +
+      action("cancel-train", "Cancelar último", "close", "action-sub centro-mini") +
+    '</section>';
+  let melhoria;
   if (hall.upgrading) {
-    project = '<h3>Melhoria para o nível ' + (hall.level + 1) + '</h3><p id="building-note" class="note"></p>' +
-      '<progress id="building-progress" aria-label="Progresso da melhoria" max="1"></progress>' +
-      action("builders", "Enviar ociosos à obra", "hammer", "action-primary") + action("cancel-upgrade", "Cancelar melhoria", "close");
+    melhoria = '<section class="centro-card centro-obra" aria-label="Melhoria">' +
+      '<div class="centro-head">' + iconIn("hammer") + '<span>Subindo ao nível ' + (hall.level + 1) + '</span></div>' +
+      '<progress id="building-progress" aria-label="Progresso da melhoria" max="1"></progress><p id="building-note" class="note"></p>' +
+      action("builders", "Enviar ociosos à obra", "people", "action-primary") + action("cancel-upgrade", "Cancelar melhoria", "close", "action-sub centro-mini") +
+    '</section>';
   } else if (upgrade) {
-    project = '<h3>Próxima melhoria</h3>' + action("upgrade", "Melhorar para nível " + (hall.level + 1), "hammer") +
-      '<div class="cost" aria-label="Custo da melhoria">' + costLabel(upgrade.cost) +
-      '</div><p id="upgrade-note" class="note"></p>';
+    melhoria = '<section class="centro-card" aria-label="Melhoria">' +
+      action("upgrade", "Melhorar · Nv " + (hall.level + 1), "hammer", "centro-big centro-up", costChips(upgrade.cost)) +
+      '<p id="upgrade-note" class="note"></p></section>';
   } else {
-    project = '<h3>Melhorias</h3><p class="note">O Centro atingiu o nível máximo.</p>';
+    melhoria = '<section class="centro-card" aria-label="Melhoria"><div class="centro-head">' + iconIn("hall") + '<span>Nível máximo</span></div><p class="note">O Centro está no topo.</p></section>';
   }
-
   return subject("Centro da Cidade", "Nível " + hall.level + " " + levelPips(hall.level), "hall") +
     '<dl class="stats">' + stat("Vida", "hall-hp") + stat("População", "hall-pop") + stat("Armazém", "hall-storage") + '</dl>' +
-    training + '<section class="panel-group"><h3>Bônus do Centro</h3><p class="note">Tropas: +' + ((hall.level-1)*10) + '% · Carga dos aldeões: +' + ((hall.level-1)*5) + '%</p></section><section class="panel-group">' + project + '</section>' +
-    '<section class="panel-group"><h3>Bandeira da vila</h3>' + action("bandeira", "Criar a bandeira", "flag", "action-sub") + '</section>' + // V175
-    '<section class="panel-group"><h3>Abrigo</h3><p id="abrigo-note" class="note"></p>' + action("retirar-aldeoes", "Retirar aldeões", "people", "action-primary") + '</section>' + // V171
-    '<section class="panel-group"><h3>Moradia</h3><p id="housing-note" class="note"></p></section>' +
-    '<section class="panel-group"><h3>Ponto de encontro</h3><p id="rally-note" class="note"></p>' +
-    action("rally", "Remover ponto", "flag", "action-sub") + '</section>';
+    '<div class="centro-cards' + (treino ? "" : " so-um") + '">' + treino + melhoria + '</div>' +
+    '<section class="panel-group centro-rally"><h3>' + iconIn("flag") + ' Ponto de encontro</h3><p id="rally-note" class="note"></p>' +
+    action("rally", "Remover ponto", "close", "action-sub centro-mini") + '</section>' +
+    '<p class="centro-dica">' + iconIn("scroll") + ' Bônus, abrigo e moradia ficam na aba <b>Informações</b>.</p>';
 }
 
 function updateHallPanel() {
@@ -122,9 +125,6 @@ function updateHallPanel() {
   uiWrite(byId("hall-hp"), "textContent", format(hall.hp) + "/" + format(village.level.hp));
   uiWrite(byId("hall-pop"), "textContent", uiSummary.population + "/" + uiSummary.popCap);
   uiWrite(byId("hall-storage"), "textContent", format(village.level.storage));
-  { const ab = village.abrigados ? village.abrigados() : [], dentro = ab.filter(w => w.noCentro).length; // V171
-    uiWrite(byId("abrigo-note"), "textContent", ab.length ? dentro + " dentro do Centro" + (ab.length > dentro ? " · " + (ab.length - dentro) + " chegando" : "") + ". Tire-os quando o perigo passar: cada um volta ao que fazia." : "Quando um aldeão vê inimigo, ele corre e entra aqui.");
-    uiWrite(byId("action-retirar-aldeoes"), "disabled", !ab.length); }
 
   if (hall.upgrading) {
     const count = village.buildersOf(hall);
@@ -139,6 +139,9 @@ function updateHallPanel() {
     uiWrite(byId("action-cancel-train"), "hidden", !hall.queue);
     const progress = byId("training-progress");
     uiWrite(progress, "hidden", !hall.queue);
+    uiWrite(byId("train-slots"), "innerHTML", Array.from({ length: 5 }, (_, i) =>
+      '<i class="' + (i < hall.queue ? (i === 0 ? "on now" : "on") : "") + '">' + (i < hall.queue ? icon("person") : "") + '</i>').join("") +
+      (hall.queue > 5 ? '<b>+' + (hall.queue - 5) + '</b>' : ""));
     uiWrite(progress,"value",hall.training);
     const note = byId("training-note");
     uiClass(note,"warning",uiSummary.populationBlocked);
@@ -153,11 +156,6 @@ function updateHallPanel() {
         affordable ? upgrade.time + " s com 1 construtor" : "Reúna os recursos indicados para melhorar.");
     }
   }
-
-  const sites = village.buildings.filter(b => !b.done).length;
-  uiWrite(byId("housing-note"), "innerHTML", "Centro: <strong>" + village.level.pop + "</strong> · Casas: <strong>" + uiSummary.houses +
-    "</strong> (+" + uiSummary.houses * currentHousePop() + ")" + (sites ? " · " + sites + (sites === 1 ? " em obra" : " em obras") : "") +
-    "<br>Selecione um aldeão e use <strong>Construir › Casa</strong> (Q).");
 
   const rally = hall.rally;
   uiWrite(byId("rally-note"), "textContent", rally
@@ -480,14 +478,58 @@ function enemyMarkup(unit) {
       : "Bandidos guardam o acampamento. Derrote todos para saquear 100 de ouro.") + ' Selecione uma tropa e toque no inimigo para atacar.</p>';
 }
 
+// V176: aba Informações — o que antes enchia o painel do Centro (bônus, abrigo, moradia), com ícones.
+const infoTile=(simbolo,id,rotulo)=>'<div class="info-tile">'+iconIn(simbolo)+'<b id="'+id+'"></b><small>'+rotulo+'</small></div>';
+function infoCentroMarkup(){
+  return '<h2 class="economy-title">'+iconIn("hall")+' Centro</h2>'+
+    '<section class="panel-group info-bloco"><h3>'+iconIn("shield")+' Bônus do Centro</h3><div class="info-tiles">'+
+      infoTile("sword","info-bonus-tropas","ataque das tropas")+infoTile("sack","info-bonus-carga","carga dos aldeões")+infoTile("tower","info-bonus-torre","ataque das torres")+'</div></section>'+
+    '<section class="panel-group info-bloco"><h3>'+iconIn("hall")+' Abrigo</h3><div class="info-tiles">'+
+      infoTile("people","info-abrigo-dentro","dentro do Centro")+infoTile("boot","info-abrigo-chegando","correndo para cá")+'</div>'+
+      '<p id="abrigo-note" class="note"></p>'+action("retirar-aldeoes","Retirar aldeões","people","action-primary")+'</section>'+
+    '<section class="panel-group info-bloco"><h3>'+iconIn("house")+' Moradia</h3><div class="info-tiles">'+
+      infoTile("hall","info-mora-centro","vagas do Centro")+infoTile("house","info-mora-casas","casas prontas")+infoTile("hammer","info-mora-obras","casas em obra")+'</div>'+
+      '<p id="housing-note" class="note"></p></section>';
+}
+function updateInfoCentro(){
+  const hall=village.hall,ab=village.abrigados?village.abrigados():[],dentro=ab.filter(w=>w.noCentro).length;
+  uiWrite(byId("info-bonus-tropas"),"textContent","+"+((hall.level-1)*10)+"%");
+  uiWrite(byId("info-bonus-carga"),"textContent","+"+((hall.level-1)*5)+"%");
+  uiWrite(byId("info-bonus-torre"),"textContent","+"+Math.max(0,(hall.level-1)*15));
+  uiWrite(byId("info-abrigo-dentro"),"textContent",dentro);
+  uiWrite(byId("info-abrigo-chegando"),"textContent",ab.length-dentro);
+  uiWrite(byId("abrigo-note"),"textContent",ab.length?"Tire-os quando o perigo passar: cada um volta ao que fazia.":"Quando um aldeão vê inimigo, ele corre e entra no Centro.");
+  uiWrite(byId("action-retirar-aldeoes"),"disabled",!ab.length);
+  const casas=village.buildings.filter(b=>b.kind==="casa"),prontas=casas.filter(b=>b.done).length;
+  uiWrite(byId("info-mora-centro"),"textContent",village.level.pop);
+  uiWrite(byId("info-mora-casas"),"textContent",prontas+" (+"+prontas*currentHousePop()+")");
+  uiWrite(byId("info-mora-obras"),"textContent",casas.length-prontas);
+  uiWrite(byId("housing-note"),"innerHTML","Selecione um aldeão e use <strong>Construir › Casa</strong> (Q).");
+}
+
+// V176: aba Bandeira — a da sua vila em destaque e as dos vizinhos.
+function updateFlagPanel(){
+  const painel=byId("flag-panel");if(!painel||typeof Bandeiras==="undefined")return;
+  const vizinhos=[[village.rival,"Caldrogo"],[village.gnomes,"Comandante"]].filter(([v])=>v);
+  const chave=JSON.stringify(Bandeiras.daVila(village))+"|"+vizinhos.map(([v,n])=>n).join(",");
+  if(painel.dataset.chave===chave)return;painel.dataset.chave=chave;
+  const rc=Bandeiras.daVila(village);
+  uiWrite(painel,"innerHTML",'<h2 class="economy-title">'+iconIn("flag")+' Bandeira da vila</h2>'+
+    '<div class="flag-vitrine">'+Bandeiras.svg(rc,{largura:260,altura:174})+'</div>'+
+    '<p class="note flag-legenda">'+[Bandeiras.RECORTES[rc.recorte]?.nome,Bandeiras.PADROES[rc.padrao]?.nome,Bandeiras.SIMBOLOS[rc.simbolo]?.nome].filter(Boolean).join(" · ")+'</p>'+
+    '<div class="flag-botoes">'+action("bandeira","Editar bandeira","flag","action-primary")+action("bandeira-sortear","Sortear outra","hourglass","action-sub")+'</div>'+
+    (vizinhos.length?'<section class="panel-group"><h3>'+iconIn("sword")+' Vizinhos</h3><div class="flag-vizinhos">'+vizinhos.map(([v,n])=>'<figure>'+Bandeiras.svg(Bandeiras.daVila(v),{largura:96,altura:64})+'<figcaption>'+n+'</figcaption></figure>').join("")+'</div></section>':""));
+}
+
 function updateEconomy(){
   if(!economyPanel.dataset.built){
-    uiWrite(economyPanel,"innerHTML",'<h2 class="economy-title">Economia</h2><p class="note">Entregas por minuto nos últimos 60 s de jogo.</p>'+ 
+    uiWrite(economyPanel,"innerHTML",infoCentroMarkup()+'<h2 class="economy-title">'+iconIn("chart")+' Economia</h2><p class="note">Entregas por minuto nos últimos 60 s de jogo.</p>'+ 
       '<table class="economy-grid"><thead><tr><th scope="col">Recurso</th><th scope="col">Aldeões</th><th scope="col">Real</th><th scope="col">Teórico</th></tr></thead>'+ 
       '<tbody id="resources-table">'+TYPES.map(type=>'<tr style="--res:'+RESOURCE[type].color+'"><td>'+RESOURCE[type].name+'</td><td id="eco-workers-'+type+'"></td><td id="eco-income-'+type+'"></td><td id="eco-ideal-'+type+'"></td></tr>').join('')+'</tbody></table><p class="note">O valor teórico supõe coleta contínua.</p>'+ 
       '<div class="panel-group"><h3>Aldeões</h3><p class="note" id="economy-workers"></p></div>');
     economyPanel.dataset.built="true";uiInvalidate("economy");
   }
+  updateInfoCentro();
   const rows=village.economy(),inputs=[uiSummary.idle,uiSummary.builders];
   for(const r of rows)inputs.push(r.workers,r.income,r.ideal);
   if(!uiChanged("economy",inputs)){interfaceStats.economySkips++;return;}interfaceStats.economyUpdates++;
@@ -574,7 +616,7 @@ function updateInterface() {
     setSelection(carcass && carcass.amount > 0 ? { kind: "node", node: carcass } : { kind: "none" }, false);
   }
   syncSidebar();
-  if (economyOpen) { updateEconomy(); return; }
+  if (economyOpen) { if (abaLateral === "flag") updateFlagPanel(); else updateEconomy(); return; }
 
   const { kind, workers, node, building, sheep, squad, unit, boat, fish } = selection;
   const layoutBase = kind === "hall" ? "hall-" + hall.level + "-" + hall.upgrading + "-" + alquimiaLiberada(village) :
@@ -656,20 +698,25 @@ function abrirPainelUnico(tipo){
   if(tipo!=="mark"){if(view.markMode)setMarkMode(null);fechar("mark-panel","mark-toggle");}
   if(tipo!=="settings")uiWrite(byId("sound-panel"),"hidden",true);
   if(tipo!=="selection"){
-    selectionPanelOpen=false;economyOpen=false;uiWrite(economyPanel,"hidden",true);uiWrite(selectionPanel,"hidden",false);
-    uiAttr(byId("selection-tab"),"aria-pressed","true");uiAttr(byId("economy-tab"),"aria-pressed","false");syncSidebar();
+    selectionPanelOpen=false;economyOpen=false;abaLateral="selection";uiWrite(economyPanel,"hidden",true);uiWrite(byId("flag-panel"),"hidden",true);uiWrite(selectionPanel,"hidden",false);
+    uiAttr(byId("selection-tab"),"aria-pressed","true");uiAttr(byId("economy-tab"),"aria-pressed","false");uiAttr(byId("flag-tab"),"aria-pressed","false");syncSidebar();
   }
 }
 
-function setEconomy(open) {
-  if(open)abrirPainelUnico("selection");
-  economyOpen = open;
-  uiWrite(selectionPanel, "hidden", open);
-  uiWrite(economyPanel, "hidden", !open);
-  uiAttr(byId("selection-tab"),"aria-pressed",String(!open));
-  uiAttr(byId("economy-tab"),"aria-pressed",String(open));
+// V176: três abas — Seleção, Informações (antiga Economia) e Bandeira.
+let abaLateral = "selection";
+function setSideTab(aba) {
+  if(aba!=="selection")abrirPainelUnico("selection");
+  abaLateral = aba; economyOpen = aba !== "selection";
+  uiWrite(selectionPanel, "hidden", aba !== "selection");
+  uiWrite(economyPanel, "hidden", aba !== "info");
+  uiWrite(byId("flag-panel"), "hidden", aba !== "flag");
+  uiAttr(byId("selection-tab"),"aria-pressed",String(aba === "selection"));
+  uiAttr(byId("economy-tab"),"aria-pressed",String(aba === "info"));
+  uiAttr(byId("flag-tab"),"aria-pressed",String(aba === "flag"));
   updateInterface();
 }
+function setEconomy(open) { setSideTab(open ? "info" : "selection"); }
 
 let hoveredCommand = null;
 
@@ -808,6 +855,7 @@ const panelActions = {
   "pec-abate":()=>{const b=selection.building,n=Math.min(curralCount(b)-(b.pecSlaughter||0),Math.max(1,Math.floor(Number(byId("pec-count").value)||1)));if(n>0){if(!b.pecSlaughter)b.pecTimer=15;b.pecSlaughter=(b.pecSlaughter||0)+n;}else showToast("Sem ovelhas disponíveis.");},
   "pec-upgrade":()=>{const b=selection.building,l=curralLevel(b),cost={madeira:60*l};if(l>=4||b.pecUpgrade||!village.canPay(cost))return showToast("Evolução indisponível.");village.pay(cost);b.pecUpgrade=30*l;},
   bandeira: () => { if (typeof EditorBandeira !== "undefined") EditorBandeira.abrir(); }, // V175
+  "bandeira-sortear": () => { if (typeof Bandeiras === "undefined") return; village.bandeira = Bandeiras.sortear(); try { localStorage.setItem("aldeia-bandeira", JSON.stringify(village.bandeira)); } catch (e) { /* sem armazenamento */ } showToast("Nova bandeira hasteada!"); }, // V176
   "retirar-aldeoes": () => { const n = village.retirarAldeoes ? village.retirarAldeoes() : 0; showToast(n ? n + (n === 1 ? " aldeão saiu" : " aldeões saíram") + " do Centro e voltaram ao trabalho." : "Ninguém está abrigado no Centro."); }, // V171
   train: () => village.train(),
   "cancel-train": () => village.cancelTrain(),
@@ -867,6 +915,13 @@ selectionPanel.addEventListener("pointerleave", () => { hoveredCommand = null; c
 byId("placement-cancel").addEventListener("click", stopPlacement);
 byId("selection-tab").addEventListener("click", () => setEconomy(false));
 byId("economy-tab").addEventListener("click", () => setEconomy(true));
+byId("flag-tab")?.addEventListener("click", () => setSideTab("flag"));
+// V176: botões das abas Informações e Bandeira usam as mesmas ações do painel
+for (const painel of [economyPanel, byId("flag-panel")]) painel?.addEventListener("click", event => {
+  const botao = event.target.closest("button[data-action]");
+  if (!botao || !panelActions[botao.dataset.action]) return;
+  panelActions[botao.dataset.action](botao); updateInterface();
+});
 byId("hall").addEventListener("click", centerHall);
 byId("all").addEventListener("click", () => setSelection({ kind: "workers", workers: [...village.workers] }));
 byId("idle").addEventListener("click", () => {
@@ -1171,7 +1226,7 @@ document.addEventListener("keydown", event => {
     changePause();
   } else if (selection.kind === "squad" && window.stanceHotkey && ["a", "g", "r"].includes(key) && window.stanceHotkey(key)) {
     // A/G/R com tropas selecionadas: posturas de ataque, defesa e ronda.
-  } else if (key === "d") setEconomy(!economyOpen);
+  } else if (key === "d") setEconomy(abaLateral !== "info");
   else if (key === "m") toggleMute();
   else if (key === "escape") { if (placing) stopPlacement(); else setSelection({ kind: "none" }); }
   else if (selection.kind === "workers" && BUILD_MENU.some(item => !item.locked && item.hotkey.toLowerCase() === key)) {

@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "028c1cecbfb16efb",
+    "version": "cda85822d86d8513",
     "dependencies": []
   },
   {
@@ -374,6 +374,14 @@
     "dependencies": []
   },
   {
+    "id": "file:fila.js",
+    "path": "fila.js",
+    "type": "other",
+    "group": "engine",
+    "version": "22a03d82f6d5a60e",
+    "dependencies": []
+  },
+  {
     "id": "file:floresta-v108.js",
     "path": "floresta-v108.js",
     "type": "other",
@@ -609,7 +617,7 @@
     "path": "index-dev.html",
     "type": "other",
     "group": "engine",
-    "version": "67bf48345182e46c",
+    "version": "6e930ad8f778c41a",
     "dependencies": [
       "file:manifest.webmanifest",
       "file:icones/icone.svg",
@@ -744,7 +752,8 @@
       "file:salvar.js",
       "file:menu.js",
       "file:bloqueios.js",
-      "file:bandeiras.js"
+      "file:bandeiras.js",
+      "file:fila.js"
     ]
   },
   {
@@ -752,7 +761,7 @@
     "path": "index.html",
     "type": "other",
     "group": "engine",
-    "version": "7b16bfb8c4550f91",
+    "version": "3c73a537a9b3531e",
     "dependencies": [
       "file:manifest.webmanifest",
       "file:icones/icone.svg",
@@ -787,7 +796,7 @@
     "path": "jogo.js",
     "type": "other",
     "group": "engine",
-    "version": "cd6b6824b25ce25b",
+    "version": "ea138a4803fd98b7",
     "dependencies": []
   },
   {
@@ -827,7 +836,7 @@
     "path": "limpa-tela.css",
     "type": "other",
     "group": "engine",
-    "version": "306c8fdac0999d9c",
+    "version": "ef4c28902d4f7980",
     "dependencies": []
   },
   {
@@ -1272,7 +1281,7 @@
     "path": "salvar.js",
     "type": "other",
     "group": "engine",
-    "version": "22295424f4858359",
+    "version": "4e189513e11636c9",
     "dependencies": []
   },
   {
@@ -3296,7 +3305,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "62cf93aebc68ae7f",
+    "version": "e3d13ad9e800f436",
     "dependencies": []
   },
   {

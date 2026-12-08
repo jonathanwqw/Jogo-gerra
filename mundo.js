@@ -197,6 +197,11 @@ class Village {
     this.buildings.splice(index, 1);
     this.occupy(building, false);
     for (const worker of this.workers) if (worker.target === building) this.clear(worker);
+    // V173: demolido/destruído = MORTO para todo mundo. Antes o prédio demolido saía do mapa mas
+    // continuava "vivo", e os inimigos seguiam batendo no lugar vazio onde ele ficava.
+    building.dead = true; building.hp = 0;
+    const root = this.world || this;
+    for (const u of root.units || []) if (u.target === building) { u.target = null; u.pending = false; u.pendingThrow = null; if (u.order?.kind === "attack") u.order = null; }
     const spec = BUILDINGS[building.kind];
     for (const order of building.queue || []) this.refundSquadOrder(order);
     if (!building.done && !building.started) {

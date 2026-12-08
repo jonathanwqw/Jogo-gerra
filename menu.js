@@ -20,7 +20,7 @@ const MenuInicial = (() => {
   function montar() {
     if (raiz || typeof document === "undefined" || !document.body || typeof innerWidth !== "number") return;
     const css = document.createElement("style"); css.id = "menu-css"; css.textContent = CSS_MENU; (document.head || document.body).appendChild(css);
-    raiz = document.createElement("div"); raiz.id = "menu-inicial"; raiz.setAttribute("role", "dialog"); raiz.setAttribute("aria-label", "Menu inicial");
+    raiz = document.createElement("div"); raiz.id = "menu-inicial"; raiz.hidden = true;   // só aparece quando abrir() raiz.setAttribute("role", "dialog"); raiz.setAttribute("aria-label", "Menu inicial");
     raiz.innerHTML = `
       <div class="mi-cena" aria-hidden="true">
         <div class="mi-l mi-ceu"></div><div class="mi-l mi-nuvens"></div><div class="mi-l mi-montanhas"></div>

@@ -686,8 +686,13 @@ Object.assign(Village.prototype, {
         const aim=this.targetPoint(target.x,target.y,from);
         if(!this.isAlive(target.target)&&Math.abs(aim.x-target.x-(aim.y-target.y))>.02)target.face=aim.x-target.x-(aim.y-target.y)>0?1:-1;
         if(!target.guardPoint||target.order?.kind==="move")target.guardPoint=[target.x,target.y];
-        if((!target.guardReturning || this.targetDistanceSq(target.x,target.y,from)<=spec.range**2) && (target.order?.explicit===true || guardTargetAllowed(this,target,from,spec)) && (!this.isAlive(target.target)||this.targetDistanceSq(target.x,target.y,target.target)>spec.range**2)){
-          guardReset(this,target);target.guardReturning=false;target.target=from;target.order=null;target.guardEngaged=true;
+        // V173: com ORDEM DE ATAQUE do jogador (ou do comandante) e o alvo dela vivo, a tropa não larga a
+        // ordem por levar dano no caminho — antes ela trocava de alvo, perdia a ordem e voltava ao ponto
+        // de partida (a "corrente" do ponto de guarda) no meio do caminho.
+        const comOrdem=target.order?.kind==="attack"&&target.order.explicit===true&&this.isAlive(target.target);
+        if(!comOrdem&&(!target.guardReturning || this.targetDistanceSq(target.x,target.y,from)<=spec.range**2) && (target.order?.explicit===true || guardTargetAllowed(this,target,from,spec)) && (!this.isAlive(target.target)||this.targetDistanceSq(target.x,target.y,target.target)>spec.range**2)){
+          // revida a partir de ONDE ESTÁ: o ponto de guarda vem junto (não corre de volta para o começo)
+          guardReset(this,target);target.guardReturning=false;target.target=from;target.order=null;target.guardEngaged=true;target.guardPoint=[target.x,target.y];
         }
       } else if(!target.target&&!target.returning&&target.order?.kind!=="move")target.target=from;
     }

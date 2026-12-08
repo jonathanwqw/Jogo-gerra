@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "89bb24323508168f",
+    "version": "64f5342df37645b9",
     "dependencies": []
   },
   {
@@ -144,6 +144,14 @@
     "dependencies": []
   },
   {
+    "id": "file:bloqueios.js",
+    "path": "bloqueios.js",
+    "type": "other",
+    "group": "engine",
+    "version": "c9c670fed91afd76",
+    "dependencies": []
+  },
+  {
     "id": "file:bussolas.js",
     "path": "bussolas.js",
     "type": "other",
@@ -212,7 +220,7 @@
     "path": "combate.js",
     "type": "other",
     "group": "engine",
-    "version": "7de144b1da3494b7",
+    "version": "8cc837fa9ff36493",
     "dependencies": []
   },
   {
@@ -593,7 +601,7 @@
     "path": "index-dev.html",
     "type": "other",
     "group": "engine",
-    "version": "416cc0aac485a139",
+    "version": "99da88c588fef4b1",
     "dependencies": [
       "file:manifest.webmanifest",
       "file:icones/icone.svg",
@@ -726,7 +734,8 @@
       "file:bussolas.js",
       "file:missoes.js",
       "file:salvar.js",
-      "file:menu.js"
+      "file:menu.js",
+      "file:bloqueios.js"
     ]
   },
   {
@@ -734,7 +743,7 @@
     "path": "index.html",
     "type": "other",
     "group": "engine",
-    "version": "b5c38ec04660ebcd",
+    "version": "d30fc4515f092e4c",
     "dependencies": [
       "file:manifest.webmanifest",
       "file:icones/icone.svg",
@@ -862,7 +871,7 @@
     "path": "menu.js",
     "type": "other",
     "group": "engine",
-    "version": "dd3eae9cd92f59f1",
+    "version": "f6acd4363438b27a",
     "dependencies": []
   },
   {
@@ -894,7 +903,7 @@
     "path": "mundo.js",
     "type": "other",
     "group": "engine",
-    "version": "660cb88f6f462cef",
+    "version": "d05aadd75bcdb38f",
     "dependencies": []
   },
   {
@@ -1254,7 +1263,7 @@
     "path": "salvar.js",
     "type": "other",
     "group": "engine",
-    "version": "aa0a9f4b3e922459",
+    "version": "1d8f71e9778d5fb7",
     "dependencies": []
   },
   {
@@ -3278,7 +3287,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "ab071d44571a3405",
+    "version": "393f81ef3f05c2f9",
     "dependencies": []
   },
   {

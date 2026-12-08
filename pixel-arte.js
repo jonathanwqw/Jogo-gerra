@@ -991,7 +991,7 @@ const TAU = Math.PI * 2, pxPhase = (v, n) => Math.floor((((v % TAU) + TAU) % TAU
       if(selected)oval(ctx,x,y,14,7,"#d5a3de22","#c8a5d2",1);return;
     }
     const spec = UNIT_TYPES[unit.type];
-    if (!PIXEL_ART.bodies || !spec || unit.type === "catapulta" || unit.type === "bombarda" || time - unit.hitAt < .12) return baseUnit(ctx, unit, time, selected);
+    if (!PIXEL_ART.bodies || !spec || unit.type === "catapulta" || unit.type === "bombarda" || unit.type === "dragao" || time - unit.hitAt < .12) return baseUnit(ctx, unit, time, selected);
     const moving = Math.hypot(unit.vx, unit.vy) > .05 && (unit.route.length || unit.goal);
     const attacking = unit.anim < .7;
     // V80: poses enxutas. A respiração só aparece parado; no golpe o passo fica fixo.

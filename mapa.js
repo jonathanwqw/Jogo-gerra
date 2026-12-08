@@ -920,6 +920,7 @@ class VillageMap {
       const [ax,ay]=project(p.x0,p.y0),[bx,by]=project(p.x1,p.y1),height=Math.max(0,p.arc)+Math.max(0,p.z0??14);
       if(this.effectVisible((ax+bx)/2,(ay+by-height)/2,Math.abs(ax-bx)/2+24,(Math.abs(ay-by)+height)/2+24))drawProjectile(ctx,p);
     }
+    if (typeof DragaoVisual !== "undefined") DragaoVisual.explosoes(ctx, village); // V170: explosão da bola de fogo
     drawParticles(ctx, this);
     if (typeof drawSeagulls === "function") drawSeagulls(this);
 

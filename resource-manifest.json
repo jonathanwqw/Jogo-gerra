@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "0f57695e38d09655",
+    "version": "6fca9daa69914eb4",
     "dependencies": []
   },
   {
@@ -593,7 +593,7 @@
     "path": "index-dev.html",
     "type": "other",
     "group": "engine",
-    "version": "df428c7a28157efe",
+    "version": "feadc7a9c49323b8",
     "dependencies": [
       "file:manifest.webmanifest",
       "file:icones/icone.svg",
@@ -723,7 +723,8 @@
       "file:compressao.js",
       "file:tropas-arcanas.js",
       "file:sons-v159.js",
-      "file:bussolas.js"
+      "file:bussolas.js",
+      "file:missoes.js"
     ]
   },
   {
@@ -860,6 +861,14 @@
     "type": "other",
     "group": "engine",
     "version": "2d3d17ec84902cbc",
+    "dependencies": []
+  },
+  {
+    "id": "file:missoes.js",
+    "path": "missoes.js",
+    "type": "other",
+    "group": "engine",
+    "version": "2f11449830eabb4c",
     "dependencies": []
   },
   {
@@ -3195,7 +3204,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "c5b9e56a5c1ca2b2",
+    "version": "4c50f9f0c5cf5653",
     "dependencies": []
   },
   {

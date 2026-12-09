@@ -425,9 +425,8 @@ const KingsVoice = (() => {
 // ---------- Ligação com o jogo ----------
 (() => {
   const P = Village.prototype;
-  Ganchos.camada(Village.prototype, "update", "mao-do-rei:conselhos", update => function (dt) {
-    const out = update.call(this, dt);
-    if (this.world || this.team === "rival") return out; // só a vila do jogador
+  // V185: o conselho da Mão do Rei para uma vila (a de cá pelo passo do jogo; no PvP, a do jogador 2 pela tela dele)
+  function conselhos(dt) {
     const hand = this.kingsHand || (this.kingsHand = new KingsHand());
     if (!hand.busy && this === (typeof village !== "undefined" ? village : null)) hand.busy = () => Boolean(KingsVoice.speaking);
     hand.acc = (hand.acc || 0) + dt;
@@ -436,6 +435,12 @@ const KingsVoice = (() => {
       try { const key = hand.observe(this, this.time); if (key) { this.kingsAdvice = key; const voice = hand.voice(key); this.kingsVoice = voice.file; if (this === (typeof village !== "undefined" ? village : null)) KingsVoice.say(key, voice); } }
       catch (e) { /* conselho nunca interrompe o jogo */ }
     }
+  }
+  globalThis.MaoDoReiConselhos = (v, dt) => conselhos.call(v, dt);
+  Ganchos.camada(Village.prototype, "update", "mao-do-rei:conselhos", update => function (dt) {
+    const out = update.call(this, dt);
+    if (this.world || this.team === "rival") return out; // só a vila do jogador
+    conselhos.call(this, dt);
     return out;
   });
   // jazida cheia: o motor avisa quando recusa a ordem por falta de vaga

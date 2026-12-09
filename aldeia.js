@@ -1,6 +1,27 @@
 "use strict";
 // Aldeia CC — pacote gerado por testes/montar-pacote.cjs a partir de index-dev.html. NÃO EDITE: edite os arquivos de origem.
 
+// ===== audio-formato.js =====
+"use strict";
+// V185: vozes e sons no formato que o aparelho toca. O iPhone (e o Safari) não tocam .ogg:
+// nesses aparelhos, todo pedido de um arquivo .ogg vira o .mp3 de mesmo nome (os dois ficam no jogo).
+const AudioFormato = (() => {
+  let mp3 = false;
+  try {
+    const a = typeof document !== "undefined" ? document.createElement("audio") : null;
+    const ogg = a && typeof a.canPlayType === "function" ? a.canPlayType('audio/ogg; codecs="vorbis"') : "probably";
+    const ua = typeof navigator !== "undefined" ? navigator.userAgent || "" : "";
+    const ios = /iPad|iPhone|iPod/.test(ua) || (typeof navigator !== "undefined" && navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    mp3 = ios || !ogg;
+  } catch (e) { mp3 = false; }
+  const trocar = url => (typeof url === "string" && /\.ogg(\?|#|$)/i.test(url) ? url.replace(/\.ogg(?=(\?|#|$))/i, ".mp3") : url);
+  if (mp3 && typeof window !== "undefined" && typeof window.fetch === "function") {
+    const original = window.fetch.bind(window);
+    window.fetch = (entrada, opcoes) => original(typeof entrada === "string" ? trocar(entrada) : entrada, opcoes);
+  }
+  return { get usaMp3() { return mp3; }, trocar };
+})();
+
 // ===== ganchos.js =====
 "use strict";
 // =========================================================
@@ -453,11 +474,12 @@ if (typeof document !== "undefined" && typeof innerWidth === "number" && typeof 
       const r = Rede.conectar(undefined, {
         fechada: () => typeof showToast === "function" && showToast("Conexão com a sala perdida. Recarregue para voltar."),
         dessincronia: m => { console.error("Dessincronia no passo", m.passo, m.hashes); if (typeof Multijogador !== "undefined") Multijogador.dessinc = true; },
-        fim: m => typeof showToast === "function" && showToast(m.motivo === "abandono" ? "O adversário abandonou a partida." : "Fim de partida."),
+        fim: m => { try { localStorage.removeItem("aldeia-partida-online"); } catch (e) { /* ok */ } if (typeof showToast === "function") showToast(m.motivo === "abandono" ? "O adversário abandonou a partida." : "Fim de partida."); },
         caiu: m => typeof showToast === "function" && showToast("O outro jogador caiu. A partida espera por ele."),
         voltou: () => typeof showToast === "function" && showToast("O outro jogador voltou."),
         erro: m => typeof showToast === "function" && showToast(m.motivo)
       });
+      try { localStorage.setItem("aldeia-partida-online", JSON.stringify({ busca: location.search, codigo: sala.codigo, chave: sala.chave, eu: sala.eu, quando: Date.now() })); } catch (e) { /* sem armazenamento */ } // V185: para voltar pelo link
       if (typeof Multijogador !== "undefined") Multijogador.preparar(village, sala.eu); // PvP: o jogador 2 assume a vila de lá
       r.jogar(village); r.voltar(sala.codigo, sala.chave); globalThis.salaAtual = r;
     };
@@ -21889,9 +21911,8 @@ const KingsVoice = (() => {
 // ---------- Ligação com o jogo ----------
 (() => {
   const P = Village.prototype;
-  Ganchos.camada(Village.prototype, "update", "mao-do-rei:conselhos", update => function (dt) {
-    const out = update.call(this, dt);
-    if (this.world || this.team === "rival") return out; // só a vila do jogador
+  // V185: o conselho da Mão do Rei para uma vila (a de cá pelo passo do jogo; no PvP, a do jogador 2 pela tela dele)
+  function conselhos(dt) {
     const hand = this.kingsHand || (this.kingsHand = new KingsHand());
     if (!hand.busy && this === (typeof village !== "undefined" ? village : null)) hand.busy = () => Boolean(KingsVoice.speaking);
     hand.acc = (hand.acc || 0) + dt;
@@ -21900,6 +21921,12 @@ const KingsVoice = (() => {
       try { const key = hand.observe(this, this.time); if (key) { this.kingsAdvice = key; const voice = hand.voice(key); this.kingsVoice = voice.file; if (this === (typeof village !== "undefined" ? village : null)) KingsVoice.say(key, voice); } }
       catch (e) { /* conselho nunca interrompe o jogo */ }
     }
+  }
+  globalThis.MaoDoReiConselhos = (v, dt) => conselhos.call(v, dt);
+  Ganchos.camada(Village.prototype, "update", "mao-do-rei:conselhos", update => function (dt) {
+    const out = update.call(this, dt);
+    if (this.world || this.team === "rival") return out; // só a vila do jogador
+    conselhos.call(this, dt);
     return out;
   });
   // jazida cheia: o motor avisa quando recusa a ordem por falta de vaga
@@ -29953,7 +29980,7 @@ if (typeof village !== "undefined" && village && !village.world) { if (!(typeof 
 //             o save é COPIADO por cima dela, objeto por objeto, mantendo as funções da partida
 //             nova. Objetos que só existem no save nascem com a classe certa.
 // =========================================================
-const VERSAO_JOGO = "V184";
+const VERSAO_JOGO = "V185";
 const SAVE = { banco: "aldeia-cc", loja: "saves", chave: "continuar", autosave: 120, manter: new Set(["decos", "listeners"]),
   // classes que são só "máquina" (filas de caminho, áreas de trabalho): ficam as da partida nova, vazias
   classesNovas: new Set(["NavigationQueue", "RouteWorkspace", "SeparationGrid", "CombatSectors", "AIProximity"]) };
@@ -31236,7 +31263,10 @@ const Multijogador = (() => {
     }
     if (telaDeEspera(p)) { if (p.passosDisponiveis > 0) p.avancar(6); r?.verificarAlinhamento?.(); return true; }
     esconderCarga();
+    const antes = village.time;
     p.avancar(6);
+    // V185: a Mão do Rei também aconselha o jogador 2 (só na tela dele; não mexe na simulação)
+    if (EU === 2 && typeof MaoDoReiConselhos === "function" && village.time > antes) { try { MaoDoReiConselhos(village, village.time - antes); } catch (e) { /* conselho nunca atrapalha */ } }
     return false;
   }
   if (typeof Lockstep !== "undefined") Lockstep.avancarNaTela = avancarNaTela;
@@ -31249,6 +31279,7 @@ const Multijogador = (() => {
     document.body.appendChild(el);
     const atualizar = () => {
       // fim de partida visto do lado de lá: a vitória de um é a derrota do outro
+      if (MUNDO?.result) { try { localStorage.removeItem("aldeia-partida-online"); } catch (e) { /* ok */ } } // V185: acabou, não há para onde voltar
       if (EU === 2 && MUNDO?.result && !village.result) village.result = /^Vitória/.test(MUNDO.result) ? "Derrota. Seu Centro da Cidade foi destruído." : "Vitória! Você destruiu o Centro da Cidade do adversário.";
       const r = globalThis.salaAtual, js = r?.info?.jogadores || [], on = js.filter(j => j.conectado).length;
       const atras = Lockstep.partidaAtual ? Lockstep.partidaAtual.passosDisponiveis : 0;
@@ -31276,9 +31307,31 @@ const Multijogador = (() => {
 .mp-carga-nota{margin:10px 0 0;font-size:13px;color:#c2ad86}
 .mp-carga-status{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:6px;text-align:left}.mp-carga-status li{display:flex;align-items:center;gap:8px;padding:6px 10px;border:2px solid #0c0704;border-radius:6px;background:#00000040;font-size:14px}.mp-carga-status li b{margin-left:auto;font-weight:700}
 .mp-carga-status li i{width:10px;height:10px;border-radius:50%;flex:none}.mp-carga-status li.on i{background:#7ee07a;box-shadow:0 0 6px #7ee07a}.mp-carga-status li.off i{background:#ff7a5a;box-shadow:0 0 6px #ff7a5a;animation:mp-pisca 1s ease-in-out infinite}.mp-carga-status li.on b{color:#b9e58c}.mp-carga-status li.off b{color:#ff9f88}
+.mp-volta .mi-b{margin-top:14px;width:100%}.mp-volta .mp-mini{margin-top:10px;background:transparent;border-color:#6b5539;color:#c2ad86}
 .mp-selo{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:60;padding:5px 12px;border:2px solid #0c0704;border-radius:8px;background:#2a1d11e6;color:#f4e8c8;font:600 13px/1.2 system-ui,sans-serif;pointer-events:none;white-space:nowrap}.mp-selo b{color:#f2d08a;letter-spacing:.1em}.mp-erro{color:#ff9f88}`;
     document.head.appendChild(css);
   }
+
+  // ------------------------------------------------------------------ V185: voltar para a partida pelo link
+  // Abriu o jogo sem estar na partida (botão voltar, outra aba, o link de novo…) e há uma partida guardada
+  // neste celular que ainda vale no servidor: avisa e leva de volta para ela, na mesma vila.
+  async function procurarPartidaGuardada() {
+    if (typeof document === "undefined" || typeof innerWidth !== "number" || typeof location === "undefined") return;
+    if (Rede.salaDaURL()) return; // já está dentro de uma partida
+    let g = null; try { g = JSON.parse(localStorage.getItem("aldeia-partida-online") || "null"); } catch (e) { g = null; }
+    if (!g || !g.busca || !g.codigo || Date.now() - (g.quando || 0) > 6 * 3600_000) return;
+    let ativa = false;
+    try { const r = await fetch("sala-ativa?codigo=" + encodeURIComponent(g.codigo) + "&chave=" + encodeURIComponent(g.chave), { cache: "no-store" }); ativa = r.ok && (await r.json()).ativa; } catch (e) { return; } // sem servidor: não decide nada
+    if (!ativa) { try { localStorage.removeItem("aldeia-partida-online"); } catch (e) { /* ok */ } return; }
+    const el = document.createElement("div"); el.className = "mp-carga mp-volta"; el.id = "mp-volta";
+    el.innerHTML = '<div class="mp-carga-caixa"><p class="mp-carga-titulo">Você está numa partida online</p><p class="mp-carga-nota">Sala <b>' + esc(g.codigo) + '</b> · ' + (g.eu === 2 ? "vila de lá" : "vila de cá") + '</p><p class="mp-carga-nota mp-volta-conta">Voltando em 3…</p>' +
+      '<button type="button" class="mi-b" data-volta="ir">⚔️ Voltar para a partida agora</button><button type="button" class="mp-mini" data-volta="ficar">Ficar no menu</button></div>';
+    document.body.appendChild(el);
+    const ir = () => { location.href = location.pathname + g.busca; };
+    let n = 3; const t = setInterval(() => { n--; const c = el.querySelector(".mp-volta-conta"); if (c) c.textContent = n > 0 ? "Voltando em " + n + "…" : "Voltando…"; if (n <= 0) { clearInterval(t); ir(); } }, 1000);
+    el.addEventListener("click", e => { const b = e.target.closest("[data-volta]"); if (!b) return; clearInterval(t); if (b.dataset.volta === "ir") ir(); else el.remove(); });
+  }
+  if (typeof document !== "undefined" && typeof innerWidth === "number") { if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", procurarPartidaGuardada); else setTimeout(procurarPartidaGuardada, 0); }
 
   return { acao, ref, desref, METODOS, preparar, minhaVila, get mundo() { return MUNDO; }, get eu() { return EU; }, dessinc: false };
 })();

@@ -121,11 +121,12 @@ if (typeof document !== "undefined" && typeof innerWidth === "number" && typeof 
       const r = Rede.conectar(undefined, {
         fechada: () => typeof showToast === "function" && showToast("Conexão com a sala perdida. Recarregue para voltar."),
         dessincronia: m => { console.error("Dessincronia no passo", m.passo, m.hashes); if (typeof Multijogador !== "undefined") Multijogador.dessinc = true; },
-        fim: m => typeof showToast === "function" && showToast(m.motivo === "abandono" ? "O adversário abandonou a partida." : "Fim de partida."),
+        fim: m => { try { localStorage.removeItem("aldeia-partida-online"); } catch (e) { /* ok */ } if (typeof showToast === "function") showToast(m.motivo === "abandono" ? "O adversário abandonou a partida." : "Fim de partida."); },
         caiu: m => typeof showToast === "function" && showToast("O outro jogador caiu. A partida espera por ele."),
         voltou: () => typeof showToast === "function" && showToast("O outro jogador voltou."),
         erro: m => typeof showToast === "function" && showToast(m.motivo)
       });
+      try { localStorage.setItem("aldeia-partida-online", JSON.stringify({ busca: location.search, codigo: sala.codigo, chave: sala.chave, eu: sala.eu, quando: Date.now() })); } catch (e) { /* sem armazenamento */ } // V185: para voltar pelo link
       if (typeof Multijogador !== "undefined") Multijogador.preparar(village, sala.eu); // PvP: o jogador 2 assume a vila de lá
       r.jogar(village); r.voltar(sala.codigo, sala.chave); globalThis.salaAtual = r;
     };

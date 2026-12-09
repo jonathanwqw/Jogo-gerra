@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "74f1f135f98255ab",
+    "version": "7d6409e212ecbaf7",
     "dependencies": []
   },
   {
@@ -101,6 +101,14 @@
     "type": "other",
     "group": "engine",
     "version": "66c95f85e6f412e9",
+    "dependencies": []
+  },
+  {
+    "id": "file:audio-formato.js",
+    "path": "audio-formato.js",
+    "type": "other",
+    "group": "engine",
+    "version": "97acfd4a10a4c3c3",
     "dependencies": []
   },
   {
@@ -617,7 +625,7 @@
     "path": "index-dev.html",
     "type": "other",
     "group": "engine",
-    "version": "8c8bc04bd0cd344b",
+    "version": "9e221b158b6075de",
     "dependencies": [
       "file:manifest.webmanifest",
       "file:icones/icone.svg",
@@ -628,6 +636,7 @@
       "file:limpa-tela.css",
       "file:icones-paineis.css",
       "file:ui-discreta.css",
+      "file:audio-formato.js",
       "file:ganchos.js",
       "file:lockstep.js",
       "file:rede.js",
@@ -764,7 +773,7 @@
     "path": "index.html",
     "type": "other",
     "group": "engine",
-    "version": "17d53c7335e206d6",
+    "version": "2845630cbbe97090",
     "dependencies": [
       "file:manifest.webmanifest",
       "file:icones/icone.svg",
@@ -876,7 +885,7 @@
     "path": "mao-do-rei.js",
     "type": "other",
     "group": "engine",
-    "version": "80c15912afd424fb",
+    "version": "ec12c7d162fe7510",
     "dependencies": []
   },
   {
@@ -932,7 +941,7 @@
     "path": "multijogador.js",
     "type": "other",
     "group": "engine",
-    "version": "528d7062d4838fd4",
+    "version": "d53ab6f297b086c0",
     "dependencies": []
   },
   {
@@ -1284,7 +1293,7 @@
     "path": "rede.js",
     "type": "other",
     "group": "engine",
-    "version": "527f8961910165de",
+    "version": "e80310f4a6fc70b9",
     "dependencies": []
   },
   {
@@ -1308,7 +1317,7 @@
     "path": "salvar.js",
     "type": "other",
     "group": "engine",
-    "version": "b1b46a765ae6ab80",
+    "version": "bdfec7887a1bd42e",
     "dependencies": []
   },
   {
@@ -1336,11 +1345,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/audio_007.mp3",
+    "path": "sons/audio_007.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "71dad3864bda9671",
+    "dependencies": []
+  },
+  {
     "id": "audio:7",
     "path": "sons/audio_007.ogg",
     "type": "audio",
     "group": "sons",
     "version": "03a72de90aa36b7c",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/audio_032.mp3",
+    "path": "sons/audio_032.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "3a48955bc9c256aa",
     "dependencies": []
   },
   {
@@ -1352,11 +1377,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/audio_033.mp3",
+    "path": "sons/audio_033.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "acc566560ca5f2bf",
+    "dependencies": []
+  },
+  {
     "id": "audio:33",
     "path": "sons/audio_033.ogg",
     "type": "audio",
     "group": "sons",
     "version": "dddd62745b47da76",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/audio_034.mp3",
+    "path": "sons/audio_034.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "80e771d79c1645f5",
     "dependencies": []
   },
   {
@@ -1368,11 +1409,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/audio_035.mp3",
+    "path": "sons/audio_035.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "433948eba69dcec7",
+    "dependencies": []
+  },
+  {
     "id": "audio:35",
     "path": "sons/audio_035.ogg",
     "type": "audio",
     "group": "sons",
     "version": "1a575605e9ee9b60",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/audio_036.mp3",
+    "path": "sons/audio_036.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "3b2d7232bdc95468",
     "dependencies": []
   },
   {
@@ -1384,11 +1441,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/audio_037.mp3",
+    "path": "sons/audio_037.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "73e60a18099caf81",
+    "dependencies": []
+  },
+  {
     "id": "audio:37",
     "path": "sons/audio_037.ogg",
     "type": "audio",
     "group": "sons",
     "version": "030f841ffefd07f7",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/audio_038.mp3",
+    "path": "sons/audio_038.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "0776e73ca5e7b670",
     "dependencies": []
   },
   {
@@ -1400,11 +1473,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/audio_039.mp3",
+    "path": "sons/audio_039.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "750cd882c6e2be21",
+    "dependencies": []
+  },
+  {
     "id": "audio:39",
     "path": "sons/audio_039.ogg",
     "type": "audio",
     "group": "sons",
     "version": "666329a6fd15a377",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/audio_041.mp3",
+    "path": "sons/audio_041.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "8b07b7fddeda23bc",
     "dependencies": []
   },
   {
@@ -1416,11 +1505,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/audio_046.mp3",
+    "path": "sons/audio_046.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "0f9937f6e2e3b3e5",
+    "dependencies": []
+  },
+  {
     "id": "audio:46",
     "path": "sons/audio_046.ogg",
     "type": "audio",
     "group": "sons",
     "version": "80eb3d06cd619a46",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/audio_051.mp3",
+    "path": "sons/audio_051.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "c9e31af6766181a3",
     "dependencies": []
   },
   {
@@ -1432,11 +1537,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/audio_068.mp3",
+    "path": "sons/audio_068.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "84ec736061c4b99f",
+    "dependencies": []
+  },
+  {
     "id": "audio:68",
     "path": "sons/audio_068.ogg",
     "type": "audio",
     "group": "sons",
     "version": "7fb7c511d24d2e98",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/audio_070.mp3",
+    "path": "sons/audio_070.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "1c4ed9e3caeea4ce",
     "dependencies": []
   },
   {
@@ -1448,11 +1569,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/audio_079.mp3",
+    "path": "sons/audio_079.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "4fc6e372042186ff",
+    "dependencies": []
+  },
+  {
     "id": "audio:79",
     "path": "sons/audio_079.ogg",
     "type": "audio",
     "group": "sons",
     "version": "928362cf9b5a1021",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/audio_100.mp3",
+    "path": "sons/audio_100.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "591122d3f14ce243",
     "dependencies": []
   },
   {
@@ -1464,11 +1601,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/audio_131.mp3",
+    "path": "sons/audio_131.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "ab6b04ae6ee69377",
+    "dependencies": []
+  },
+  {
     "id": "audio:131",
     "path": "sons/audio_131.ogg",
     "type": "audio",
     "group": "sons",
     "version": "6ba25c5f7bc8e35c",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/audio_132.mp3",
+    "path": "sons/audio_132.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "d41fda794f4156b7",
     "dependencies": []
   },
   {
@@ -1480,11 +1633,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/audio_133.mp3",
+    "path": "sons/audio_133.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "da73d1cfb3b723e1",
+    "dependencies": []
+  },
+  {
     "id": "audio:133",
     "path": "sons/audio_133.ogg",
     "type": "audio",
     "group": "sons",
     "version": "631ec5672e65aeb6",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/audio_169.mp3",
+    "path": "sons/audio_169.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "733c6bc90bebb7e4",
     "dependencies": []
   },
   {
@@ -1496,11 +1665,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/audio_170.mp3",
+    "path": "sons/audio_170.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "4aec0068bb3df665",
+    "dependencies": []
+  },
+  {
     "id": "audio:170",
     "path": "sons/audio_170.ogg",
     "type": "audio",
     "group": "sons",
     "version": "cff95a7c72a21b71",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/audio_172.mp3",
+    "path": "sons/audio_172.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "6dd6051524ba4e9c",
     "dependencies": []
   },
   {
@@ -1512,11 +1697,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/audio_173.mp3",
+    "path": "sons/audio_173.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "9c877755771cc6be",
+    "dependencies": []
+  },
+  {
     "id": "audio:173",
     "path": "sons/audio_173.ogg",
     "type": "audio",
     "group": "sons",
     "version": "625ebdc12cd2ec13",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/audio_177.mp3",
+    "path": "sons/audio_177.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "a89f7914c0f7c9a7",
     "dependencies": []
   },
   {
@@ -1528,11 +1729,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/audio_183.mp3",
+    "path": "sons/audio_183.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "6077f6d69cd73b76",
+    "dependencies": []
+  },
+  {
     "id": "audio:183",
     "path": "sons/audio_183.ogg",
     "type": "audio",
     "group": "sons",
     "version": "fc17c45b7ea6c078",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/audio_279.mp3",
+    "path": "sons/audio_279.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "bb2b0dbcf76be184",
     "dependencies": []
   },
   {
@@ -1544,11 +1761,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/audio_301.mp3",
+    "path": "sons/audio_301.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "36c55f784adc865d",
+    "dependencies": []
+  },
+  {
     "id": "audio:301",
     "path": "sons/audio_301.ogg",
     "type": "audio",
     "group": "sons",
     "version": "857bb6d0facbe7cd",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/audio_401.mp3",
+    "path": "sons/audio_401.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "16fe9da9c1cae24d",
     "dependencies": []
   },
   {
@@ -1560,11 +1793,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/audio_402.mp3",
+    "path": "sons/audio_402.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "65978832b5436403",
+    "dependencies": []
+  },
+  {
     "id": "audio:402",
     "path": "sons/audio_402.ogg",
     "type": "audio",
     "group": "sons",
     "version": "6a8785ba76ef0948",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/audio_403.mp3",
+    "path": "sons/audio_403.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "2462de91d54d8d70",
     "dependencies": []
   },
   {
@@ -1576,11 +1825,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/audio_404.mp3",
+    "path": "sons/audio_404.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "68e8b55b0ede2b15",
+    "dependencies": []
+  },
+  {
     "id": "audio:404",
     "path": "sons/audio_404.ogg",
     "type": "audio",
     "group": "sons",
     "version": "ca92d2760458cef8",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/audio_405.mp3",
+    "path": "sons/audio_405.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "f4f709bf33c2d2fb",
     "dependencies": []
   },
   {
@@ -1592,11 +1857,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/audio_406.mp3",
+    "path": "sons/audio_406.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "fc73aee3af2a84c6",
+    "dependencies": []
+  },
+  {
     "id": "audio:406",
     "path": "sons/audio_406.ogg",
     "type": "audio",
     "group": "sons",
     "version": "9617e684d5de9931",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/audio_407.mp3",
+    "path": "sons/audio_407.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "cbc5763464b6b543",
     "dependencies": []
   },
   {
@@ -1608,11 +1889,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/audio_408.mp3",
+    "path": "sons/audio_408.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "197adf5d7f7a001a",
+    "dependencies": []
+  },
+  {
     "id": "audio:408",
     "path": "sons/audio_408.ogg",
     "type": "audio",
     "group": "sons",
     "version": "35f19697fd2355e8",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/audio_409.mp3",
+    "path": "sons/audio_409.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "413777362e894bd3",
     "dependencies": []
   },
   {
@@ -1624,11 +1921,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/audio_410.mp3",
+    "path": "sons/audio_410.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "3533ad99d4248dde",
+    "dependencies": []
+  },
+  {
     "id": "audio:410",
     "path": "sons/audio_410.ogg",
     "type": "audio",
     "group": "sons",
     "version": "4c9f99574344c782",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/audio_411.mp3",
+    "path": "sons/audio_411.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "8bcc326456fa7593",
     "dependencies": []
   },
   {
@@ -1640,11 +1953,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/audio_412.mp3",
+    "path": "sons/audio_412.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "ccfd6df9d7d8abe6",
+    "dependencies": []
+  },
+  {
     "id": "audio:412",
     "path": "sons/audio_412.ogg",
     "type": "audio",
     "group": "sons",
     "version": "a9b9b3b1f4c99995",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/audio_413.mp3",
+    "path": "sons/audio_413.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "4ce71a84d0f256af",
     "dependencies": []
   },
   {
@@ -1656,11 +1985,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/audio_414.mp3",
+    "path": "sons/audio_414.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "3363fa9e80a8c5f8",
+    "dependencies": []
+  },
+  {
     "id": "audio:414",
     "path": "sons/audio_414.ogg",
     "type": "audio",
     "group": "sons",
     "version": "b0755669a3b3e8eb",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/audio_415.mp3",
+    "path": "sons/audio_415.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "fa420374e702246b",
     "dependencies": []
   },
   {
@@ -1672,11 +2017,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/audio_416.mp3",
+    "path": "sons/audio_416.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "d07f9f42b4e2597c",
+    "dependencies": []
+  },
+  {
     "id": "audio:416",
     "path": "sons/audio_416.ogg",
     "type": "audio",
     "group": "sons",
     "version": "9dfcd509396e8b22",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/audio_417.mp3",
+    "path": "sons/audio_417.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "3bc785d5151c35cb",
     "dependencies": []
   },
   {
@@ -1688,11 +2049,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/audio_418.mp3",
+    "path": "sons/audio_418.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "d822a77a35ee14ba",
+    "dependencies": []
+  },
+  {
     "id": "audio:418",
     "path": "sons/audio_418.ogg",
     "type": "audio",
     "group": "sons",
     "version": "024235470851dff4",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/audio_419.mp3",
+    "path": "sons/audio_419.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "0a9ed35416c9575e",
     "dependencies": []
   },
   {
@@ -1704,11 +2081,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/audio_420.mp3",
+    "path": "sons/audio_420.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "93b417e1d07c1cbd",
+    "dependencies": []
+  },
+  {
     "id": "audio:420",
     "path": "sons/audio_420.ogg",
     "type": "audio",
     "group": "sons",
     "version": "4adee19666dae397",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/audio_421.mp3",
+    "path": "sons/audio_421.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "c862edc4915856ec",
     "dependencies": []
   },
   {
@@ -1720,11 +2113,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/jornada/aldeao-abrigo.mp3",
+    "path": "sons/jornada/aldeao-abrigo.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "dd72f6c59662d2eb",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/jornada/aldeao-abrigo.ogg",
     "path": "sons/jornada/aldeao-abrigo.ogg",
     "type": "audio",
     "group": "sons",
     "version": "2c8d8cc03e4198a1",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/jornada/aldeao-caminho.mp3",
+    "path": "sons/jornada/aldeao-caminho.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "e53f47a1c3951472",
     "dependencies": []
   },
   {
@@ -1736,11 +2145,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/jornada/aldeao-casa.mp3",
+    "path": "sons/jornada/aldeao-casa.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "b02c8ddbebf6a8b1",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/jornada/aldeao-casa.ogg",
     "path": "sons/jornada/aldeao-casa.ogg",
     "type": "audio",
     "group": "sons",
     "version": "7e3bbc3ec73a4f99",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/jornada/aldeao-convite.mp3",
+    "path": "sons/jornada/aldeao-convite.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "c0a0d11e0568ba74",
     "dependencies": []
   },
   {
@@ -1752,11 +2177,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/jornada/aldeao-esperando.mp3",
+    "path": "sons/jornada/aldeao-esperando.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "e12628d32d08f353",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/jornada/aldeao-esperando.ogg",
     "path": "sons/jornada/aldeao-esperando.ogg",
     "type": "audio",
     "group": "sons",
     "version": "249aee44d4c65c30",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/jornada/aldeao-marco.mp3",
+    "path": "sons/jornada/aldeao-marco.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "ceb3e52e688313a7",
     "dependencies": []
   },
   {
@@ -1768,11 +2209,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/jornada/aldeao-mesa.mp3",
+    "path": "sons/jornada/aldeao-mesa.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "e5f820e1a14af08f",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/jornada/aldeao-mesa.ogg",
     "path": "sons/jornada/aldeao-mesa.ogg",
     "type": "audio",
     "group": "sons",
     "version": "9a71cea17b6192db",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/jornada/aldeao-por-aqui-senhor.mp3",
+    "path": "sons/jornada/aldeao-por-aqui-senhor.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "512653cad6df0a67",
     "dependencies": []
   },
   {
@@ -1784,11 +2241,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/jornada/aldeao-por-aqui.mp3",
+    "path": "sons/jornada/aldeao-por-aqui.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "26fc47d1028db244",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/jornada/aldeao-por-aqui.ogg",
     "path": "sons/jornada/aldeao-por-aqui.ogg",
     "type": "audio",
     "group": "sons",
     "version": "1b34675ebf00a008",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/jornada/conselheiro-antes.mp3",
+    "path": "sons/jornada/conselheiro-antes.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "474314df7511d3a2",
     "dependencies": []
   },
   {
@@ -1800,11 +2273,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/jornada/conselheiro-mata.mp3",
+    "path": "sons/jornada/conselheiro-mata.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "b239fbff7079e4da",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/jornada/conselheiro-mata.ogg",
     "path": "sons/jornada/conselheiro-mata.ogg",
     "type": "audio",
     "group": "sons",
     "version": "335846aea32e3734",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/jornada/conselheiro-ouro.mp3",
+    "path": "sons/jornada/conselheiro-ouro.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "e4b2cb751044a330",
     "dependencies": []
   },
   {
@@ -1816,11 +2305,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/jornada/conselheiro-soldado.mp3",
+    "path": "sons/jornada/conselheiro-soldado.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "df911b6091147aaf",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/jornada/conselheiro-soldado.ogg",
     "path": "sons/jornada/conselheiro-soldado.ogg",
     "type": "audio",
     "group": "sons",
     "version": "372283c2789f0f5d",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/jornada/conselheiro-voss.mp3",
+    "path": "sons/jornada/conselheiro-voss.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "a976df03acbb3aea",
     "dependencies": []
   },
   {
@@ -1832,11 +2337,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/jornada/etapa2-aldeao-01.mp3",
+    "path": "sons/jornada/etapa2-aldeao-01.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "f513c61171df9031",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/jornada/etapa2-aldeao-01.ogg",
     "path": "sons/jornada/etapa2-aldeao-01.ogg",
     "type": "audio",
     "group": "sons",
     "version": "58b7237fea49a371",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/jornada/etapa2-aldeao-02.mp3",
+    "path": "sons/jornada/etapa2-aldeao-02.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "f34d7acd9b14c4ab",
     "dependencies": []
   },
   {
@@ -1848,11 +2369,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/jornada/etapa2-aldeao-03.mp3",
+    "path": "sons/jornada/etapa2-aldeao-03.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "582ce3539f8505fd",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/jornada/etapa2-aldeao-03.ogg",
     "path": "sons/jornada/etapa2-aldeao-03.ogg",
     "type": "audio",
     "group": "sons",
     "version": "3aa61a52bdee22c0",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/jornada/etapa2-aldeao-04.mp3",
+    "path": "sons/jornada/etapa2-aldeao-04.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "6ea4a82aa16d98c4",
     "dependencies": []
   },
   {
@@ -1864,11 +2401,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/jornada/etapa2-aldeao-05.mp3",
+    "path": "sons/jornada/etapa2-aldeao-05.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "ace0874456f2e303",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/jornada/etapa2-aldeao-05.ogg",
     "path": "sons/jornada/etapa2-aldeao-05.ogg",
     "type": "audio",
     "group": "sons",
     "version": "df8d2332ef18c3ce",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/jornada/etapa2-aldeao-06.mp3",
+    "path": "sons/jornada/etapa2-aldeao-06.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "b2f3ec4e4a42b349",
     "dependencies": []
   },
   {
@@ -1880,11 +2433,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/jornada/etapa2-aldeao-07.mp3",
+    "path": "sons/jornada/etapa2-aldeao-07.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "2ccc744b4d5df5ef",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/jornada/etapa2-aldeao-07.ogg",
     "path": "sons/jornada/etapa2-aldeao-07.ogg",
     "type": "audio",
     "group": "sons",
     "version": "ae9075f8f93cc5fe",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/jornada/etapa2-aldeao-08.mp3",
+    "path": "sons/jornada/etapa2-aldeao-08.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "88370b9f258493f4",
     "dependencies": []
   },
   {
@@ -1896,11 +2465,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/jornada/etapa2-artesao-01.mp3",
+    "path": "sons/jornada/etapa2-artesao-01.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "4217fa7cb316077e",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/jornada/etapa2-artesao-01.ogg",
     "path": "sons/jornada/etapa2-artesao-01.ogg",
     "type": "audio",
     "group": "sons",
     "version": "3ea3339f9c9b9ca9",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/jornada/etapa2-artesao-02.mp3",
+    "path": "sons/jornada/etapa2-artesao-02.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "c642059f7ee66210",
     "dependencies": []
   },
   {
@@ -1912,11 +2497,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/jornada/etapa2-artesao-03.mp3",
+    "path": "sons/jornada/etapa2-artesao-03.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "189d1a0eb43576a1",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/jornada/etapa2-artesao-03.ogg",
     "path": "sons/jornada/etapa2-artesao-03.ogg",
     "type": "audio",
     "group": "sons",
     "version": "cf4a51babe789369",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/jornada/etapa2-artesao-04.mp3",
+    "path": "sons/jornada/etapa2-artesao-04.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "91c70aba5dcaea69",
     "dependencies": []
   },
   {
@@ -1928,11 +2529,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/jornada/etapa2-artesao-05.mp3",
+    "path": "sons/jornada/etapa2-artesao-05.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "3d321a1c42e88e1f",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/jornada/etapa2-artesao-05.ogg",
     "path": "sons/jornada/etapa2-artesao-05.ogg",
     "type": "audio",
     "group": "sons",
     "version": "9cc67f05c774fb09",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/jornada/etapa2-artesao-06.mp3",
+    "path": "sons/jornada/etapa2-artesao-06.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "628b6a4536b02ade",
     "dependencies": []
   },
   {
@@ -1944,11 +2561,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/jornada/etapa2-conselheiro-01.mp3",
+    "path": "sons/jornada/etapa2-conselheiro-01.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "84060e0f3d9a8e6d",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/jornada/etapa2-conselheiro-01.ogg",
     "path": "sons/jornada/etapa2-conselheiro-01.ogg",
     "type": "audio",
     "group": "sons",
     "version": "ed89469660303b78",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/jornada/etapa2-conselheiro-02.mp3",
+    "path": "sons/jornada/etapa2-conselheiro-02.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "8cdbececa6004893",
     "dependencies": []
   },
   {
@@ -1960,11 +2593,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/jornada/etapa2-conselheiro-03.mp3",
+    "path": "sons/jornada/etapa2-conselheiro-03.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "c28ff74eb945c794",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/jornada/etapa2-conselheiro-03.ogg",
     "path": "sons/jornada/etapa2-conselheiro-03.ogg",
     "type": "audio",
     "group": "sons",
     "version": "5b8f6a7f922e311e",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/jornada/etapa2-conselheiro-04.mp3",
+    "path": "sons/jornada/etapa2-conselheiro-04.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "bebc3b6749a5dde2",
     "dependencies": []
   },
   {
@@ -1976,11 +2625,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/jornada/etapa2-conselheiro-05.mp3",
+    "path": "sons/jornada/etapa2-conselheiro-05.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "d292af43cb649bde",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/jornada/etapa2-conselheiro-05.ogg",
     "path": "sons/jornada/etapa2-conselheiro-05.ogg",
     "type": "audio",
     "group": "sons",
     "version": "18a782c338bd8bd1",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/jornada/etapa2-conselheiro-06.mp3",
+    "path": "sons/jornada/etapa2-conselheiro-06.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "c289f47104ea4db6",
     "dependencies": []
   },
   {
@@ -1992,6 +2657,14 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/jornada/etapa2-conselheiro-07.mp3",
+    "path": "sons/jornada/etapa2-conselheiro-07.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "72cab1c15fcd741e",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/jornada/etapa2-conselheiro-07.ogg",
     "path": "sons/jornada/etapa2-conselheiro-07.ogg",
     "type": "audio",
@@ -2000,11 +2673,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/jornada/etapa2-conselheiro-08.mp3",
+    "path": "sons/jornada/etapa2-conselheiro-08.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "8ac696761b52479e",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/jornada/etapa2-conselheiro-08.ogg",
     "path": "sons/jornada/etapa2-conselheiro-08.ogg",
     "type": "audio",
     "group": "sons",
     "version": "b4c4c27e006ad994",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/jornada/etapa2-conselheiro-09.mp3",
+    "path": "sons/jornada/etapa2-conselheiro-09.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "1dac5b4e985e942b",
     "dependencies": []
   },
   {
@@ -2048,11 +2737,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/jornada/senhora-alguem.mp3",
+    "path": "sons/jornada/senhora-alguem.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "6fb14e1cc7f56e6e",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/jornada/senhora-alguem.ogg",
     "path": "sons/jornada/senhora-alguem.ogg",
     "type": "audio",
     "group": "sons",
     "version": "3ef0ab55fb0e3e59",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/jornada/senhora-bracos.mp3",
+    "path": "sons/jornada/senhora-bracos.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "858fdb615135beb0",
     "dependencies": []
   },
   {
@@ -2064,11 +2769,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/jornada/senhora-descubram.mp3",
+    "path": "sons/jornada/senhora-descubram.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "aa01fe300b852916",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/jornada/senhora-descubram.ogg",
     "path": "sons/jornada/senhora-descubram.ogg",
     "type": "audio",
     "group": "sons",
     "version": "f4c368f9ba858323",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/jornada/senhora-devia.mp3",
+    "path": "sons/jornada/senhora-devia.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "0fd2b4b97122b19e",
     "dependencies": []
   },
   {
@@ -2080,11 +2801,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/jornada/senhora-ingrediente.mp3",
+    "path": "sons/jornada/senhora-ingrediente.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "0090bf3aa583744a",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/jornada/senhora-ingrediente.ogg",
     "path": "sons/jornada/senhora-ingrediente.ogg",
     "type": "audio",
     "group": "sons",
     "version": "a566d45c36d83ec3",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/jornada/senhora-outra-parte.mp3",
+    "path": "sons/jornada/senhora-outra-parte.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "312ed03403dd9053",
     "dependencies": []
   },
   {
@@ -2096,11 +2833,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/jornada/senhora-pocoes.mp3",
+    "path": "sons/jornada/senhora-pocoes.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "25fe1fd25c112062",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/jornada/senhora-pocoes.ogg",
     "path": "sons/jornada/senhora-pocoes.ogg",
     "type": "audio",
     "group": "sons",
     "version": "d6efcd3312dacb0b",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/jornada/senhora-povoado.mp3",
+    "path": "sons/jornada/senhora-povoado.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "ebbe9873b133a5c3",
     "dependencies": []
   },
   {
@@ -2112,11 +2865,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/jornada/senhora-servico.mp3",
+    "path": "sons/jornada/senhora-servico.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "b5111ce98de38429",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/jornada/senhora-servico.ogg",
     "path": "sons/jornada/senhora-servico.ogg",
     "type": "audio",
     "group": "sons",
     "version": "a90ff2b61476236e",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/jornada/senhora-vila.mp3",
+    "path": "sons/jornada/senhora-vila.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "0a19046a0e6766fe",
     "dependencies": []
   },
   {
@@ -2128,11 +2897,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/jornada/senhora-volte-ouro.mp3",
+    "path": "sons/jornada/senhora-volte-ouro.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "ce06dc44da0a6123",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/jornada/senhora-volte-ouro.ogg",
     "path": "sons/jornada/senhora-volte-ouro.ogg",
     "type": "audio",
     "group": "sons",
     "version": "102c4f3ff48ed08c",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/jornada/senhora-volte-quiser.mp3",
+    "path": "sons/jornada/senhora-volte-quiser.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "423c8b994b72111d",
     "dependencies": []
   },
   {
@@ -2144,11 +2929,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/mao-do-rei/aldeoes-ociosos.mp3",
+    "path": "sons/mao-do-rei/aldeoes-ociosos.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "046d0e1648700560",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/mao-do-rei/aldeoes-ociosos.ogg",
     "path": "sons/mao-do-rei/aldeoes-ociosos.ogg",
     "type": "audio",
     "group": "sons",
     "version": "34a37e96d04ca545",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/mao-do-rei/amanhecer.mp3",
+    "path": "sons/mao-do-rei/amanhecer.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "9cf7285b46f97701",
     "dependencies": []
   },
   {
@@ -2160,11 +2961,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/mao-do-rei/arqueiro-barato.mp3",
+    "path": "sons/mao-do-rei/arqueiro-barato.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "f04428ca91826db9",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/mao-do-rei/arqueiro-barato.ogg",
     "path": "sons/mao-do-rei/arqueiro-barato.ogg",
     "type": "audio",
     "group": "sons",
     "version": "054ba38d8be737e7",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/mao-do-rei/ataque-final.mp3",
+    "path": "sons/mao-do-rei/ataque-final.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "8ae1faf810f9254e",
     "dependencies": []
   },
   {
@@ -2176,11 +2993,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/mao-do-rei/barcos-cheios.mp3",
+    "path": "sons/mao-do-rei/barcos-cheios.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "b8a5169f8eb4b58e",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/mao-do-rei/barcos-cheios.ogg",
     "path": "sons/mao-do-rei/barcos-cheios.ogg",
     "type": "audio",
     "group": "sons",
     "version": "ef63c4552245c401",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/mao-do-rei/boas-vindas.mp3",
+    "path": "sons/mao-do-rei/boas-vindas.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "a9d536e18133d5f3",
     "dependencies": []
   },
   {
@@ -2192,11 +3025,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/mao-do-rei/bruto-acougueiro.mp3",
+    "path": "sons/mao-do-rei/bruto-acougueiro.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "afbfe94c660ff301",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/mao-do-rei/bruto-acougueiro.ogg",
     "path": "sons/mao-do-rei/bruto-acougueiro.ogg",
     "type": "audio",
     "group": "sons",
     "version": "22cb86e7add35b3a",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/mao-do-rei/bruto-arqueiros-gralhas.mp3",
+    "path": "sons/mao-do-rei/bruto-arqueiros-gralhas.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "89aa034e8f04c713",
     "dependencies": []
   },
   {
@@ -2208,11 +3057,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/mao-do-rei/bruto-botas.mp3",
+    "path": "sons/mao-do-rei/bruto-botas.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "196d3151ffd2e453",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/mao-do-rei/bruto-botas.ogg",
     "path": "sons/mao-do-rei/bruto-botas.ogg",
     "type": "audio",
     "group": "sons",
     "version": "80b6dfd6ddfcd652",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/mao-do-rei/bruto-cavalo-chapeu.mp3",
+    "path": "sons/mao-do-rei/bruto-cavalo-chapeu.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "1a7f26a42cf31d0c",
     "dependencies": []
   },
   {
@@ -2224,11 +3089,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/mao-do-rei/bruto-cerveja-aguada.mp3",
+    "path": "sons/mao-do-rei/bruto-cerveja-aguada.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "b7ec94c1c5a88b07",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/mao-do-rei/bruto-cerveja-aguada.ogg",
     "path": "sons/mao-do-rei/bruto-cerveja-aguada.ogg",
     "type": "audio",
     "group": "sons",
     "version": "3ecec10006e587cd",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/mao-do-rei/bruto-chiqueiro.mp3",
+    "path": "sons/mao-do-rei/bruto-chiqueiro.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "4572e7265d74e86a",
     "dependencies": []
   },
   {
@@ -2240,11 +3121,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/mao-do-rei/bruto-corvos.mp3",
+    "path": "sons/mao-do-rei/bruto-corvos.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "ebd6a9b1aa841da9",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/mao-do-rei/bruto-corvos.ogg",
     "path": "sons/mao-do-rei/bruto-corvos.ogg",
     "type": "audio",
     "group": "sons",
     "version": "caf8670a21781c69",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/mao-do-rei/bruto-curandeiro.mp3",
+    "path": "sons/mao-do-rei/bruto-curandeiro.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "59fed5bc1090c2a7",
     "dependencies": []
   },
   {
@@ -2256,11 +3153,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/mao-do-rei/bruto-dois-dedos.mp3",
+    "path": "sons/mao-do-rei/bruto-dois-dedos.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "cc52ef5d4ba7b60d",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/mao-do-rei/bruto-dois-dedos.ogg",
     "path": "sons/mao-do-rei/bruto-dois-dedos.ogg",
     "type": "audio",
     "group": "sons",
     "version": "76c1c34a8c74faf8",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/mao-do-rei/bruto-dormindo-quartel.mp3",
+    "path": "sons/mao-do-rei/bruto-dormindo-quartel.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "74b9e5f07091fa79",
     "dependencies": []
   },
   {
@@ -2272,11 +3185,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/mao-do-rei/bruto-ensopado.mp3",
+    "path": "sons/mao-do-rei/bruto-ensopado.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "8c8592c1d51f55ea",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/mao-do-rei/bruto-ensopado.ogg",
     "path": "sons/mao-do-rei/bruto-ensopado.ogg",
     "type": "audio",
     "group": "sons",
     "version": "40c18fe75e802dd6",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/mao-do-rei/bruto-fedendo-taverna.mp3",
+    "path": "sons/mao-do-rei/bruto-fedendo-taverna.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "3524628b1baa7d82",
     "dependencies": []
   },
   {
@@ -2288,11 +3217,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/mao-do-rei/bruto-feridos-dormir.mp3",
+    "path": "sons/mao-do-rei/bruto-feridos-dormir.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "41b2098873b092ac",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/mao-do-rei/bruto-feridos-dormir.ogg",
     "path": "sons/mao-do-rei/bruto-feridos-dormir.ogg",
     "type": "audio",
     "group": "sons",
     "version": "254d26786e3a64d2",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/mao-do-rei/bruto-fosso.mp3",
+    "path": "sons/mao-do-rei/bruto-fosso.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "ec186bfdac8b1887",
     "dependencies": []
   },
   {
@@ -2304,11 +3249,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/mao-do-rei/bruto-fumaca-forja.mp3",
+    "path": "sons/mao-do-rei/bruto-fumaca-forja.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "d3a06ff1ed0e1ea8",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/mao-do-rei/bruto-fumaca-forja.ogg",
     "path": "sons/mao-do-rei/bruto-fumaca-forja.ogg",
     "type": "audio",
     "group": "sons",
     "version": "582d6c462b93ac4f",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/mao-do-rei/bruto-inquietos-taverna.mp3",
+    "path": "sons/mao-do-rei/bruto-inquietos-taverna.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "41bf9b05dd3a098e",
     "dependencies": []
   },
   {
@@ -2320,11 +3281,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/mao-do-rei/bruto-ladrao-galinhas.mp3",
+    "path": "sons/mao-do-rei/bruto-ladrao-galinhas.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "9fc159ce5a01c031",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/mao-do-rei/bruto-ladrao-galinhas.ogg",
     "path": "sons/mao-do-rei/bruto-ladrao-galinhas.ogg",
     "type": "audio",
     "group": "sons",
     "version": "9b7ebe990b53eb87",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/mao-do-rei/bruto-latrina.mp3",
+    "path": "sons/mao-do-rei/bruto-latrina.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "97a667d705a3cae7",
     "dependencies": []
   },
   {
@@ -2336,11 +3313,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/mao-do-rei/bruto-mercenario.mp3",
+    "path": "sons/mao-do-rei/bruto-mercenario.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "b7328d9c1b7959f1",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/mao-do-rei/bruto-mercenario.ogg",
     "path": "sons/mao-do-rei/bruto-mercenario.ogg",
     "type": "audio",
     "group": "sons",
     "version": "6f71036f52f5eb85",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/mao-do-rei/bruto-piolho.mp3",
+    "path": "sons/mao-do-rei/bruto-piolho.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "f697d3b06ad6dd76",
     "dependencies": []
   },
   {
@@ -2352,11 +3345,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/mao-do-rei/bruto-poco-velho.mp3",
+    "path": "sons/mao-do-rei/bruto-poco-velho.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "bf4dd1a5d53f3428",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/mao-do-rei/bruto-poco-velho.ogg",
     "path": "sons/mao-do-rei/bruto-poco-velho.ogg",
     "type": "audio",
     "group": "sons",
     "version": "48579109d9d16da4",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/mao-do-rei/bruto-recrutas-treino.mp3",
+    "path": "sons/mao-do-rei/bruto-recrutas-treino.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "7b91dd5b57d00949",
     "dependencies": []
   },
   {
@@ -2368,11 +3377,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/mao-do-rei/canhao-desprotegido.mp3",
+    "path": "sons/mao-do-rei/canhao-desprotegido.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "0f1c2ba6209248a3",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/mao-do-rei/canhao-desprotegido.ogg",
     "path": "sons/mao-do-rei/canhao-desprotegido.ogg",
     "type": "audio",
     "group": "sons",
     "version": "281b25cfa66e924a",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/mao-do-rei/canhao-pronto.mp3",
+    "path": "sons/mao-do-rei/canhao-pronto.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "97de2c4b1e6d6af2",
     "dependencies": []
   },
   {
@@ -2384,11 +3409,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/mao-do-rei/casas-cheias.mp3",
+    "path": "sons/mao-do-rei/casas-cheias.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "c121967cf5c8b77a",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/mao-do-rei/casas-cheias.ogg",
     "path": "sons/mao-do-rei/casas-cheias.ogg",
     "type": "audio",
     "group": "sons",
     "version": "58268d531d26aa8c",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/mao-do-rei/cavalaria.mp3",
+    "path": "sons/mao-do-rei/cavalaria.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "1f691ec8d0ec460b",
     "dependencies": []
   },
   {
@@ -2400,11 +3441,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/mao-do-rei/centro-cresceu.mp3",
+    "path": "sons/mao-do-rei/centro-cresceu.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "37bbbda78df4a2c0",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/mao-do-rei/centro-cresceu.ogg",
     "path": "sons/mao-do-rei/centro-cresceu.ogg",
     "type": "audio",
     "group": "sons",
     "version": "34ddde6b7c442570",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/mao-do-rei/chuva-2.mp3",
+    "path": "sons/mao-do-rei/chuva-2.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "775f15f2783c1e61",
     "dependencies": []
   },
   {
@@ -2416,11 +3473,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/mao-do-rei/chuva.mp3",
+    "path": "sons/mao-do-rei/chuva.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "77bb60e48ec7460d",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/mao-do-rei/chuva.ogg",
     "path": "sons/mao-do-rei/chuva.ogg",
     "type": "audio",
     "group": "sons",
     "version": "a4bf3d4b9c20750a",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/mao-do-rei/coleta-longe.mp3",
+    "path": "sons/mao-do-rei/coleta-longe.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "bf8739de3af0c60d",
     "dependencies": []
   },
   {
@@ -2432,11 +3505,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/mao-do-rei/comida-arbustos-ovelhas.mp3",
+    "path": "sons/mao-do-rei/comida-arbustos-ovelhas.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "a19096a7356c08ae",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/mao-do-rei/comida-arbustos-ovelhas.ogg",
     "path": "sons/mao-do-rei/comida-arbustos-ovelhas.ogg",
     "type": "audio",
     "group": "sons",
     "version": "bf6691c993aa7f9c",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/mao-do-rei/comida-baixa.mp3",
+    "path": "sons/mao-do-rei/comida-baixa.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "fc60ca42ea29ff77",
     "dependencies": []
   },
   {
@@ -2448,11 +3537,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/mao-do-rei/derrota.mp3",
+    "path": "sons/mao-do-rei/derrota.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "9dff7e218e1c0ff0",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/mao-do-rei/derrota.ogg",
     "path": "sons/mao-do-rei/derrota.ogg",
     "type": "audio",
     "group": "sons",
     "version": "4b2bd258ced3a217",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/mao-do-rei/dica-batedor.mp3",
+    "path": "sons/mao-do-rei/dica-batedor.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "d0af400586285e59",
     "dependencies": []
   },
   {
@@ -2464,11 +3569,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/mao-do-rei/dica-celeiro.mp3",
+    "path": "sons/mao-do-rei/dica-celeiro.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "4bd9c298b66e2704",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/mao-do-rei/dica-celeiro.ogg",
     "path": "sons/mao-do-rei/dica-celeiro.ogg",
     "type": "audio",
     "group": "sons",
     "version": "37e585071369a9c5",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/mao-do-rei/dica-torre-pedreira.mp3",
+    "path": "sons/mao-do-rei/dica-torre-pedreira.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "a9e81e0952b1b3f4",
     "dependencies": []
   },
   {
@@ -2480,11 +3601,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/mao-do-rei/dica-tropa-espalhada.mp3",
+    "path": "sons/mao-do-rei/dica-tropa-espalhada.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "3eac08b692272041",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/mao-do-rei/dica-tropa-espalhada.ogg",
     "path": "sons/mao-do-rei/dica-tropa-espalhada.ogg",
     "type": "audio",
     "group": "sons",
     "version": "d84dabbdeb88efa2",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/mao-do-rei/dica-tropas-mistas.mp3",
+    "path": "sons/mao-do-rei/dica-tropas-mistas.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "96828f9e4f89e566",
     "dependencies": []
   },
   {
@@ -2496,11 +3633,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/mao-do-rei/dica-um-de-cada.mp3",
+    "path": "sons/mao-do-rei/dica-um-de-cada.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "eaf244409dcedea0",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/mao-do-rei/dica-um-de-cada.ogg",
     "path": "sons/mao-do-rei/dica-um-de-cada.ogg",
     "type": "audio",
     "group": "sons",
     "version": "d759c9f0883b3b1c",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/mao-do-rei/fumaca-rival.mp3",
+    "path": "sons/mao-do-rei/fumaca-rival.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "f79227a1694cc2bf",
     "dependencies": []
   },
   {
@@ -2512,11 +3665,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/mao-do-rei/humor-cachorro-pao.mp3",
+    "path": "sons/mao-do-rei/humor-cachorro-pao.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "35301939f436a9c0",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/mao-do-rei/humor-cachorro-pao.ogg",
     "path": "sons/mao-do-rei/humor-cachorro-pao.ogg",
     "type": "audio",
     "group": "sons",
     "version": "581f38e316776711",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/mao-do-rei/humor-carroceiro.mp3",
+    "path": "sons/mao-do-rei/humor-carroceiro.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "b93b4ccacdd5f206",
     "dependencies": []
   },
   {
@@ -2528,11 +3697,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/mao-do-rei/humor-festa.mp3",
+    "path": "sons/mao-do-rei/humor-festa.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "f2520dab012aaa39",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/mao-do-rei/humor-festa.ogg",
     "path": "sons/mao-do-rei/humor-festa.ogg",
     "type": "audio",
     "group": "sons",
     "version": "37d79a59f8042db7",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/mao-do-rei/humor-ninho-quartel.mp3",
+    "path": "sons/mao-do-rei/humor-ninho-quartel.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "13ead20edf6aa4ae",
     "dependencies": []
   },
   {
@@ -2544,11 +3729,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/mao-do-rei/humor-ovelha-ordenhar.mp3",
+    "path": "sons/mao-do-rei/humor-ovelha-ordenhar.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "fb449cc91b3452e9",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/mao-do-rei/humor-ovelha-ordenhar.ogg",
     "path": "sons/mao-do-rei/humor-ovelha-ordenhar.ogg",
     "type": "audio",
     "group": "sons",
     "version": "a5919db8c16d8d54",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/mao-do-rei/humor-padeiro-pescador.mp3",
+    "path": "sons/mao-do-rei/humor-padeiro-pescador.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "31cda3332ccf0a58",
     "dependencies": []
   },
   {
@@ -2560,11 +3761,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/mao-do-rei/inicio-escolha.mp3",
+    "path": "sons/mao-do-rei/inicio-escolha.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "7286d62d960ce5a1",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/mao-do-rei/inicio-escolha.ogg",
     "path": "sons/mao-do-rei/inicio-escolha.ogg",
     "type": "audio",
     "group": "sons",
     "version": "8b865d5eae34cf3f",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/mao-do-rei/invasao.mp3",
+    "path": "sons/mao-do-rei/invasao.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "766b7bd073f74d1d",
     "dependencies": []
   },
   {
@@ -2576,11 +3793,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/mao-do-rei/jazida-cheia.mp3",
+    "path": "sons/mao-do-rei/jazida-cheia.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "608c4dd629272908",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/mao-do-rei/jazida-cheia.ogg",
     "path": "sons/mao-do-rei/jazida-cheia.ogg",
     "type": "audio",
     "group": "sons",
     "version": "a1851cc5647b2e06",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/mao-do-rei/madeira-baixa.mp3",
+    "path": "sons/mao-do-rei/madeira-baixa.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "0c909fd12b5a0e97",
     "dependencies": []
   },
   {
@@ -2592,11 +3825,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/mao-do-rei/muitas-baixas.mp3",
+    "path": "sons/mao-do-rei/muitas-baixas.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "91f53cb7517debbe",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/mao-do-rei/muitas-baixas.ogg",
     "path": "sons/mao-do-rei/muitas-baixas.ogg",
     "type": "audio",
     "group": "sons",
     "version": "ac098412c6d11fcf",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/mao-do-rei/muro-aberto.mp3",
+    "path": "sons/mao-do-rei/muro-aberto.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "636f22bb34f89048",
     "dependencies": []
   },
   {
@@ -2608,11 +3857,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/mao-do-rei/muro-deles-aberto.mp3",
+    "path": "sons/mao-do-rei/muro-deles-aberto.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "44ecf13a6e8c4fd7",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/mao-do-rei/muro-deles-aberto.ogg",
     "path": "sons/mao-do-rei/muro-deles-aberto.ogg",
     "type": "audio",
     "group": "sons",
     "version": "31ad58ddc9f52689",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/mao-do-rei/muro-pronto.mp3",
+    "path": "sons/mao-do-rei/muro-pronto.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "6bdfdb63cefcc1ca",
     "dependencies": []
   },
   {
@@ -2624,11 +3889,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/mao-do-rei/muros-soldados.mp3",
+    "path": "sons/mao-do-rei/muros-soldados.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "e71f48251619d0df",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/mao-do-rei/muros-soldados.ogg",
     "path": "sons/mao-do-rei/muros-soldados.ogg",
     "type": "audio",
     "group": "sons",
     "version": "8231447b3dfee2b4",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/mao-do-rei/noite-fogos.mp3",
+    "path": "sons/mao-do-rei/noite-fogos.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "1c4be9256475f6e4",
     "dependencies": []
   },
   {
@@ -2640,11 +3921,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/mao-do-rei/noite-lua-cheia.mp3",
+    "path": "sons/mao-do-rei/noite-lua-cheia.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "2117d4d55c7519b9",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/mao-do-rei/noite-lua-cheia.ogg",
     "path": "sons/mao-do-rei/noite-lua-cheia.ogg",
     "type": "audio",
     "group": "sons",
     "version": "3fc1dd1a050d4c71",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/mao-do-rei/noite-sentinela.mp3",
+    "path": "sons/mao-do-rei/noite-sentinela.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "08ac5d8502c4bc44",
     "dependencies": []
   },
   {
@@ -2656,11 +3953,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/mao-do-rei/noite-silencio.mp3",
+    "path": "sons/mao-do-rei/noite-silencio.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "e9e96505a7d879ea",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/mao-do-rei/noite-silencio.ogg",
     "path": "sons/mao-do-rei/noite-silencio.ogg",
     "type": "audio",
     "group": "sons",
     "version": "de6b35cca9777560",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/mao-do-rei/noite-vigilia.mp3",
+    "path": "sons/mao-do-rei/noite-vigilia.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "dd53429c493bc220",
     "dependencies": []
   },
   {
@@ -2672,11 +3985,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/mao-do-rei/noite-vila-dorme.mp3",
+    "path": "sons/mao-do-rei/noite-vila-dorme.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "2312eadbaf32e5f9",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/mao-do-rei/noite-vila-dorme.ogg",
     "path": "sons/mao-do-rei/noite-vila-dorme.ogg",
     "type": "audio",
     "group": "sons",
     "version": "fc6af97e5c88f88f",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/mao-do-rei/orgulho-outro-rei.mp3",
+    "path": "sons/mao-do-rei/orgulho-outro-rei.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "f85c319e0c655f6c",
     "dependencies": []
   },
   {
@@ -2688,11 +4017,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/mao-do-rei/orgulho-suor.mp3",
+    "path": "sons/mao-do-rei/orgulho-suor.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "2c4581130c3d303b",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/mao-do-rei/orgulho-suor.ogg",
     "path": "sons/mao-do-rei/orgulho-suor.ogg",
     "type": "audio",
     "group": "sons",
     "version": "126d35a15fe03675",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/mao-do-rei/orgulho-vila-bonita.mp3",
+    "path": "sons/mao-do-rei/orgulho-vila-bonita.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "54aadbcc5bab8a72",
     "dependencies": []
   },
   {
@@ -2704,11 +4049,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/mao-do-rei/ouro-baixo.mp3",
+    "path": "sons/mao-do-rei/ouro-baixo.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "7fb1bff534471b6d",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/mao-do-rei/ouro-baixo.ogg",
     "path": "sons/mao-do-rei/ouro-baixo.ogg",
     "type": "audio",
     "group": "sons",
     "version": "dfdc15b4e38f10a4",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/mao-do-rei/ovelha-fugiu-2.mp3",
+    "path": "sons/mao-do-rei/ovelha-fugiu-2.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "c3cafb577a293d0a",
     "dependencies": []
   },
   {
@@ -2720,11 +4081,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/mao-do-rei/ovelha-fugiu.mp3",
+    "path": "sons/mao-do-rei/ovelha-fugiu.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "2cf324e244643a88",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/mao-do-rei/ovelha-fugiu.ogg",
     "path": "sons/mao-do-rei/ovelha-fugiu.ogg",
     "type": "audio",
     "group": "sons",
     "version": "2cb1adbb307899c5",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/mao-do-rei/padeiro.mp3",
+    "path": "sons/mao-do-rei/padeiro.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "2db89705821e2e31",
     "dependencies": []
   },
   {
@@ -2736,11 +4113,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/mao-do-rei/pedra-baixa.mp3",
+    "path": "sons/mao-do-rei/pedra-baixa.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "e02362f28b612858",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/mao-do-rei/pedra-baixa.ogg",
     "path": "sons/mao-do-rei/pedra-baixa.ogg",
     "type": "audio",
     "group": "sons",
     "version": "c995e5ff9e569d61",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/mao-do-rei/por-do-sol.mp3",
+    "path": "sons/mao-do-rei/por-do-sol.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "b78e0795d0a4ec8b",
     "dependencies": []
   },
   {
@@ -2752,11 +4145,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/mao-do-rei/quartel-pronto.mp3",
+    "path": "sons/mao-do-rei/quartel-pronto.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "b994446f37a0b296",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/mao-do-rei/quartel-pronto.ogg",
     "path": "sons/mao-do-rei/quartel-pronto.ogg",
     "type": "audio",
     "group": "sons",
     "version": "c6a8101554183a9a",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/mao-do-rei/rival-mata.mp3",
+    "path": "sons/mao-do-rei/rival-mata.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "cd131b52c7065461",
     "dependencies": []
   },
   {
@@ -2768,11 +4177,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/mao-do-rei/saqueadores.mp3",
+    "path": "sons/mao-do-rei/saqueadores.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "9fe6c8be69a47ca7",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/mao-do-rei/saqueadores.ogg",
     "path": "sons/mao-do-rei/saqueadores.ogg",
     "type": "audio",
     "group": "sons",
     "version": "77fad7bd6404ecbc",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/mao-do-rei/sem-quartel.mp3",
+    "path": "sons/mao-do-rei/sem-quartel.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "bb918692b070a7e3",
     "dependencies": []
   },
   {
@@ -2784,11 +4209,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/mao-do-rei/sinos-tarde.mp3",
+    "path": "sons/mao-do-rei/sinos-tarde.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "9c9fc32a9ac342ac",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/mao-do-rei/sinos-tarde.ogg",
     "path": "sons/mao-do-rei/sinos-tarde.ogg",
     "type": "audio",
     "group": "sons",
     "version": "7fe0592ca38ccfdb",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/mao-do-rei/tarde-dourada.mp3",
+    "path": "sons/mao-do-rei/tarde-dourada.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "dda5ea99f55d47b3",
     "dependencies": []
   },
   {
@@ -2800,11 +4241,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/mao-do-rei/tarde-rio.mp3",
+    "path": "sons/mao-do-rei/tarde-rio.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "43e56ab675558db1",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/mao-do-rei/tarde-rio.ogg",
     "path": "sons/mao-do-rei/tarde-rio.ogg",
     "type": "audio",
     "group": "sons",
     "version": "ede886a5119fbdc9",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/mao-do-rei/torre-apos-quartel.mp3",
+    "path": "sons/mao-do-rei/torre-apos-quartel.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "db103b51ad6569aa",
     "dependencies": []
   },
   {
@@ -2816,11 +4273,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/mao-do-rei/torre-pronta.mp3",
+    "path": "sons/mao-do-rei/torre-pronta.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "15cd40ddbcb7bf26",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/mao-do-rei/torre-pronta.ogg",
     "path": "sons/mao-do-rei/torre-pronta.ogg",
     "type": "audio",
     "group": "sons",
     "version": "fe2c80e216e92531",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/mao-do-rei/tropa-longe.mp3",
+    "path": "sons/mao-do-rei/tropa-longe.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "b6f5d81ae3602930",
     "dependencies": []
   },
   {
@@ -2832,6 +4305,14 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/mao-do-rei/tropa-parada.mp3",
+    "path": "sons/mao-do-rei/tropa-parada.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "9bef4d54d065b688",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/mao-do-rei/tropa-parada.ogg",
     "path": "sons/mao-do-rei/tropa-parada.ogg",
     "type": "audio",
@@ -2840,11 +4321,27 @@
     "dependencies": []
   },
   {
+    "id": "file:sons/mao-do-rei/vitoria-cara.mp3",
+    "path": "sons/mao-do-rei/vitoria-cara.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "8adf1810739f8a01",
+    "dependencies": []
+  },
+  {
     "id": "file:sons/mao-do-rei/vitoria-cara.ogg",
     "path": "sons/mao-do-rei/vitoria-cara.ogg",
     "type": "audio",
     "group": "sons",
     "version": "fd6ab318786a1786",
+    "dependencies": []
+  },
+  {
+    "id": "file:sons/mao-do-rei/vitoria.mp3",
+    "path": "sons/mao-do-rei/vitoria.mp3",
+    "type": "other",
+    "group": "sons",
+    "version": "b5f5b15017c49fca",
     "dependencies": []
   },
   {
@@ -3332,7 +4829,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "597f2bb30a7f7880",
+    "version": "2357e75c99617d18",
     "dependencies": []
   },
   {

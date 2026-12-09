@@ -29,6 +29,11 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
   const servidorHttp = http.createServer((req, res) => {
     let caminho;
     try { caminho = decodeURIComponent(new URL(req.url, "http://x").pathname).replace(/^\/+/, ""); } catch (e) { res.writeHead(400); return res.end(); }
+    if (caminho === "sala-ativa") { // V185: o jogo pergunta se a partida guardada no celular ainda está valendo
+      const q = new URL(req.url, "http://x").searchParams, sala = salas.get(String(q.get("codigo") || "").toUpperCase());
+      const ativa = Boolean(sala && sala.estado === "jogando" && sala.jogadores.some(j => j.chave === q.get("chave")));
+      res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }); return res.end(JSON.stringify({ ativa }));
+    }
     if (caminho === "saude") { res.writeHead(200, { "content-type": "application/json" }); return res.end(JSON.stringify({ ok: true, salas: salas.size })); }
     if (caminho === "") caminho = "index.html";
     const arquivo = path.resolve(RAIZ, caminho);

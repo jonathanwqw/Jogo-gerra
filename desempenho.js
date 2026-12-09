@@ -44,7 +44,7 @@ class CombatSectors {
     this.membership.clear(); this.order.clear();
     let order = 0;
     const add = list => { for (const e of list) { this.order.set(e, order++); this.move(e); } };
-    add(world.units); add(world.workers); if (world.rival) add(world.rival.workers); if(world.gnomes)add(world.gnomes.workers);
+    add(world.units); add(world.workers); if (world.rival) add(world.rival.workers); if(world.gnomes)add(world.gnomes.workers);if(world.gnomes2)add(world.gnomes2.workers);
     add(world.combatBuildings());
   }
   move(e) {

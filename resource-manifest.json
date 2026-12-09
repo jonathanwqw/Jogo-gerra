@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "013d0f34f5e1ecae",
+    "version": "ea4f2f84d500acac",
     "dependencies": []
   },
   {
@@ -60,7 +60,7 @@
     "path": "alquimia-definicoes.js",
     "type": "other",
     "group": "engine",
-    "version": "69cc989194794c01",
+    "version": "a41512bb7f0689d2",
     "dependencies": []
   },
   {
@@ -228,7 +228,7 @@
     "path": "combate.js",
     "type": "other",
     "group": "engine",
-    "version": "6ca707725dc371d1",
+    "version": "876dcb0d69802bb0",
     "dependencies": []
   },
   {
@@ -236,7 +236,7 @@
     "path": "compressao.js",
     "type": "other",
     "group": "engine",
-    "version": "2c92869551a3738e",
+    "version": "890c0f8f8ebcc5ce",
     "dependencies": []
   },
   {
@@ -314,7 +314,7 @@
     "path": "desempenho-v86.js",
     "type": "other",
     "group": "engine",
-    "version": "acb3aa16bd029d95",
+    "version": "0cfd622ab5cb30b8",
     "dependencies": []
   },
   {
@@ -322,7 +322,7 @@
     "path": "desempenho.js",
     "type": "other",
     "group": "engine",
-    "version": "3ecec6bc4de0507d",
+    "version": "b0eb44ad0decdce5",
     "dependencies": []
   },
   {
@@ -545,7 +545,7 @@
     "path": "ia.js",
     "type": "other",
     "group": "engine",
-    "version": "4f001a90a562b4ff",
+    "version": "b92ca50e92344fbd",
     "dependencies": []
   },
   {
@@ -617,7 +617,7 @@
     "path": "index-dev.html",
     "type": "other",
     "group": "engine",
-    "version": "6e868d52463fed2a",
+    "version": "f24a9cf845baf8c4",
     "dependencies": [
       "file:manifest.webmanifest",
       "file:icones/icone.svg",
@@ -764,7 +764,7 @@
     "path": "index.html",
     "type": "other",
     "group": "engine",
-    "version": "955df2f29d7bded4",
+    "version": "2d0a628401d972bd",
     "dependencies": [
       "file:manifest.webmanifest",
       "file:icones/icone.svg",
@@ -855,7 +855,7 @@
     "path": "lockstep.js",
     "type": "other",
     "group": "engine",
-    "version": "667a8a25d91726a8",
+    "version": "40f03a4b31023a99",
     "dependencies": []
   },
   {
@@ -884,7 +884,7 @@
     "path": "mapa.js",
     "type": "other",
     "group": "engine",
-    "version": "15738c67342fdca7",
+    "version": "2e6dd0133e368f17",
     "dependencies": []
   },
   {
@@ -916,7 +916,7 @@
     "path": "missoes.js",
     "type": "other",
     "group": "engine",
-    "version": "1b336cb11105a65f",
+    "version": "d9e9b3ccbd0e72b3",
     "dependencies": []
   },
   {
@@ -932,7 +932,7 @@
     "path": "multijogador.js",
     "type": "other",
     "group": "engine",
-    "version": "544499fa7dc76e90",
+    "version": "55cb7d10c8ec504b",
     "dependencies": []
   },
   {
@@ -1052,7 +1052,7 @@
     "path": "pocao-areia.js",
     "type": "other",
     "group": "engine",
-    "version": "4607ffb703dcabac",
+    "version": "504aaebad9e0126c",
     "dependencies": []
   },
   {
@@ -1060,7 +1060,7 @@
     "path": "pocao-rebeliao.js",
     "type": "other",
     "group": "engine",
-    "version": "898a8177b42f60ae",
+    "version": "18c384fbfb31963d",
     "dependencies": []
   },
   {
@@ -1068,7 +1068,7 @@
     "path": "pocao-redemoinho.js",
     "type": "other",
     "group": "engine",
-    "version": "d6aad94723bd76ff",
+    "version": "dacb226aa6a573f3",
     "dependencies": []
   },
   {
@@ -1076,7 +1076,7 @@
     "path": "pocoes-v146.js",
     "type": "other",
     "group": "engine",
-    "version": "f6ff1bdc618a10b9",
+    "version": "f8b2b95448901a74",
     "dependencies": []
   },
   {
@@ -1084,7 +1084,7 @@
     "path": "pocoes-v150.js",
     "type": "other",
     "group": "engine",
-    "version": "c19557077d9af9cf",
+    "version": "9cca77ba772a6b7a",
     "dependencies": []
   },
   {
@@ -1092,7 +1092,7 @@
     "path": "pocoes.js",
     "type": "other",
     "group": "engine",
-    "version": "25ec9d4e0e45e160",
+    "version": "b3c54eaeff18fc8f",
     "dependencies": []
   },
   {
@@ -1268,7 +1268,7 @@
     "path": "raiozeiro.js",
     "type": "other",
     "group": "engine",
-    "version": "597599a259107ad9",
+    "version": "095f0ae6c8ddf92f",
     "dependencies": []
   },
   {
@@ -1308,7 +1308,7 @@
     "path": "salvar.js",
     "type": "other",
     "group": "engine",
-    "version": "89ef286e8e17ace3",
+    "version": "34ae421c2582e8cc",
     "dependencies": []
   },
   {
@@ -3332,7 +3332,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "4e09868af453a464",
+    "version": "ae79e20e9b42a0ff",
     "dependencies": []
   },
   {
@@ -3364,7 +3364,7 @@
     "path": "tropas-elementais.js",
     "type": "other",
     "group": "engine",
-    "version": "fd615c0900850f3d",
+    "version": "8a23a68905670401",
     "dependencies": []
   },
   {
@@ -3372,7 +3372,7 @@
     "path": "tropas-magicas.js",
     "type": "other",
     "group": "engine",
-    "version": "c740c1fc8e74f64c",
+    "version": "14e1409751ee5307",
     "dependencies": []
   },
   {
@@ -3414,7 +3414,7 @@
     "path": "vila-gnoma.js",
     "type": "other",
     "group": "engine",
-    "version": "cc688cbc12d8b249",
+    "version": "70ccca753af01798",
     "dependencies": []
   }
 ]

@@ -25,7 +25,7 @@ const druidaCadeia = () => (typeof UNIT_TYPES !== "undefined" && UNIT_TYPES.bomb
 const TROPAS_TESTE = [["raiozeiros", 5, 0], ["geleiros", 4, -1], ["druidas", 2, 1], ["aguadeiros", 4, -1, 1], ["lancachamas", 2, 1, 1], ["compressores", 5, 0, 1]]; // V161: + Quinteto do Cubo // V157: + maré e lança-chamas (segunda fileira)
 
 const TropasMagicas = (() => {
-  const vitimas = v => [...v.units, ...v.workers, ...(v.rival?.workers || []), ...(v.gnomes?.workers || [])];
+  const vitimas = v => [...v.units, ...v.workers, ...(v.rival?.workers || []), ...(v.gnomes?.workers || []), ...(v.gnomes2?.workers || [])];
   const ev = v => (v.eventosMagicos || (v.eventosMagicos = []));
   function evento(v, e) { const l = ev(v); l.push(Object.assign({ t: v.time }, e)); if (l.length > 60) l.splice(0, l.length - 60); }
 

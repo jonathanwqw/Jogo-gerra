@@ -35,7 +35,7 @@ const RAIO = {
 const RAIZES = { area: 1.9, tremor: .45, brotar: .65, duracao: 6, recolher: .7, dps: 1.5 };
 
 const PocoesV146 = (() => {
-  const F = { team: "jogador" };
+  const F = { get team() { return (globalThis.POCAO_TIME || "jogador"); } }; // V181: o time de quem jogou
   function podeJogar(v, kind, x, y) {
     const nome = POCOES.tipos[kind].nome;
     if (!(v.potionStock()[kind] > 0)) return "Você não tem a poção " + nome + ".";
@@ -108,8 +108,8 @@ POCAO_MIRA.raizes = { pode: (v, x, y) => PocoesV146.podeJogar(v, "raizes", x, y)
 Ganchos.camada(Village.prototype, "update", "raio-raizes:passo", update => function (dt) {
   const out = update.call(this, dt);
   if (this.world) return out;
-  if (this.raios?.length) { for (const r of this.raios) PocoesV146.passoRaio(this, r, dt); this.raios = this.raios.filter(r => !r.fim); }
-  if (this.raizes?.length) { for (const z of this.raizes) PocoesV146.passoRaizes(this, z, dt); this.raizes = this.raizes.filter(z => !z.fim); }
+  if (this.raios?.length) { for (const r of this.raios) comTimeDaPocao(r.team, () => PocoesV146.passoRaio(this, r, dt)); this.raios = this.raios.filter(r => !r.fim); }
+  if (this.raizes?.length) { for (const z of this.raizes) comTimeDaPocao(z.team, () => PocoesV146.passoRaizes(this, z, dt)); this.raizes = this.raizes.filter(z => !z.fim); }
   return out;
 });
 
@@ -491,14 +491,14 @@ const PocoesV146Visual = (() => {
     for (const d of usados) if (!lista.includes(d)) lista.push(d);
   }
   function preparar(view) {
-    const v = view.village; if (!v || v.world) return;
+    const v = view.village?.world || view.village; if (!v) return;
     if (!(v.raios?.length || v.raizes?.length || raios.size || raizes.size)) return;
     const t = v.time, dt = Math.max(0, Math.min(.1, t - (relogio ?? t))); relogio = t; cena = v;
     for (const r of v.raios || []) estadoRaio(r);
     for (const z of v.raizes || []) estadoRaizes(z);
     simularRaio(dt); simularRaizes(dt); montarDecos(v);
   }
-  function ceu(ctx, view) { if (!cena || view.village !== cena) return; for (const st of raios.values()) ceuRaio(ctx, st, view); }
+  function ceu(ctx, view) { if (!cena || (view.village?.world || view.village) !== cena) return; for (const st of raios.values()) ceuRaio(ctx, st, view); }
   return { preparar, ceu, raios, raizes, crescimento, desenharRaiz, pontosEnrolo, pontosSolta }; // V155: as tropas Druidas usam o mesmo desenho de raiz
 })();
 

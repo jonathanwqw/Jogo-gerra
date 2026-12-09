@@ -134,11 +134,16 @@ class AIProximity {
     return distanceSq(x, y, p.x, p.y);
   };
   Village.prototype.combatBuildings = function () {
-    return [this.hall, ...this.buildings, ...(this.rival ? [this.rival.hall, ...this.rival.buildings] : []), ...(this.gnomes ? [this.gnomes.hall,...this.gnomes.buildings] : [])].filter(b => !b.dead);
+    return [this.hall, ...this.buildings, ...(this.rival ? [this.rival.hall, ...this.rival.buildings] : []), ...(this.gnomes ? [this.gnomes.hall,...this.gnomes.buildings] : []), ...(this.gnomes2 ? [this.gnomes2.hall,...this.gnomes2.buildings] : [])].filter(b => !b.dead);
   };
   Village.prototype.hostileTo = function (unit, other) {
     if (unit === other || teamOf(unit) === teamOf(other)) return false;
     const root=this.world||this;
+    if(teamOf(unit)==="gnomos2"||teamOf(other)==="gnomos2"){ // V181 PvP: Comandante do jogador 2
+      const team=teamOf(unit)==="gnomos2"?teamOf(other):teamOf(unit);
+      if(team==="rival")return root.gnomes2?.relation==="hostil";
+      return ["jogador","fera","inimigo"].includes(team);
+    }
     if(teamOf(unit)==="gnomos"||teamOf(other)==="gnomos"){
       const team=teamOf(unit)==="gnomos"?teamOf(other):teamOf(unit);
       if(team==="jogador")return root.gnomes?.relation==="hostil";

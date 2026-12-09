@@ -91,10 +91,12 @@ const Lockstep = (() => {
   // Um passo da simulação: zera as cotas por passo (caminhos e IA), aplica ordens, anda PASSO s.
   function passo(v, ordens = []) {
     return executar(() => {
+      globalThis.POCAO_TIME = undefined; // nada da tela vaza para a simulação
       if (v.navigationQueue) v.navigationQueue().beginFrame();
       if (v.ai && v.ai.beginFrame) v.ai.beginFrame();
       for (const o of ordens) aplicar(v, o);
       v.update(PASSO);
+      if (Lockstep.aoPasso) Lockstep.aoPasso(v); // regras que andam junto com a simulação (ex.: missões do PvP)
       estado.passo++;
     });
   }
@@ -113,7 +115,7 @@ const Lockstep = (() => {
       for (const a of w.workers) p.push("w", a.id, a.x, a.y, a.hp, a.cargo, a.state);
       for (const b of w.buildings) p.push("b", b.id, b.kind, b.hp, b.progress, b.done ? 1 : 0, (b.queue || []).length);
     };
-    lado(v, "J"); lado(v.rival, "R"); lado(v.gnomes, "G");
+    lado(v, "J"); lado(v.rival, "R"); lado(v.gnomes, "G"); lado(v.gnomes2, "G2");
     if (v.water) p.push("agua", v.waterSeed);
     for (const u of v.units) p.push("u", u.id, u.team, u.type, u.x, u.y, u.hp);
     let recursos = 0; for (const n of v.nodes.values()) recursos += n.amount;

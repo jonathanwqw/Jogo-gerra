@@ -55,7 +55,7 @@ POCAO_EMBLEMA.redemoinho = { cor: "#fff6dc", px: [[7, 8], [8, 8], [9, 8], [9, 9]
 const Redemoinho = (() => {
   const raiz = v => v.world || v;
   function tropasQueVeem(v) {
-    return v.units.filter(u => u.team === "jogador" && !u.dead && u.hp > 0 && UNIT_TYPES[u.type] &&
+    return v.units.filter(u => u.team === (globalThis.POCAO_TIME || "jogador") && !u.dead && u.hp > 0 && UNIT_TYPES[u.type] &&
       UNIT_TYPES[u.type].cls !== "cerco" && UNIT_TYPES[u.type].cls !== "fera" && !SEM_REDEMOINHO.has(u.type));
   }
   function alcance(v, u) { const s = typeof militarySpec === "function" ? militarySpec(v, u) : UNIT_TYPES[u.type]; return (s?.los || 4) * REDEMOINHO.visao; }
@@ -72,7 +72,7 @@ const Redemoinho = (() => {
     if (!quemVe(v, x, y)) return "Fora da visão das suas tropas. Aproxime um soldado e jogue onde ele enxerga.";
     return null;
   }
-  const hostil = (v, b) => !b.dead && v.hostileTo({ team: "jogador" }, b);
+  const hostil = (v, b) => !b.dead && v.hostileTo({ team: (globalThis.POCAO_TIME || "jogador") }, b);
   function alvos(v) { return v.combatBuildings().filter(b => hostil(v, b) && !b._redemoinho); }
   function distArea(b, x, y) { // distância até a área de chão da construção
     const s = b.size || (b.isHall ? HALL_SIZE : 1), dx = Math.max(b.x - x, 0, x - (b.x + s)), dy = Math.max(b.y - y, 0, y - (b.y + s));
@@ -118,19 +118,19 @@ const Redemoinho = (() => {
   }
   function jogar(v, x, y) { if (podeJogar(v, x, y)) return false; v.potionStock().redemoinho--; lancar(v, x, y); return true; }
   // V146: dano "silencioso" (sem jorro de sangue a cada quadro); o golpe final passa pelo dano normal.
-  const FONTE = { team: "jogador" };
+  const FONTE = { get team() { return (globalThis.POCAO_TIME || "jogador"); } }; // V181: o time de quem jogou
   function ferir(v, t, amt, x, y) {
     if (!(amt > 0) || !v.isAlive(t)) return;
     if (t._frozen > v.time && typeof GELO !== "undefined") amt *= GELO.dano; // V150: congelado leva +30% (raio, redemoinho, areia, veneno)
     if (typeof Druida !== "undefined") { amt = Druida.bonus(t, amt, v.time); if (t._canalizando) Druida.interromper(v, t); } // V155
-    t.lastAttackerTeam = "jogador";
+    t.lastAttackerTeam = (globalThis.POCAO_TIME || "jogador");
     if (t.hp - amt <= 0) { v.damage(t, Math.max(1, Math.ceil(t.hp)), FONTE, Math.atan2(t.y - y, t.x - x)); return; }
     t.hp -= amt; if (t.isBuilding) t.hitAt = v.time;
   }
   // alvos vivos e inimigos: tropas, aldeões de qualquer vila hostil e (opcional) construções
   function inimigos(v, predios) {
     const out = [];
-    for (const lista of [v.units, v.workers, v.rival?.workers || [], v.gnomes?.workers || []]) for (const t of lista) if (v.isAlive(t) && v.hostileTo(FONTE, t)) out.push(t);
+    for (const lista of [v.units, v.workers, v.rival?.workers || [], v.gnomes?.workers || [], v.gnomes2?.workers || []]) for (const t of lista) if (v.isAlive(t) && v.hostileTo(FONTE, t)) out.push(t);
     if (predios) for (const b of v.combatBuildings()) if (!b.dead && v.hostileTo(FONTE, b)) out.push(b);
     return out;
   }
@@ -155,7 +155,7 @@ const POCAO_MIRA = { redemoinho: { pode: (v, x, y) => Redemoinho.podeJogar(v, x,
   Ganchos.camada(P, "update", "redemoinho:passo", update => function (dt) {
     const out = update.call(this, dt);
     if (this.world || !this.whirls?.length) return out;
-    for (const w of this.whirls) { Redemoinho.passo(this, w, dt); Redemoinho.areaDano(this, w, dt); }
+    for (const w of this.whirls) comTimeDaPocao(w.team, () => { Redemoinho.passo(this, w, dt); Redemoinho.areaDano(this, w, dt); });
     for (const w of this.whirls) if (w.fim) Redemoinho.soltar(w);
     this.whirls = this.whirls.filter(w => !w.fim);
     return out;
@@ -464,7 +464,7 @@ const RedemoinhoVisual = (() => {
 
   // chamado no começo do desenho do mapa: avança a simulação e posiciona as camadas
   function preparar(view) {
-    const v = view.village; if (!v || v.world) return;
+    const v = view.village?.world || view.village; if (!v) return;
     if (!(v.whirls?.length) && !estados.size) return;
     const t = v.time, dt = Math.max(0, Math.min(.1, t - (relogio ?? t))); relogio = t;
     cena = v; simular(v, dt); decos(v);
@@ -521,7 +521,7 @@ Ganchos.camada(globalThis, "drawParticles", "redemoinho:mira", base => function 
   try {
     const regra = typeof Pocoes !== "undefined" ? POCAO_MIRA[Pocoes.armed] : null;
     if (!regra || !view?.village) return;
-    const v = view.village, kx = TILE_X * Math.SQRT2, ky = TILE_Y * Math.SQRT2, t = v.time;
+    const v = view.village, kx = TILE_X * Math.SQRT2, ky = TILE_Y * Math.SQRT2, t = v.time; globalThis.POCAO_TIME = v.team || "jogador"; // V181: a mira é de quem está nesta tela
     ctx.save();
     for (const u of Redemoinho.tropasQueVeem(v)) {
       const r = Redemoinho.alcance(v, u), [ux, uy] = project(u.x, u.y);
@@ -536,14 +536,14 @@ Ganchos.camada(globalThis, "drawParticles", "redemoinho:mira", base => function 
       else { ctx.beginPath(); for (let i = 0; i < 3; i++) { const a = t * 4 + i * 2.09; ctx.moveTo(ax + Math.cos(a) * 6, ay + Math.sin(a) * 3); ctx.lineTo(ax + Math.cos(a + .9) * 14, ay + Math.sin(a + .9) * 7); } ctx.stroke(); }
     }
     ctx.restore();
-  } catch (e) { /* camada visual */ }
+  } catch (e) { /* camada visual */ } finally { globalThis.POCAO_TIME = undefined; }
 });
 
 // ---- toque: se não pode, explica e continua com a poção armada ----
 if (typeof useMap === "function") Ganchos.camada(globalThis, "useMap", "redemoinho:toque", base => function (x, y, modifier, touch) {
   const regra = typeof Pocoes !== "undefined" ? POCAO_MIRA[Pocoes.armed] : null;
   if (regra && typeof view !== "undefined") {
-    const [wx, wy] = unproject(...view.worldAt(x, y)), erro = regra.pode(village, wx, wy);
+    const [wx, wy] = unproject(...view.worldAt(x, y)), erro = comTimeDaPocao(village.team, () => regra.pode(village, wx, wy));
     if (erro) { showToast(erro); return; }
   }
   return base(x, y, modifier, touch);

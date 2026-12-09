@@ -62,23 +62,23 @@ const PocoesV150 = (() => {
   const ativa = (z, t) => { const C = POCOES_V150[z.kind], i = t - z.t0; return i >= C.formar * .4 && i < C.formar + C.duracao; };
   const fimDe = z => { const C = POCOES_V150[z.kind]; return C.formar + C.duracao + (C.sumir || C.derreter || C.secar); };
   const perto = (u, z, r) => Math.hypot(u.x - z.x, u.y - z.y) <= r;
-  const meus = v => [...v.units.filter(u => u.team === "jogador" && v.isAlive(u)), ...v.workers.filter(w => v.isAlive(w))];
+  const meus = v => { const t = (globalThis.POCAO_TIME || "jogador"), ald = t === "rival" && v.rival ? v.rival.workers : v.workers; return [...v.units.filter(u => u.team === t && v.isAlive(u)), ...ald.filter(w => v.isAlive(w))]; };
 
   function passo(v, dt) {
     const t = v.time;
     // ---- névoa: esconde os seus; o inimigo perde quem está lá dentro
-    for (const z of v.nevoas || []) {
+    for (const z of v.nevoas || []) { globalThis.POCAO_TIME = z.team || "jogador";
       const r = raio(z, t); z.dentro.clear();
       if (ativa(z, t)) for (const u of meus(v)) if (perto(u, z, r)) { u._hiddenUntil = t + .2; z.dentro.add(u); }
       if (t - z.t0 >= fimDe(z)) z.fim = true;
     }
     if (v.nevoas?.length) for (const u of v.units) {
-      if (u.team === "jogador" || !u.target || !(u.target._hiddenUntil > t)) continue;
+      if (!u.target || !(u.target._hiddenUntil > t) || u.team === u.target.team) continue; // V181: só o inimigo de quem está escondido perde o alvo
       u.target = null; if (u.order?.kind === "attack") u.order = null; u.guardEngaged = false;
     }
-    if (v.nevoas?.length) for (const b of v.combatBuildings?.() || []) if (b.target?._hiddenUntil > t && b.team !== "jogador") b.target = null;
+    if (v.nevoas?.length) for (const b of v.combatBuildings?.() || []) if (b.target?._hiddenUntil > t && (b.team || "jogador") !== b.target.team) b.target = null;
     // ---- gelo: congela o inimigo
-    for (const z of v.gelos || []) {
+    for (const z of v.gelos || []) { globalThis.POCAO_TIME = z.team || "jogador";
       const r = raio(z, t); z.dentro.clear();
       if (ativa(z, t)) for (const u of Redemoinho.inimigos(v, false)) if (perto(u, z, r)) {
         if (!(u._frozen > t)) { z.eventos.push("congela"); u._frozenDesde = t; }
@@ -87,7 +87,7 @@ const PocoesV150 = (() => {
       if (t - z.t0 >= fimDe(z)) z.fim = true;
     }
     // ---- pântano: envenena (dentro e por um tempo depois)
-    for (const z of v.venenos || []) {
+    for (const z of v.venenos || []) { globalThis.POCAO_TIME = z.team || "jogador";
       const r = raio(z, t); z.dentro.clear();
       if (ativa(z, t)) for (const u of Redemoinho.inimigos(v, false)) if (perto(u, z, r)) {
         if (!(u._poison > t)) z.eventos.push("envenena");
@@ -120,7 +120,7 @@ POCAO_MIRA.veneno = { pode: (v, x, y) => PocoesV150.podeJogar(v, "veneno", x, y)
 Ganchos.camada(Village.prototype, "update", "pocoes-v150:passo", update => function (dt) {
   const out = update.call(this, dt);
   if (this.world) return out;
-  if (this.nevoas?.length || this.gelos?.length || this.venenos?.length || this._efeitosV150 > this.time) PocoesV150.passo(this, dt);
+  if (this.nevoas?.length || this.gelos?.length || this.venenos?.length || this._efeitosV150 > this.time) comTimeDaPocao("jogador", () => PocoesV150.passo(this, dt)); // cada zona troca o time (V181)
   return out;
 });
 
@@ -329,7 +329,7 @@ const PocoesV150Visual = (() => {
     for (const d of usados) if (!lista.includes(d)) lista.push(d);
   }
   function preparar(view) {
-    const v = view.village; if (!v || v.world) return;
+    const v = view.village?.world || view.village; if (!v) return;
     const zonas = [...(v.nevoas || []), ...(v.gelos || []), ...(v.venenos || [])];
     if (!zonas.length && !estados.size) return;
     const t = v.time, dt = Math.max(0, Math.min(.1, t - (relogio ?? t))); relogio = t; cena = v;

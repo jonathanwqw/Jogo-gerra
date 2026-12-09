@@ -13,8 +13,8 @@ const Multijogador = (() => {
     "trainSquad", "cancelSquad", "moveSquad", "attackWith", "stopSquad", "setStance", "orderMove", "startPatrol", "leavePatrol", "addPatrolPoint",
     "buyPotion", "throwPotion", "assignAlchemy", "removeAlchemyWorker", "retirarAldeoes",
     "trainFishingBoat", "cancelFishingBoat", "orderFishing", "returnFishingBoat", "stopFishingBoat", "routeBoat", "autoFish",
-    "definirEncontro", "evoluirCurral"];
-  const DEVOLVE_ERRO = new Set(["trainSquad", "buyPotion", "placeBuilding", "placeWall", "trainFishingBoat"]); // a tela mostra o texto se vier string
+    "definirEncontro", "evoluirCurral", "comprarIngrediente"];
+  const DEVOLVE_ERRO = new Set(["trainSquad", "buyPotion", "placeBuilding", "placeWall", "trainFishingBoat", "comprarIngrediente"]); // a tela mostra o texto se vier string
   // ações sobre tropas rodam no mundo (é lá que vivem tropas e esquadrões); as de economia, na vila de quem mandou
   const NO_MUNDO = new Set(["moveSquad", "attackWith", "stopSquad", "orderMove"]); // posturas e rondas rodam na vila de quem mandou (time certo)
   let aplicando = false, MUNDO = null, EU = 1;
@@ -26,6 +26,8 @@ const Multijogador = (() => {
     if (x === v.hall) return { $h: "J" };
     if (v.rival && x === v.rival.hall) return { $h: "R" };
     if (v.gnomes && x === v.gnomes.hall) return { $h: "G" };
+    if (v.gnomes2 && x === v.gnomes2.hall) return { $h: "G2" };
+    if (v.gnomes2 && v.gnomes2.buildings.includes(x)) return { $gb2: x.id };
     if (v.workers.includes(x)) return { $w: x.id };
     if (v.rival && v.rival.workers.includes(x)) return { $rw: x.id };
     if (v.buildings.includes(x)) return { $b: x.id };
@@ -43,7 +45,8 @@ const Multijogador = (() => {
   function desref(v, r) {
     if (r === null || typeof r !== "object") return r;
     if (r.$l) return r.$l.map(y => desref(v, y));
-    if (r.$h) return r.$h === "J" ? v.hall : r.$h === "R" ? v.rival?.hall : v.gnomes?.hall;
+    if (r.$h) return r.$h === "J" ? v.hall : r.$h === "R" ? v.rival?.hall : r.$h === "G2" ? v.gnomes2?.hall : v.gnomes?.hall;
+    if ("$gb2" in r) return v.gnomes2?.buildings.find(b => b.id === r.$gb2);
     if ("$w" in r) return v.workers.find(w => w.id === r.$w);
     if ("$rw" in r) return v.rival?.workers.find(w => w.id === r.$rw);
     if ("$b" in r) return v.buildings.find(b => b.id === r.$b);
@@ -64,6 +67,8 @@ const Multijogador = (() => {
     // ponto de encontro do Centro (predio = hall) ou de um quartel; null apaga
     definirEncontro(predio, encontro) { if (predio) predio.rally = encontro || null; return true; },
     // evolução do curral
+    // compra no Comandante desta vila (no PvP cada jogador tem o seu)
+    comprarIngrediente(material, n = 1) { const g = this.gnomes; if (!g) return "Não há vila do Comandante por perto."; return g.buy(this, material, n); },
     evoluirCurral(b, custo, tempo) { if (!b || b.pecUpgrade || !this.canPay(custo)) return false; this.pay(custo); b.pecUpgrade = tempo; return true; }
   });
 
@@ -77,7 +82,6 @@ const Multijogador = (() => {
       vila[m] = function (...a) {
         const base = propria || Object.getPrototypeOf(this)[m];
         if (!online(this)) return base.apply(this, a);
-        if (m === "buyPotion" || m === "throwPotion") { try { showToast("As poções entram no PvP numa próxima versão."); } catch (e) { /* ok */ } return m === "buyPotion" ? "As poções entram no PvP numa próxima versão." : false; }
         let args; try { args = a.map(x => ref(MUNDO, x)); } catch (e) { console.warn("ação sem rede:", m, e.message); return DEVOLVE_ERRO.has(m) ? "Ação indisponível no multijogador." : false; }
         salaAtual.ordem({ t: "chamar", m, a: args });
         return DEVOLVE_ERRO.has(m) ? (m === "placeBuilding" ? true : null) : true;
@@ -113,10 +117,20 @@ const Multijogador = (() => {
     MUNDO = mundo; EU = eu === 2 ? 2 : 1;
     if (mundo.ai) mundo.ai.update = () => {}; // sem IA: a vila de lá é de gente
     interceptar(mundo); if (mundo.rival) { interceptar(mundo.rival); mundo.rival.humano = true; } // a vila de lá segue as regras de jogador
+    // V181: cada jogador ganha a sua vila do Comandante, simples (6 aldeões coletando, casinhas, sem IA),
+    // a do jogador 1 perto da vila de cá e a do 2 na posição espelhada, perto da vila de lá
+    if (mundo.rival && !mundo.gnomes && typeof VilaGnoma !== "undefined" && VilaGnoma.simples) Lockstep.executar(() => {
+      const h = mundo.hall, r = mundo.rival.hall;
+      mundo.gnomes = VilaGnoma.simples(mundo, h, [h.x + 32, h.y + 12], "gnomos");
+      mundo.gnomes2 = VilaGnoma.simples(mundo, r, [r.x - 32, r.y - 12], "gnomos2");
+      mundo.rival.gnomes = mundo.gnomes2; // a vila de lá compra no Comandante dela
+      mundo.alquimiaPvP = mundo.rival.alquimiaPvP = true; // poções e tropas mágicas liberadas desde o começo
+      // missões para os dois, sorteadas e premiadas dentro da simulação (iguais nos dois computadores)
+      if (typeof Missoes !== "undefined") { Missoes.iniciar(mundo); Missoes.iniciar(mundo.rival); Lockstep.aoPasso = W => { Missoes.passo(W); if (W.rival) Missoes.passo(W.rival); }; }
+    });
     // começo igual para os dois: a vila de cá ganhou o bônus inicial do jogo solo; a de lá ganha o mesmo
     if (mundo.rival && !mundo.rival._bonusPvP) { mundo.rival._bonusPvP = true; for (const k of Object.keys(mundo.rival.stock)) mundo.rival.stock[k] = mundo.stock[k]; }
     globalThis.EQUIPE_LOCAL = EU === 2 ? "rival" : "jogador";
-    try { const loja = document.getElementById("potion-shop"); if (loja) loja.style.display = "none"; } catch (e) { /* sem tela */ }
     if (EU === 2 && mundo.rival) {
       const lá = mundo.rival;
       // fora da simulação, a vila de lá enxerga a de cá como "rival" (para a tela); dentro, nada muda

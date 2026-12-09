@@ -241,10 +241,12 @@ const Lockstep = (() => {
   // Um passo da simulação: zera as cotas por passo (caminhos e IA), aplica ordens, anda PASSO s.
   function passo(v, ordens = []) {
     return executar(() => {
+      globalThis.POCAO_TIME = undefined; // nada da tela vaza para a simulação
       if (v.navigationQueue) v.navigationQueue().beginFrame();
       if (v.ai && v.ai.beginFrame) v.ai.beginFrame();
       for (const o of ordens) aplicar(v, o);
       v.update(PASSO);
+      if (Lockstep.aoPasso) Lockstep.aoPasso(v); // regras que andam junto com a simulação (ex.: missões do PvP)
       estado.passo++;
     });
   }
@@ -263,7 +265,7 @@ const Lockstep = (() => {
       for (const a of w.workers) p.push("w", a.id, a.x, a.y, a.hp, a.cargo, a.state);
       for (const b of w.buildings) p.push("b", b.id, b.kind, b.hp, b.progress, b.done ? 1 : 0, (b.queue || []).length);
     };
-    lado(v, "J"); lado(v.rival, "R"); lado(v.gnomes, "G");
+    lado(v, "J"); lado(v.rival, "R"); lado(v.gnomes, "G"); lado(v.gnomes2, "G2");
     if (v.water) p.push("agua", v.waterSeed);
     for (const u of v.units) p.push("u", u.id, u.team, u.type, u.x, u.y, u.hp);
     let recursos = 0; for (const n of v.nodes.values()) recursos += n.amount;
@@ -2273,7 +2275,7 @@ Object.assign(Village.prototype, {
         this.fx.push({ kind: p.kind === "ball" ? "boom" : "dust", x: p.x1, y: p.y1 });
         this.sound(p.kind === "ball" ? "explode" : "rockHit", p.x1, p.y1);
         const probe = { team: p.team };
-        for (const victim of [...this.units, ...this.workers, ...(this.rival?.workers || []), ...(this.gnomes?.workers || []), ...this.combatBuildings()]) {
+        for (const victim of [...this.units, ...this.workers, ...(this.rival?.workers || []), ...(this.gnomes?.workers || []), ...(this.gnomes2?.workers || []), ...this.combatBuildings()]) {
           if (!this.isAlive(victim) || !this.hostileTo(probe, victim)) continue;
           const d = Math.sqrt(this.targetDistanceSq(p.x1, p.y1, victim));
           if (d <= p.spec.splash) this.damage(victim, Math.round(this.calcDamage(p.spec, victim) * (d < .35 ? 1 : .5)), p.shooter, Math.atan2(victim.y - p.y1, victim.x - p.x1));
@@ -2909,6 +2911,8 @@ const pocoesPreparaveis = () => Object.entries(POCOES.tipos).filter(([k, t]) => 
 
 // ===== mapa.js =====
 "use strict";
+// V181: todas as vilas do Comandante que esta tela enxerga (no PvP são duas: a sua e a do adversário)
+function comandantesDe(v){const out=[];for(const g of [v?.gnomes,v?.gnomes2,v?.rival?.gnomes,v?.rival?.gnomes2])if(g&&!out.includes(g))out.push(g);return out;}
 // V84: profundidade de desenho dos prédios. Muro (1 casa) usa o centro da casa:
 // quem está na frente do muro é desenhado por cima dele, e quem está atrás fica atrás.
 // Antes o muro tinha o mesmo desvio dos prédios altos (+1,5) e cobria o soldado da frente.
@@ -3820,7 +3824,7 @@ class VillageMap {
 
     this.hits.reverse();
     const behind = (sum, px, py, tx, ty) => { for (let i = 0; i < covers.length; i++) { const c = covers[i]; if (sum < c.depth && this.podeCobrir(c.area, tx, ty) && hasPoint(c.shape, px, py)) return true; } return false; };
-    for (const list of [village.workers, village.rival?.workers, village.gnomes?.workers]) if (list) for (const worker of list) {
+    for (const list of [village.workers, village.rival?.workers, ...comandantesDe(village).map(g => g.workers)]) if (list) for (const worker of list) {
       if (worker.noCentro || !this.visibleAt(worker.x, worker.y)) continue;
       const wx = (worker.x - worker.y) * TILE_X, wy = (worker.x + worker.y) * TILE_Y - 16;
       if (behind(worker.x + worker.y, wx, wy, worker.x, worker.y)) {
@@ -3938,7 +3942,7 @@ class VillageMap {
     const list = this._allBuildings || (this._allBuildings = []); list.length = 0;
     for (const b of village.buildings) list.push(b);
     if (village.rival) for (const b of village.rival.buildings) list.push(b);
-    if(village.gnomes)for(const b of village.gnomes.buildings)if(!b.dead)list.push(b);
+    for(const g of comandantesDe(village))for(const b of g.buildings)if(!b.dead)list.push(b);
     return list;
   }
   hitRec(obj, kind, shape, cx, cy, flag) {
@@ -4074,11 +4078,11 @@ class VillageMap {
     const list=this.drawableList;list.length=0;const w=this.village;
     this.addDrawable(list,w.hall,"hall",w.hall.x+w.hall.y+6.5,2);
     if(w.rival&&!w.rival.hall.dead)this.addDrawable(list,w.rival.hall,"enemyHall",w.rival.hall.x+w.rival.hall.y+6.5,2);
-    if(w.gnomes&&!w.gnomes.lost)this.addDrawable(list,w.gnomes.hall,"enemyHall",w.gnomes.hall.x+w.gnomes.hall.y+6.5,2);
-    for(const buildings of [w.buildings,w.rival?.buildings||[],w.gnomes?.buildings||[]])for(const b of buildings)if(b.kind!=="fazenda")this.addDrawable(list,b,"building",buildingDepth(b),b.size/2);
+    const cmds=comandantesDe(w);for(const g of cmds)if(!g.lost)this.addDrawable(list,g.hall,"enemyHall",g.hall.x+g.hall.y+6.5,2);
+    for(const buildings of [w.buildings,w.rival?.buildings||[],...cmds.map(g=>g.buildings)])for(const b of buildings)if(b.kind!=="fazenda")this.addDrawable(list,b,"building",buildingDepth(b),b.size/2);
     for(const u of w.units)this.addDrawable(list,u,"unit",u.x+u.y);
     for(const b of w.boats||[])this.addDrawable(list,b,"boat",b.x+b.y);
-    for(const workers of [w.workers,w.rival?.workers||[],w.gnomes?.workers||[]])for(const a of workers)if(!a.noCentro)this.addDrawable(list,a,"worker",a.x+a.y); // V171: dentro do Centro não aparece
+    for(const workers of [w.workers,w.rival?.workers||[],...cmds.map(g=>g.workers)])for(const a of workers)if(!a.noCentro)this.addDrawable(list,a,"worker",a.x+a.y); // V171: dentro do Centro não aparece
     for(const a of w.sheep)this.addDrawable(list,a,"sheep",a.x+a.y);
     // V112: objetos de cenário (casa da senhora, personagens da Jornada...): {x, y, depth, draw(ctx, view) -> contorno}
     if(w.decos)for(const d of w.decos)if(!d.hidden)this.addDrawable(list,d,"deco",d.depth??d.x+d.y);
@@ -4210,12 +4214,12 @@ class VillageMap {
       const rivalHall = this.village.rival.hall;
       polygon(ctx, diamond(rivalHall.x, rivalHall.y, 4), "#ff4a3a", "#ffb2a0", 8);
     }
-    if(this.village.gnomes&&!this.village.gnomes.lost){const h=this.village.gnomes.hall;polygon(ctx,diamond(h.x,h.y,HALL_SIZE),"#3d6a9e","#e6e2d6",8);}
-    for (const b of [...this.village.buildings, ...(this.village.rival?.buildings || []),...(this.village.gnomes?.buildings || [])]) {
-      const color = b.team === "gnomos" ? "#5b8fd0" : b.team === "rival" ? "#e95349" : b.kind === "fazenda" ? (b.exhausted ? "#8a6a42" : "#d9c25a") : BUILDINGS[b.kind].wall ? "#cfc8b4" : b.done ? "#e9b56c" : "#a08a5e";
+    const cmds=comandantesDe(this.village);for(const g of cmds)if(!g.lost){const h=g.hall;polygon(ctx,diamond(h.x,h.y,HALL_SIZE),"#3d6a9e","#e6e2d6",8);}
+    for (const b of [...this.village.buildings, ...(this.village.rival?.buildings || []),...cmds.flatMap(g=>g.buildings)]) {
+      const color = b.team === "gnomos" || b.team === "gnomos2" ? "#5b8fd0" : b.team === "rival" ? "#e95349" : b.kind === "fazenda" ? (b.exhausted ? "#8a6a42" : "#d9c25a") : BUILDINGS[b.kind].wall ? "#cfc8b4" : b.done ? "#e9b56c" : "#a08a5e";
       polygon(ctx, diamond(b.x, b.y, b.size), color, BUILDINGS[b.kind].wall ? null : "#f6d797", 4);
     }
-    for (const worker of [...this.village.workers, ...(this.village.rival?.workers || []),...(this.village.gnomes?.workers || [])]) if (!worker.noCentro) oval(ctx, ...project(worker.x, worker.y), dot, dot * .75, worker.team === "gnomos" ? "#e6e2d6" : worker.team === "rival" ? "#ff7866" : "#8fe3ff", "#0b2a33", dot * .25);
+    for (const worker of [...this.village.workers, ...(this.village.rival?.workers || []),...cmds.flatMap(g=>g.workers)]) if (!worker.noCentro) oval(ctx, ...project(worker.x, worker.y), dot, dot * .75, worker.team === "gnomos" || worker.team === "gnomos2" ? "#e6e2d6" : worker.team === "rival" ? "#ff7866" : "#8fe3ff", "#0b2a33", dot * .25);
     if (typeof drawFishingMinimap === "function") drawFishingMinimap(this);
     const [left, top] = this.worldAt(0, 0);
     ctx.strokeStyle = "#fbebba";
@@ -6831,11 +6835,16 @@ class AIProximity {
     return distanceSq(x, y, p.x, p.y);
   };
   Village.prototype.combatBuildings = function () {
-    return [this.hall, ...this.buildings, ...(this.rival ? [this.rival.hall, ...this.rival.buildings] : []), ...(this.gnomes ? [this.gnomes.hall,...this.gnomes.buildings] : [])].filter(b => !b.dead);
+    return [this.hall, ...this.buildings, ...(this.rival ? [this.rival.hall, ...this.rival.buildings] : []), ...(this.gnomes ? [this.gnomes.hall,...this.gnomes.buildings] : []), ...(this.gnomes2 ? [this.gnomes2.hall,...this.gnomes2.buildings] : [])].filter(b => !b.dead);
   };
   Village.prototype.hostileTo = function (unit, other) {
     if (unit === other || teamOf(unit) === teamOf(other)) return false;
     const root=this.world||this;
+    if(teamOf(unit)==="gnomos2"||teamOf(other)==="gnomos2"){ // V181 PvP: Comandante do jogador 2
+      const team=teamOf(unit)==="gnomos2"?teamOf(other):teamOf(unit);
+      if(team==="rival")return root.gnomes2?.relation==="hostil";
+      return ["jogador","fera","inimigo"].includes(team);
+    }
     if(teamOf(unit)==="gnomos"||teamOf(other)==="gnomos"){
       const team=teamOf(unit)==="gnomos"?teamOf(other):teamOf(unit);
       if(team==="jogador")return root.gnomes?.relation==="hostil";
@@ -13256,7 +13265,7 @@ class CombatSectors {
     this.membership.clear(); this.order.clear();
     let order = 0;
     const add = list => { for (const e of list) { this.order.set(e, order++); this.move(e); } };
-    add(world.units); add(world.workers); if (world.rival) add(world.rival.workers); if(world.gnomes)add(world.gnomes.workers);
+    add(world.units); add(world.workers); if (world.rival) add(world.rival.workers); if(world.gnomes)add(world.gnomes.workers);if(world.gnomes2)add(world.gnomes2.workers);
     add(world.combatBuildings());
   }
   move(e) {
@@ -17533,7 +17542,7 @@ const ALQUIMIA = {
   receitas:{cura:{ervas:6,fungo:3},furia:{casca:6,poOuro:3},celeridade:{ervas:4,casca:3,poOuro:2},redemoinho:{casca:12,ervas:10,fungo:8,poOuro:8},raio:{poOuro:10,fungo:8,casca:4},raizes:{ervas:12,casca:8,fungo:4},areia:{fungo:10,poOuro:6,ervas:6,casca:4},nevoa:{ervas:8,fungo:6,casca:4},gelo:{poOuro:8,fungo:8,ervas:4},veneno:{fungo:12,ervas:8,casca:2},rebeliao:{poOuro:14,fungo:10,ervas:8,casca:8}}
 };
 for(const [kind,s] of Object.entries(ALQUIMIA.postos))BUILDINGS[kind]={name:s.nome,cost:{madeira:80,pedra:20},time:30,hp:1000,pop:0,size:2,minLevel:2,alchemy:s.material,message:s.nome+" pronta. Os coletores do Comandante trabalham aqui."};
-function alquimiaLiberada(v){return Boolean(v.jornada?.gnomosDesbloqueados||(typeof GnomosJornada!=="undefined"&&GnomosJornada.liberados()));}
+function alquimiaLiberada(v){return Boolean(v.alquimiaPvP||v.jornada?.gnomosDesbloqueados||(typeof GnomosJornada!=="undefined"&&GnomosJornada.liberados()));}
 // V163: tropas mágicas — treinadas no Santuário Arcano com o valor normal + os coletáveis da vila do Comandante.
 // Quantias grandes de propósito (uma poção grande gasta ~38): cada esquadrão custa de 75 a 135 ingredientes.
 ALQUIMIA.tropas={
@@ -20760,6 +20769,8 @@ function drawDeliveryIcon(ctx, sx, sy, type, t) {
 
 // ===== pocoes.js =====
 "use strict";
+// V181: time de quem jogou a poção que está agindo agora (no PvP há dois times jogando)
+function comTimeDaPocao(time, fn) { const antes = globalThis.POCAO_TIME; globalThis.POCAO_TIME = time || "jogador"; try { return fn(); } finally { globalThis.POCAO_TIME = antes; } }
 // =========================================================
 // Aldeia CC — V90: POÇÕES DO SANTUÁRIO ARCANO (estilo feitiços do Clash of Clans)
 // - Compra no Santuário Arcano, só com ouro, 3 unidades por vez.
@@ -20825,7 +20836,22 @@ const pocaoURL = kind => { const c = pocaoSprite(kind); return c ? c.toDataURL()
     const stock=this.alchemyStock();for(const [k,n] of Object.entries(ALQUIMIA.receitas[kind]))stock[k]=Math.max(0,stock[k]-n);
     this.potionStock()[kind]++;this.sound?.("purchase");return null;
   };
-  P.throwPotion = function (kind, x, y) {
+  // V181: quem jogou a poção. Enquanto ela é jogada e enquanto faz efeito, POCAO_TIME diz de que time ela é
+  // (cura e fúria só nas tropas do dono; raio, gelo, veneno... só nos inimigos dele).
+  const LISTAS_POCAO = ["potionZones", "raios", "raizes", "areias", "rebelioes", "nevoas", "gelos", "venenos", "whirls"];
+  Object.assign(P, { throwPotion(kind, x, y) {
+    const W = this.world || this, time = this.team || "jogador", antes = new Map();
+    for (const o of [this, W]) for (const k of LISTAS_POCAO) if (Array.isArray(o[k])) antes.set(o[k], o[k].length);
+    const ok = comTimeDaPocao(time, () => this.lancarPocao(kind, x, y));
+    for (const o of [this, W]) for (const k of LISTAS_POCAO) {
+      const arr = o[k]; if (!Array.isArray(arr)) continue;
+      const n0 = antes.get(arr) || 0; if (arr.length <= n0) continue;
+      const novos = arr.slice(n0); for (const z of novos) if (z && typeof z === "object" && !z.team) z.team = time;
+      if (o !== W) { arr.splice(n0); (W[k] || (W[k] = [])).push(...novos); } // o efeito roda no mundo
+    }
+    return ok;
+  } });
+  P.lancarPocao = function (kind, x, y) {
     if (kind === "redemoinho") return typeof Redemoinho !== "undefined" && Redemoinho.jogar(this, x, y); // V144: regras próprias
     if (kind === "raio" || kind === "raizes") return typeof PocoesV146 !== "undefined" && PocoesV146.jogar(this, kind, x, y); // V146
     if (kind === "areia") return typeof AreiaMovedica !== "undefined" && AreiaMovedica.jogar(this, x, y); // V149
@@ -20833,16 +20859,20 @@ const pocaoURL = kind => { const c = pocaoSprite(kind); return c ? c.toDataURL()
     if (kind === "nevoa" || kind === "gelo" || kind === "veneno") return typeof PocoesV150 !== "undefined" && PocoesV150.jogar(this, kind, x, y); // V150
     const s = this.potionStock(); if (!POCOES.tipos[kind] || !(s[kind] > 0) || !inside(Math.floor(x), Math.floor(y))) return false;
     s[kind]--;
-    (this.potionZones || (this.potionZones = [])).push({ kind, x, y, thrown: this.time, start: this.time + POCOES.fall, end: this.time + POCOES.fall + POCOES.duration, nextPulse: this.time + POCOES.fall });
+    // V181: o efeito vive no mundo e lembra de quem é (no PvP a vila de lá também joga)
+    const W = this.world || this;
+    (W.potionZones || (W.potionZones = [])).push({ kind, x, y, team: this.team || "jogador", thrown: W.time, start: W.time + POCOES.fall, end: W.time + POCOES.fall + POCOES.duration, nextPulse: W.time + POCOES.fall });
     return true;
   };
   const inZone = (z, e) => distanceSq(e.x, e.y, z.x, z.y) <= POCOES.radius ** 2;
   Ganchos.camada(Village.prototype, "update", "pocoes:zonas", update => function (dt) {
     const out = update.call(this, dt);
     if (this.world || !this.potionZones?.length) return out;
-    const t = this.time, mine = this.units.filter(u => u.team === "jogador" && !u.dead);
+    const t = this.time, porTime = {};
     for (const z of this.potionZones) {
       if (t < z.start || t > z.end) continue;
+      const time = z.team || "jogador", mine = porTime[time] || (porTime[time] = this.units.filter(u => u.team === time && !u.dead));
+      const aldeoes = time === "rival" && this.rival ? this.rival.workers : this.workers;
       // V151: cada poção com o seu som ao quebrar (Celeridade segue com o vidro quebrando)
       if (!z.opened) { z.opened = true; this.sound?.(z.kind === "furia" ? "pocaoFuria" : z.kind === "cura" ? "pocaoCura" : "catapultBreak", z.x, z.y); z.nextLoopSnd = t + 3.9; }
       if (z.kind === "cura" && t >= z.nextLoopSnd && t < z.end - 1) { z.nextLoopSnd = t + 3.8; this.sound?.("pocaoCuraLoop", z.x, z.y); } // V151: a cura continua soando
@@ -20851,7 +20881,7 @@ const pocaoURL = kind => { const c = pocaoSprite(kind); return c ? c.toDataURL()
         while (t >= z.nextPulse && z.nextPulse <= z.end) {
           z.nextPulse += POCOES.healPulse; z.pulses = (z.pulses || 0) + 1;
           for (const u of mine) if (inZone(z, u) && u.hp < u.maxHp) { u.hp = Math.min(u.maxHp, u.hp + u.maxHp * POCOES.healShare); u._healAt = t; }
-          for (const w of this.workers) if (!w.dead && inZone(z, w) && w.hp < WORKER.hp) { w.hp = Math.min(WORKER.hp, w.hp + WORKER.hp * POCOES.healShare); w._healAt = t; }
+          for (const w of aldeoes) if (!w.dead && inZone(z, w) && w.hp < WORKER.hp) { w.hp = Math.min(WORKER.hp, w.hp + WORKER.hp * POCOES.healShare); w._healAt = t; }
         }
       } else for (const u of mine) if (inZone(z, u)) u[z.kind === "furia" ? "_fury" : "_haste"] = t + .4;
     }
@@ -20874,7 +20904,7 @@ const pocaoURL = kind => { const c = pocaoSprite(kind); return c ? c.toDataURL()
     const w = world(this);
     if (unit._sinkSlow > w.time) speed *= unit._sinkSpeed || .3;
     if (unit._frozen > w.time) speed *= typeof GELO !== "undefined" ? GELO.lento : .3; // V150: congelado
-    if (w.areias?.length && unit.team === "jogador" && typeof AreiaMovedica !== "undefined") {
+    if (w.areias?.length && w.areias.some(a => (a.team || "jogador") === unit.team) && typeof AreiaMovedica !== "undefined") { // V181: quem contorna é o time dono da areia
       const x0 = unit.x, y0 = unit.y, out = mover.call(this, unit, dt, speed, stopAt);
       AreiaMovedica.contornar(w, unit, x0, y0, unit.route?.[unit.route.length - 1] || unit.goal);
       return out;
@@ -20958,7 +20988,7 @@ function pocaoParticulas(view, z, dt) {
   }
 }
 function drawPocoes(ctx, view) {
-  const v = view.village, t = v.time, dt = Math.max(0, Math.min(.1, t - (POCAO_FX.time ?? t))); POCAO_FX.time = t;
+  const v = view.village.world || view.village, t = v.time, dt = Math.max(0, Math.min(.1, t - (POCAO_FX.time ?? t))); POCAO_FX.time = t;
   const kx = TILE_X * Math.SQRT2, ky = TILE_Y * Math.SQRT2;
   for (const z of v.potionZones || []) {
     const tp = POCOES.tipos[z.kind], [cx, cy] = project(z.x, z.y);
@@ -21142,7 +21172,7 @@ const Pocoes = { armed: null };
     if (typeof RebeliaoVisual !== "undefined" && RebeliaoVisual.corpo(ctx, unit, time, c => drawUnit(c, unit, time, c === ctx && selected))) return; // V153: fantasma
     if (typeof PocoesV150Visual !== "undefined" && PocoesV150Visual.corpo(ctx, unit, time, c => drawUnit(c, unit, time, c === ctx && selected))) return;
     const fury = unit._fury > time, haste = unit._haste > time;
-    if (unit.team !== "jogador" || (!fury && !haste)) return base(ctx, unit, time, selected);
+    if (unit.team !== (globalThis.EQUIPE_LOCAL || "jogador") || (!fury && !haste)) return base(ctx, unit, time, selected);
     const [x, y] = project(unit.x, unit.y), g = POCOES.grow;
     ctx.save(); ctx.translate(x, y); ctx.scale(g, g); ctx.translate(-x, -y);
     base(ctx, unit, time, selected);
@@ -21169,7 +21199,7 @@ const Pocoes = { armed: null };
       const v = view?.village; if (!v) return;
       const t = v.time;
       for (const u of v.units) {
-        if (u.dead || u.team !== "jogador" || !(t - (u._inHeal ?? -9) < .4)) { if (u) u._hpShown = null; continue; }
+        if (u.dead || u.team !== (globalThis.EQUIPE_LOCAL || "jogador") || !(t - (u._inHeal ?? -9) < .4)) { if (u) u._hpShown = null; continue; }
         const ratio = clamp(u.hp / u.maxHp, 0, 1);
         u._hpShown = u._hpShown == null ? ratio : u._hpShown + (ratio - u._hpShown) * .18; // enche aos poucos
         const [ux, uy] = project(u.x, u.y), big = UNIT_TYPES[u.type]?.mounted, by = uy - (big ? 62 : 52);
@@ -21958,7 +21988,7 @@ const PERF86 = { splatHz: 8, splatMaxPixels: 4e6, sheepNear: .1, sheepFar: .2, s
     const stamp = this._stamp = (this._stamp || 0) + 1;
     let order = 0;
     const visit = list => { for (const e of list) { this.order.set(e, order++); e._sectorStamp = stamp; this.move(e); } };
-    visit(world.units); visit(world.workers); if (world.rival) visit(world.rival.workers); if(world.gnomes)visit(world.gnomes.workers);
+    visit(world.units); visit(world.workers); if (world.rival) visit(world.rival.workers); if(world.gnomes)visit(world.gnomes.workers);if(world.gnomes2)visit(world.gnomes2.workers);
     visit(world.combatBuildings());
     // quem saiu das listas ou morreu sai da grade (como a reconstrução completa fazia)
     for (const [e, key] of this.membership) if (e._sectorStamp !== stamp || closed(e)) { this.cells.get(key)?.delete(e); this.membership.delete(e); }
@@ -24795,7 +24825,7 @@ class GnomeVillage extends Village {
  }
  get soldiers(){return 0;}
  get population(){return this.workers.filter(w=>!w.dead).length;}
- spawn(p){const w=super.spawn(p);w.gnomo=true;w.team="gnomos";w.owner=this;return w;}
+ spawn(p){const w=super.spawn(p);w.gnomo=true;w.team=this.team||"gnomos";w.owner=this;return w;}
  train(order){if(this.lost)return false;const before={...this.stock},ok=super.train(order);if(ok)this.recordSpending(before);return ok;}
  trainSquad(){return "A vila do Comandante não treina tropas.";}
  trainFishingBoat(){return "O Comandante coleta seus ingredientes em terra.";}
@@ -24837,8 +24867,15 @@ class GnomeVillage extends Village {
   if(this.lost)return;
   if(this.hall.dead||(!this.workers.some(w=>!w.dead))){this.lose();return;}
   this.units=this.world.units;this.squads=this.world.squads;this.time=this.world.time-dt;this.update(dt);this.hall.maxHp=this.level.hp;
-  if(this.world.time>=this.postsAfter){this.postsAfter=this.world.time+8;this.strategy.planCamps();}
   if(this.world.time>=this.sourceAfter){this.sourceAfter=this.world.time+10;this.refreshSources();}
+  // V181 (PvP): vila simples — só os aldeões que nasceram com ela, coletando; não cresce, não constrói, sem IA
+  if(this.simples){
+   if(this.world.time>=this.thinkAfter){this.thinkAfter=this.world.time+3;
+    const papeis=["madeira","comida","ouro","pedra","madeira","ouro"];
+    this.workers.forEach((w,i)=>{if(w.dead||w.task)return;const n=this.nearestResource(papeis[i%papeis.length],this.hall.x+2,this.hall.y+2,45)||this.nearestResource(papeis[(i+1)%papeis.length],this.hall.x+2,this.hall.y+2,45);if(n)this.gather(w,n);});}
+   return;
+  }
+  if(this.world.time>=this.postsAfter){this.postsAfter=this.world.time+8;this.strategy.planCamps();}
   if(!this.job&&this.world.time>=this.thinkAfter){this.job=this.commander.decisionSteps();this.thinkAfter=this.world.time+2;}
   const end=performance.now()+.5;let steps=0;
   while(this.job&&steps++<6&&performance.now()<end)if(this.job.next().done)this.job=null;
@@ -24846,7 +24883,7 @@ class GnomeVillage extends Village {
 }
 const VilaGnoma=(()=>{
  function relationship(J){return J?.aceitouPedido===true&&J?.curou===true?"aliados":"hostil";}
- function plot(world,origin){
+ function plot(world,origin,base=world.hall){
   const [cx,cy]=origin||[world.hall.x+32,world.hall.y+12],size=HALL_SIZE;
   for(let r=6;r<70;r+=3)for(let i=0;i<24;i++){
    const a=i*Math.PI/12,x=Math.round(cx+Math.cos(a)*r),y=Math.round(cy+Math.sin(a)*r);
@@ -24857,7 +24894,7 @@ const VilaGnoma=(()=>{
    if(!ok)continue;
    // Reutiliza a abertura inicial de lotes do rival; apenas corta madeira do terreno.
    const removed=[];for(let yy=y-4;yy<y+size+4;yy++)for(let xx=x-4;xx<x+size+4;xx++){const n=world.nodes.get(indexOfTile(xx,yy));if(n){removed.push(n);world.nodes.delete(indexOfTile(xx,yy));}}
-   const exits=world.around(x,y,size),start=world.around(world.hall.x,world.hall.y,HALL_SIZE)[0];
+   const exits=world.around(x,y,size),start=world.around(base.x,base.y,HALL_SIZE)[0];
    if(start&&exits.length&&world.path(start[0],start[1],exits))return [x,y];
    for(const n of removed)world.nodes.set(indexOfTile(n.x,n.y),n);
   }
@@ -24871,9 +24908,25 @@ const VilaGnoma=(()=>{
  Ganchos.camada(Village.prototype,"update","gnomos:vila",base=>function(dt){
   const out=base.call(this,dt);if(this.world||this.result)return out;
   const J=this.jornada;if(!this.gnomes&&J?.povoado?.aberto&&this.time>=(this.gnomeSetupRetryAt||0)){this.gnomeSetupRetryAt=this.time+10;ensure(this,J);}
-  if(this.gnomes)this.gnomes.tick(dt);return out;
+  if(this.gnomes)this.gnomes.tick(dt);if(this.gnomes2)this.gnomes2.tick(dt);return out;
  });
- return {ensure,relationship,plot};
+ // V181 (PvP): a vila do Comandante de cada jogador — simples, perto dele, com casinhas e 6 aldeões
+ function simples(world,base,origem,time){
+  const p=plot(world,origem,base);if(!p)return null;
+  const g=new GnomeVillage(world,...p,"aliados");g.simples=true;g.team=time;g.hall.team=time;
+  for(const w of g.workers)w.team=time;
+  const livres=g.around(p[0],p[1],HALL_SIZE);
+  for(let i=0;g.workers.length<6&&i<livres.length;i+=2)g.spawn([livres[i][0]+.5,livres[i][1]+.5]);
+  let casas=0;
+  for(let r=6;r<14&&casas<4;r+=2)for(let k=0;k<12&&casas<4;k++){
+   const a=k*Math.PI/6+r,x=Math.round(p[0]+1+Math.cos(a)*r),y=Math.round(p[1]+1+Math.sin(a)*r);
+   if(world.placementProblem(x,y,2)||world.water?.wet?.[indexOfTile(x,y)])continue;
+   const b={id:g.nextBuildingId++,kind:"casa",x,y,size:2,paidCost:{},hp:HOUSE.hp,maxHp:HOUSE.hp,progress:1,done:true,started:true,queue:[],training:0,team:time,owner:g};
+   g.buildings.push(b);world.occupy(b);casas++;
+  }
+  return g;
+ }
+ return {ensure,relationship,plot,simples};
 })();
 
 const MercadoGnomo=(()=>{
@@ -24886,7 +24939,7 @@ const MercadoGnomo=(()=>{
   '<section class="panel-group"><h3>Ingredientes <small>comprar 1 por toque</small></h3>'+Object.entries(GNOME_GOODS).map(linha).join("")+'</section>'+
   '<p id="gnome-trade-note" class="note"></p></div>';
  document.body.appendChild(panel);document.addEventListener("keydown",e=>{if(e.key==="Escape")uiWrite(panel,"hidden",true);});byId("gnome-market-close").addEventListener("click",()=>uiWrite(panel,"hidden",true));
- panel.addEventListener("click",e=>{const b=e.target.closest("button[data-gnome-buy]");if(!b)return;const g=village.gnomes;if(!g)return;const err=g.buy(village,b.dataset.gnomeBuy);showToast(err||"Ingrediente comprado.");updateInterface();});
+ panel.addEventListener("click",e=>{const b=e.target.closest("button[data-gnome-buy]");if(!b)return;const g=village.gnomes;if(!g)return;const err=village.comprarIngrediente?village.comprarIngrediente(b.dataset.gnomeBuy):g.buy(village,b.dataset.gnomeBuy);showToast(err||"Ingrediente comprado.");updateInterface();});
  function refresh(){if(panel.hidden)return;const g=village.gnomes;if(!g){uiWrite(panel,"hidden",true);return;}
   uiWrite(byId("gnome-relation"),"textContent",g.lost?"Vila perdida":g.relation==="aliados"?"Aliado · vende o que os coletores dele trazem":"Hostil · comércio fechado");
   uiWrite(byId("gnome-town-pop"),"textContent",g.workers.length+" moradores");uiWrite(byId("gnome-town-level"),"textContent","Centro nível "+g.hall.level);uiWrite(byId("gnome-your-gold"),"textContent",Math.floor(village.stock.ouro));
@@ -25217,7 +25270,7 @@ POCAO_EMBLEMA.redemoinho = { cor: "#fff6dc", px: [[7, 8], [8, 8], [9, 8], [9, 9]
 const Redemoinho = (() => {
   const raiz = v => v.world || v;
   function tropasQueVeem(v) {
-    return v.units.filter(u => u.team === "jogador" && !u.dead && u.hp > 0 && UNIT_TYPES[u.type] &&
+    return v.units.filter(u => u.team === (globalThis.POCAO_TIME || "jogador") && !u.dead && u.hp > 0 && UNIT_TYPES[u.type] &&
       UNIT_TYPES[u.type].cls !== "cerco" && UNIT_TYPES[u.type].cls !== "fera" && !SEM_REDEMOINHO.has(u.type));
   }
   function alcance(v, u) { const s = typeof militarySpec === "function" ? militarySpec(v, u) : UNIT_TYPES[u.type]; return (s?.los || 4) * REDEMOINHO.visao; }
@@ -25234,7 +25287,7 @@ const Redemoinho = (() => {
     if (!quemVe(v, x, y)) return "Fora da visão das suas tropas. Aproxime um soldado e jogue onde ele enxerga.";
     return null;
   }
-  const hostil = (v, b) => !b.dead && v.hostileTo({ team: "jogador" }, b);
+  const hostil = (v, b) => !b.dead && v.hostileTo({ team: (globalThis.POCAO_TIME || "jogador") }, b);
   function alvos(v) { return v.combatBuildings().filter(b => hostil(v, b) && !b._redemoinho); }
   function distArea(b, x, y) { // distância até a área de chão da construção
     const s = b.size || (b.isHall ? HALL_SIZE : 1), dx = Math.max(b.x - x, 0, x - (b.x + s)), dy = Math.max(b.y - y, 0, y - (b.y + s));
@@ -25280,19 +25333,19 @@ const Redemoinho = (() => {
   }
   function jogar(v, x, y) { if (podeJogar(v, x, y)) return false; v.potionStock().redemoinho--; lancar(v, x, y); return true; }
   // V146: dano "silencioso" (sem jorro de sangue a cada quadro); o golpe final passa pelo dano normal.
-  const FONTE = { team: "jogador" };
+  const FONTE = { get team() { return (globalThis.POCAO_TIME || "jogador"); } }; // V181: o time de quem jogou
   function ferir(v, t, amt, x, y) {
     if (!(amt > 0) || !v.isAlive(t)) return;
     if (t._frozen > v.time && typeof GELO !== "undefined") amt *= GELO.dano; // V150: congelado leva +30% (raio, redemoinho, areia, veneno)
     if (typeof Druida !== "undefined") { amt = Druida.bonus(t, amt, v.time); if (t._canalizando) Druida.interromper(v, t); } // V155
-    t.lastAttackerTeam = "jogador";
+    t.lastAttackerTeam = (globalThis.POCAO_TIME || "jogador");
     if (t.hp - amt <= 0) { v.damage(t, Math.max(1, Math.ceil(t.hp)), FONTE, Math.atan2(t.y - y, t.x - x)); return; }
     t.hp -= amt; if (t.isBuilding) t.hitAt = v.time;
   }
   // alvos vivos e inimigos: tropas, aldeões de qualquer vila hostil e (opcional) construções
   function inimigos(v, predios) {
     const out = [];
-    for (const lista of [v.units, v.workers, v.rival?.workers || [], v.gnomes?.workers || []]) for (const t of lista) if (v.isAlive(t) && v.hostileTo(FONTE, t)) out.push(t);
+    for (const lista of [v.units, v.workers, v.rival?.workers || [], v.gnomes?.workers || [], v.gnomes2?.workers || []]) for (const t of lista) if (v.isAlive(t) && v.hostileTo(FONTE, t)) out.push(t);
     if (predios) for (const b of v.combatBuildings()) if (!b.dead && v.hostileTo(FONTE, b)) out.push(b);
     return out;
   }
@@ -25317,7 +25370,7 @@ const POCAO_MIRA = { redemoinho: { pode: (v, x, y) => Redemoinho.podeJogar(v, x,
   Ganchos.camada(P, "update", "redemoinho:passo", update => function (dt) {
     const out = update.call(this, dt);
     if (this.world || !this.whirls?.length) return out;
-    for (const w of this.whirls) { Redemoinho.passo(this, w, dt); Redemoinho.areaDano(this, w, dt); }
+    for (const w of this.whirls) comTimeDaPocao(w.team, () => { Redemoinho.passo(this, w, dt); Redemoinho.areaDano(this, w, dt); });
     for (const w of this.whirls) if (w.fim) Redemoinho.soltar(w);
     this.whirls = this.whirls.filter(w => !w.fim);
     return out;
@@ -25626,7 +25679,7 @@ const RedemoinhoVisual = (() => {
 
   // chamado no começo do desenho do mapa: avança a simulação e posiciona as camadas
   function preparar(view) {
-    const v = view.village; if (!v || v.world) return;
+    const v = view.village?.world || view.village; if (!v) return;
     if (!(v.whirls?.length) && !estados.size) return;
     const t = v.time, dt = Math.max(0, Math.min(.1, t - (relogio ?? t))); relogio = t;
     cena = v; simular(v, dt); decos(v);
@@ -25683,7 +25736,7 @@ Ganchos.camada(globalThis, "drawParticles", "redemoinho:mira", base => function 
   try {
     const regra = typeof Pocoes !== "undefined" ? POCAO_MIRA[Pocoes.armed] : null;
     if (!regra || !view?.village) return;
-    const v = view.village, kx = TILE_X * Math.SQRT2, ky = TILE_Y * Math.SQRT2, t = v.time;
+    const v = view.village, kx = TILE_X * Math.SQRT2, ky = TILE_Y * Math.SQRT2, t = v.time; globalThis.POCAO_TIME = v.team || "jogador"; // V181: a mira é de quem está nesta tela
     ctx.save();
     for (const u of Redemoinho.tropasQueVeem(v)) {
       const r = Redemoinho.alcance(v, u), [ux, uy] = project(u.x, u.y);
@@ -25698,14 +25751,14 @@ Ganchos.camada(globalThis, "drawParticles", "redemoinho:mira", base => function 
       else { ctx.beginPath(); for (let i = 0; i < 3; i++) { const a = t * 4 + i * 2.09; ctx.moveTo(ax + Math.cos(a) * 6, ay + Math.sin(a) * 3); ctx.lineTo(ax + Math.cos(a + .9) * 14, ay + Math.sin(a + .9) * 7); } ctx.stroke(); }
     }
     ctx.restore();
-  } catch (e) { /* camada visual */ }
+  } catch (e) { /* camada visual */ } finally { globalThis.POCAO_TIME = undefined; }
 });
 
 // ---- toque: se não pode, explica e continua com a poção armada ----
 if (typeof useMap === "function") Ganchos.camada(globalThis, "useMap", "redemoinho:toque", base => function (x, y, modifier, touch) {
   const regra = typeof Pocoes !== "undefined" ? POCAO_MIRA[Pocoes.armed] : null;
   if (regra && typeof view !== "undefined") {
-    const [wx, wy] = unproject(...view.worldAt(x, y)), erro = regra.pode(village, wx, wy);
+    const [wx, wy] = unproject(...view.worldAt(x, y)), erro = comTimeDaPocao(village.team, () => regra.pode(village, wx, wy));
     if (erro) { showToast(erro); return; }
   }
   return base(x, y, modifier, touch);
@@ -25749,7 +25802,7 @@ const RAIO = {
 const RAIZES = { area: 1.9, tremor: .45, brotar: .65, duracao: 6, recolher: .7, dps: 1.5 };
 
 const PocoesV146 = (() => {
-  const F = { team: "jogador" };
+  const F = { get team() { return (globalThis.POCAO_TIME || "jogador"); } }; // V181: o time de quem jogou
   function podeJogar(v, kind, x, y) {
     const nome = POCOES.tipos[kind].nome;
     if (!(v.potionStock()[kind] > 0)) return "Você não tem a poção " + nome + ".";
@@ -25822,8 +25875,8 @@ POCAO_MIRA.raizes = { pode: (v, x, y) => PocoesV146.podeJogar(v, "raizes", x, y)
 Ganchos.camada(Village.prototype, "update", "raio-raizes:passo", update => function (dt) {
   const out = update.call(this, dt);
   if (this.world) return out;
-  if (this.raios?.length) { for (const r of this.raios) PocoesV146.passoRaio(this, r, dt); this.raios = this.raios.filter(r => !r.fim); }
-  if (this.raizes?.length) { for (const z of this.raizes) PocoesV146.passoRaizes(this, z, dt); this.raizes = this.raizes.filter(z => !z.fim); }
+  if (this.raios?.length) { for (const r of this.raios) comTimeDaPocao(r.team, () => PocoesV146.passoRaio(this, r, dt)); this.raios = this.raios.filter(r => !r.fim); }
+  if (this.raizes?.length) { for (const z of this.raizes) comTimeDaPocao(z.team, () => PocoesV146.passoRaizes(this, z, dt)); this.raizes = this.raizes.filter(z => !z.fim); }
   return out;
 });
 
@@ -26205,14 +26258,14 @@ const PocoesV146Visual = (() => {
     for (const d of usados) if (!lista.includes(d)) lista.push(d);
   }
   function preparar(view) {
-    const v = view.village; if (!v || v.world) return;
+    const v = view.village?.world || view.village; if (!v) return;
     if (!(v.raios?.length || v.raizes?.length || raios.size || raizes.size)) return;
     const t = v.time, dt = Math.max(0, Math.min(.1, t - (relogio ?? t))); relogio = t; cena = v;
     for (const r of v.raios || []) estadoRaio(r);
     for (const z of v.raizes || []) estadoRaizes(z);
     simularRaio(dt); simularRaizes(dt); montarDecos(v);
   }
-  function ceu(ctx, view) { if (!cena || view.village !== cena) return; for (const st of raios.values()) ceuRaio(ctx, st, view); }
+  function ceu(ctx, view) { if (!cena || (view.village?.world || view.village) !== cena) return; for (const st of raios.values()) ceuRaio(ctx, st, view); }
   return { preparar, ceu, raios, raizes, crescimento, desenharRaiz, pontosEnrolo, pontosSolta }; // V155: as tropas Druidas usam o mesmo desenho de raiz
 })();
 
@@ -26261,7 +26314,7 @@ const AREIA = {
 };
 
 const AreiaMovedica = (() => {
-  const F = { team: "jogador" };
+  const F = { get team() { return (globalThis.POCAO_TIME || "jogador"); } }; // V181: o time de quem jogou
   function podeJogar(v, x, y) {
     if (!(v.potionStock().areia > 0)) return "Você não tem a poção " + POCOES.tipos.areia.nome + ".";
     if (!inside(Math.floor(x), Math.floor(y))) return "Não dá para jogar aí.";
@@ -26290,13 +26343,13 @@ const AreiaMovedica = (() => {
   function vitimas(v) {
     const out = [];
     for (const u of v.units) if (v.isAlive(u) && !u.boat && u.type !== "bombarda" && u.type !== "catapulta") out.push(u);
-    for (const lista of [v.workers, v.rival?.workers || [], v.gnomes?.workers || []]) for (const w of lista) if (v.isAlive(w) && v.hostileTo(F, w)) out.push(w);
+    for (const lista of [v.workers, v.rival?.workers || [], v.gnomes?.workers || [], v.gnomes2?.workers || []]) for (const w of lista) if (v.isAlive(w) && v.hostileTo(F, w)) out.push(w);
     return out;
   }
   function engolir(v, z, u) {
     const forte = (u.maxHp || u.hp) > AREIA.engole * 1.5;
     const dano = forte ? AREIA.engole : Math.ceil(u.hp) + 1, nFx = v.fx.length, nC = v.corpses?.length ?? 0;
-    if (v.hostileTo(F, u)) { u.lastAttackerTeam = "jogador"; v.damage(u, dano, F, 0); }
+    if (v.hostileTo(F, u)) { u.lastAttackerTeam = (globalThis.POCAO_TIME || "jogador"); v.damage(u, dano, F, 0); }
     else v.damage(u, dano, null, 0);
     // engolido: sem jorro de sangue e sem corpo em cima da areia (o corpo foi para baixo)
     for (let i = v.fx.length - 1; i >= nFx; i--) if (v.fx[i].kind === "hit" || v.fx[i].kind === "death") v.fx.splice(i, 1);
@@ -26332,9 +26385,10 @@ const AreiaMovedica = (() => {
   }
   // as SUAS tropas contornam a areia: o passo que entraria no círculo vira um passo pela borda
   function contornar(v, u, x0, y0, alvo) {
-    if (u.team !== "jogador" || !v.areias?.length) return;
+    if (!v.areias?.length) return;
     const t = v.time;
     for (const z of v.areias) {
+      if ((z.team || "jogador") !== u.team) continue; // V181: só o time dono contorna a própria areia
       if (t - z.t0 < .05 || t - z.t0 > AREIA.formar + AREIA.duracao) continue;
       const R = AREIA.area + AREIA.desvio, d0 = Math.hypot(x0 - z.x, y0 - z.y), d1 = Math.hypot(u.x - z.x, u.y - z.y);
       if (d0 < R - AREIA.desvio * 2 || d1 >= R) continue; // já estava dentro (jogaram em cima): afunda; ou não entrou
@@ -26349,7 +26403,7 @@ const AreiaMovedica = (() => {
       if (Math.abs(tx - ty) > .02) u.face = tx - ty > 0 ? 1 : -1;
     }
   }
-  const tropaDentro = (v, x, y) => v.units.some(u => u.team === "jogador" && !u.dead && Math.hypot(u.x - x, u.y - y) <= AREIA.area);
+  const tropaDentro = (v, x, y) => v.units.some(u => u.team === (globalThis.POCAO_TIME || "jogador") && !u.dead && Math.hypot(u.x - x, u.y - y) <= AREIA.area);
   return { podeJogar, jogar, passo, raio, ativa, contornar, tropaDentro };
 })();
 
@@ -26364,7 +26418,7 @@ POCAO_MIRA.areia = {
 Ganchos.camada(Village.prototype, "update", "areia:passo", update => function (dt) {
   const out = update.call(this, dt);
   if (this.world || !this.areias?.length) return out;
-  for (const z of this.areias) AreiaMovedica.passo(this, z, dt);
+  for (const z of this.areias) comTimeDaPocao(z.team, () => AreiaMovedica.passo(this, z, dt));
   this.areias = this.areias.filter(z => !z.fim);
   return out;
 });
@@ -26502,7 +26556,7 @@ const AreiaVisual = (() => {
     for (const d of usados) if (!lista.includes(d)) lista.push(d);
   }
   function preparar(view) {
-    const v = view.village; if (!v || v.world) return;
+    const v = view.village?.world || view.village; if (!v) return;
     if (!(v.areias?.length || estados.size)) return;
     const t = v.time, dt = Math.max(0, Math.min(.1, t - (relogio ?? t))); relogio = t; cena = v;
     for (const z of v.areias || []) estado(z);
@@ -26595,23 +26649,23 @@ const PocoesV150 = (() => {
   const ativa = (z, t) => { const C = POCOES_V150[z.kind], i = t - z.t0; return i >= C.formar * .4 && i < C.formar + C.duracao; };
   const fimDe = z => { const C = POCOES_V150[z.kind]; return C.formar + C.duracao + (C.sumir || C.derreter || C.secar); };
   const perto = (u, z, r) => Math.hypot(u.x - z.x, u.y - z.y) <= r;
-  const meus = v => [...v.units.filter(u => u.team === "jogador" && v.isAlive(u)), ...v.workers.filter(w => v.isAlive(w))];
+  const meus = v => { const t = (globalThis.POCAO_TIME || "jogador"), ald = t === "rival" && v.rival ? v.rival.workers : v.workers; return [...v.units.filter(u => u.team === t && v.isAlive(u)), ...ald.filter(w => v.isAlive(w))]; };
 
   function passo(v, dt) {
     const t = v.time;
     // ---- névoa: esconde os seus; o inimigo perde quem está lá dentro
-    for (const z of v.nevoas || []) {
+    for (const z of v.nevoas || []) { globalThis.POCAO_TIME = z.team || "jogador";
       const r = raio(z, t); z.dentro.clear();
       if (ativa(z, t)) for (const u of meus(v)) if (perto(u, z, r)) { u._hiddenUntil = t + .2; z.dentro.add(u); }
       if (t - z.t0 >= fimDe(z)) z.fim = true;
     }
     if (v.nevoas?.length) for (const u of v.units) {
-      if (u.team === "jogador" || !u.target || !(u.target._hiddenUntil > t)) continue;
+      if (!u.target || !(u.target._hiddenUntil > t) || u.team === u.target.team) continue; // V181: só o inimigo de quem está escondido perde o alvo
       u.target = null; if (u.order?.kind === "attack") u.order = null; u.guardEngaged = false;
     }
-    if (v.nevoas?.length) for (const b of v.combatBuildings?.() || []) if (b.target?._hiddenUntil > t && b.team !== "jogador") b.target = null;
+    if (v.nevoas?.length) for (const b of v.combatBuildings?.() || []) if (b.target?._hiddenUntil > t && (b.team || "jogador") !== b.target.team) b.target = null;
     // ---- gelo: congela o inimigo
-    for (const z of v.gelos || []) {
+    for (const z of v.gelos || []) { globalThis.POCAO_TIME = z.team || "jogador";
       const r = raio(z, t); z.dentro.clear();
       if (ativa(z, t)) for (const u of Redemoinho.inimigos(v, false)) if (perto(u, z, r)) {
         if (!(u._frozen > t)) { z.eventos.push("congela"); u._frozenDesde = t; }
@@ -26620,7 +26674,7 @@ const PocoesV150 = (() => {
       if (t - z.t0 >= fimDe(z)) z.fim = true;
     }
     // ---- pântano: envenena (dentro e por um tempo depois)
-    for (const z of v.venenos || []) {
+    for (const z of v.venenos || []) { globalThis.POCAO_TIME = z.team || "jogador";
       const r = raio(z, t); z.dentro.clear();
       if (ativa(z, t)) for (const u of Redemoinho.inimigos(v, false)) if (perto(u, z, r)) {
         if (!(u._poison > t)) z.eventos.push("envenena");
@@ -26653,7 +26707,7 @@ POCAO_MIRA.veneno = { pode: (v, x, y) => PocoesV150.podeJogar(v, "veneno", x, y)
 Ganchos.camada(Village.prototype, "update", "pocoes-v150:passo", update => function (dt) {
   const out = update.call(this, dt);
   if (this.world) return out;
-  if (this.nevoas?.length || this.gelos?.length || this.venenos?.length || this._efeitosV150 > this.time) PocoesV150.passo(this, dt);
+  if (this.nevoas?.length || this.gelos?.length || this.venenos?.length || this._efeitosV150 > this.time) comTimeDaPocao("jogador", () => PocoesV150.passo(this, dt)); // cada zona troca o time (V181)
   return out;
 });
 
@@ -26862,7 +26916,7 @@ const PocoesV150Visual = (() => {
     for (const d of usados) if (!lista.includes(d)) lista.push(d);
   }
   function preparar(view) {
-    const v = view.village; if (!v || v.world) return;
+    const v = view.village?.world || view.village; if (!v) return;
     const zonas = [...(v.nevoas || []), ...(v.gelos || []), ...(v.venenos || [])];
     if (!zonas.length && !estados.size) return;
     const t = v.time, dt = Math.max(0, Math.min(.1, t - (relogio ?? t))); relogio = t; cena = v;
@@ -27004,7 +27058,7 @@ POCAO_MIRA.rebeliao = { pode: (v, x, y) => Rebeliao.podeJogar(v, x, y), area: 1.
 Ganchos.camada(Village.prototype, "update", "rebeliao:passo", update => function (dt) {
   const out = update.call(this, dt);
   if (this.world || !this.rebelioes?.length) return out;
-  for (const z of this.rebelioes) Rebeliao.passo(this, z);
+  for (const z of this.rebelioes) comTimeDaPocao(z.team, () => Rebeliao.passo(this, z));
   this.rebelioes = this.rebelioes.filter(z => !z.fim);
   return out;
 });
@@ -27047,7 +27101,7 @@ const RebeliaoVisual = (() => {
   }
   function deco(st, nome, draw) { const d = { x: 0, y: 0, depth: 0, rebeliao: nome, draw: ctx => { try { draw(ctx); } catch (e) { if (!deco.erro) { deco.erro = true; console.error("rebeliao", nome, e); } } return null; } }; return d; }
   function preparar(view) {
-    const v = view.village; if (!v || v.world) return;
+    const v = view.village?.world || view.village; if (!v) return;
     if (!(v.rebelioes?.length || estados.size)) return;
     cena = v;
     const lista = v.decos || (v.decos = []), usados = new Set();
@@ -27122,7 +27176,7 @@ if (typeof VillageMap !== "undefined") Ganchos.camada(VillageMap.prototype, "pre
 const RAIOZEIRO = { saltos: 3, alcanceSalto: 2.5, danoSalto: .75, intervalo: .14, choque: .6 };
 
 const Raiozeiro = (() => {
-  const vitimas = v => [...v.units, ...v.workers, ...(v.rival?.workers || []), ...(v.gnomes?.workers || [])];
+  const vitimas = v => [...v.units, ...v.workers, ...(v.rival?.workers || []), ...(v.gnomes?.workers || []), ...(v.gnomes2?.workers || [])];
   function choque(v, u) {
     const t = v.time;
     u._shock = Math.max(u._shock || 0, t + RAIOZEIRO.choque); u._choqueRaio = t;
@@ -27288,7 +27342,7 @@ const druidaCadeia = () => (typeof UNIT_TYPES !== "undefined" && UNIT_TYPES.bomb
 const TROPAS_TESTE = [["raiozeiros", 5, 0], ["geleiros", 4, -1], ["druidas", 2, 1], ["aguadeiros", 4, -1, 1], ["lancachamas", 2, 1, 1], ["compressores", 5, 0, 1]]; // V161: + Quinteto do Cubo // V157: + maré e lança-chamas (segunda fileira)
 
 const TropasMagicas = (() => {
-  const vitimas = v => [...v.units, ...v.workers, ...(v.rival?.workers || []), ...(v.gnomes?.workers || [])];
+  const vitimas = v => [...v.units, ...v.workers, ...(v.rival?.workers || []), ...(v.gnomes?.workers || []), ...(v.gnomes2?.workers || [])];
   const ev = v => (v.eventosMagicos || (v.eventosMagicos = []));
   function evento(v, e) { const l = ev(v); l.push(Object.assign({ t: v.time }, e)); if (l.length > 60) l.splice(0, l.length - 60); }
 
@@ -27750,7 +27804,7 @@ const AGUA = { largura: 1.7, ergue: .35, vel: 4.2, quebra: .6, poca: 2.6, alcanc
 const FOGO = { jorro: 4.5, descanso: 10, varre: 2.9, voo: .256, queima: 9, chamuscado: 4, raioFogo: .8, raioJato: 1.05, faixa: .38, dps: 6, dpsJato: 10, pegaFogo: 2, dpsCorpo: 3, passoMancha: .3 };
 
 const AguaFogo = (() => {
-  const vitimas = v => [...v.units, ...v.workers, ...(v.rival?.workers || []), ...(v.gnomes?.workers || [])];
+  const vitimas = v => [...v.units, ...v.workers, ...(v.rival?.workers || []), ...(v.gnomes?.workers || []), ...(v.gnomes2?.workers || [])];
   const evs = v => (v.eventosElementais || (v.eventosElementais = []));
   function evento(v, e) { const l = evs(v); l.push(Object.assign({ t: v.time }, e)); if (l.length > 80) l.splice(0, l.length - 80); }
   let proxId = 1;
@@ -28544,7 +28598,7 @@ const CUBO = {
 };
 
 const Compressao = (() => {
-  const vitimas = v => [...v.units, ...v.workers, ...(v.rival?.workers || []), ...(v.gnomes?.workers || [])];
+  const vitimas = v => [...v.units, ...v.workers, ...(v.rival?.workers || []), ...(v.gnomes?.workers || []), ...(v.gnomes2?.workers || [])];
   const evs = v => (v.eventosCubo || (v.eventosCubo = []));
   function evento(v, e) { const l = evs(v); l.push(Object.assign({ t: v.time }, e)); if (l.length > 60) l.splice(0, l.length - 60); }
   let proxId = 1;
@@ -29436,7 +29490,12 @@ const Missoes = (() => {
     if (!v.missoes) v.missoes = { ativas: [], nivel: {}, seq: 0, feitas: 0, trocadas: 0, fila: [], vistas: new Set() };
     return v.missoes;
   }
-  const rivalAtivo = v => Boolean(v.rival?.hall && !v.rival.hall.dead);
+  // V181: o inimigo de cada vila (no PvP a vila de lá também tem missões, contra a de cá)
+  const MP = () => typeof Lockstep !== "undefined" && Lockstep.ativo;
+  const inimigo = v => v.opponent || v.rival;
+  const timeInimigo = v => inimigo(v)?.team || "rival";
+  const nomeInimigo = () => MP() ? "do adversário" : "do Caldrogo";
+  const rivalAtivo = v => Boolean(inimigo(v)?.hall && !inimigo(v).hall.dead);
   const temSantuario = v => typeof v.hasSanctuary === "function" && v.hasSanctuary();
   const liberada = v => typeof alquimiaLiberada === "function" && alquimiaLiberada(v);
   const temPredio = (v, kind) => v.buildings.some(b => b.kind === kind && b.done && !b.dead);
@@ -29454,8 +29513,8 @@ const Missoes = (() => {
     const nivel = k => estado(v).nivel[k] || 0;
     const meta = (lista, k) => lista[Math.min(nivel(k), lista.length - 1)];
     if (rivalAtivo(v)) {
-      out.push({ tipo: "matar", chave: "matar", meta: meta(MISSOES.metas.matar, "matar"), icone: "sword", texto: n => "Abata " + n + " soldados do Caldrogo", peso: 3 });
-      if (v.rival.buildings?.some(b => !b.dead && !b.isHall)) out.push({ tipo: "destruir", chave: "destruir", meta: meta(MISSOES.metas.destruir, "destruir"), icone: "hammer", texto: n => n === 1 ? "Derrube 1 construção do Caldrogo" : "Derrube " + n + " construções do Caldrogo", peso: 1.5 });
+      out.push({ tipo: "matar", chave: "matar", meta: meta(MISSOES.metas.matar, "matar"), icone: "sword", texto: n => "Abata " + n + " soldados " + nomeInimigo(), peso: 3 });
+      if (inimigo(v).buildings?.some(b => !b.dead && !b.isHall)) out.push({ tipo: "destruir", chave: "destruir", meta: meta(MISSOES.metas.destruir, "destruir"), icone: "hammer", texto: n => n === 1 ? "Derrube 1 construção " + nomeInimigo() : "Derrube " + n + " construções " + nomeInimigo(), peso: 1.5 });
     }
     for (const r of Object.keys(MISSOES.metas.coletar)) {
       const k = "coletar:" + r;
@@ -29540,7 +29599,7 @@ const Missoes = (() => {
     }
   }
   function concluir(v, m) {
-    const E = estado(v); m.feita = true;
+    const E = estado(v); m.feita = true; m.feitaEm = v.time;
     E.nivel[m.chave] = (E.nivel[m.chave] || 0) + 1; E.feitas++;
     darPremio(v, m.premio);
     v.sound?.("complete");
@@ -29548,7 +29607,7 @@ const Missoes = (() => {
   }
   // troca missões vencidas ou cumpridas
   function passo(v) {
-    if (v.world || v.isGnomeFaction) return;
+    if ((v.world && !v.humano) || v.isGnomeFaction) return;
     const E = estado(v);
     if (v.time < MISSOES.primeiraDepois) return;
     if (E.ultimoOlho == null || v.time - E.ultimoOlho >= .5 || v.time < E.ultimoOlho) { E.ultimoOlho = v.time; olhar(v); }
@@ -29557,11 +29616,12 @@ const Missoes = (() => {
     let trocou = false;
     for (let i = 0; i < E.ativas.length; i++) {
       const m = E.ativas[i];
-      if (m.feita && !E.fila.includes(m) && !Tela.mostrando(m)) { const n = nova(v, [m.chave]); if (n) E.ativas[i] = n; else E.ativas.splice(i--, 1); trocou = true; continue; }
+      // no PvP a troca não pode depender da tela de ninguém: a cumprida sai 6 s depois
+      if (m.feita && (MP() ? v.time - (m.feitaEm ?? v.time) >= 6 : (!E.fila.includes(m) && !Tela.mostrando(m)))) { const n = nova(v, [m.chave]); if (n) E.ativas[i] = n; else E.ativas.splice(i--, 1); trocou = true; continue; }
       if (!m.feita && v.time >= m.fim) {
         const n = nova(v, [m.chave]); E.trocadas++;
         if (n) E.ativas[i] = n; else E.ativas.splice(i--, 1);
-        v.onMessage?.("⌛ Missão expirada: " + m.titulo + ". Uma nova missão chegou.");
+        if (typeof village === "undefined" || v === village) (typeof showToast === "function" ? showToast : (t => v.onMessage?.(t)))("⌛ Missão expirada: " + m.titulo + ". Uma nova missão chegou."); // só na tela do dono
         trocou = true;
       }
     }
@@ -29582,8 +29642,8 @@ const Missoes = (() => {
     // abates
     for (const u of O.vivos) if (u.dead) { O.vivos.delete(u); avancar(v, "matar", null, 1); }
     for (const b of O.predios) if (b.dead) { O.predios.delete(b); avancar(v, "destruir", null, 1); }
-    for (const u of v.units) if (u.team === "rival" && !u.dead && !u.isWorker) O.vivos.add(u);
-    for (const b of v.rival?.buildings || []) if (!b.dead && !b.isHall) O.predios.add(b);
+    for (const u of v.units) if (u.team === timeInimigo(v) && !u.dead && !u.isWorker) O.vivos.add(u);
+    for (const b of inimigo(v)?.buildings || []) if (!b.dead && !b.isHall) O.predios.add(b);
     // treino
     for (const s of v.squads || []) {
       if (O.squads.has(s.id)) continue; O.squads.add(s.id);
@@ -29597,9 +29657,9 @@ const Missoes = (() => {
   function ligarColeta(v) {
     if (v._missoesColeta || typeof architectureOf !== "function") return;
     v._missoesColeta = true;
-    architectureOf(v).bus.subscribe("recurso.entregue", e => { if (e.team === "rival" || !(e.amount > 0) || !v.missoes) return; avancar(v, "coletar", e.type, e.amount); }, "missoes");
+    architectureOf(v).bus.subscribe("recurso.entregue", e => { const meu = v.team || "jogador"; if ((meu === "jogador" ? e.team === "rival" : e.team !== meu) || !(e.amount > 0) || !v.missoes) return; avancar(v, "coletar", e.type, e.amount); }, "missoes");
   }
-  function iniciar(v) { if (!v || v.world) return; estado(v); ligarColeta(v); olhar(v); completar(v); }
+  function iniciar(v) { if (!v || (v.world && !v.humano)) return; estado(v); ligarColeta(v); olhar(v); completar(v); }
 
   // ------------------------------------------------------------ tela (painel + celebração)
   const Tela = (() => {
@@ -29795,7 +29855,8 @@ const CSS = `
 if (typeof globalThis.updateInterface === "function") {
   Ganchos.camada(globalThis, "updateInterface", "missoes:painel", ui => function (...args) {
     const out = ui(...args);
-    if (typeof village !== "undefined" && village && !village.world && !(typeof Lockstep !== "undefined" && Lockstep.ativo)) { // multiplayer: missões viram ordens na etapa 3
+    if (typeof Lockstep !== "undefined" && Lockstep.ativo) { if (typeof village !== "undefined" && village?.missoes) Missoes.Tela.atualizar(); } // PvP: as missões andam dentro da simulação; aqui só a tela
+    else if (typeof village !== "undefined" && village && !village.world) {
       if (!village.missoes) Missoes.iniciar(village);
       Missoes.passo(village);
       Missoes.Tela.atualizar();
@@ -29803,7 +29864,7 @@ if (typeof globalThis.updateInterface === "function") {
     return out;
   });
 }
-if (typeof village !== "undefined" && village && !village.world) { Missoes.iniciar(village); if (typeof document !== "undefined") Missoes.Tela.montar(); }
+if (typeof village !== "undefined" && village && !village.world) { if (!(typeof Lockstep !== "undefined" && Lockstep.ativo)) Missoes.iniciar(village); if (typeof document !== "undefined") Missoes.Tela.montar(); } // PvP: começam dentro da simulação
 
 // ===== salvar.js =====
 "use strict";
@@ -29823,7 +29884,7 @@ if (typeof village !== "undefined" && village && !village.world) { Missoes.inici
 //             o save é COPIADO por cima dela, objeto por objeto, mantendo as funções da partida
 //             nova. Objetos que só existem no save nascem com a classe certa.
 // =========================================================
-const VERSAO_JOGO = "V180";
+const VERSAO_JOGO = "V181";
 const SAVE = { banco: "aldeia-cc", loja: "saves", chave: "continuar", autosave: 120, manter: new Set(["decos", "listeners"]),
   // classes que são só "máquina" (filas de caminho, áreas de trabalho): ficam as da partida nova, vazias
   classesNovas: new Set(["NavigationQueue", "RouteWorkspace", "SeparationGrid", "CombatSectors", "AIProximity"]) };
@@ -30816,8 +30877,8 @@ const Multijogador = (() => {
     "trainSquad", "cancelSquad", "moveSquad", "attackWith", "stopSquad", "setStance", "orderMove", "startPatrol", "leavePatrol", "addPatrolPoint",
     "buyPotion", "throwPotion", "assignAlchemy", "removeAlchemyWorker", "retirarAldeoes",
     "trainFishingBoat", "cancelFishingBoat", "orderFishing", "returnFishingBoat", "stopFishingBoat", "routeBoat", "autoFish",
-    "definirEncontro", "evoluirCurral"];
-  const DEVOLVE_ERRO = new Set(["trainSquad", "buyPotion", "placeBuilding", "placeWall", "trainFishingBoat"]); // a tela mostra o texto se vier string
+    "definirEncontro", "evoluirCurral", "comprarIngrediente"];
+  const DEVOLVE_ERRO = new Set(["trainSquad", "buyPotion", "placeBuilding", "placeWall", "trainFishingBoat", "comprarIngrediente"]); // a tela mostra o texto se vier string
   // ações sobre tropas rodam no mundo (é lá que vivem tropas e esquadrões); as de economia, na vila de quem mandou
   const NO_MUNDO = new Set(["moveSquad", "attackWith", "stopSquad", "orderMove"]); // posturas e rondas rodam na vila de quem mandou (time certo)
   let aplicando = false, MUNDO = null, EU = 1;
@@ -30829,6 +30890,8 @@ const Multijogador = (() => {
     if (x === v.hall) return { $h: "J" };
     if (v.rival && x === v.rival.hall) return { $h: "R" };
     if (v.gnomes && x === v.gnomes.hall) return { $h: "G" };
+    if (v.gnomes2 && x === v.gnomes2.hall) return { $h: "G2" };
+    if (v.gnomes2 && v.gnomes2.buildings.includes(x)) return { $gb2: x.id };
     if (v.workers.includes(x)) return { $w: x.id };
     if (v.rival && v.rival.workers.includes(x)) return { $rw: x.id };
     if (v.buildings.includes(x)) return { $b: x.id };
@@ -30846,7 +30909,8 @@ const Multijogador = (() => {
   function desref(v, r) {
     if (r === null || typeof r !== "object") return r;
     if (r.$l) return r.$l.map(y => desref(v, y));
-    if (r.$h) return r.$h === "J" ? v.hall : r.$h === "R" ? v.rival?.hall : v.gnomes?.hall;
+    if (r.$h) return r.$h === "J" ? v.hall : r.$h === "R" ? v.rival?.hall : r.$h === "G2" ? v.gnomes2?.hall : v.gnomes?.hall;
+    if ("$gb2" in r) return v.gnomes2?.buildings.find(b => b.id === r.$gb2);
     if ("$w" in r) return v.workers.find(w => w.id === r.$w);
     if ("$rw" in r) return v.rival?.workers.find(w => w.id === r.$rw);
     if ("$b" in r) return v.buildings.find(b => b.id === r.$b);
@@ -30867,6 +30931,8 @@ const Multijogador = (() => {
     // ponto de encontro do Centro (predio = hall) ou de um quartel; null apaga
     definirEncontro(predio, encontro) { if (predio) predio.rally = encontro || null; return true; },
     // evolução do curral
+    // compra no Comandante desta vila (no PvP cada jogador tem o seu)
+    comprarIngrediente(material, n = 1) { const g = this.gnomes; if (!g) return "Não há vila do Comandante por perto."; return g.buy(this, material, n); },
     evoluirCurral(b, custo, tempo) { if (!b || b.pecUpgrade || !this.canPay(custo)) return false; this.pay(custo); b.pecUpgrade = tempo; return true; }
   });
 
@@ -30880,7 +30946,6 @@ const Multijogador = (() => {
       vila[m] = function (...a) {
         const base = propria || Object.getPrototypeOf(this)[m];
         if (!online(this)) return base.apply(this, a);
-        if (m === "buyPotion" || m === "throwPotion") { try { showToast("As poções entram no PvP numa próxima versão."); } catch (e) { /* ok */ } return m === "buyPotion" ? "As poções entram no PvP numa próxima versão." : false; }
         let args; try { args = a.map(x => ref(MUNDO, x)); } catch (e) { console.warn("ação sem rede:", m, e.message); return DEVOLVE_ERRO.has(m) ? "Ação indisponível no multijogador." : false; }
         salaAtual.ordem({ t: "chamar", m, a: args });
         return DEVOLVE_ERRO.has(m) ? (m === "placeBuilding" ? true : null) : true;
@@ -30916,10 +30981,20 @@ const Multijogador = (() => {
     MUNDO = mundo; EU = eu === 2 ? 2 : 1;
     if (mundo.ai) mundo.ai.update = () => {}; // sem IA: a vila de lá é de gente
     interceptar(mundo); if (mundo.rival) { interceptar(mundo.rival); mundo.rival.humano = true; } // a vila de lá segue as regras de jogador
+    // V181: cada jogador ganha a sua vila do Comandante, simples (6 aldeões coletando, casinhas, sem IA),
+    // a do jogador 1 perto da vila de cá e a do 2 na posição espelhada, perto da vila de lá
+    if (mundo.rival && !mundo.gnomes && typeof VilaGnoma !== "undefined" && VilaGnoma.simples) Lockstep.executar(() => {
+      const h = mundo.hall, r = mundo.rival.hall;
+      mundo.gnomes = VilaGnoma.simples(mundo, h, [h.x + 32, h.y + 12], "gnomos");
+      mundo.gnomes2 = VilaGnoma.simples(mundo, r, [r.x - 32, r.y - 12], "gnomos2");
+      mundo.rival.gnomes = mundo.gnomes2; // a vila de lá compra no Comandante dela
+      mundo.alquimiaPvP = mundo.rival.alquimiaPvP = true; // poções e tropas mágicas liberadas desde o começo
+      // missões para os dois, sorteadas e premiadas dentro da simulação (iguais nos dois computadores)
+      if (typeof Missoes !== "undefined") { Missoes.iniciar(mundo); Missoes.iniciar(mundo.rival); Lockstep.aoPasso = W => { Missoes.passo(W); if (W.rival) Missoes.passo(W.rival); }; }
+    });
     // começo igual para os dois: a vila de cá ganhou o bônus inicial do jogo solo; a de lá ganha o mesmo
     if (mundo.rival && !mundo.rival._bonusPvP) { mundo.rival._bonusPvP = true; for (const k of Object.keys(mundo.rival.stock)) mundo.rival.stock[k] = mundo.stock[k]; }
     globalThis.EQUIPE_LOCAL = EU === 2 ? "rival" : "jogador";
-    try { const loja = document.getElementById("potion-shop"); if (loja) loja.style.display = "none"; } catch (e) { /* sem tela */ }
     if (EU === 2 && mundo.rival) {
       const lá = mundo.rival;
       // fora da simulação, a vila de lá enxerga a de cá como "rival" (para a tela); dentro, nada muda

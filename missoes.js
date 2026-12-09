@@ -41,7 +41,12 @@ const Missoes = (() => {
     if (!v.missoes) v.missoes = { ativas: [], nivel: {}, seq: 0, feitas: 0, trocadas: 0, fila: [], vistas: new Set() };
     return v.missoes;
   }
-  const rivalAtivo = v => Boolean(v.rival?.hall && !v.rival.hall.dead);
+  // V181: o inimigo de cada vila (no PvP a vila de lá também tem missões, contra a de cá)
+  const MP = () => typeof Lockstep !== "undefined" && Lockstep.ativo;
+  const inimigo = v => v.opponent || v.rival;
+  const timeInimigo = v => inimigo(v)?.team || "rival";
+  const nomeInimigo = () => MP() ? "do adversário" : "do Caldrogo";
+  const rivalAtivo = v => Boolean(inimigo(v)?.hall && !inimigo(v).hall.dead);
   const temSantuario = v => typeof v.hasSanctuary === "function" && v.hasSanctuary();
   const liberada = v => typeof alquimiaLiberada === "function" && alquimiaLiberada(v);
   const temPredio = (v, kind) => v.buildings.some(b => b.kind === kind && b.done && !b.dead);
@@ -59,8 +64,8 @@ const Missoes = (() => {
     const nivel = k => estado(v).nivel[k] || 0;
     const meta = (lista, k) => lista[Math.min(nivel(k), lista.length - 1)];
     if (rivalAtivo(v)) {
-      out.push({ tipo: "matar", chave: "matar", meta: meta(MISSOES.metas.matar, "matar"), icone: "sword", texto: n => "Abata " + n + " soldados do Caldrogo", peso: 3 });
-      if (v.rival.buildings?.some(b => !b.dead && !b.isHall)) out.push({ tipo: "destruir", chave: "destruir", meta: meta(MISSOES.metas.destruir, "destruir"), icone: "hammer", texto: n => n === 1 ? "Derrube 1 construção do Caldrogo" : "Derrube " + n + " construções do Caldrogo", peso: 1.5 });
+      out.push({ tipo: "matar", chave: "matar", meta: meta(MISSOES.metas.matar, "matar"), icone: "sword", texto: n => "Abata " + n + " soldados " + nomeInimigo(), peso: 3 });
+      if (inimigo(v).buildings?.some(b => !b.dead && !b.isHall)) out.push({ tipo: "destruir", chave: "destruir", meta: meta(MISSOES.metas.destruir, "destruir"), icone: "hammer", texto: n => n === 1 ? "Derrube 1 construção " + nomeInimigo() : "Derrube " + n + " construções " + nomeInimigo(), peso: 1.5 });
     }
     for (const r of Object.keys(MISSOES.metas.coletar)) {
       const k = "coletar:" + r;
@@ -145,7 +150,7 @@ const Missoes = (() => {
     }
   }
   function concluir(v, m) {
-    const E = estado(v); m.feita = true;
+    const E = estado(v); m.feita = true; m.feitaEm = v.time;
     E.nivel[m.chave] = (E.nivel[m.chave] || 0) + 1; E.feitas++;
     darPremio(v, m.premio);
     v.sound?.("complete");
@@ -153,7 +158,7 @@ const Missoes = (() => {
   }
   // troca missões vencidas ou cumpridas
   function passo(v) {
-    if (v.world || v.isGnomeFaction) return;
+    if ((v.world && !v.humano) || v.isGnomeFaction) return;
     const E = estado(v);
     if (v.time < MISSOES.primeiraDepois) return;
     if (E.ultimoOlho == null || v.time - E.ultimoOlho >= .5 || v.time < E.ultimoOlho) { E.ultimoOlho = v.time; olhar(v); }
@@ -162,11 +167,12 @@ const Missoes = (() => {
     let trocou = false;
     for (let i = 0; i < E.ativas.length; i++) {
       const m = E.ativas[i];
-      if (m.feita && !E.fila.includes(m) && !Tela.mostrando(m)) { const n = nova(v, [m.chave]); if (n) E.ativas[i] = n; else E.ativas.splice(i--, 1); trocou = true; continue; }
+      // no PvP a troca não pode depender da tela de ninguém: a cumprida sai 6 s depois
+      if (m.feita && (MP() ? v.time - (m.feitaEm ?? v.time) >= 6 : (!E.fila.includes(m) && !Tela.mostrando(m)))) { const n = nova(v, [m.chave]); if (n) E.ativas[i] = n; else E.ativas.splice(i--, 1); trocou = true; continue; }
       if (!m.feita && v.time >= m.fim) {
         const n = nova(v, [m.chave]); E.trocadas++;
         if (n) E.ativas[i] = n; else E.ativas.splice(i--, 1);
-        v.onMessage?.("⌛ Missão expirada: " + m.titulo + ". Uma nova missão chegou.");
+        if (typeof village === "undefined" || v === village) (typeof showToast === "function" ? showToast : (t => v.onMessage?.(t)))("⌛ Missão expirada: " + m.titulo + ". Uma nova missão chegou."); // só na tela do dono
         trocou = true;
       }
     }
@@ -187,8 +193,8 @@ const Missoes = (() => {
     // abates
     for (const u of O.vivos) if (u.dead) { O.vivos.delete(u); avancar(v, "matar", null, 1); }
     for (const b of O.predios) if (b.dead) { O.predios.delete(b); avancar(v, "destruir", null, 1); }
-    for (const u of v.units) if (u.team === "rival" && !u.dead && !u.isWorker) O.vivos.add(u);
-    for (const b of v.rival?.buildings || []) if (!b.dead && !b.isHall) O.predios.add(b);
+    for (const u of v.units) if (u.team === timeInimigo(v) && !u.dead && !u.isWorker) O.vivos.add(u);
+    for (const b of inimigo(v)?.buildings || []) if (!b.dead && !b.isHall) O.predios.add(b);
     // treino
     for (const s of v.squads || []) {
       if (O.squads.has(s.id)) continue; O.squads.add(s.id);
@@ -202,9 +208,9 @@ const Missoes = (() => {
   function ligarColeta(v) {
     if (v._missoesColeta || typeof architectureOf !== "function") return;
     v._missoesColeta = true;
-    architectureOf(v).bus.subscribe("recurso.entregue", e => { if (e.team === "rival" || !(e.amount > 0) || !v.missoes) return; avancar(v, "coletar", e.type, e.amount); }, "missoes");
+    architectureOf(v).bus.subscribe("recurso.entregue", e => { const meu = v.team || "jogador"; if ((meu === "jogador" ? e.team === "rival" : e.team !== meu) || !(e.amount > 0) || !v.missoes) return; avancar(v, "coletar", e.type, e.amount); }, "missoes");
   }
-  function iniciar(v) { if (!v || v.world) return; estado(v); ligarColeta(v); olhar(v); completar(v); }
+  function iniciar(v) { if (!v || (v.world && !v.humano)) return; estado(v); ligarColeta(v); olhar(v); completar(v); }
 
   // ------------------------------------------------------------ tela (painel + celebração)
   const Tela = (() => {
@@ -400,7 +406,8 @@ const CSS = `
 if (typeof globalThis.updateInterface === "function") {
   Ganchos.camada(globalThis, "updateInterface", "missoes:painel", ui => function (...args) {
     const out = ui(...args);
-    if (typeof village !== "undefined" && village && !village.world && !(typeof Lockstep !== "undefined" && Lockstep.ativo)) { // multiplayer: missões viram ordens na etapa 3
+    if (typeof Lockstep !== "undefined" && Lockstep.ativo) { if (typeof village !== "undefined" && village?.missoes) Missoes.Tela.atualizar(); } // PvP: as missões andam dentro da simulação; aqui só a tela
+    else if (typeof village !== "undefined" && village && !village.world) {
       if (!village.missoes) Missoes.iniciar(village);
       Missoes.passo(village);
       Missoes.Tela.atualizar();
@@ -408,4 +415,4 @@ if (typeof globalThis.updateInterface === "function") {
     return out;
   });
 }
-if (typeof village !== "undefined" && village && !village.world) { Missoes.iniciar(village); if (typeof document !== "undefined") Missoes.Tela.montar(); }
+if (typeof village !== "undefined" && village && !village.world) { if (!(typeof Lockstep !== "undefined" && Lockstep.ativo)) Missoes.iniciar(village); if (typeof document !== "undefined") Missoes.Tela.montar(); } // PvP: começam dentro da simulação

@@ -1,4 +1,6 @@
 "use strict";
+// V181: todas as vilas do Comandante que esta tela enxerga (no PvP são duas: a sua e a do adversário)
+function comandantesDe(v){const out=[];for(const g of [v?.gnomes,v?.gnomes2,v?.rival?.gnomes,v?.rival?.gnomes2])if(g&&!out.includes(g))out.push(g);return out;}
 // V84: profundidade de desenho dos prédios. Muro (1 casa) usa o centro da casa:
 // quem está na frente do muro é desenhado por cima dele, e quem está atrás fica atrás.
 // Antes o muro tinha o mesmo desvio dos prédios altos (+1,5) e cobria o soldado da frente.
@@ -910,7 +912,7 @@ class VillageMap {
 
     this.hits.reverse();
     const behind = (sum, px, py, tx, ty) => { for (let i = 0; i < covers.length; i++) { const c = covers[i]; if (sum < c.depth && this.podeCobrir(c.area, tx, ty) && hasPoint(c.shape, px, py)) return true; } return false; };
-    for (const list of [village.workers, village.rival?.workers, village.gnomes?.workers]) if (list) for (const worker of list) {
+    for (const list of [village.workers, village.rival?.workers, ...comandantesDe(village).map(g => g.workers)]) if (list) for (const worker of list) {
       if (worker.noCentro || !this.visibleAt(worker.x, worker.y)) continue;
       const wx = (worker.x - worker.y) * TILE_X, wy = (worker.x + worker.y) * TILE_Y - 16;
       if (behind(worker.x + worker.y, wx, wy, worker.x, worker.y)) {
@@ -1028,7 +1030,7 @@ class VillageMap {
     const list = this._allBuildings || (this._allBuildings = []); list.length = 0;
     for (const b of village.buildings) list.push(b);
     if (village.rival) for (const b of village.rival.buildings) list.push(b);
-    if(village.gnomes)for(const b of village.gnomes.buildings)if(!b.dead)list.push(b);
+    for(const g of comandantesDe(village))for(const b of g.buildings)if(!b.dead)list.push(b);
     return list;
   }
   hitRec(obj, kind, shape, cx, cy, flag) {
@@ -1164,11 +1166,11 @@ class VillageMap {
     const list=this.drawableList;list.length=0;const w=this.village;
     this.addDrawable(list,w.hall,"hall",w.hall.x+w.hall.y+6.5,2);
     if(w.rival&&!w.rival.hall.dead)this.addDrawable(list,w.rival.hall,"enemyHall",w.rival.hall.x+w.rival.hall.y+6.5,2);
-    if(w.gnomes&&!w.gnomes.lost)this.addDrawable(list,w.gnomes.hall,"enemyHall",w.gnomes.hall.x+w.gnomes.hall.y+6.5,2);
-    for(const buildings of [w.buildings,w.rival?.buildings||[],w.gnomes?.buildings||[]])for(const b of buildings)if(b.kind!=="fazenda")this.addDrawable(list,b,"building",buildingDepth(b),b.size/2);
+    const cmds=comandantesDe(w);for(const g of cmds)if(!g.lost)this.addDrawable(list,g.hall,"enemyHall",g.hall.x+g.hall.y+6.5,2);
+    for(const buildings of [w.buildings,w.rival?.buildings||[],...cmds.map(g=>g.buildings)])for(const b of buildings)if(b.kind!=="fazenda")this.addDrawable(list,b,"building",buildingDepth(b),b.size/2);
     for(const u of w.units)this.addDrawable(list,u,"unit",u.x+u.y);
     for(const b of w.boats||[])this.addDrawable(list,b,"boat",b.x+b.y);
-    for(const workers of [w.workers,w.rival?.workers||[],w.gnomes?.workers||[]])for(const a of workers)if(!a.noCentro)this.addDrawable(list,a,"worker",a.x+a.y); // V171: dentro do Centro não aparece
+    for(const workers of [w.workers,w.rival?.workers||[],...cmds.map(g=>g.workers)])for(const a of workers)if(!a.noCentro)this.addDrawable(list,a,"worker",a.x+a.y); // V171: dentro do Centro não aparece
     for(const a of w.sheep)this.addDrawable(list,a,"sheep",a.x+a.y);
     // V112: objetos de cenário (casa da senhora, personagens da Jornada...): {x, y, depth, draw(ctx, view) -> contorno}
     if(w.decos)for(const d of w.decos)if(!d.hidden)this.addDrawable(list,d,"deco",d.depth??d.x+d.y);
@@ -1300,12 +1302,12 @@ class VillageMap {
       const rivalHall = this.village.rival.hall;
       polygon(ctx, diamond(rivalHall.x, rivalHall.y, 4), "#ff4a3a", "#ffb2a0", 8);
     }
-    if(this.village.gnomes&&!this.village.gnomes.lost){const h=this.village.gnomes.hall;polygon(ctx,diamond(h.x,h.y,HALL_SIZE),"#3d6a9e","#e6e2d6",8);}
-    for (const b of [...this.village.buildings, ...(this.village.rival?.buildings || []),...(this.village.gnomes?.buildings || [])]) {
-      const color = b.team === "gnomos" ? "#5b8fd0" : b.team === "rival" ? "#e95349" : b.kind === "fazenda" ? (b.exhausted ? "#8a6a42" : "#d9c25a") : BUILDINGS[b.kind].wall ? "#cfc8b4" : b.done ? "#e9b56c" : "#a08a5e";
+    const cmds=comandantesDe(this.village);for(const g of cmds)if(!g.lost){const h=g.hall;polygon(ctx,diamond(h.x,h.y,HALL_SIZE),"#3d6a9e","#e6e2d6",8);}
+    for (const b of [...this.village.buildings, ...(this.village.rival?.buildings || []),...cmds.flatMap(g=>g.buildings)]) {
+      const color = b.team === "gnomos" || b.team === "gnomos2" ? "#5b8fd0" : b.team === "rival" ? "#e95349" : b.kind === "fazenda" ? (b.exhausted ? "#8a6a42" : "#d9c25a") : BUILDINGS[b.kind].wall ? "#cfc8b4" : b.done ? "#e9b56c" : "#a08a5e";
       polygon(ctx, diamond(b.x, b.y, b.size), color, BUILDINGS[b.kind].wall ? null : "#f6d797", 4);
     }
-    for (const worker of [...this.village.workers, ...(this.village.rival?.workers || []),...(this.village.gnomes?.workers || [])]) if (!worker.noCentro) oval(ctx, ...project(worker.x, worker.y), dot, dot * .75, worker.team === "gnomos" ? "#e6e2d6" : worker.team === "rival" ? "#ff7866" : "#8fe3ff", "#0b2a33", dot * .25);
+    for (const worker of [...this.village.workers, ...(this.village.rival?.workers || []),...cmds.flatMap(g=>g.workers)]) if (!worker.noCentro) oval(ctx, ...project(worker.x, worker.y), dot, dot * .75, worker.team === "gnomos" || worker.team === "gnomos2" ? "#e6e2d6" : worker.team === "rival" ? "#ff7866" : "#8fe3ff", "#0b2a33", dot * .25);
     if (typeof drawFishingMinimap === "function") drawFishingMinimap(this);
     const [left, top] = this.worldAt(0, 0);
     ctx.strokeStyle = "#fbebba";

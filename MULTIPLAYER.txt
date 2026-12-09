@@ -10,9 +10,13 @@ PvP — UM CONTRA O OUTRO (V179)
 - Ganha quem destruir o Centro da Cidade do outro.
 - Também dá para jogar por código de sala ("Jogar com código de sala"), por exemplo mandando o código no WhatsApp.
 - Cada um só manda nas suas coisas. O servidor carimba quem deu cada ordem, e uma ordem sobre aldeão, prédio ou tropa do outro é ignorada.
-- Ainda fora do PvP nesta versão:
-  - poções (a loja some na partida online);
-  - Jornada, missões e save.
+- V181: cada jogador tem a SUA vila do Comandante, do lado da sua vila (a do jogador 2 na posição espelhada).
+  - Ela é simples: as casinhas dela e 6 aldeões coletando os ingredientes, 2 em cada recurso. Não tem IA, não cresce e não constrói.
+  - O Comandante é aliado do dono e inimigo do outro: dá para atacar o do adversário, e é preciso defender o seu.
+  - Ingredientes: toque no Centro do seu Comandante para comprar.
+  - Poções e tropas mágicas valem para os dois. Cada poção é do time de quem jogou: cura e fúria nas suas tropas; raio, gelo, veneno, raízes, areia e redemoinho nos inimigos.
+  - Missões para os dois, contra o adversário, sorteadas e premiadas dentro da simulação.
+- Ainda fora do PvP: a Jornada (prólogo e história) e o save.
 
 COMO FUNCIONA (etapas 1 e 2, prontas na V178)
 ---------------------------------------------

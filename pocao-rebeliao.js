@@ -88,7 +88,7 @@ POCAO_MIRA.rebeliao = { pode: (v, x, y) => Rebeliao.podeJogar(v, x, y), area: 1.
 Ganchos.camada(Village.prototype, "update", "rebeliao:passo", update => function (dt) {
   const out = update.call(this, dt);
   if (this.world || !this.rebelioes?.length) return out;
-  for (const z of this.rebelioes) Rebeliao.passo(this, z);
+  for (const z of this.rebelioes) comTimeDaPocao(z.team, () => Rebeliao.passo(this, z));
   this.rebelioes = this.rebelioes.filter(z => !z.fim);
   return out;
 });
@@ -131,7 +131,7 @@ const RebeliaoVisual = (() => {
   }
   function deco(st, nome, draw) { const d = { x: 0, y: 0, depth: 0, rebeliao: nome, draw: ctx => { try { draw(ctx); } catch (e) { if (!deco.erro) { deco.erro = true; console.error("rebeliao", nome, e); } } return null; } }; return d; }
   function preparar(view) {
-    const v = view.village; if (!v || v.world) return;
+    const v = view.village?.world || view.village; if (!v) return;
     if (!(v.rebelioes?.length || estados.size)) return;
     cena = v;
     const lista = v.decos || (v.decos = []), usados = new Set();

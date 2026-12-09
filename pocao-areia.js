@@ -33,7 +33,7 @@ const AREIA = {
 };
 
 const AreiaMovedica = (() => {
-  const F = { team: "jogador" };
+  const F = { get team() { return (globalThis.POCAO_TIME || "jogador"); } }; // V181: o time de quem jogou
   function podeJogar(v, x, y) {
     if (!(v.potionStock().areia > 0)) return "Você não tem a poção " + POCOES.tipos.areia.nome + ".";
     if (!inside(Math.floor(x), Math.floor(y))) return "Não dá para jogar aí.";
@@ -62,13 +62,13 @@ const AreiaMovedica = (() => {
   function vitimas(v) {
     const out = [];
     for (const u of v.units) if (v.isAlive(u) && !u.boat && u.type !== "bombarda" && u.type !== "catapulta") out.push(u);
-    for (const lista of [v.workers, v.rival?.workers || [], v.gnomes?.workers || []]) for (const w of lista) if (v.isAlive(w) && v.hostileTo(F, w)) out.push(w);
+    for (const lista of [v.workers, v.rival?.workers || [], v.gnomes?.workers || [], v.gnomes2?.workers || []]) for (const w of lista) if (v.isAlive(w) && v.hostileTo(F, w)) out.push(w);
     return out;
   }
   function engolir(v, z, u) {
     const forte = (u.maxHp || u.hp) > AREIA.engole * 1.5;
     const dano = forte ? AREIA.engole : Math.ceil(u.hp) + 1, nFx = v.fx.length, nC = v.corpses?.length ?? 0;
-    if (v.hostileTo(F, u)) { u.lastAttackerTeam = "jogador"; v.damage(u, dano, F, 0); }
+    if (v.hostileTo(F, u)) { u.lastAttackerTeam = (globalThis.POCAO_TIME || "jogador"); v.damage(u, dano, F, 0); }
     else v.damage(u, dano, null, 0);
     // engolido: sem jorro de sangue e sem corpo em cima da areia (o corpo foi para baixo)
     for (let i = v.fx.length - 1; i >= nFx; i--) if (v.fx[i].kind === "hit" || v.fx[i].kind === "death") v.fx.splice(i, 1);
@@ -104,9 +104,10 @@ const AreiaMovedica = (() => {
   }
   // as SUAS tropas contornam a areia: o passo que entraria no círculo vira um passo pela borda
   function contornar(v, u, x0, y0, alvo) {
-    if (u.team !== "jogador" || !v.areias?.length) return;
+    if (!v.areias?.length) return;
     const t = v.time;
     for (const z of v.areias) {
+      if ((z.team || "jogador") !== u.team) continue; // V181: só o time dono contorna a própria areia
       if (t - z.t0 < .05 || t - z.t0 > AREIA.formar + AREIA.duracao) continue;
       const R = AREIA.area + AREIA.desvio, d0 = Math.hypot(x0 - z.x, y0 - z.y), d1 = Math.hypot(u.x - z.x, u.y - z.y);
       if (d0 < R - AREIA.desvio * 2 || d1 >= R) continue; // já estava dentro (jogaram em cima): afunda; ou não entrou
@@ -121,7 +122,7 @@ const AreiaMovedica = (() => {
       if (Math.abs(tx - ty) > .02) u.face = tx - ty > 0 ? 1 : -1;
     }
   }
-  const tropaDentro = (v, x, y) => v.units.some(u => u.team === "jogador" && !u.dead && Math.hypot(u.x - x, u.y - y) <= AREIA.area);
+  const tropaDentro = (v, x, y) => v.units.some(u => u.team === (globalThis.POCAO_TIME || "jogador") && !u.dead && Math.hypot(u.x - x, u.y - y) <= AREIA.area);
   return { podeJogar, jogar, passo, raio, ativa, contornar, tropaDentro };
 })();
 
@@ -136,7 +137,7 @@ POCAO_MIRA.areia = {
 Ganchos.camada(Village.prototype, "update", "areia:passo", update => function (dt) {
   const out = update.call(this, dt);
   if (this.world || !this.areias?.length) return out;
-  for (const z of this.areias) AreiaMovedica.passo(this, z, dt);
+  for (const z of this.areias) comTimeDaPocao(z.team, () => AreiaMovedica.passo(this, z, dt));
   this.areias = this.areias.filter(z => !z.fim);
   return out;
 });
@@ -274,7 +275,7 @@ const AreiaVisual = (() => {
     for (const d of usados) if (!lista.includes(d)) lista.push(d);
   }
   function preparar(view) {
-    const v = view.village; if (!v || v.world) return;
+    const v = view.village?.world || view.village; if (!v) return;
     if (!(v.areias?.length || estados.size)) return;
     const t = v.time, dt = Math.max(0, Math.min(.1, t - (relogio ?? t))); relogio = t; cena = v;
     for (const z of v.areias || []) estado(z);

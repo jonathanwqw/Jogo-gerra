@@ -143,7 +143,7 @@ const PERF86 = { splatHz: 8, splatMaxPixels: 4e6, sheepNear: .1, sheepFar: .2, s
     const stamp = this._stamp = (this._stamp || 0) + 1;
     let order = 0;
     const visit = list => { for (const e of list) { this.order.set(e, order++); e._sectorStamp = stamp; this.move(e); } };
-    visit(world.units); visit(world.workers); if (world.rival) visit(world.rival.workers); if(world.gnomes)visit(world.gnomes.workers);
+    visit(world.units); visit(world.workers); if (world.rival) visit(world.rival.workers); if(world.gnomes)visit(world.gnomes.workers);if(world.gnomes2)visit(world.gnomes2.workers);
     visit(world.combatBuildings());
     // quem saiu das listas ou morreu sai da grade (como a reconstrução completa fazia)
     for (const [e, key] of this.membership) if (e._sectorStamp !== stamp || closed(e)) { this.cells.get(key)?.delete(e); this.membership.delete(e); }

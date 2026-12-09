@@ -59,7 +59,7 @@ class GnomeVillage extends Village {
  }
  get soldiers(){return 0;}
  get population(){return this.workers.filter(w=>!w.dead).length;}
- spawn(p){const w=super.spawn(p);w.gnomo=true;w.team="gnomos";w.owner=this;return w;}
+ spawn(p){const w=super.spawn(p);w.gnomo=true;w.team=this.team||"gnomos";w.owner=this;return w;}
  train(order){if(this.lost)return false;const before={...this.stock},ok=super.train(order);if(ok)this.recordSpending(before);return ok;}
  trainSquad(){return "A vila do Comandante não treina tropas.";}
  trainFishingBoat(){return "O Comandante coleta seus ingredientes em terra.";}
@@ -101,8 +101,15 @@ class GnomeVillage extends Village {
   if(this.lost)return;
   if(this.hall.dead||(!this.workers.some(w=>!w.dead))){this.lose();return;}
   this.units=this.world.units;this.squads=this.world.squads;this.time=this.world.time-dt;this.update(dt);this.hall.maxHp=this.level.hp;
-  if(this.world.time>=this.postsAfter){this.postsAfter=this.world.time+8;this.strategy.planCamps();}
   if(this.world.time>=this.sourceAfter){this.sourceAfter=this.world.time+10;this.refreshSources();}
+  // V181 (PvP): vila simples — só os aldeões que nasceram com ela, coletando; não cresce, não constrói, sem IA
+  if(this.simples){
+   if(this.world.time>=this.thinkAfter){this.thinkAfter=this.world.time+3;
+    const papeis=["madeira","comida","ouro","pedra","madeira","ouro"];
+    this.workers.forEach((w,i)=>{if(w.dead||w.task)return;const n=this.nearestResource(papeis[i%papeis.length],this.hall.x+2,this.hall.y+2,45)||this.nearestResource(papeis[(i+1)%papeis.length],this.hall.x+2,this.hall.y+2,45);if(n)this.gather(w,n);});}
+   return;
+  }
+  if(this.world.time>=this.postsAfter){this.postsAfter=this.world.time+8;this.strategy.planCamps();}
   if(!this.job&&this.world.time>=this.thinkAfter){this.job=this.commander.decisionSteps();this.thinkAfter=this.world.time+2;}
   const end=performance.now()+.5;let steps=0;
   while(this.job&&steps++<6&&performance.now()<end)if(this.job.next().done)this.job=null;
@@ -110,7 +117,7 @@ class GnomeVillage extends Village {
 }
 const VilaGnoma=(()=>{
  function relationship(J){return J?.aceitouPedido===true&&J?.curou===true?"aliados":"hostil";}
- function plot(world,origin){
+ function plot(world,origin,base=world.hall){
   const [cx,cy]=origin||[world.hall.x+32,world.hall.y+12],size=HALL_SIZE;
   for(let r=6;r<70;r+=3)for(let i=0;i<24;i++){
    const a=i*Math.PI/12,x=Math.round(cx+Math.cos(a)*r),y=Math.round(cy+Math.sin(a)*r);
@@ -121,7 +128,7 @@ const VilaGnoma=(()=>{
    if(!ok)continue;
    // Reutiliza a abertura inicial de lotes do rival; apenas corta madeira do terreno.
    const removed=[];for(let yy=y-4;yy<y+size+4;yy++)for(let xx=x-4;xx<x+size+4;xx++){const n=world.nodes.get(indexOfTile(xx,yy));if(n){removed.push(n);world.nodes.delete(indexOfTile(xx,yy));}}
-   const exits=world.around(x,y,size),start=world.around(world.hall.x,world.hall.y,HALL_SIZE)[0];
+   const exits=world.around(x,y,size),start=world.around(base.x,base.y,HALL_SIZE)[0];
    if(start&&exits.length&&world.path(start[0],start[1],exits))return [x,y];
    for(const n of removed)world.nodes.set(indexOfTile(n.x,n.y),n);
   }
@@ -135,9 +142,25 @@ const VilaGnoma=(()=>{
  Ganchos.camada(Village.prototype,"update","gnomos:vila",base=>function(dt){
   const out=base.call(this,dt);if(this.world||this.result)return out;
   const J=this.jornada;if(!this.gnomes&&J?.povoado?.aberto&&this.time>=(this.gnomeSetupRetryAt||0)){this.gnomeSetupRetryAt=this.time+10;ensure(this,J);}
-  if(this.gnomes)this.gnomes.tick(dt);return out;
+  if(this.gnomes)this.gnomes.tick(dt);if(this.gnomes2)this.gnomes2.tick(dt);return out;
  });
- return {ensure,relationship,plot};
+ // V181 (PvP): a vila do Comandante de cada jogador — simples, perto dele, com casinhas e 6 aldeões
+ function simples(world,base,origem,time){
+  const p=plot(world,origem,base);if(!p)return null;
+  const g=new GnomeVillage(world,...p,"aliados");g.simples=true;g.team=time;g.hall.team=time;
+  for(const w of g.workers)w.team=time;
+  const livres=g.around(p[0],p[1],HALL_SIZE);
+  for(let i=0;g.workers.length<6&&i<livres.length;i+=2)g.spawn([livres[i][0]+.5,livres[i][1]+.5]);
+  let casas=0;
+  for(let r=6;r<14&&casas<4;r+=2)for(let k=0;k<12&&casas<4;k++){
+   const a=k*Math.PI/6+r,x=Math.round(p[0]+1+Math.cos(a)*r),y=Math.round(p[1]+1+Math.sin(a)*r);
+   if(world.placementProblem(x,y,2)||world.water?.wet?.[indexOfTile(x,y)])continue;
+   const b={id:g.nextBuildingId++,kind:"casa",x,y,size:2,paidCost:{},hp:HOUSE.hp,maxHp:HOUSE.hp,progress:1,done:true,started:true,queue:[],training:0,team:time,owner:g};
+   g.buildings.push(b);world.occupy(b);casas++;
+  }
+  return g;
+ }
+ return {ensure,relationship,plot,simples};
 })();
 
 const MercadoGnomo=(()=>{
@@ -150,7 +173,7 @@ const MercadoGnomo=(()=>{
   '<section class="panel-group"><h3>Ingredientes <small>comprar 1 por toque</small></h3>'+Object.entries(GNOME_GOODS).map(linha).join("")+'</section>'+
   '<p id="gnome-trade-note" class="note"></p></div>';
  document.body.appendChild(panel);document.addEventListener("keydown",e=>{if(e.key==="Escape")uiWrite(panel,"hidden",true);});byId("gnome-market-close").addEventListener("click",()=>uiWrite(panel,"hidden",true));
- panel.addEventListener("click",e=>{const b=e.target.closest("button[data-gnome-buy]");if(!b)return;const g=village.gnomes;if(!g)return;const err=g.buy(village,b.dataset.gnomeBuy);showToast(err||"Ingrediente comprado.");updateInterface();});
+ panel.addEventListener("click",e=>{const b=e.target.closest("button[data-gnome-buy]");if(!b)return;const g=village.gnomes;if(!g)return;const err=village.comprarIngrediente?village.comprarIngrediente(b.dataset.gnomeBuy):g.buy(village,b.dataset.gnomeBuy);showToast(err||"Ingrediente comprado.");updateInterface();});
  function refresh(){if(panel.hidden)return;const g=village.gnomes;if(!g){uiWrite(panel,"hidden",true);return;}
   uiWrite(byId("gnome-relation"),"textContent",g.lost?"Vila perdida":g.relation==="aliados"?"Aliado · vende o que os coletores dele trazem":"Hostil · comércio fechado");
   uiWrite(byId("gnome-town-pop"),"textContent",g.workers.length+" moradores");uiWrite(byId("gnome-town-level"),"textContent","Centro nível "+g.hall.level);uiWrite(byId("gnome-your-gold"),"textContent",Math.floor(village.stock.ouro));

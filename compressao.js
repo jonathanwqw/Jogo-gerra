@@ -33,7 +33,7 @@ const CUBO = {
 };
 
 const Compressao = (() => {
-  const vitimas = v => [...v.units, ...v.workers, ...(v.rival?.workers || []), ...(v.gnomes?.workers || [])];
+  const vitimas = v => [...v.units, ...v.workers, ...(v.rival?.workers || []), ...(v.gnomes?.workers || []), ...(v.gnomes2?.workers || [])];
   const evs = v => (v.eventosCubo || (v.eventosCubo = []));
   function evento(v, e) { const l = evs(v); l.push(Object.assign({ t: v.time }, e)); if (l.length > 60) l.splice(0, l.length - 60); }
   let proxId = 1;

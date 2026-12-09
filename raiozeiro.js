@@ -16,7 +16,7 @@
 const RAIOZEIRO = { saltos: 3, alcanceSalto: 2.5, danoSalto: .75, intervalo: .14, choque: .6 };
 
 const Raiozeiro = (() => {
-  const vitimas = v => [...v.units, ...v.workers, ...(v.rival?.workers || []), ...(v.gnomes?.workers || [])];
+  const vitimas = v => [...v.units, ...v.workers, ...(v.rival?.workers || []), ...(v.gnomes?.workers || []), ...(v.gnomes2?.workers || [])];
   function choque(v, u) {
     const t = v.time;
     u._shock = Math.max(u._shock || 0, t + RAIOZEIRO.choque); u._choqueRaio = t;

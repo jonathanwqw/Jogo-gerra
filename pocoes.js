@@ -1,4 +1,6 @@
 "use strict";
+// V181: time de quem jogou a poção que está agindo agora (no PvP há dois times jogando)
+function comTimeDaPocao(time, fn) { const antes = globalThis.POCAO_TIME; globalThis.POCAO_TIME = time || "jogador"; try { return fn(); } finally { globalThis.POCAO_TIME = antes; } }
 // =========================================================
 // Aldeia CC — V90: POÇÕES DO SANTUÁRIO ARCANO (estilo feitiços do Clash of Clans)
 // - Compra no Santuário Arcano, só com ouro, 3 unidades por vez.
@@ -64,7 +66,22 @@ const pocaoURL = kind => { const c = pocaoSprite(kind); return c ? c.toDataURL()
     const stock=this.alchemyStock();for(const [k,n] of Object.entries(ALQUIMIA.receitas[kind]))stock[k]=Math.max(0,stock[k]-n);
     this.potionStock()[kind]++;this.sound?.("purchase");return null;
   };
-  P.throwPotion = function (kind, x, y) {
+  // V181: quem jogou a poção. Enquanto ela é jogada e enquanto faz efeito, POCAO_TIME diz de que time ela é
+  // (cura e fúria só nas tropas do dono; raio, gelo, veneno... só nos inimigos dele).
+  const LISTAS_POCAO = ["potionZones", "raios", "raizes", "areias", "rebelioes", "nevoas", "gelos", "venenos", "whirls"];
+  Object.assign(P, { throwPotion(kind, x, y) {
+    const W = this.world || this, time = this.team || "jogador", antes = new Map();
+    for (const o of [this, W]) for (const k of LISTAS_POCAO) if (Array.isArray(o[k])) antes.set(o[k], o[k].length);
+    const ok = comTimeDaPocao(time, () => this.lancarPocao(kind, x, y));
+    for (const o of [this, W]) for (const k of LISTAS_POCAO) {
+      const arr = o[k]; if (!Array.isArray(arr)) continue;
+      const n0 = antes.get(arr) || 0; if (arr.length <= n0) continue;
+      const novos = arr.slice(n0); for (const z of novos) if (z && typeof z === "object" && !z.team) z.team = time;
+      if (o !== W) { arr.splice(n0); (W[k] || (W[k] = [])).push(...novos); } // o efeito roda no mundo
+    }
+    return ok;
+  } });
+  P.lancarPocao = function (kind, x, y) {
     if (kind === "redemoinho") return typeof Redemoinho !== "undefined" && Redemoinho.jogar(this, x, y); // V144: regras próprias
     if (kind === "raio" || kind === "raizes") return typeof PocoesV146 !== "undefined" && PocoesV146.jogar(this, kind, x, y); // V146
     if (kind === "areia") return typeof AreiaMovedica !== "undefined" && AreiaMovedica.jogar(this, x, y); // V149
@@ -72,16 +89,20 @@ const pocaoURL = kind => { const c = pocaoSprite(kind); return c ? c.toDataURL()
     if (kind === "nevoa" || kind === "gelo" || kind === "veneno") return typeof PocoesV150 !== "undefined" && PocoesV150.jogar(this, kind, x, y); // V150
     const s = this.potionStock(); if (!POCOES.tipos[kind] || !(s[kind] > 0) || !inside(Math.floor(x), Math.floor(y))) return false;
     s[kind]--;
-    (this.potionZones || (this.potionZones = [])).push({ kind, x, y, thrown: this.time, start: this.time + POCOES.fall, end: this.time + POCOES.fall + POCOES.duration, nextPulse: this.time + POCOES.fall });
+    // V181: o efeito vive no mundo e lembra de quem é (no PvP a vila de lá também joga)
+    const W = this.world || this;
+    (W.potionZones || (W.potionZones = [])).push({ kind, x, y, team: this.team || "jogador", thrown: W.time, start: W.time + POCOES.fall, end: W.time + POCOES.fall + POCOES.duration, nextPulse: W.time + POCOES.fall });
     return true;
   };
   const inZone = (z, e) => distanceSq(e.x, e.y, z.x, z.y) <= POCOES.radius ** 2;
   Ganchos.camada(Village.prototype, "update", "pocoes:zonas", update => function (dt) {
     const out = update.call(this, dt);
     if (this.world || !this.potionZones?.length) return out;
-    const t = this.time, mine = this.units.filter(u => u.team === "jogador" && !u.dead);
+    const t = this.time, porTime = {};
     for (const z of this.potionZones) {
       if (t < z.start || t > z.end) continue;
+      const time = z.team || "jogador", mine = porTime[time] || (porTime[time] = this.units.filter(u => u.team === time && !u.dead));
+      const aldeoes = time === "rival" && this.rival ? this.rival.workers : this.workers;
       // V151: cada poção com o seu som ao quebrar (Celeridade segue com o vidro quebrando)
       if (!z.opened) { z.opened = true; this.sound?.(z.kind === "furia" ? "pocaoFuria" : z.kind === "cura" ? "pocaoCura" : "catapultBreak", z.x, z.y); z.nextLoopSnd = t + 3.9; }
       if (z.kind === "cura" && t >= z.nextLoopSnd && t < z.end - 1) { z.nextLoopSnd = t + 3.8; this.sound?.("pocaoCuraLoop", z.x, z.y); } // V151: a cura continua soando
@@ -90,7 +111,7 @@ const pocaoURL = kind => { const c = pocaoSprite(kind); return c ? c.toDataURL()
         while (t >= z.nextPulse && z.nextPulse <= z.end) {
           z.nextPulse += POCOES.healPulse; z.pulses = (z.pulses || 0) + 1;
           for (const u of mine) if (inZone(z, u) && u.hp < u.maxHp) { u.hp = Math.min(u.maxHp, u.hp + u.maxHp * POCOES.healShare); u._healAt = t; }
-          for (const w of this.workers) if (!w.dead && inZone(z, w) && w.hp < WORKER.hp) { w.hp = Math.min(WORKER.hp, w.hp + WORKER.hp * POCOES.healShare); w._healAt = t; }
+          for (const w of aldeoes) if (!w.dead && inZone(z, w) && w.hp < WORKER.hp) { w.hp = Math.min(WORKER.hp, w.hp + WORKER.hp * POCOES.healShare); w._healAt = t; }
         }
       } else for (const u of mine) if (inZone(z, u)) u[z.kind === "furia" ? "_fury" : "_haste"] = t + .4;
     }
@@ -113,7 +134,7 @@ const pocaoURL = kind => { const c = pocaoSprite(kind); return c ? c.toDataURL()
     const w = world(this);
     if (unit._sinkSlow > w.time) speed *= unit._sinkSpeed || .3;
     if (unit._frozen > w.time) speed *= typeof GELO !== "undefined" ? GELO.lento : .3; // V150: congelado
-    if (w.areias?.length && unit.team === "jogador" && typeof AreiaMovedica !== "undefined") {
+    if (w.areias?.length && w.areias.some(a => (a.team || "jogador") === unit.team) && typeof AreiaMovedica !== "undefined") { // V181: quem contorna é o time dono da areia
       const x0 = unit.x, y0 = unit.y, out = mover.call(this, unit, dt, speed, stopAt);
       AreiaMovedica.contornar(w, unit, x0, y0, unit.route?.[unit.route.length - 1] || unit.goal);
       return out;
@@ -197,7 +218,7 @@ function pocaoParticulas(view, z, dt) {
   }
 }
 function drawPocoes(ctx, view) {
-  const v = view.village, t = v.time, dt = Math.max(0, Math.min(.1, t - (POCAO_FX.time ?? t))); POCAO_FX.time = t;
+  const v = view.village.world || view.village, t = v.time, dt = Math.max(0, Math.min(.1, t - (POCAO_FX.time ?? t))); POCAO_FX.time = t;
   const kx = TILE_X * Math.SQRT2, ky = TILE_Y * Math.SQRT2;
   for (const z of v.potionZones || []) {
     const tp = POCOES.tipos[z.kind], [cx, cy] = project(z.x, z.y);
@@ -381,7 +402,7 @@ const Pocoes = { armed: null };
     if (typeof RebeliaoVisual !== "undefined" && RebeliaoVisual.corpo(ctx, unit, time, c => drawUnit(c, unit, time, c === ctx && selected))) return; // V153: fantasma
     if (typeof PocoesV150Visual !== "undefined" && PocoesV150Visual.corpo(ctx, unit, time, c => drawUnit(c, unit, time, c === ctx && selected))) return;
     const fury = unit._fury > time, haste = unit._haste > time;
-    if (unit.team !== "jogador" || (!fury && !haste)) return base(ctx, unit, time, selected);
+    if (unit.team !== (globalThis.EQUIPE_LOCAL || "jogador") || (!fury && !haste)) return base(ctx, unit, time, selected);
     const [x, y] = project(unit.x, unit.y), g = POCOES.grow;
     ctx.save(); ctx.translate(x, y); ctx.scale(g, g); ctx.translate(-x, -y);
     base(ctx, unit, time, selected);
@@ -408,7 +429,7 @@ const Pocoes = { armed: null };
       const v = view?.village; if (!v) return;
       const t = v.time;
       for (const u of v.units) {
-        if (u.dead || u.team !== "jogador" || !(t - (u._inHeal ?? -9) < .4)) { if (u) u._hpShown = null; continue; }
+        if (u.dead || u.team !== (globalThis.EQUIPE_LOCAL || "jogador") || !(t - (u._inHeal ?? -9) < .4)) { if (u) u._hpShown = null; continue; }
         const ratio = clamp(u.hp / u.maxHp, 0, 1);
         u._hpShown = u._hpShown == null ? ratio : u._hpShown + (ratio - u._hpShown) * .18; // enche aos poucos
         const [ux, uy] = project(u.x, u.y), big = UNIT_TYPES[u.type]?.mounted, by = uy - (big ? 62 : 52);

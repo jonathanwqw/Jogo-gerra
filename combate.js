@@ -365,7 +365,7 @@ Object.assign(Village.prototype, {
         this.fx.push({ kind: p.kind === "ball" ? "boom" : "dust", x: p.x1, y: p.y1 });
         this.sound(p.kind === "ball" ? "explode" : "rockHit", p.x1, p.y1);
         const probe = { team: p.team };
-        for (const victim of [...this.units, ...this.workers, ...(this.rival?.workers || []), ...(this.gnomes?.workers || []), ...this.combatBuildings()]) {
+        for (const victim of [...this.units, ...this.workers, ...(this.rival?.workers || []), ...(this.gnomes?.workers || []), ...(this.gnomes2?.workers || []), ...this.combatBuildings()]) {
           if (!this.isAlive(victim) || !this.hostileTo(probe, victim)) continue;
           const d = Math.sqrt(this.targetDistanceSq(p.x1, p.y1, victim));
           if (d <= p.spec.splash) this.damage(victim, Math.round(this.calcDamage(p.spec, victim) * (d < .35 ? 1 : .5)), p.shooter, Math.atan2(victim.y - p.y1, victim.x - p.x1));

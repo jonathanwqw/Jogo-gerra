@@ -28,7 +28,7 @@ const AGUA = { largura: 1.7, ergue: .35, vel: 4.2, quebra: .6, poca: 2.6, alcanc
 const FOGO = { jorro: 4.5, descanso: 10, varre: 2.9, voo: .256, queima: 9, chamuscado: 4, raioFogo: .8, raioJato: 1.05, faixa: .38, dps: 6, dpsJato: 10, pegaFogo: 2, dpsCorpo: 3, passoMancha: .3 };
 
 const AguaFogo = (() => {
-  const vitimas = v => [...v.units, ...v.workers, ...(v.rival?.workers || []), ...(v.gnomes?.workers || [])];
+  const vitimas = v => [...v.units, ...v.workers, ...(v.rival?.workers || []), ...(v.gnomes?.workers || []), ...(v.gnomes2?.workers || [])];
   const evs = v => (v.eventosElementais || (v.eventosElementais = []));
   function evento(v, e) { const l = evs(v); l.push(Object.assign({ t: v.time }, e)); if (l.length > 80) l.splice(0, l.length - 80); }
   let proxId = 1;

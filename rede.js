@@ -18,7 +18,7 @@ const Rede = (() => {
     const fila = [], info = { codigo: null, voce: null, semente: null, chave: null, jogadores: [], partida: null, alinharAte: null, alinhadoEnviado: false, esperandoSeguir: false, progressoOutro: null };
     let ws = null, fechadoDePropósito = false, tentativas = 0, voltarPedido = null, mundo = null, ultimoProgresso = 0;
     const emitir = (nome, dado) => { try { eventos[nome] && eventos[nome](dado, info); } catch (e) { console.warn("evento", nome, e); } };
-    const mandar = m => { if (info.encerrada) return false; const t = JSON.stringify(m); if (ws && ws.readyState === 1) ws.send(t); else fila.push(t); };
+    const mandar = m => { if (info.encerrada || info.reconstruindo) return false; const t = JSON.stringify(m); if (ws && ws.readyState === 1) ws.send(t); else fila.push(t); };
     function encerrar(m) {
       info.encerrada = true; info.esperandoSeguir = true;
       info.motivoFim = m.mensagem || (m.motivo === "abandono" ? "O adversário abandonou a partida." : "Fim de partida.");
@@ -27,7 +27,7 @@ const Rede = (() => {
     }
     // peneira: só avisa "alinhado" quando chegou exatamente ao último turno pedido
     function verificarAlinhamento() {
-      const p = info.partida; if (info.encerrada || !p || info.alinharAte === null || info.alinhadoEnviado) return;
+      const p = info.partida; if (info.encerrada || info.reconstruindo || !p || info.alinharAte === null || info.alinhadoEnviado) return;
       if (p.turnoRecebido < info.alinharAte) return;
       if (Lockstep.numeroPasso !== (info.alinharAte + 1) * Lockstep.PASSOS_POR_TURNO) return;
       info.alinhadoEnviado = true;
@@ -76,14 +76,23 @@ const Rede = (() => {
               encerrar(fim); emitir("fim", fim); return;
             }
             info.jogadores = m.jogadores || info.jogadores; info.alinharAte = null; info.esperandoSeguir = false; info.progressoOutro = null;
-            try { sessionStorage.removeItem("aldeia-refazer-" + info.codigo); } catch (e) { /* sem armazenamento */ }
             if (typeof Multijogador !== "undefined") Multijogador.dessinc = false;
             break;
           case "fim": encerrar(m); break;
           case "progresso": info.progressoOutro = m.fracao; break;
-          case "refazer": // peneira: o resumo não bateu — refaz a partida inteira pelo registro do servidor
-            try { const k = "aldeia-refazer-" + info.codigo, n = +(sessionStorage.getItem(k) || 0); if (n < 3) { sessionStorage.setItem(k, n + 1); location.reload(); } else { const fim = {t:"fim",motivo:"dessincronia",mensagem:"A recuperação não foi concluída. Volte ao menu para iniciar outra partida."}; encerrar(fim); emitir("fim",fim); } } catch (e) { location.reload(); }
+          case "refazer": {
+            if (info.reconstruindo) return;
+            info.reconstruindo = true; info.esperandoSeguir = true;
+            info.partida?.interromper();
+            fechadoDePropósito = true;
+            // Recria do turno zero com a semente e o lado confirmados pelo servidor.
+            const busca = new URLSearchParams(location.search);
+            busca.set("semente", String(m.semente ?? info.semente));
+            busca.set("eu", String(m.voce ?? info.voce));
+            if ("?" + busca.toString() === location.search) location.reload();
+            else location.replace("?" + busca.toString());
             break;
+          }
           case "versao": // peneira: versão diferente sempre desencontra — atualiza e volta
             atualizarVersao(m.atual); break;
         }

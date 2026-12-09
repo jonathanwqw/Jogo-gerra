@@ -540,7 +540,7 @@ const Rede = (() => {
     const fila = [], info = { codigo: null, voce: null, semente: null, chave: null, jogadores: [], partida: null, alinharAte: null, alinhadoEnviado: false, esperandoSeguir: false, progressoOutro: null };
     let ws = null, fechadoDePropósito = false, tentativas = 0, voltarPedido = null, mundo = null, ultimoProgresso = 0;
     const emitir = (nome, dado) => { try { eventos[nome] && eventos[nome](dado, info); } catch (e) { console.warn("evento", nome, e); } };
-    const mandar = m => { if (info.encerrada) return false; const t = JSON.stringify(m); if (ws && ws.readyState === 1) ws.send(t); else fila.push(t); };
+    const mandar = m => { if (info.encerrada || info.reconstruindo) return false; const t = JSON.stringify(m); if (ws && ws.readyState === 1) ws.send(t); else fila.push(t); };
     function encerrar(m) {
       info.encerrada = true; info.esperandoSeguir = true;
       info.motivoFim = m.mensagem || (m.motivo === "abandono" ? "O adversário abandonou a partida." : "Fim de partida.");
@@ -549,7 +549,7 @@ const Rede = (() => {
     }
     // peneira: só avisa "alinhado" quando chegou exatamente ao último turno pedido
     function verificarAlinhamento() {
-      const p = info.partida; if (info.encerrada || !p || info.alinharAte === null || info.alinhadoEnviado) return;
+      const p = info.partida; if (info.encerrada || info.reconstruindo || !p || info.alinharAte === null || info.alinhadoEnviado) return;
       if (p.turnoRecebido < info.alinharAte) return;
       if (Lockstep.numeroPasso !== (info.alinharAte + 1) * Lockstep.PASSOS_POR_TURNO) return;
       info.alinhadoEnviado = true;
@@ -598,14 +598,23 @@ const Rede = (() => {
               encerrar(fim); emitir("fim", fim); return;
             }
             info.jogadores = m.jogadores || info.jogadores; info.alinharAte = null; info.esperandoSeguir = false; info.progressoOutro = null;
-            try { sessionStorage.removeItem("aldeia-refazer-" + info.codigo); } catch (e) { /* sem armazenamento */ }
             if (typeof Multijogador !== "undefined") Multijogador.dessinc = false;
             break;
           case "fim": encerrar(m); break;
           case "progresso": info.progressoOutro = m.fracao; break;
-          case "refazer": // peneira: o resumo não bateu — refaz a partida inteira pelo registro do servidor
-            try { const k = "aldeia-refazer-" + info.codigo, n = +(sessionStorage.getItem(k) || 0); if (n < 3) { sessionStorage.setItem(k, n + 1); location.reload(); } else { const fim = {t:"fim",motivo:"dessincronia",mensagem:"A recuperação não foi concluída. Volte ao menu para iniciar outra partida."}; encerrar(fim); emitir("fim",fim); } } catch (e) { location.reload(); }
+          case "refazer": {
+            if (info.reconstruindo) return;
+            info.reconstruindo = true; info.esperandoSeguir = true;
+            info.partida?.interromper();
+            fechadoDePropósito = true;
+            // Recria do turno zero com a semente e o lado confirmados pelo servidor.
+            const busca = new URLSearchParams(location.search);
+            busca.set("semente", String(m.semente ?? info.semente));
+            busca.set("eu", String(m.voce ?? info.voce));
+            if ("?" + busca.toString() === location.search) location.reload();
+            else location.replace("?" + busca.toString());
             break;
+          }
           case "versao": // peneira: versão diferente sempre desencontra — atualiza e volta
             atualizarVersao(m.atual); break;
         }
@@ -18540,7 +18549,7 @@ const BUILD_MENU = [
   { id: "mina", group: "eco", name: "Mina", symbol: "mine", hotkey: "", cost: BUILDINGS.mina.cost, time: BUILDINGS.mina.time,
     text: "Obrigatória para coletar ouro. Até 5 mineiros, que entregam aqui. Guarda até 150; cheia, 3 aldeões levam tudo ao Centro. 90 de madeira + 20 de ouro. 1.000 de vida. Ocupa 2×2." },
   { id: "santuario", group: "mil", name: "Santuário Arcano", symbol: "sanctuary", hotkey: "", cost: BUILDINGS.santuario.cost, time: BUILDINGS.santuario.time,
-    text: "Magos e curandeiros. Libera no Centro nível 2. Vende poções só com ouro (3 unidades por compra): Lágrima de Eir (cura), Sangue Berserker (fúria) e Galope de Sleipnir (velocidade). Jogue no chão pela loja de poções. 1.200 de vida. Ocupa 2×2." },
+    text: "Prepara poções e treina tropas encantadas com ingredientes. Libera no Centro nível 2. 1.200 de vida. Ocupa 2×2." },
   { id: "quartel", group: "mil", name: "Quartel", symbol: "barracks", hotkey: "W", cost: BARRACKS.cost, time: BARRACKS.time,
     text: "Treina infantaria e arqueiros: espadachins, lanceiros, arqueiros (Centro nível 2) e dardeiros. 1.200 de vida. Ocupa 3×3." },
   { id: "torre", group: "mil", name: "Atalaia", symbol: "tower", hotkey: "E", cost: BUILDINGS.torre.cost, time: BUILDINGS.torre.time,
@@ -18564,12 +18573,15 @@ const costChips = cost => Object.entries(cost).map(([type, amount]) =>
 // V177: construções divididas em categorias (estilo Age of Empires) — toca na categoria e abre só ela.
 const BUILD_CATS = [
   { id: "casa", nome: "Moradia", icone: "house", itens: ["casa"] },
-  { id: "comida", nome: "Comida", icone: "wheat", itens: ["moinho", "fazenda", "curral", "cais"] },
+  { id: "comida", nome: "Comida", icone: "wheat", itens: ["moinho", "fazenda", "curral"] },
   { id: "coleta", nome: "Coleta", icone: "lumbercamp", itens: ["madeireira", "pedreira", "mina"] },
-  { id: "mil", nome: "Militar", icone: "barracks", itens: ["quartel", "cavalarica", "fundicao", "santuario"] },
-  { id: "def", nome: "Defesa", icone: "tower", itens: ["torre", "palicada", "muralha"] }
+  { id: "naval", nome: "Naval", icone: "boat", itens: ["cais"] },
+  { id: "mil", nome: "Militar", icone: "barracks", itens: ["quartel", "cavalarica", "fundicao"] },
+  { id: "def", nome: "Defesa", icone: "tower", itens: ["torre", "palicada", "muralha"] },
+  { id: "arcano", nome: "Alquimia", icone: "sanctuary", itens: ["santuario", ...Object.keys(ALQUIMIA.postos)] }
 ];
-for (const item of BUILD_MENU) if (!BUILD_CATS.some(c => c.itens.includes(item.id))) BUILD_CATS[2].itens.push(item.id);
+const outrasObras = BUILD_MENU.filter(item => !BUILD_CATS.some(c => c.itens.includes(item.id)));
+if (outrasObras.length) BUILD_CATS.push({ id: "outras", nome: "Outras", icone: "hammer", itens: outrasObras.map(item => item.id) });
 let buildCatAberta = "casa";
 const buildButton = item =>
   '<button type="button" class="cmd' + (item.locked ? " locked" : "") + '" data-action="build" data-build="' + item.id + '" id="build-' + item.id +
@@ -24987,7 +24999,7 @@ const AlquimiaUI=(()=>{
  const stockMarkup=()=>'<div class="alchemy-wallet" role="group" aria-label="Ingredientes">'+Object.entries(ALQUIMIA.materiais).map(([k,m])=>'<span title="'+m.nome+'">'+iconIn(m.icone)+'<small>'+m.nome+'</small><strong id="ingredient-'+k+'">'+format(Math.floor(village.alchemyStock()[k]))+'</strong></span>').join("")+'</div>';
  const recipeMarkup=k=>Object.entries(ALQUIMIA.receitas[k]).map(([m,n])=>'<span class="ingredient-price">'+iconIn(ALQUIMIA.materiais[m].icone)+n+' '+ALQUIMIA.materiais[m].nome+'</span>').join(" · ");
  Ganchos.camada(globalThis,"buildingMarkup","alquimia:painel",markup=>function(b){
-  if(b.kind==="santuario"&&b.done)return subject("Santuário Arcano","","sanctuary")+stockMarkup()+pocoesPreparaveis().map(([k,t])=>'<section class="panel-group"><div class="alchemy-potion"><img src="'+pocaoURL(k)+'" width="48" height="48" alt=""><strong>'+t.nome+'</strong><span id="pc-n-'+k+'"></span></div><p class="alchemy-recipe">'+recipeMarkup(k)+'</p>'+action("pot-buy-"+k,"Preparar 1","sanctuary")+'</section>').join("")+action("demolish","Demolir santuário","trash","action-sub");
+  if(b.kind==="santuario"&&b.done)return subject("Santuário Arcano","","sanctuary")+stockMarkup()+'<details class="arcano-grupo" open><summary>'+iconIn("ingErvas")+' Poções</summary>'+pocoesPreparaveis().map(([k,t])=>'<section class="panel-group"><div class="alchemy-potion"><img src="'+pocaoURL(k)+'" width="48" height="48" alt=""><strong>'+t.nome+'</strong><span id="pc-n-'+k+'"></span></div><p class="alchemy-recipe">'+recipeMarkup(k)+'</p>'+action("pot-buy-"+k,"Preparar 1","sanctuary")+'</section>').join("")+'</details>'+action("demolish","Demolir santuário","trash","action-sub");
   const spec=ALQUIMIA.postos[b.kind];if(!spec||!b.done)return markup(b);
   return subject(spec.nome,"",spec.icone)+stockMarkup()+'<section class="panel-group"><h3>Coletores <span id="alchemy-assigned"></span></h3>'+action("alchemy-add","Designar coletor","person")+action("alchemy-remove","Retirar coletor","stop")+'<p id="alchemy-note" class="note"></p></section>'+action("demolish","Demolir posto","trash","action-sub");
  });
@@ -25219,17 +25231,55 @@ const MercadoGnomo=(()=>{
  // V143: o comércio usa as mesmas peças dos painéis do jogador (retrato, estatísticas,
  // botões de ação com ícones e divisórias), na mesma lateral.
  const panel=document.createElement("aside");panel.id="gnome-market";panel.className="sidebar gnome-market";panel.hidden=true;panel.setAttribute("aria-label","Comércio com o Comandante");
- const linha=([k,s])=>{const m=ALQUIMIA.materiais[k];return '<button type="button" class="action gnome-buy" data-gnome-buy="'+k+'">'+iconIn(m.icone)+'<span>'+m.nome+'<small class="gnome-stock">À venda: <b id="gnome-stock-'+k+'">0</b></small></span><span class="right">'+iconIn("ouro")+s.price+'</span></button>';};
+ const lotes = [10, 20, 50, 100];
+ const pedidos = Object.fromEntries(Object.keys(GNOME_GOODS).map(k => [k, 0]));
+ const linha = ([k, item]) => {
+  const material = ALQUIMIA.materiais[k];
+  return '<section class="gnome-item"><h4>'+iconIn(material.icone)+material.nome+'</h4>'+
+   '<div class="gnome-meta"><span>Em estoque <b id="gnome-stock-'+k+'">0</b></span><span>'+iconIn("ouro")+item.price+' por unidade</span></div>'+
+   '<div class="gnome-lotes" role="group" aria-label="Quantidade de '+material.nome+'">'+
+   lotes.map(n=>'<button type="button" data-gnome-material="'+k+'" data-gnome-add="'+n+'" aria-label="Adicionar '+n+'">+'+n+'</button>').join("")+'</div>'+
+   '<div class="gnome-meta" aria-live="polite"><span>Quantidade <b id="gnome-qty-'+k+'">0</b></span><span>'+iconIn("ouro")+'<b id="gnome-total-'+k+'">0</b> de ouro</span></div>'+
+   '<div class="gnome-controls"><button type="button" class="action" data-gnome-buy="'+k+'">'+iconIn("sack")+'<span>Comprar</span></button>'+
+   '<button type="button" class="action" data-gnome-clear="'+k+'">'+iconIn("close")+'<span>Limpar</span></button></div><p id="gnome-warning-'+k+'" class="gnome-warning" role="status" hidden></p></section>';
+ };
  panel.innerHTML='<div class="side-content">'+subject("Vila do Comandante",'<span id="gnome-relation"></span>',"hall","#5b8fd0",false).replace('</div></div>','</div><button class="icon-button subject-clear" type="button" id="gnome-market-close" title="Fechar" aria-label="Fechar comércio">'+icon("close")+'</button></div>')+
-  '<dl class="stats">'+stat("População","gnome-town-pop")+stat("Progresso","gnome-town-level")+'<div><dt>'+iconIn("ouro")+'Seu ouro</dt><dd id="gnome-your-gold"></dd></div></dl>'+
-  '<section class="panel-group"><h3>Ingredientes <small>comprar 1 por toque</small></h3>'+Object.entries(GNOME_GOODS).map(linha).join("")+'</section>'+
+  '<dl class="stats"><div><dt>'+iconIn("people")+'População</dt><dd id="gnome-town-pop"></dd></div><div><dt>'+iconIn("hall")+'Centro</dt><dd id="gnome-town-level"></dd></div><div><dt>'+iconIn("ouro")+'Seu ouro</dt><dd id="gnome-your-gold"></dd></div></dl>'+
+  '<section class="panel-group"><h3>'+iconIn("sack")+' Ingredientes</h3>'+Object.entries(GNOME_GOODS).map(linha).join("")+'</section>'+
   '<p id="gnome-trade-note" class="note"></p></div>';
  document.body.appendChild(panel);document.addEventListener("keydown",e=>{if(e.key==="Escape")uiWrite(panel,"hidden",true);});byId("gnome-market-close").addEventListener("click",()=>uiWrite(panel,"hidden",true));
- panel.addEventListener("click",e=>{const b=e.target.closest("button[data-gnome-buy]");if(!b)return;const g=village.gnomes;if(!g)return;const err=village.comprarIngrediente?village.comprarIngrediente(b.dataset.gnomeBuy):g.buy(village,b.dataset.gnomeBuy);showToast(err||"Ingrediente comprado.");updateInterface();});
+ panel.addEventListener("click",e=>{
+  const b=e.target.closest("button"), g=village.gnomes;
+  if(!b || !g)return;
+  const {gnomeMaterial,gnomeAdd,gnomeBuy,gnomeClear}=b.dataset;
+  if(gnomeAdd) pedidos[gnomeMaterial]+=Number(gnomeAdd);
+  else if(gnomeClear) pedidos[gnomeClear]=0;
+  else if(gnomeBuy && pedidos[gnomeBuy]>0){
+   const count=pedidos[gnomeBuy];
+   const err=village.comprarIngrediente?village.comprarIngrediente(gnomeBuy,count):g.buy(village,gnomeBuy,count);
+   if(!err)pedidos[gnomeBuy]=0;
+   showToast(err||(Lockstep.ativo?"Pedido enviado.":"Comprou "+count+" × "+ALQUIMIA.materiais[gnomeBuy].nome+"."));
+  }
+  updateInterface();
+ });
  function refresh(){if(panel.hidden)return;const g=village.gnomes;if(!g){uiWrite(panel,"hidden",true);return;}
-  uiWrite(byId("gnome-relation"),"textContent",g.lost?"Vila perdida":g.relation==="aliados"?"Aliado · vende o que os coletores dele trazem":"Hostil · comércio fechado");
-  uiWrite(byId("gnome-town-pop"),"textContent",g.workers.length+" moradores");uiWrite(byId("gnome-town-level"),"textContent","Centro nível "+g.hall.level);uiWrite(byId("gnome-your-gold"),"textContent",Math.floor(village.stock.ouro));
-  for(const [k,s]of Object.entries(GNOME_GOODS)){const n=g.available(k);uiWrite(byId("gnome-stock-"+k),"textContent",n);uiWrite(panel.querySelector('[data-gnome-buy="'+k+'"]'),"disabled",g.lost||g.relation!=="aliados"||n<1||!village.canPay({ouro:s.price}));}
+  uiWrite(byId("gnome-relation"),"textContent",g.lost?"Vila perdida":g.relation==="aliados"?"Comércio aliado":"Comércio fechado");
+  uiWrite(byId("gnome-town-pop"),"textContent",g.workers.length+" moradores");uiWrite(byId("gnome-town-level"),"textContent","Nível "+g.hall.level);uiWrite(byId("gnome-your-gold"),"textContent",Math.floor(village.stock.ouro));
+  for(const [k,item] of Object.entries(GNOME_GOODS)){
+   const stock=g.available(k), count=pedidos[k], cost=count*item.price;
+   uiWrite(byId("gnome-stock-"+k),"textContent",stock);
+   uiWrite(byId("gnome-qty-"+k),"textContent",count);
+   uiWrite(byId("gnome-total-"+k),"textContent",cost);
+   const buy=panel.querySelector('[data-gnome-buy="'+k+'"]');
+   const locked=g.lost||g.relation!=="aliados";
+   const warning=count>stock?"Estoque insuficiente.":!village.canPay({ouro:cost})?"Ouro insuficiente.":"";
+   const note=byId("gnome-warning-"+k);
+   uiWrite(note,"textContent",warning);
+   uiWrite(note,"hidden",locked||!warning);
+   uiWrite(buy,"disabled",locked||!count||Boolean(warning));
+   for(const button of panel.querySelectorAll('[data-gnome-material="'+k+'"]'))uiWrite(button,"disabled",locked||count+Number(button.dataset.gnomeAdd)>1000000);
+   uiWrite(panel.querySelector('[data-gnome-clear="'+k+'"]'),"disabled",!count);
+  }
   uiWrite(byId("gnome-trade-note"),"textContent",g.lost?"Você perdeu esse fornecedor nesta partida.":g.relation!=="aliados"?"A relação depende de aceitar o pedido da senhora e curar o mensageiro do Comandante.":"Só está à venda o que os coletores do Comandante já trouxeram. Proteja a vila e o Centro dele.");
  }
  function open(){abrirPainelUnico("gnomeMarket");if(typeof setSelection==="function")setSelection({kind:"none"},false);uiWrite(panel,"hidden",false);refresh();}
@@ -25245,7 +25295,7 @@ const MercadoGnomo=(()=>{
    if(hit.gnomeHall)open();else showToast("Vila do Comandante. Negocie no Centro dele.");return;
   }}if(!panel.hidden)uiWrite(panel,"hidden",true);return base(x,y,modifier,touch);
  });
- const style=document.createElement("style");style.textContent=`.gnome-market{position:fixed;right:0;top:0;bottom:0;width:min(340px,92%);z-index:160}.gnome-market[hidden]{display:none}.gnome-market .gnome-buy>span:not(.right):not([data-icon]){display:flex;flex-direction:column;gap:2px}.gnome-market .gnome-stock{font-weight:600;font-size:.76rem;color:var(--muted)}.gnome-market .gnome-stock b{color:var(--ink)}.gnome-market .action:disabled>[data-icon]{display:inline-block;opacity:.85}`;(document.head||document.body).appendChild(style);
+
  let saved=null;try{saved=localStorage.getItem("aldeia-gnomos-relacao");}catch(_){}
  if(!village.jornada&&["aliados","hostil"].includes(saved))VilaGnoma.ensure(village,null,saved);
  return {open,refresh};
@@ -29544,17 +29594,17 @@ if (typeof buildingMarkup === "function") {
   Ganchos.camada(globalThis, "buildingMarkup", "tropas-arcanas:painel", markup => function (b) {
     const html = markup(b);
     if (b.kind !== "santuario" || !b.done || !BUILDINGS.santuario.trains) return html;
-    const botoes = '<div class="command-grid" role="group" aria-label="Tropas mágicas">' + BUILDINGS.santuario.trains.map((key, i) => {
+    const botoes = '<div class="command-grid" role="group" aria-label="Tropas encantadas">' + BUILDINGS.santuario.trains.map((key, i) => {
       const sq = SQUADS[key];
       return '<button type="button" class="cmd" data-action="train-squad" data-squad="' + key + '" id="sq-' + key + '" title="' + sq.name + '" aria-label="Treinar ' + sq.name + '">' +
         '<kbd>' + TRAIN_KEYS[i] + '</kbd>' + iconIn(sq.symbol) + cardPadlock + '<span class="cmd-badge">×' + sq.count + '</span><span class="cmd-name">' + sq.short + '</span>' +
         '<span class="cmd-costs">' + costChips(sq.cost) + '</span><span class="cmd-costs cmd-ingredientes">' + TropasArcanas.chips(TropasArcanas.receita(key)) + '</span></button>';
     }).join("") + '</div><div id="cmd-info" class="cmd-info" aria-live="polite"></div>';
     const k = html.indexOf('id="action-demolish"'), corte = k > 0 ? html.lastIndexOf("<button", k) : -1, antes = corte > 0 ? html.slice(0, corte) : html, depois = corte > 0 ? html.slice(corte) : "";
-    return antes + '<section class="panel-group"><h3>Tropas mágicas <small>valor + ingredientes do Comandante</small></h3>' + botoes +
+    return antes + '<details class="arcano-grupo"><summary>'+iconIn("sanctuary")+' Tropas encantadas</summary>' + botoes +
       '<div id="bk-training"><ul class="queue" id="bk-list"></ul><progress id="bk-progress" aria-label="Progresso do treino" max="1"></progress>' +
       '<p id="bk-note" class="note"></p>' + action("cancel-squad", "Cancelar último da fila", "close", "action-sub") + '</div>' +
-      '<p id="bk-rally" class="note"></p></section>' + depois;
+      '<p id="bk-rally" class="note"></p></details>' + depois;
   });
   Ganchos.camada(globalThis, "updateBuildingPanel", "tropas-arcanas:atualizar", update => function (b) {
     const out = update(b);
@@ -30170,7 +30220,8 @@ if (typeof village !== "undefined" && village && !village.world) { if (!(typeof 
 //             o save é COPIADO por cima dela, objeto por objeto, mantendo as funções da partida
 //             nova. Objetos que só existem no save nascem com a classe certa.
 // =========================================================
-const VERSAO_JOGO = "V187";
+const VERSAO_JOGO = "V188";
+const VERSAO_SAVE = "V187"; // V188 mantém o formato e lê partidas locais da V187.
 const SAVE = { banco: "aldeia-cc", loja: "saves", chave: "continuar", autosave: 120, manter: new Set(["decos", "listeners"]),
   // classes que são só "máquina" (filas de caminho, áreas de trabalho): ficam as da partida nova, vazias
   classesNovas: new Set(["NavigationQueue", "RouteWorkspace", "SeparationGrid", "CombatSectors", "AIProximity"]) };
@@ -30332,7 +30383,7 @@ const Salvar = (() => {
   // Entrada antiga mantida por compatibilidade. A limpeza automática está desativada.
   async function limparVersoesAntigas() { return []; }
   const metadados = (s,chave) => ({...(s?.meta || {}),versao:s?.meta?.versao || "desconhecida",chave,
-    compativel:chave === SAVE.chave && s?.meta?.versao === VERSAO_JOGO,versaoAtual:VERSAO_JOGO});
+    compativel:chave === SAVE.chave && s?.meta?.versao === VERSAO_SAVE,versaoAtual:VERSAO_JOGO});
   async function info() {
     try {
       const atual = await op("readonly", l => l.get(SAVE.chave));
@@ -30342,7 +30393,7 @@ const Salvar = (() => {
       let antigo = null;
       for (const chave of chaves) {
         const s = await op("readonly", l => l.get(chave));
-        if (s !== undefined && s?.meta?.versao !== VERSAO_JOGO && (!antigo || (+s?.meta?.quando || 0) > (+antigo.quando || 0))) antigo = metadados(s,chave);
+        if (s !== undefined && s?.meta?.versao !== VERSAO_SAVE && (!antigo || (+s?.meta?.quando || 0) > (+antigo.quando || 0))) antigo = metadados(s,chave);
       }
       return antigo;
     } catch (e) { return null; }
@@ -30359,7 +30410,7 @@ const Salvar = (() => {
       const leitura = loja.get(SAVE.chave);
       leitura.onsuccess = () => {
         const anterior = leitura.result;
-        if (anterior === undefined || (!arquivarAtual && anterior?.meta?.versao === VERSAO_JOGO)) { loja.put(novo,SAVE.chave); return; }
+        if (anterior === undefined || (!arquivarAtual && anterior?.meta?.versao === VERSAO_SAVE)) { loja.put(novo,SAVE.chave); return; }
         // Busca uma chave livre: nenhum arquivo prévio é sobrescrito, mesmo com datas iguais.
         const prefixo = "arquivo:" + encodeURIComponent(String(anterior?.meta?.versao || "desconhecida")) + ":" + String(anterior?.meta?.quando || 0) + ":";
         const tentar = n => {
@@ -30383,7 +30434,7 @@ const Salvar = (() => {
     try {
       const geracao = novaGeracao, t0 = performance.now(), nos = serializar(village);
       const j = village.jornada;
-      const meta = { versao: VERSAO_JOGO, quando: Date.now(), tempo: village.time, motivo, modo: typeof MODO_JORNADA !== "undefined" && MODO_JORNADA ? "historia" : "classico",
+      const meta = { versao: VERSAO_SAVE, quando: Date.now(), tempo: village.time, motivo, modo: typeof MODO_JORNADA !== "undefined" && MODO_JORNADA ? "historia" : "classico",
         objetivo: j?.objetivo || null, populacao: village.workers.length + village.units.filter(u => u.team === "jogador" && !u.dead).length, ms: 0 };
       meta.ms = Math.round(performance.now() - t0);
       await gravarSave({meta,nos},geracao !== geracaoSalva);
@@ -30395,7 +30446,7 @@ const Salvar = (() => {
   }
   async function carregar() {
     const s = await op("readonly", l => l.get(SAVE.chave));
-    if (!s || s.meta?.versao !== VERSAO_JOGO) return false;
+    if (!s || s.meta?.versao !== VERSAO_SAVE) return false;
     restaurar(s.nos, village);
     depoisDeCarregar();
     ultimoAuto = village.time;

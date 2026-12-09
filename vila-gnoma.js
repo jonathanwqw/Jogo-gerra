@@ -171,17 +171,55 @@ const MercadoGnomo=(()=>{
  // V143: o comércio usa as mesmas peças dos painéis do jogador (retrato, estatísticas,
  // botões de ação com ícones e divisórias), na mesma lateral.
  const panel=document.createElement("aside");panel.id="gnome-market";panel.className="sidebar gnome-market";panel.hidden=true;panel.setAttribute("aria-label","Comércio com o Comandante");
- const linha=([k,s])=>{const m=ALQUIMIA.materiais[k];return '<button type="button" class="action gnome-buy" data-gnome-buy="'+k+'">'+iconIn(m.icone)+'<span>'+m.nome+'<small class="gnome-stock">À venda: <b id="gnome-stock-'+k+'">0</b></small></span><span class="right">'+iconIn("ouro")+s.price+'</span></button>';};
+ const lotes = [10, 20, 50, 100];
+ const pedidos = Object.fromEntries(Object.keys(GNOME_GOODS).map(k => [k, 0]));
+ const linha = ([k, item]) => {
+  const material = ALQUIMIA.materiais[k];
+  return '<section class="gnome-item"><h4>'+iconIn(material.icone)+material.nome+'</h4>'+
+   '<div class="gnome-meta"><span>Em estoque <b id="gnome-stock-'+k+'">0</b></span><span>'+iconIn("ouro")+item.price+' por unidade</span></div>'+
+   '<div class="gnome-lotes" role="group" aria-label="Quantidade de '+material.nome+'">'+
+   lotes.map(n=>'<button type="button" data-gnome-material="'+k+'" data-gnome-add="'+n+'" aria-label="Adicionar '+n+'">+'+n+'</button>').join("")+'</div>'+
+   '<div class="gnome-meta" aria-live="polite"><span>Quantidade <b id="gnome-qty-'+k+'">0</b></span><span>'+iconIn("ouro")+'<b id="gnome-total-'+k+'">0</b> de ouro</span></div>'+
+   '<div class="gnome-controls"><button type="button" class="action" data-gnome-buy="'+k+'">'+iconIn("sack")+'<span>Comprar</span></button>'+
+   '<button type="button" class="action" data-gnome-clear="'+k+'">'+iconIn("close")+'<span>Limpar</span></button></div><p id="gnome-warning-'+k+'" class="gnome-warning" role="status" hidden></p></section>';
+ };
  panel.innerHTML='<div class="side-content">'+subject("Vila do Comandante",'<span id="gnome-relation"></span>',"hall","#5b8fd0",false).replace('</div></div>','</div><button class="icon-button subject-clear" type="button" id="gnome-market-close" title="Fechar" aria-label="Fechar comércio">'+icon("close")+'</button></div>')+
-  '<dl class="stats">'+stat("População","gnome-town-pop")+stat("Progresso","gnome-town-level")+'<div><dt>'+iconIn("ouro")+'Seu ouro</dt><dd id="gnome-your-gold"></dd></div></dl>'+
-  '<section class="panel-group"><h3>Ingredientes <small>comprar 1 por toque</small></h3>'+Object.entries(GNOME_GOODS).map(linha).join("")+'</section>'+
+  '<dl class="stats"><div><dt>'+iconIn("people")+'População</dt><dd id="gnome-town-pop"></dd></div><div><dt>'+iconIn("hall")+'Centro</dt><dd id="gnome-town-level"></dd></div><div><dt>'+iconIn("ouro")+'Seu ouro</dt><dd id="gnome-your-gold"></dd></div></dl>'+
+  '<section class="panel-group"><h3>'+iconIn("sack")+' Ingredientes</h3>'+Object.entries(GNOME_GOODS).map(linha).join("")+'</section>'+
   '<p id="gnome-trade-note" class="note"></p></div>';
  document.body.appendChild(panel);document.addEventListener("keydown",e=>{if(e.key==="Escape")uiWrite(panel,"hidden",true);});byId("gnome-market-close").addEventListener("click",()=>uiWrite(panel,"hidden",true));
- panel.addEventListener("click",e=>{const b=e.target.closest("button[data-gnome-buy]");if(!b)return;const g=village.gnomes;if(!g)return;const err=village.comprarIngrediente?village.comprarIngrediente(b.dataset.gnomeBuy):g.buy(village,b.dataset.gnomeBuy);showToast(err||"Ingrediente comprado.");updateInterface();});
+ panel.addEventListener("click",e=>{
+  const b=e.target.closest("button"), g=village.gnomes;
+  if(!b || !g)return;
+  const {gnomeMaterial,gnomeAdd,gnomeBuy,gnomeClear}=b.dataset;
+  if(gnomeAdd) pedidos[gnomeMaterial]+=Number(gnomeAdd);
+  else if(gnomeClear) pedidos[gnomeClear]=0;
+  else if(gnomeBuy && pedidos[gnomeBuy]>0){
+   const count=pedidos[gnomeBuy];
+   const err=village.comprarIngrediente?village.comprarIngrediente(gnomeBuy,count):g.buy(village,gnomeBuy,count);
+   if(!err)pedidos[gnomeBuy]=0;
+   showToast(err||(Lockstep.ativo?"Pedido enviado.":"Comprou "+count+" × "+ALQUIMIA.materiais[gnomeBuy].nome+"."));
+  }
+  updateInterface();
+ });
  function refresh(){if(panel.hidden)return;const g=village.gnomes;if(!g){uiWrite(panel,"hidden",true);return;}
-  uiWrite(byId("gnome-relation"),"textContent",g.lost?"Vila perdida":g.relation==="aliados"?"Aliado · vende o que os coletores dele trazem":"Hostil · comércio fechado");
-  uiWrite(byId("gnome-town-pop"),"textContent",g.workers.length+" moradores");uiWrite(byId("gnome-town-level"),"textContent","Centro nível "+g.hall.level);uiWrite(byId("gnome-your-gold"),"textContent",Math.floor(village.stock.ouro));
-  for(const [k,s]of Object.entries(GNOME_GOODS)){const n=g.available(k);uiWrite(byId("gnome-stock-"+k),"textContent",n);uiWrite(panel.querySelector('[data-gnome-buy="'+k+'"]'),"disabled",g.lost||g.relation!=="aliados"||n<1||!village.canPay({ouro:s.price}));}
+  uiWrite(byId("gnome-relation"),"textContent",g.lost?"Vila perdida":g.relation==="aliados"?"Comércio aliado":"Comércio fechado");
+  uiWrite(byId("gnome-town-pop"),"textContent",g.workers.length+" moradores");uiWrite(byId("gnome-town-level"),"textContent","Nível "+g.hall.level);uiWrite(byId("gnome-your-gold"),"textContent",Math.floor(village.stock.ouro));
+  for(const [k,item] of Object.entries(GNOME_GOODS)){
+   const stock=g.available(k), count=pedidos[k], cost=count*item.price;
+   uiWrite(byId("gnome-stock-"+k),"textContent",stock);
+   uiWrite(byId("gnome-qty-"+k),"textContent",count);
+   uiWrite(byId("gnome-total-"+k),"textContent",cost);
+   const buy=panel.querySelector('[data-gnome-buy="'+k+'"]');
+   const locked=g.lost||g.relation!=="aliados";
+   const warning=count>stock?"Estoque insuficiente.":!village.canPay({ouro:cost})?"Ouro insuficiente.":"";
+   const note=byId("gnome-warning-"+k);
+   uiWrite(note,"textContent",warning);
+   uiWrite(note,"hidden",locked||!warning);
+   uiWrite(buy,"disabled",locked||!count||Boolean(warning));
+   for(const button of panel.querySelectorAll('[data-gnome-material="'+k+'"]'))uiWrite(button,"disabled",locked||count+Number(button.dataset.gnomeAdd)>1000000);
+   uiWrite(panel.querySelector('[data-gnome-clear="'+k+'"]'),"disabled",!count);
+  }
   uiWrite(byId("gnome-trade-note"),"textContent",g.lost?"Você perdeu esse fornecedor nesta partida.":g.relation!=="aliados"?"A relação depende de aceitar o pedido da senhora e curar o mensageiro do Comandante.":"Só está à venda o que os coletores do Comandante já trouxeram. Proteja a vila e o Centro dele.");
  }
  function open(){abrirPainelUnico("gnomeMarket");if(typeof setSelection==="function")setSelection({kind:"none"},false);uiWrite(panel,"hidden",false);refresh();}
@@ -197,7 +235,7 @@ const MercadoGnomo=(()=>{
    if(hit.gnomeHall)open();else showToast("Vila do Comandante. Negocie no Centro dele.");return;
   }}if(!panel.hidden)uiWrite(panel,"hidden",true);return base(x,y,modifier,touch);
  });
- const style=document.createElement("style");style.textContent=`.gnome-market{position:fixed;right:0;top:0;bottom:0;width:min(340px,92%);z-index:160}.gnome-market[hidden]{display:none}.gnome-market .gnome-buy>span:not(.right):not([data-icon]){display:flex;flex-direction:column;gap:2px}.gnome-market .gnome-stock{font-weight:600;font-size:.76rem;color:var(--muted)}.gnome-market .gnome-stock b{color:var(--ink)}.gnome-market .action:disabled>[data-icon]{display:inline-block;opacity:.85}`;(document.head||document.body).appendChild(style);
+
  let saved=null;try{saved=localStorage.getItem("aldeia-gnomos-relacao");}catch(_){}
  if(!village.jornada&&["aliados","hostil"].includes(saved))VilaGnoma.ensure(village,null,saved);
  return {open,refresh};

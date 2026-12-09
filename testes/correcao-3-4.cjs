@@ -85,11 +85,11 @@ function serverFixture(){
  const server=mod.exports.criarServidor({porta:0,registrar(){},versao:'V187'});
  function socket(){const ws=new EventEmitter();ws.readyState=1;ws.messages=[];ws.send=s=>ws.messages.push(JSON.parse(s));ws.close=()=>{ws.readyState=3;ws.emit('close');};ws.terminate=ws.close;ws.ping=()=>{};wss.clients.add(ws);wss.emit('connection',ws);return ws;}
  const send=(ws,m)=>ws.emit('message',Buffer.from(JSON.stringify(m)));
- const one=socket();send(one,{t:'criar',nome:'Um'});const room=one.sala;
+ let one=socket();send(one,{t:'criar',nome:'Um'});const room=one.sala;
  let two=socket();send(two,{t:'entrar',codigo:room.codigo,nome:'Dois'});send(one,{t:'pronto'});send(two,{t:'pronto'});
  const key1=room.jogadores[0].chave,key2=room.jogadores[1].chave;
- function reconnect(number=2){const ws=socket();send(ws,{t:'voltar',codigo:room.codigo,chave:number===1?key1:key2,versao:'V187'});if(number===2)two=ws;return ws;}
- return {server,one,get two(){return two;},room,send,reconnect,tick:()=>{for(const t of [...timers.values()])if(t.ms===100)t.fn();},close:()=>server.fechar()};
+ function reconnect(number=2){const ws=socket();send(ws,{t:'voltar',codigo:room.codigo,chave:number===1?key1:key2,versao:'V187'});if(number===2)two=ws;else one=ws;return ws;}
+ return {server,get one(){return one;},get two(){return two;},room,send,reconnect,tick:()=>{for(const t of [...timers.values()])if(t.ms===100)t.fn();},close:()=>server.fechar()};
 }
 test('alinhamento: hashes iguais liberam, incorretos não avançam e recuperação zera tentativas',async()=>{
  const f=serverFixture();try{
@@ -103,7 +103,7 @@ test('alinhamento: hashes iguais liberam, incorretos não avançam e recuperaç�
 test('alinhamento: após duas reconstruções diferentes, termina sem seguir falso nem turnos posteriores',async()=>{
  const f=serverFixture();try{
   for(let i=0;i<3;i++){
-   f.reconnect();f.send(f.one,{t:'alinhado',passo:0,h:'A'});f.send(f.two,{t:'alinhado',passo:0,h:'B'});f.tick();assert.equal(f.room.turno,0);
+   f.reconnect();if(i===2)f.reconnect(1);f.send(f.one,{t:'alinhado',passo:0,h:'A'});f.send(f.two,{t:'alinhado',passo:0,h:'B'});f.tick();assert.equal(f.room.turno,0);
    if(i<2)assert.equal(f.two.messages.at(-1).t,'refazer');
   }
   assert.equal(f.room.estado,'fim');assert.equal(f.two.messages.at(-1).motivo,'dessincronia');
@@ -112,6 +112,24 @@ test('alinhamento: após duas reconstruções diferentes, termina sem seguir fal
   f.send(f.one,{t:'alinhado',passo:0,h:'A'});f.send(f.two,{t:'alinhado',passo:0,h:'A'});f.tick();assert.equal(f.one.messages.filter(m=>m.t==='turno').length,count);
   const again=f.reconnect();assert.equal(again.messages.at(-1).t,'fim');assert.equal(again.messages.some(m=>m.t==='retomar'),false);
  }finally{await f.close();}
+});
+test('V188: recarrega também o jogador 1 quando o estado divergente é o dele', async () => {
+ const f=serverFixture();
+ const hash=(ws,h)=>f.send(ws,{t:'alinhado',passo:0,h});
+ try {
+  f.reconnect();hash(f.one,'estado antigo');hash(f.two,'replay');
+  assert.equal(f.two.messages.at(-1).t,'refazer');
+  hash(f.two,'estado antigo');f.tick();assert.equal(f.room.turno,0);
+  f.reconnect();hash(f.one,'estado antigo');hash(f.two,'replay');
+  assert.equal(f.one.messages.at(-1).t,'refazer');
+  assert.equal(f.one.messages.at(-1).voce,1);
+  f.reconnect();hash(f.two,'replay');hash(f.one,'estado antigo');
+  f.tick();assert.equal(f.room.turno,0);
+  f.reconnect(1);hash(f.one,'replay');hash(f.two,'replay');
+  assert.equal(f.two.messages.at(-1).t,'seguir');
+  assert.equal(f.two.messages.at(-1).conferido,true);
+  f.tick();assert.equal(f.room.turno,1);
+ } finally {await f.close();}
 });
 test('hash periódico diferente pausa os dois lados e cria uma barreira no último turno',async()=>{
  const f=serverFixture();try{
@@ -177,13 +195,15 @@ test('WebSocket real: reconexões esgotam duas tentativas e recebem fim nos dois
  const server=mod.exports.criarServidor({porta:0,registrar(){},versao:'V187'}),port=await server.ouvir(),sockets=[];
  async function connect(){const ws=new lib.WebSocket('ws://127.0.0.1:'+port+'/ws');sockets.push(ws);const inbox=[],all=[];ws.on('message',b=>{const m=JSON.parse(b);inbox.push(m);all.push(m);});await new Promise((ok,no)=>{ws.once('open',ok);ws.once('error',no);});return {all,send:m=>ws.send(JSON.stringify(m)),wait:async t=>{const until=Date.now()+3000;while(Date.now()<until){const i=inbox.findIndex(m=>m.t===t);if(i>=0)return inbox.splice(i,1)[0];await new Promise(ok=>setTimeout(ok,5));}throw Error('Sem resposta: '+t);}};}
  try{
-  const one=await connect();one.send({t:'criar',nome:'Um'});const a=await one.wait('sala');
+  let one=await connect();one.send({t:'criar',nome:'Um'});const a=await one.wait('sala');
   let two=await connect();two.send({t:'entrar',codigo:a.codigo,nome:'Dois'});const b=await two.wait('sala');
   one.send({t:'pronto'});two.send({t:'pronto'});await one.wait('comecar');await two.wait('comecar');
   for(let attempt=0;attempt<3;attempt++){
    two=await connect();two.send({t:'voltar',codigo:a.codigo,chave:b.chave,versao:'V187'});await two.wait('alinhar');await one.wait('alinhar');
+   if(attempt===2){one=await connect();one.send({t:'voltar',codigo:a.codigo,chave:a.chave,versao:'V187'});await one.wait('alinhar');await two.wait('alinhar');}
    one.send({t:'alinhado',passo:0,h:'estado-A'});two.send({t:'alinhado',passo:0,h:'estado-B'});
    await two.wait(attempt<2?'refazer':'fim');
+   if(attempt===1)assert.equal((await one.wait('refazer')).voce,1);
   }
   const end=await one.wait('fim');assert.equal(end.motivo,'dessincronia');assert.equal(one.all.some(m=>m.t==='seguir'||m.t==='turno'),false);
   assert.equal(server.salas.get(a.codigo).estado,'fim');

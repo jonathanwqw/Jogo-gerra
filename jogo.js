@@ -197,7 +197,7 @@ const BUILD_MENU = [
   { id: "mina", group: "eco", name: "Mina", symbol: "mine", hotkey: "", cost: BUILDINGS.mina.cost, time: BUILDINGS.mina.time,
     text: "Obrigatória para coletar ouro. Até 5 mineiros, que entregam aqui. Guarda até 150; cheia, 3 aldeões levam tudo ao Centro. 90 de madeira + 20 de ouro. 1.000 de vida. Ocupa 2×2." },
   { id: "santuario", group: "mil", name: "Santuário Arcano", symbol: "sanctuary", hotkey: "", cost: BUILDINGS.santuario.cost, time: BUILDINGS.santuario.time,
-    text: "Magos e curandeiros. Libera no Centro nível 2. Vende poções só com ouro (3 unidades por compra): Lágrima de Eir (cura), Sangue Berserker (fúria) e Galope de Sleipnir (velocidade). Jogue no chão pela loja de poções. 1.200 de vida. Ocupa 2×2." },
+    text: "Prepara poções e treina tropas encantadas com ingredientes. Libera no Centro nível 2. 1.200 de vida. Ocupa 2×2." },
   { id: "quartel", group: "mil", name: "Quartel", symbol: "barracks", hotkey: "W", cost: BARRACKS.cost, time: BARRACKS.time,
     text: "Treina infantaria e arqueiros: espadachins, lanceiros, arqueiros (Centro nível 2) e dardeiros. 1.200 de vida. Ocupa 3×3." },
   { id: "torre", group: "mil", name: "Atalaia", symbol: "tower", hotkey: "E", cost: BUILDINGS.torre.cost, time: BUILDINGS.torre.time,
@@ -221,12 +221,15 @@ const costChips = cost => Object.entries(cost).map(([type, amount]) =>
 // V177: construções divididas em categorias (estilo Age of Empires) — toca na categoria e abre só ela.
 const BUILD_CATS = [
   { id: "casa", nome: "Moradia", icone: "house", itens: ["casa"] },
-  { id: "comida", nome: "Comida", icone: "wheat", itens: ["moinho", "fazenda", "curral", "cais"] },
+  { id: "comida", nome: "Comida", icone: "wheat", itens: ["moinho", "fazenda", "curral"] },
   { id: "coleta", nome: "Coleta", icone: "lumbercamp", itens: ["madeireira", "pedreira", "mina"] },
-  { id: "mil", nome: "Militar", icone: "barracks", itens: ["quartel", "cavalarica", "fundicao", "santuario"] },
-  { id: "def", nome: "Defesa", icone: "tower", itens: ["torre", "palicada", "muralha"] }
+  { id: "naval", nome: "Naval", icone: "boat", itens: ["cais"] },
+  { id: "mil", nome: "Militar", icone: "barracks", itens: ["quartel", "cavalarica", "fundicao"] },
+  { id: "def", nome: "Defesa", icone: "tower", itens: ["torre", "palicada", "muralha"] },
+  { id: "arcano", nome: "Alquimia", icone: "sanctuary", itens: ["santuario", ...Object.keys(ALQUIMIA.postos)] }
 ];
-for (const item of BUILD_MENU) if (!BUILD_CATS.some(c => c.itens.includes(item.id))) BUILD_CATS[2].itens.push(item.id);
+const outrasObras = BUILD_MENU.filter(item => !BUILD_CATS.some(c => c.itens.includes(item.id)));
+if (outrasObras.length) BUILD_CATS.push({ id: "outras", nome: "Outras", icone: "hammer", itens: outrasObras.map(item => item.id) });
 let buildCatAberta = "casa";
 const buildButton = item =>
   '<button type="button" class="cmd' + (item.locked ? " locked" : "") + '" data-action="build" data-build="' + item.id + '" id="build-' + item.id +

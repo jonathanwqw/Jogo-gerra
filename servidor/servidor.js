@@ -41,7 +41,7 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
     if (!arquivo.startsWith(RAIZ + path.sep) || PROIBIDO.test(caminho) || !tipoDe(arquivo)) { res.writeHead(404); return res.end("não encontrado"); }
     fs.stat(arquivo, (erro, info) => {
       if (erro || !info.isFile()) { res.writeHead(404); return res.end("não encontrado"); }
-      res.writeHead(200, { "content-type": tipoDe(arquivo), "content-length": info.size, "cache-control": caminho === "index.html" ? "no-cache" : "public, max-age=3600" });
+      res.writeHead(200, { "content-type": tipoDe(arquivo), "content-length": info.size, "cache-control": /\.(html|js|css|json|webmanifest)$/.test(caminho) ? "no-cache" : "public, max-age=3600" });
       fs.createReadStream(arquivo).pipe(res);
     });
   });
@@ -135,15 +135,23 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
     paraTodos(sala, { t: "alinhar", ate: sala.turno - 1, jogadores: resumoSala(sala) });
   }
   function receberAlinhado(sala, jogador, passo, h) {
-    const A = sala.alinhamento; if (sala.estado !== "jogando" || !A || passo !== (A.ate + 1) * 2 || typeof h !== "string" || !h.length || h.length > 128) return;
+    const A = sala.alinhamento; if (sala.estado !== "jogando" || !A || sala.reconstruindo?.has(jogador.numero) || passo !== (A.ate + 1) * 2 || typeof h !== "string" || !h.length || h.length > 128) return;
     A.hashes.set(jogador.numero, h); jogador.alinhado = true;
     paraTodos(sala, { t: "jogadores", jogadores: resumoSala(sala) });
     if (!sala.jogadores.every(j => j.ws && j.alinhado)) return;
     const iguais = new Set(A.hashes.values()).size === 1;
     if (!iguais && (sala.refeitos || 0) < MAX_REFAZER) {
-      sala.refeitos = (sala.refeitos || 0) + 1; registrar("alinhamento diferente: jogador 2 refaz", sala.codigo);
-      const j2 = sala.jogadores.find(j => j.numero === 2) || sala.jogadores[sala.jogadores.length - 1];
-      j2.alinhado = false; enviar(j2.ws, { t: "refazer" }); return;
+      sala.refeitos = (sala.refeitos || 0) + 1;
+      // Se refazer apenas o jogador 2 falha, o estado divergente pode ser o do jogador 1.
+      const refazem = sala.jogadores.filter(j => sala.refeitos === MAX_REFAZER || j.numero === 2);
+      sala.reconstruindo = new Set(refazem.map(j => j.numero));
+      registrar("reconstrução do alinhamento", sala.codigo, sala.refeitos, [...sala.reconstruindo]);
+      for (const j of refazem) {
+        j.alinhado = false;
+        A.hashes.delete(j.numero);
+        enviar(j.ws, { t: "refazer", semente: sala.semente, voce: j.numero });
+      }
+      return;
     }
     if (!iguais) {
       // Preserva histórico e mundo dos clientes; nenhum vencedor é inventado.
@@ -152,7 +160,7 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
       paraTodos(sala, { t: "fim", motivo: "dessincronia", mensagem: "Não foi possível sincronizar as partidas após duas tentativas. A partida foi interrompida para evitar resultados diferentes." });
       return;
     }
-    sala.alinhamento = null; sala.refeitos = 0;
+    sala.alinhamento = null; sala.reconstruindo = null; sala.refeitos = 0;
     paraTodos(sala, { t: "seguir", conferido: true, jogadores: resumoSala(sala) });
   }
   function voltar(ws, codigo, chave, desde = 0, versaoCliente = null) {
@@ -164,6 +172,12 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
     if (jogador.ws && jogador.ws !== ws) { try { jogador.ws.close(); } catch (e) { /* ok */ } }
     jogador.ws = ws; jogador.saiuEm = null; ws.sala = sala; ws.jogador = jogador; sala.vaziaDesde = null;
     // quem volta recebe os turnos que não tem (a partida inteira, se recarregou) e refaz até o turno atual
+    // Só uma volta do início libera um cliente convocado para reconstrução.
+    if (desde === 0) sala.reconstruindo?.delete(jogador.numero);
+    else if (sala.reconstruindo?.has(jogador.numero)) {
+      enviar(ws, { t: "refazer", semente: sala.semente, voce: jogador.numero });
+      return;
+    }
     const d = Number.isInteger(desde) && desde > 0 ? Math.min(desde, sala.historico.length) : 0;
     enviar(ws, { t: "retomar", codigo: sala.codigo, semente: sala.semente, voce: jogador.numero, turnoMs: TURNO_MS, desde: d, turnos: sala.historico.slice(d), jogadores: resumoSala(sala) });
     paraTodos(sala, { t: "voltou", numero: jogador.numero, jogadores: resumoSala(sala) });

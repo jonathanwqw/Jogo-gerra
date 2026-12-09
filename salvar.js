@@ -15,7 +15,8 @@
 //             o save é COPIADO por cima dela, objeto por objeto, mantendo as funções da partida
 //             nova. Objetos que só existem no save nascem com a classe certa.
 // =========================================================
-const VERSAO_JOGO = "V187";
+const VERSAO_JOGO = "V188";
+const VERSAO_SAVE = "V187"; // V188 mantém o formato e lê partidas locais da V187.
 const SAVE = { banco: "aldeia-cc", loja: "saves", chave: "continuar", autosave: 120, manter: new Set(["decos", "listeners"]),
   // classes que são só "máquina" (filas de caminho, áreas de trabalho): ficam as da partida nova, vazias
   classesNovas: new Set(["NavigationQueue", "RouteWorkspace", "SeparationGrid", "CombatSectors", "AIProximity"]) };
@@ -177,7 +178,7 @@ const Salvar = (() => {
   // Entrada antiga mantida por compatibilidade. A limpeza automática está desativada.
   async function limparVersoesAntigas() { return []; }
   const metadados = (s,chave) => ({...(s?.meta || {}),versao:s?.meta?.versao || "desconhecida",chave,
-    compativel:chave === SAVE.chave && s?.meta?.versao === VERSAO_JOGO,versaoAtual:VERSAO_JOGO});
+    compativel:chave === SAVE.chave && s?.meta?.versao === VERSAO_SAVE,versaoAtual:VERSAO_JOGO});
   async function info() {
     try {
       const atual = await op("readonly", l => l.get(SAVE.chave));
@@ -187,7 +188,7 @@ const Salvar = (() => {
       let antigo = null;
       for (const chave of chaves) {
         const s = await op("readonly", l => l.get(chave));
-        if (s !== undefined && s?.meta?.versao !== VERSAO_JOGO && (!antigo || (+s?.meta?.quando || 0) > (+antigo.quando || 0))) antigo = metadados(s,chave);
+        if (s !== undefined && s?.meta?.versao !== VERSAO_SAVE && (!antigo || (+s?.meta?.quando || 0) > (+antigo.quando || 0))) antigo = metadados(s,chave);
       }
       return antigo;
     } catch (e) { return null; }
@@ -204,7 +205,7 @@ const Salvar = (() => {
       const leitura = loja.get(SAVE.chave);
       leitura.onsuccess = () => {
         const anterior = leitura.result;
-        if (anterior === undefined || (!arquivarAtual && anterior?.meta?.versao === VERSAO_JOGO)) { loja.put(novo,SAVE.chave); return; }
+        if (anterior === undefined || (!arquivarAtual && anterior?.meta?.versao === VERSAO_SAVE)) { loja.put(novo,SAVE.chave); return; }
         // Busca uma chave livre: nenhum arquivo prévio é sobrescrito, mesmo com datas iguais.
         const prefixo = "arquivo:" + encodeURIComponent(String(anterior?.meta?.versao || "desconhecida")) + ":" + String(anterior?.meta?.quando || 0) + ":";
         const tentar = n => {
@@ -228,7 +229,7 @@ const Salvar = (() => {
     try {
       const geracao = novaGeracao, t0 = performance.now(), nos = serializar(village);
       const j = village.jornada;
-      const meta = { versao: VERSAO_JOGO, quando: Date.now(), tempo: village.time, motivo, modo: typeof MODO_JORNADA !== "undefined" && MODO_JORNADA ? "historia" : "classico",
+      const meta = { versao: VERSAO_SAVE, quando: Date.now(), tempo: village.time, motivo, modo: typeof MODO_JORNADA !== "undefined" && MODO_JORNADA ? "historia" : "classico",
         objetivo: j?.objetivo || null, populacao: village.workers.length + village.units.filter(u => u.team === "jogador" && !u.dead).length, ms: 0 };
       meta.ms = Math.round(performance.now() - t0);
       await gravarSave({meta,nos},geracao !== geracaoSalva);
@@ -240,7 +241,7 @@ const Salvar = (() => {
   }
   async function carregar() {
     const s = await op("readonly", l => l.get(SAVE.chave));
-    if (!s || s.meta?.versao !== VERSAO_JOGO) return false;
+    if (!s || s.meta?.versao !== VERSAO_SAVE) return false;
     restaurar(s.nos, village);
     depoisDeCarregar();
     ultimoAuto = village.time;

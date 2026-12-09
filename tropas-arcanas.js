@@ -37,17 +37,17 @@ if (typeof buildingMarkup === "function") {
   Ganchos.camada(globalThis, "buildingMarkup", "tropas-arcanas:painel", markup => function (b) {
     const html = markup(b);
     if (b.kind !== "santuario" || !b.done || !BUILDINGS.santuario.trains) return html;
-    const botoes = '<div class="command-grid" role="group" aria-label="Tropas mágicas">' + BUILDINGS.santuario.trains.map((key, i) => {
+    const botoes = '<div class="command-grid" role="group" aria-label="Tropas encantadas">' + BUILDINGS.santuario.trains.map((key, i) => {
       const sq = SQUADS[key];
       return '<button type="button" class="cmd" data-action="train-squad" data-squad="' + key + '" id="sq-' + key + '" title="' + sq.name + '" aria-label="Treinar ' + sq.name + '">' +
         '<kbd>' + TRAIN_KEYS[i] + '</kbd>' + iconIn(sq.symbol) + cardPadlock + '<span class="cmd-badge">×' + sq.count + '</span><span class="cmd-name">' + sq.short + '</span>' +
         '<span class="cmd-costs">' + costChips(sq.cost) + '</span><span class="cmd-costs cmd-ingredientes">' + TropasArcanas.chips(TropasArcanas.receita(key)) + '</span></button>';
     }).join("") + '</div><div id="cmd-info" class="cmd-info" aria-live="polite"></div>';
     const k = html.indexOf('id="action-demolish"'), corte = k > 0 ? html.lastIndexOf("<button", k) : -1, antes = corte > 0 ? html.slice(0, corte) : html, depois = corte > 0 ? html.slice(corte) : "";
-    return antes + '<section class="panel-group"><h3>Tropas mágicas <small>valor + ingredientes do Comandante</small></h3>' + botoes +
+    return antes + '<details class="arcano-grupo"><summary>'+iconIn("sanctuary")+' Tropas encantadas</summary>' + botoes +
       '<div id="bk-training"><ul class="queue" id="bk-list"></ul><progress id="bk-progress" aria-label="Progresso do treino" max="1"></progress>' +
       '<p id="bk-note" class="note"></p>' + action("cancel-squad", "Cancelar último da fila", "close", "action-sub") + '</div>' +
-      '<p id="bk-rally" class="note"></p></section>' + depois;
+      '<p id="bk-rally" class="note"></p></details>' + depois;
   });
   Ganchos.camada(globalThis, "updateBuildingPanel", "tropas-arcanas:atualizar", update => function (b) {
     const out = update(b);

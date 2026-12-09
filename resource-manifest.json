@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "4ca73466ffea0221",
+    "version": "5c355e9b7df392e7",
     "dependencies": []
   },
   {
@@ -68,7 +68,7 @@
     "path": "alquimia.js",
     "type": "other",
     "group": "engine",
-    "version": "8d2ae38cf720888f",
+    "version": "bc423708bcfc9410",
     "dependencies": []
   },
   {
@@ -625,7 +625,7 @@
     "path": "index-dev.html",
     "type": "other",
     "group": "engine",
-    "version": "6fea8309a977f126",
+    "version": "f01f9f1993af9bb0",
     "dependencies": [
       "file:manifest.webmanifest",
       "file:icones/icone.svg",
@@ -775,7 +775,7 @@
     "path": "index.html",
     "type": "other",
     "group": "engine",
-    "version": "b5a5bc59a5e532c2",
+    "version": "36569f207ed0bc75",
     "dependencies": [
       "file:manifest.webmanifest",
       "file:icones/icone.svg",
@@ -810,7 +810,7 @@
     "path": "jogo.js",
     "type": "other",
     "group": "engine",
-    "version": "4e06368f5ebe5bb8",
+    "version": "4f92b8698c687411",
     "dependencies": []
   },
   {
@@ -858,7 +858,7 @@
     "path": "limpa-tela.css",
     "type": "other",
     "group": "engine",
-    "version": "1f6fa825bcd22f45",
+    "version": "03043c5919b98ddb",
     "dependencies": []
   },
   {
@@ -1303,7 +1303,7 @@
     "path": "rede.js",
     "type": "other",
     "group": "engine",
-    "version": "5cd333d192a02145",
+    "version": "cd38e122069044a4",
     "dependencies": []
   },
   {
@@ -1327,7 +1327,7 @@
     "path": "salvar.js",
     "type": "other",
     "group": "engine",
-    "version": "78ba0d74b84b111a",
+    "version": "f63108b2979c9257",
     "dependencies": []
   },
   {
@@ -4847,7 +4847,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "c7d927df99d0505f",
+    "version": "2a900237854e433d",
     "dependencies": []
   },
   {
@@ -4895,7 +4895,7 @@
     "path": "tropas-arcanas.js",
     "type": "other",
     "group": "engine",
-    "version": "636b0af49c1172ab",
+    "version": "da12a9f21a1b183b",
     "dependencies": []
   },
   {
@@ -4953,7 +4953,7 @@
     "path": "vila-gnoma.js",
     "type": "other",
     "group": "engine",
-    "version": "f719a7a3ad4a6cec",
+    "version": "e227383f82475a0e",
     "dependencies": []
   },
   {

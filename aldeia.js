@@ -649,8 +649,11 @@ const Rede = (() => {
   // tira a versão guardada pelo navegador e abre a nova (uma vez por versão, para não ficar em laço)
   async function atualizarVersao(atual) {
     try { const k = "aldeia-atualizou-" + atual; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, "1"); } catch (e) { /* ok */ }
-    try { if (typeof caches !== "undefined") for (const n of await caches.keys()) await caches.delete(n); } catch (e) { /* ok */ }
-    try { if (navigator.serviceWorker) for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); } catch (e) { /* ok */ }
+    // A versão anterior pode ainda controlar a navegação. Mantém seu cache até a troca.
+    try {
+      const registro = await navigator.serviceWorker?.getRegistration();
+      if (registro) await registro.unregister();
+    } catch (e) { /* recarrega mesmo sem acesso ao registro */ }
     location.reload();
   }
   // URL para (re)carregar a página já dentro da partida

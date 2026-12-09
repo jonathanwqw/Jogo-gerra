@@ -1,7 +1,7 @@
 "use strict";
 
 // Cache por versão, com instalação validada e ativação segura.
-const VERSAO = "aldeia-v188";
+const VERSAO = "aldeia-v188-cache-recuperacao";
 const ARQUIVOS = [
   "sprites/historia/personagens-v125.png",
   "ui-discreta.css", "sprites/ui/texturas-discretas-v124.png",
@@ -452,9 +452,7 @@ const AUDIOS_OFFLINE = [
 // FIM AUDIOS OFFLINE
 // Preserva a lista anterior e acrescenta todas as variantes presentes no manifesto.
 { const vistos = new Set(ARQUIVOS); for (const name of AUDIOS_OFFLINE) if (!vistos.has(name)) { vistos.add(name); ARQUIVOS.push(name); } }
-// Uma versão permanece ativa até todas as páginas que a utilizam fecharem.
-// Não usar skipWaiting nem clients.claim: evita trocar módulos em partida.
-// V85: a página pode pedir a troca quando o JOGADOR toca em "Atualizar" (a página recarrega na hora).
+// Uma versão saudável espera a troca da página. Um cache quebrado pode ser substituído após a instalação verificada.
 self.addEventListener('message',event=>{if(event.data==='atualizar')self.skipWaiting();});
 const absolute = name => new URL(name,self.registration.scope).href;
 const known = new Set(ARQUIVOS.map(absolute));
@@ -462,6 +460,7 @@ async function digest(response){const bytes=await response.clone().arrayBuffer()
 self.addEventListener('install',event=>event.waitUntil((async()=>{
   const manifest=await fetch(absolute('resource-manifest.json'),{cache:'no-cache'});if(!manifest.ok)throw Error('Manifesto indisponível');
   const rows=await manifest.clone().json(), versions=new Map(rows.map(r=>[absolute(r.path),r.version]));
+  const anteriores=(await caches.keys()).filter(name=>name.startsWith('aldeia-')&&name!==VERSAO);
   const cache=await caches.open(VERSAO);
   try{
     // V72: seis downloads simultâneos (antes um por vez); a validação por hash é a mesma.
@@ -472,10 +471,49 @@ self.addEventListener('install',event=>event.waitUntil((async()=>{
       if(!response.ok||(expected&&await digest(response)!==expected))throw Error('Recurso inválido: '+name);
       await cache.put(url,response);
     };
-    await Promise.all(Array.from({length:6},async()=>{while(queue.length)await one(queue.shift());}));
+    const resultados=await Promise.allSettled(Array.from({length:6},async()=>{while(queue.length)await one(queue.shift());}));
+    const falha=resultados.find(r=>r.status==='rejected');
+    if(falha)throw falha.reason;
+    if(self.registration.active){
+      const utilizaveis=await Promise.all(anteriores.map(async name=>{
+        const anterior=await caches.open(name);
+        return (await anterior.match(absolute('./')))&&(await anterior.match(absolute('aldeia.js')));
+      }));
+      if(!utilizaveis.some(Boolean))await self.skipWaiting();
+    }
   }catch(e){await caches.delete(VERSAO);throw e;}
 })()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{for(const name of await caches.keys())if(name.startsWith('aldeia-')&&name!==VERSAO)await caches.delete(name);})()));
-self.addEventListener('fetch',event=>{const request=event.request;if(request.method!=='GET')return;const url=new URL(request.url);if(url.origin!==self.location.origin)return;url.search='';if(!known.has(url.href))return;
-  event.respondWith((async()=>{const cache=await caches.open(VERSAO);const response=await cache.match(url.href);return response||new Response('Recurso indisponível nesta versão',{status:503,headers:{'Content-Type':'text/plain; charset=utf-8'}});})());
+async function responder(request,url){
+  let cache;
+  try{
+    cache=await caches.open(VERSAO);
+    const response=await cache.match(url.href);
+    if(response?.ok)return response;
+  }catch(e){ /* o armazenamento pode ter sido removido */ }
+  try{
+    const response=await fetch(request,{cache:'reload'});
+    if(request.mode==='navigate'&&response.status>=500)throw Error('Servidor temporariamente indisponível');
+    if(response.ok&&cache){
+      try{
+        const manifest=await cache.match(absolute('resource-manifest.json'));
+        const path=url.href===absolute('./')?absolute('index.html'):url.href;
+        const entry=manifest&&(await manifest.json()).find(r=>absolute(r.path)===path);
+        if(entry&&await digest(response)===entry.version)await cache.put(url.href,response.clone());
+      }catch(e){ /* a resposta da rede continua utilizável se não puder gravar */ }
+    }
+    return response;
+  }catch(e){
+    if(request.mode!=='navigate')return Response.error();
+    return new Response(`<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Aldeia CC</title><p role="status">Reconectando ao Aldeia CC…</p><script>let recarregando=false;function voltar(){if(navigator.onLine&&!recarregando){recarregando=true;location.reload();}}addEventListener('online',voltar);setTimeout(voltar,5000);</script></html>`,
+      {headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}});
+  }
+}
+self.addEventListener('fetch',event=>{
+  const request=event.request;
+  if(request.method!=='GET')return;
+  const url=new URL(request.url);
+  if(url.origin!==self.location.origin)return;
+  url.search='';
+  if(known.has(url.href))event.respondWith(responder(request,url));
 });

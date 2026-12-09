@@ -35,10 +35,95 @@ const Lockstep = (() => {
     estado.ativo = true; estado.semente = semente >>> 0; estado.sorte = gerador(estado.semente); estado.passo = 0;
   }
 
+  // ECMAScript permite aproximações diferentes nestas operações. No PvP usamos
+  // as mesmas aproximações em JS, desde a geração do mapa até cada passo.
+  // As operações básicas e sqrt têm resultado definido em precisão binária 64.
+  const pi = Math.PI, meioPi = pi / 2, quartoPi = pi / 4;
+  const ln2 = 0.6931471805599453;
+  function seno(x) {
+    if (x === 0) return x;
+    let a = x % (2 * pi);
+    if (a > pi) a -= 2 * pi;
+    if (a < -pi) a += 2 * pi;
+    if (a > meioPi) a = pi - a;
+    if (a < -meioPi) a = -pi - a;
+    const z = -a * a;
+    let termo = a, soma = a;
+    for (let n = 2; n <= 20; n += 2) { termo *= z / (n * (n + 1)); soma += termo; }
+    return soma;
+  }
+  function angulo(y, x) {
+    if (Number.isNaN(x) || Number.isNaN(y)) return NaN;
+    const negativo = y < 0 || Object.is(y, -0);
+    if (y === 0) return x < 0 || Object.is(x, -0) ? (negativo ? -pi : pi) : y;
+    if (x === 0) return negativo ? -meioPi : meioPi;
+    const ax = Math.abs(x), ay = Math.abs(y);
+    const inverter = ay > ax;
+    let z = ax === Infinity && ay === Infinity ? 1 : inverter ? ax / ay : ay / ax;
+    // Redução a |z| <= tan(pi/8) para a série de arctangente.
+    const reduzir = z > 0.41421356237309503;
+    if (reduzir) z = (z - 1) / (z + 1);
+    let termo = z, a = z;
+    for (let n = 3; n <= 39; n += 2) { termo *= -z * z; a += termo / n; }
+    if (reduzir) a += quartoPi;
+    if (inverter) a = meioPi - a;
+    if (x < 0) a = pi - a;
+    return negativo ? -a : a;
+  }
+  function exponencial(x) {
+    if (x > 709.782712893384) return Infinity;
+    if (x < -745.1332191019411) return 0;
+    if (Number.isNaN(x)) return NaN;
+    const n = Math.round(x / ln2), r = x - n * ln2;
+    let termo = 1, soma = 1;
+    for (let i = 1; i <= 16; i++) { termo *= r / i; soma += termo; }
+    if (n > 1023) return soma * (2 ** 1023) * 2;
+    if (n < -1022) return soma * (2 ** (n + 1022)) * (2 ** -1022);
+    return soma * (2 ** n);
+  }
+  function potencia(x, y) {
+    if (y === 2) return x * x;
+    if (y === 0.5) return Math.sqrt(x);
+    if (y === 0 || x === 1) return 1;
+    if (x === 0) return y > 0 ? 0 : Infinity;
+    if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0) return x ** y;
+    if (Number.isSafeInteger(y) && Math.abs(y) <= 32) {
+      let r = 1;
+      for (let i = 0; i < Math.abs(y); i++) r *= x;
+      return y < 0 ? 1 / r : r;
+    }
+    // log(x) pela série de atanh em mantissa reduzida a [1, 2).
+    let n = 0;
+    while (x >= 2) { x /= 2; n++; }
+    while (x < 1) { x *= 2; n--; }
+    const z = (x - 1) / (x + 1);
+    let termo = z, soma = z;
+    for (let i = 3; i <= 35; i += 2) { termo *= z * z; soma += termo / i; }
+    return exponencial(y * (2 * soma + n * ln2));
+  }
+  function hipotenusa(...valores) {
+    let max = 0;
+    for (const v of valores) {
+      if (Math.abs(v) === Infinity) return Infinity;
+      max = Math.max(max, Math.abs(v));
+    }
+    if (!max) return max;
+    let soma = 0;
+    for (const v of valores) { const r = v / max; soma += r * r; }
+    return max * Math.sqrt(soma);
+  }
+  const matematicaPvP = {
+    sin: seno, cos: x => seno(meioPi - (x % (2 * pi))),
+    atan2: angulo, exp: exponencial, pow: potencia, hypot: hipotenusa
+  };
+  const operacoesPvP = Object.keys(matematicaPvP);
+
   // Roda fn com o sorteio da partida e o relógio congelado; devolve o que fn devolver.
   function executar(fn) {
     if (!estado.ativo || estado.dentro) return fn();
     const M = Math, mr = M.random, perf = typeof performance !== "undefined" ? performance : null, pn = perf && perf.now, dn = Date.now;
+    const operacoesOriginais = operacoesPvP.map(chave => M[chave]);
+    for (const chave of operacoesPvP) M[chave] = matematicaPvP[chave];
     const congelado = estado.passo * PASSO * 1000;
     estado.dentro = true; M.random = estado.sorte;
     if (typeof LOCKSTEP_ESPIAR_PASSO !== "undefined" && estado.passo >= LOCKSTEP_ESPIAR_PASSO && estado.passo < LOCKSTEP_ESPIAR_PASSO + 60) { const rec = (globalThis.__chamadas || (globalThis.__chamadas = {}))[estado.passo] = []; M.random = () => { rec.push(new Error().stack.split("\n").slice(2, 6).map(l => l.trim().replace(/\(?https?:\/\/[^/]+\/aldeia\.js:(\d+):\d+\)?/, "@$1")).join(" < ")); return estado.sorte(); }; }
@@ -47,6 +132,7 @@ const Lockstep = (() => {
     try { return fn(); }
     finally {
       M.random = mr; Date.now = dn;
+      operacoesPvP.forEach((chave, i) => { M[chave] = operacoesOriginais[i]; });
       try { if (perf) { if (pn && Object.prototype.hasOwnProperty.call(perf, "now")) delete perf.now; if (perf.now !== pn) perf.now = pn; } } catch (e) { /* ok */ }
       estado.dentro = false;
     }

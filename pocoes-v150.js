@@ -57,7 +57,7 @@ const PocoesV150 = (() => {
     if (i < 0) return 0;
     if (i < C.formar) { const k = i / C.formar; return C.area * (1 - (1 - k) ** 3); }
     if (i < fim) return C.area;
-    return C.area * Math.max(0, 1 - (i - fim) / saida) ** .5;
+    return C.area * Math.sqrt(Math.max(0, 1 - (i - fim) / saida));
   }
   const ativa = (z, t) => { const C = POCOES_V150[z.kind], i = t - z.t0; return i >= C.formar * .4 && i < C.formar + C.duracao; };
   const fimDe = z => { const C = POCOES_V150[z.kind]; return C.formar + C.duracao + (C.sumir || C.derreter || C.secar); };

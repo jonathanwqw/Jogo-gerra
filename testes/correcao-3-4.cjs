@@ -168,14 +168,26 @@ test('cliente aceita alinhamento confirmado e encerra claramente ao receber fim'
  f.send({t:'turno',n:1,ordens:[]});f.send({t:'fim',motivo:'dessincronia',mensagem:'Estados diferentes; volte ao menu.'});
  vm.runInContext('check.equal(connection.info.motivoFim,"Estados diferentes; volte ao menu.");check.equal(game.avancar(2),0);check.equal(connection.info.encerrada,true)',f.ctx);
 });
-test('motor real: economia, duas vilas e navegação seguem iguais com estados de tela diferentes',()=>{
- function engine(eu){
+test('motor real: mesmas posições e hashes com implementações nativas de Math diferentes',()=>{
+ function engine(eu, diferencaNativa){
   const ctx=vm.createContext({console,performance:{now:()=>0},setTimeout:()=>0,clearTimeout(){},setInterval:()=>0,clearInterval(){},EQUIPE_LOCAL:eu});
   for(const f of ['ganchos.js','mundo.js','combate.js','economia.js','desempenho.js','ia.js','navegacao.js','movimento.js','lockstep.js'])vm.runInContext(source(f),ctx,{filename:f});
-  vm.runInContext(`Lockstep.ativar(9123);const world=Lockstep.mundo(()=>{const w=new Village();w.startRival();w.ai.update=()=>{};return w;});Lockstep.executar(()=>{world.move(world.workers[0],26,23);world.rival.move(world.rival.workers[0],102,100);});`,ctx);
+  if(diferencaNativa)vm.runInContext(`
+   for(const nome of ['sin','cos','atan2','exp','pow','hypot']){
+    const nativa=Math[nome];
+    Math[nome]=(...args)=>nativa(...args)*(1+Number.EPSILON);
+   }
+  `,ctx);
+  vm.runInContext(`Lockstep.ativar(582943);const world=Lockstep.mundo(()=>{const w=new Village();w.startRival();w.ai.update=()=>{};return w;});Lockstep.executar(()=>{world.move(world.workers[0],26,23);world.rival.move(world.rival.workers[0],102,100);});`,ctx);
   return ctx;
  }
- const one=engine('jogador'),two=engine('rival');
+ const one=engine('jogador',false),two=engine('rival',true);
+ const evalIn=(code,ctx)=>vm.runInContext(code,ctx);
+ assert.notEqual(evalIn('Math.sin(1)',one),evalIn('Math.sin(1)',two));
+ assert.equal(evalIn('Lockstep.hash(world)',one),evalIn('Lockstep.hash(world)',two));
+ const antes=evalIn('Math.sin(1)',two);
+ assert.throws(()=>evalIn('Lockstep.executar(()=>{throw Error("teste");})',two),/teste/);
+ assert.equal(evalIn('Math.sin(1)',two),antes);
  for(let i=0;i<120;i++){
   vm.runInContext('world.units[0]._hpShown=7;world.units[0].face=-1;world.camera={x:999,y:999};',two);
   const run=c=>vm.runInContext('Lockstep.passo(world);Lockstep.hash(world)',c);

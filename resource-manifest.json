@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "c0676f0f0a9ba92c",
+    "version": "ed32637c83d9c4fe",
     "dependencies": []
   },
   {
@@ -625,7 +625,7 @@
     "path": "index-dev.html",
     "type": "other",
     "group": "engine",
-    "version": "f01f9f1993af9bb0",
+    "version": "fc0936a961c9dbde",
     "dependencies": [
       "file:manifest.webmanifest",
       "file:icones/icone.svg",
@@ -775,7 +775,7 @@
     "path": "index.html",
     "type": "other",
     "group": "engine",
-    "version": "36569f207ed0bc75",
+    "version": "bd47c2e5e8e1c505",
     "dependencies": [
       "file:manifest.webmanifest",
       "file:icones/icone.svg",
@@ -874,7 +874,7 @@
     "path": "lockstep.js",
     "type": "other",
     "group": "engine",
-    "version": "bd9ca2684a5ef3c3",
+    "version": "a090e2188dabd359",
     "dependencies": []
   },
   {
@@ -1103,7 +1103,7 @@
     "path": "pocoes-v150.js",
     "type": "other",
     "group": "engine",
-    "version": "9cca77ba772a6b7a",
+    "version": "9263771d5e5fb38d",
     "dependencies": []
   },
   {
@@ -1327,7 +1327,7 @@
     "path": "salvar.js",
     "type": "other",
     "group": "engine",
-    "version": "f63108b2979c9257",
+    "version": "99c7cd90c57df511",
     "dependencies": []
   },
   {
@@ -4847,7 +4847,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "bbbbc0556eb2ae0b",
+    "version": "b444c2bbc6bb5d8f",
     "dependencies": []
   },
   {

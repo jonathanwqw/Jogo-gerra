@@ -716,6 +716,7 @@ function updateInterface() {
 function syncSidebar(){
   const visible=(selection.kind!=="none"&&selectionPanelOpen)||economyOpen;
   uiWrite(document.querySelector(".sidebar"),"hidden",!visible);
+  uiWrite(byId("sidebar-fundo"),"hidden",!visible); // V180: no celular a caixa fica no meio; tocar fora fecha
 }
 
 // V123: todo painel de configuração passa por este ponto antes de abrir.
@@ -767,6 +768,8 @@ function startPlacement(kind = "casa") {
   placing = { kind };
   view.placement = null;
   canvas.classList.add("placing");
+  // V180: no celular a caixa sai da frente para escolher o lugar da obra
+  if (typeof matchMedia === "function" && matchMedia("(max-width: 720px), (max-height: 500px)").matches) { selectionPanelOpen = false; syncSidebar(); }
   updateInterface();
 }
 
@@ -955,6 +958,8 @@ byId("placement-cancel").addEventListener("click", stopPlacement);
 byId("selection-tab").addEventListener("click", () => setEconomy(false));
 byId("economy-tab").addEventListener("click", () => setEconomy(true));
 byId("flag-tab")?.addEventListener("click", () => setSideTab("flag"));
+// V180: tocar fora da caixa (no celular) fecha a caixa; a seleção continua para a próxima ordem
+byId("sidebar-fundo")?.addEventListener("click", () => { if (economyOpen) setSideTab("selection"); selectionPanelOpen = false; syncSidebar(); });
 // V176: botões das abas Informações e Bandeira usam as mesmas ações do painel
 for (const painel of [economyPanel, byId("flag-panel")]) painel?.addEventListener("click", event => {
   const botao = event.target.closest("button[data-action]");

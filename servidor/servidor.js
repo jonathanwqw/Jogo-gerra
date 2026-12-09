@@ -124,6 +124,54 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
     paraTodos(sala, { t: "voltou", numero: jogador.numero, jogadores: resumoSala(sala) });
   }
 
+  // ------------------------------------------------------------------ saguão: quem está online e convites
+  const saguao = new Map(); // id -> ws (jogadores no menu, sem partida)
+  const convites = new Map(); // cid -> { de, para, criado }
+  const livre = ws => saguao.has(ws.idSaguao) && !ws.sala;
+  function listaOnline() { return [...saguao.values()].filter(livre).map(w => ({ id: w.idSaguao, nome: w.nome })); }
+  let avisoAgendado = null;
+  function avisarSaguao() { // junta várias mudanças num aviso só
+    if (avisoAgendado) return;
+    avisoAgendado = setTimeout(() => { avisoAgendado = null; const lista = listaOnline(); for (const w of saguao.values()) if (livre(w)) enviar(w, { t: "online", jogadores: lista.filter(j => j.id !== w.idSaguao) }); }, 150);
+  }
+  function entrarNoSaguao(ws, nome) {
+    if (!ws.idSaguao) { let id; do { id = crypto.randomBytes(4).toString("hex"); } while (saguao.has(id)); ws.idSaguao = id; }
+    ws.nome = String(nome || "Rei").replace(/[<>]/g, "").trim().slice(0, 18) || "Rei";
+    saguao.set(ws.idSaguao, ws);
+    enviar(ws, { t: "bem-vindo", id: ws.idSaguao, nome: ws.nome });
+    avisarSaguao();
+  }
+  function sairDoSaguao(ws) {
+    if (!ws.idSaguao || !saguao.has(ws.idSaguao)) return;
+    saguao.delete(ws.idSaguao);
+    for (const [cid, c] of convites) if (c.de === ws || c.para === ws) { convites.delete(cid); enviar(c.de === ws ? c.para : c.de, { t: "convite-cancelado", cid }); }
+    avisarSaguao();
+  }
+  function convidar(ws, para) {
+    const alvo = saguao.get(para);
+    if (!livre(ws)) return enviar(ws, { t: "erro", motivo: "Entre no saguão primeiro." });
+    if (!alvo || !livre(alvo) || alvo === ws) return enviar(ws, { t: "erro", motivo: "Esse jogador não está mais disponível." });
+    for (const c of convites.values()) if (c.de === ws && c.para === alvo) return;
+    const cid = crypto.randomBytes(6).toString("hex");
+    convites.set(cid, { de: ws, para: alvo, criado: Date.now() });
+    enviar(alvo, { t: "convite", cid, de: { id: ws.idSaguao, nome: ws.nome } });
+    enviar(ws, { t: "convite-enviado", cid, para: { id: alvo.idSaguao, nome: alvo.nome } });
+  }
+  function responder(ws, cid, aceito) {
+    const c = convites.get(cid);
+    if (!c || c.para !== ws) return enviar(ws, { t: "erro", motivo: "Esse convite já não vale." });
+    convites.delete(cid);
+    if (!aceito) return enviar(c.de, { t: "recusado", cid, por: ws.nome });
+    if (!livre(c.de)) return enviar(ws, { t: "erro", motivo: "Quem convidou já saiu." });
+    // quem convidou é o jogador 1 (vila de cá), quem aceitou é o 2 (vila de lá); começa direto
+    for (const [outro, o] of convites) if (o.de === c.de || o.para === c.de || o.de === ws || o.para === ws) { convites.delete(outro); enviar(o.de === c.de || o.de === ws ? o.para : o.de, { t: "convite-cancelado", cid: outro }); }
+    const sala = criarSala(c.de, c.de.nome);
+    entrarNaSala(ws, sala, ws.nome);
+    for (const j of sala.jogadores) j.pronto = true;
+    avisarSaguao();
+    comecar(sala);
+  }
+
   // ------------------------------------------------------------------ WebSocket
   const wss = new WebSocketServer({ server: servidorHttp, path: "/ws", maxPayload: MAX_MENSAGEM });
   wss.on("connection", ws => {
@@ -132,11 +180,14 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
       let m; try { m = JSON.parse(dados); } catch (e) { return enviar(ws, { t: "erro", motivo: "Mensagem inválida." }); }
       const sala = ws.sala, jogador = ws.jogador;
       switch (m && m.t) {
-        case "criar": if (!sala) criarSala(ws, m.nome); break;
+        case "ola": if (!sala) entrarNoSaguao(ws, m.nome); break;
+        case "convidar": convidar(ws, String(m.para || "")); break;
+        case "responder": responder(ws, String(m.cid || ""), m.aceito === true); break;
+        case "criar": if (!sala) { criarSala(ws, m.nome); avisarSaguao(); } break;
         case "entrar": {
           if (sala) break;
           const alvo = salas.get(String(m.codigo || "").toUpperCase().trim());
-          if (!alvo) enviar(ws, { t: "erro", motivo: "Sala não encontrada. Confira o código." }); else entrarNaSala(ws, alvo, m.nome);
+          if (!alvo) enviar(ws, { t: "erro", motivo: "Sala não encontrada. Confira o código." }); else { entrarNaSala(ws, alvo, m.nome); avisarSaguao(); }
           break;
         }
         case "voltar": if (!sala) voltar(ws, m.codigo, m.chave); break;
@@ -153,13 +204,14 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
         default: enviar(ws, { t: "erro", motivo: "Pedido desconhecido." });
       }
     });
-    ws.on("close", () => saiu(ws));
+    ws.on("close", () => { sairDoSaguao(ws); saiu(ws); });
   });
 
   // conexões mortas e salas abandonadas
   const faxina = setInterval(() => {
     for (const ws of wss.clients) { if (!ws.vivo) { ws.terminate(); continue; } ws.vivo = false; try { ws.ping(); } catch (e) { /* ok */ } }
     const agora = Date.now();
+    for (const [cid, c] of convites) if (agora - c.criado > 60_000) { convites.delete(cid); enviar(c.de, { t: "convite-cancelado", cid }); enviar(c.para, { t: "convite-cancelado", cid }); }
     for (const [codigo, sala] of salas) {
       if (sala.estado === "jogando") for (const j of sala.jogadores) if (!j.ws && j.saiuEm && agora - j.saiuEm > ESPERA_VOLTA_MS && sala.estado !== "fim") {
         sala.estado = "fim"; clearInterval(sala.relogio);
@@ -172,7 +224,7 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
   return {
     ouvir: () => new Promise(ok => servidorHttp.listen(porta, () => ok(servidorHttp.address().port))),
     fechar: () => new Promise(ok => { clearInterval(faxina); for (const s of salas.values()) clearInterval(s.relogio); for (const ws of wss.clients) ws.terminate(); wss.close(); servidorHttp.close(() => ok()); }),
-    salas
+    salas, saguao
   };
 }
 

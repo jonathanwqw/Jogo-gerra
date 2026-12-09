@@ -1,6 +1,19 @@
 ALDEIA CC — MULTIPLAYER
 =======================
 
+PvP — UM CONTRA O OUTRO (V179)
+------------------------------
+- Menu → ⚔️ Multijogador → escolha seu nome → Entrar no saguão.
+- No saguão aparece quem está online. Toque em "Desafiar"; o outro recebe o convite e toca em Aceitar ou Recusar.
+- Quem desafiou fica com a vila de CÁ (jogador 1). Quem aceitou fica com a vila de LÁ (jogador 2), a do Caldrogo, sem IA.
+- Os dois começam com os mesmos recursos.
+- Ganha quem destruir o Centro da Cidade do outro.
+- Também dá para jogar por código de sala ("Jogar com código de sala"), por exemplo mandando o código no WhatsApp.
+- Cada um só manda nas suas coisas. O servidor carimba quem deu cada ordem, e uma ordem sobre aldeão, prédio ou tropa do outro é ignorada.
+- Ainda fora do PvP nesta versão:
+  - poções (a loja some na partida online);
+  - Jornada, missões e save.
+
 COMO FUNCIONA (etapas 1 e 2, prontas na V178)
 ---------------------------------------------
 Lockstep, o mesmo jeito do Age of Empires:

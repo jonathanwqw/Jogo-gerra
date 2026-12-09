@@ -1,8 +1,8 @@
 "use strict";
 const troopPicks=new Set();let troopListMode="groups",troopCommand=null;
 view.troopCardMembers=troopPicks;
-function troopCandidates(){const type=byId("troops-type").value;return village.units.filter(u=>u.team==="jogador"&&!u.dead&&(type==="all"||type===u.type));}
-function pickedTroops(){return [...troopPicks].filter(u=>!u.dead&&village.units.includes(u)&&u.team==="jogador");}
+function troopCandidates(){const type=byId("troops-type").value;return village.units.filter(u=>u.team===(globalThis.EQUIPE_LOCAL || "jogador")&&!u.dead&&(type==="all"||type===u.type));}
+function pickedTroops(){return [...troopPicks].filter(u=>!u.dead&&village.units.includes(u)&&u.team===(globalThis.EQUIPE_LOCAL || "jogador"));}
 function setTroopsOpen(open){
   if(open)abrirPainelUnico("troops");
   view.troopCardsOpen=open;
@@ -26,7 +26,7 @@ function refreshTroops(){
     const members=list.troopRows[Number(input.dataset.troopRow)].members,count=members.filter(u=>troopPicks.has(u)).length;
     uiWrite(input,"checked",count===members.length);uiWrite(input,"indeterminate",count>0&&count<members.length);
   }
-  const count=pickedTroops().length;uiWrite(byId("troops-summary"),"textContent",count+" marcadas · "+village.units.filter(u=>u.team==="jogador"&&!u.dead).length+" tropas no total");
+  const count=pickedTroops().length;uiWrite(byId("troops-summary"),"textContent",count+" marcadas · "+village.units.filter(u=>u.team===(globalThis.EQUIPE_LOCAL || "jogador")&&!u.dead).length+" tropas no total");
   for(const key of ["troops-select","troops-center","troops-move","troops-attack"])uiWrite(byId(key),"disabled",!count||Boolean(village.result));
 }
 function selectPickedTroops(center=false){
@@ -57,11 +57,11 @@ function armTroopOrder(kind){
   document.addEventListener("pointerdown",event=>{if(!byId("troops-panel").hidden&&!byId("troops-panel").contains(event.target)&&!byId("troops-toggle").contains(event.target))setTroopsOpen(false);});
   document.addEventListener("keydown",event=>{if(event.key==="Escape"){troopCommand=null;uiWrite(byId("troops-order-cancel"),"hidden",true);setTroopsOpen(false);}});
   const update=updateInterface;updateInterface=function(...args){const result=update.apply(this,args);refreshTroops();return result;};
-  panelActions["building-rally-clear"]=()=>{if(selection.kind==="building")selection.building.rally=null;};
+  panelActions["building-rally-clear"]=()=>{if(selection.kind==="building")village.definirEncontro(selection.building,null);};
   Ganchos.camada(globalThis, "useMap", "tropas-ui:ordens", map => function (x,y,modifier,touch=false) {
     if(placing)return map(x,y,modifier,touch);
     const hit=view.selectAt(x,y,false,touch),[wx,wy]=unproject(...view.worldAt(x,y));
-    const enemy=hit.enemyTarget||((hit.unit?.team!=="jogador")?hit.unit:null)||((hit.worker?.team==="rival")?hit.worker:null)||((hit.building?.team==="rival")?hit.building:null);
+    const outro=x=>x&&(x.team||"jogador")!==(globalThis.EQUIPE_LOCAL || "jogador")?x:null;const enemy=hit.enemyTarget||outro(hit.unit)||outro(hit.worker)||outro(hit.building)||(hit.hall&&village.hall!==hit.hall?hit.hall:null);
     if(troopCommand){
       const members=troopCommand.members.filter(u=>!u.dead&&village.units.includes(u));
       if(!members.length){troopCommand=null;uiWrite(byId("troops-order-cancel"),"hidden",true);showToast("As tropas marcadas não estão mais disponíveis.");return;}
@@ -79,10 +79,10 @@ function armTroopOrder(kind){
     }
     if(selection.kind==="building"&&selection.building.done&&BUILDINGS[selection.building.kind].trains){
       const b=selection.building;
-      if(enemy&&village.isAlive(enemy)){b.rally={x:Math.floor(enemy.x),y:Math.floor(enemy.y),target:enemy};showToast("As próximas tropas atacarão o alvo marcado.");updateInterface();return;}
+      if(enemy&&village.isAlive(enemy)){village.definirEncontro(b,{x:Math.floor(enemy.x),y:Math.floor(enemy.y),target:enemy});showToast("As próximas tropas atacarão o alvo marcado.");updateInterface();return;}
       if(!hit.worker&&!hit.unit&&!hit.building&&!hit.hall&&!hit.node&&!hit.sheep&&!hit.boat){
         const tx=Math.floor(wx),ty=Math.floor(wy);if(!inside(tx,ty)||village.blocked(tx,ty)){showToast("Escolha um ponto de encontro livre em terra firme.");return;}
-        b.rally={x:tx,y:ty,target:null};view.showDestination(tx+.5,ty+.5);sound.ui("ack");showToast("Ponto de encontro definido para "+BUILDINGS[b.kind].name+".");setSelection({kind:"none"});updateInterface();return;
+        village.definirEncontro(b,{x:tx,y:ty,target:null});view.showDestination(tx+.5,ty+.5);sound.ui("ack");showToast("Ponto de encontro definido para "+BUILDINGS[b.kind].name+".");setSelection({kind:"none"});updateInterface();return;
       }
     }
     return map(x,y,modifier,touch);

@@ -27,7 +27,7 @@ function postWorkers(v, b) { return v.workers.filter(w => postWorks(w, b)); }
 // aldeões de campanha, caravana e província seguem a logística própria (acampamento + caravana)
 function postEnforced(v, w) { return !w.campaign && !w.caravan && !w.prospecting && !w.province && v.workers.includes(w); }
 function postsOf(v, type) { return v.buildings.filter(b => postAlive(v, b) && BUILDINGS[b.kind].post === type); }
-function postPlayer(v) { return !v.world && v.team !== "rival"; }
+function postPlayer(v) { return (!v.world && v.team !== "rival") || Boolean(v.humano); } // V179: no PvP a vila de lá é de gente
 
 (() => {
   const P = Village.prototype, gather = P.gather, drop = P.dropSiteFor, deposit = P.deposit, updateWorker = P.updateWorker, clear = P.clear;

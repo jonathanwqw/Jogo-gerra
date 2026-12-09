@@ -18,7 +18,7 @@ const PATROL = { arrive: 1.8, retry: 1.5, maxPoints: 3 };
 Object.assign(Village.prototype, {
   setStance(members, stance) {
     for (const u of members) {
-      if (u.dead || u.team !== "jogador") continue;
+      if (u.dead || u.team !== (this.team || "jogador")) continue;
       if (u.patrol) this.leavePatrol(u);
       guardReset(this,u);u.guardPoint=[u.x,u.y];u.guardReturning=false;u.guardEngaged=false;u.order=null;u.target=null;
       u.stance = stance;
@@ -27,7 +27,7 @@ Object.assign(Village.prototype, {
   },
 
   startPatrol(members, points) {
-    const alive = members.filter(u => !u.dead && u.team === "jogador" && this.units.includes(u));
+    const alive = members.filter(u => !u.dead && u.team === (this.team || "jogador") && this.units.includes(u));
     if (!alive.length || points.length < 2) return null;
     for (const u of alive) { if (u.patrol) this.leavePatrol(u); u.stance = "ronda"; }
     const patrol = { id: (this.nextPatrolId = (this.nextPatrolId || 0) + 1), points: points.map(p => [p[0], p[1]]), index: 0, dir: 1, retry: 0, members: new Set(alive) };
@@ -119,7 +119,7 @@ Object.assign(Village.prototype, {
 
 // ---------- Seleção: toque duplo sem arrastar = mesmo tipo visível na tela ----------
 function selectSameTypeOnScreen(unit) {
-  const onScreen = village.units.filter(u => u.team === "jogador" && !u.dead && u.type === unit.type && (() => {
+  const onScreen = village.units.filter(u => u.team === (globalThis.EQUIPE_LOCAL || "jogador") && !u.dead && u.type === unit.type && (() => {
     const [wx, wy] = project(u.x, u.y);
     const sx = view.rect.x + (wx - view.camera.x) * view.scale, sy = view.rect.y + (wy - view.camera.y) * view.scale;
     return sx >= 0 && sy >= 0 && sx <= view.width && sy <= view.height;

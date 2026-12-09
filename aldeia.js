@@ -159,6 +159,7 @@ const Ganchos = (() => {
 //     e a IA trabalhem por contagem e não pelo tempo da máquina;
 //   · aplica as ordens do turno antes de andar.
 // Lockstep.hash(mundo) resume o estado; se os dois lados derem hashes diferentes, dessincronizou.
+// Time de quem está nesta tela: globalThis.EQUIPE_LOCAL ("rival" para o jogador 2 do PvP). Só para a TELA, nunca para a simulação.
 const Lockstep = (() => {
   const PASSO = 0.05;            // 20 passos por segundo de jogo
   const PASSOS_POR_TURNO = 2;    // o servidor fecha um turno a cada 100 ms
@@ -352,6 +353,9 @@ const Rede = (() => {
     };
     return {
       info,
+      ola: nome => mandar({ t: "ola", nome }),
+      convidar: id => mandar({ t: "convidar", para: id }),
+      responder: (cid, aceito) => mandar({ t: "responder", cid, aceito }),
       criar: nome => mandar({ t: "criar", nome }),
       entrar: (codigo, nome) => mandar({ t: "entrar", codigo, nome }),
       pronto: (sim = true) => mandar({ t: "pronto", pronto: sim }),
@@ -359,7 +363,7 @@ const Rede = (() => {
       ordem: ordem => mandar({ t: "ordem", ordem }),
       hash: (passo, h) => mandar({ t: "hash", passo, h }),
       // liga a simulação local aos turnos da sala
-      jogar(v) { info.partida = Lockstep.partida(v, { enviarHash: (p, h) => mandar({ t: "hash", passo: p, h }) }); Lockstep.partidaAtual = info.partida; return info.partida; },
+      jogar(v) { if (typeof Multijogador !== "undefined" && Multijogador.mundo) v = Multijogador.mundo; info.partida = Lockstep.partida(v, { enviarHash: (p, h) => mandar({ t: "hash", passo: p, h }) }); Lockstep.partidaAtual = info.partida; return info.partida; },
       fechar: () => { try { ws.close(); } catch (e) { /* ok */ } },
       get aberta() { return ws.readyState === 1; }
     };
@@ -367,7 +371,7 @@ const Rede = (() => {
   // URL para (re)carregar a página já dentro da partida
   const urlDaPartida = (semente, codigo, chave) => "?semente=" + semente + "&sala=" + encodeURIComponent(codigo) + "&chave=" + encodeURIComponent(chave);
   function salaDaURL() {
-    try { const q = new URLSearchParams(location.search); return q.get("sala") && q.get("chave") ? { codigo: q.get("sala"), chave: q.get("chave"), semente: +q.get("semente") } : null; } catch (e) { return null; }
+    try { const q = new URLSearchParams(location.search); return q.get("sala") && q.get("chave") ? { codigo: q.get("sala"), chave: q.get("chave"), semente: +q.get("semente"), eu: +q.get("eu") === 2 ? 2 : 1 } : null; } catch (e) { return null; }
   }
   return { conectar, urlPadrao, urlDaPartida, salaDaURL };
 })();
@@ -379,11 +383,13 @@ if (typeof document !== "undefined" && typeof innerWidth === "number" && typeof 
       if (typeof village === "undefined") return;
       const r = Rede.conectar(undefined, {
         fechada: () => typeof showToast === "function" && showToast("Conexão com a sala perdida. Recarregue para voltar."),
-        dessincronia: m => console.error("Dessincronia no passo", m.passo, m.hashes),
+        dessincronia: m => { console.error("Dessincronia no passo", m.passo, m.hashes); if (typeof Multijogador !== "undefined") Multijogador.dessinc = true; },
+        fim: m => typeof showToast === "function" && showToast(m.motivo === "abandono" ? "O adversário abandonou a partida." : "Fim de partida."),
         caiu: m => typeof showToast === "function" && showToast("O outro jogador caiu. A partida espera por ele."),
         voltou: () => typeof showToast === "function" && showToast("O outro jogador voltou."),
         erro: m => typeof showToast === "function" && showToast(m.motivo)
       });
+      if (typeof Multijogador !== "undefined") Multijogador.preparar(village, sala.eu); // PvP: o jogador 2 assume a vila de lá
       r.jogar(village); r.voltar(sala.codigo, sala.chave); globalThis.salaAtual = r;
     };
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", ligar); else setTimeout(ligar, 0);
@@ -3705,7 +3711,7 @@ class VillageMap {
       const cyv = visionOf.reduce((a, u) => a + u.y, 0) / visionOf.length;
       const spread = Math.max(0, ...visionOf.map(u => Math.hypot(u.x - cxv, u.y - cyv)));
       const spec = militarySpec(village,visionOf[0]);
-      const ally = visionOf[0].team === "jogador";
+      const ally = visionOf[0].team === (globalThis.EQUIPE_LOCAL || "jogador");
       drawVision(ctx, cxv, cyv, spec.los + spread, ally ? "#fff0b8d0" : "#ffb3a3d0", ally ? "#fff3c012" : "#ff6a5014", village.time);
       if (!spec.melee) drawVision(ctx, cxv, cyv, spec.range + spread, "#ff9a7aaa", null, village.time, false);
     }
@@ -4197,7 +4203,7 @@ class VillageMap {
     }
     const dot = 1.7 * this.dpr / this.miniScale;
     for (const sheep of this.village.sheep) oval(ctx, ...project(sheep.x, sheep.y), dot * .9, dot * .7, "#ffffff");
-    for (const unit of this.village.units) oval(ctx, ...project(unit.x, unit.y), dot, dot * .75, unit.team === "jogador" ? "#5b8cff" : "#ff4a3a", "#000", dot * .25);
+    for (const unit of this.village.units) oval(ctx, ...project(unit.x, unit.y), dot, dot * .75, unit.team === (globalThis.EQUIPE_LOCAL || "jogador") ? "#5b8cff" : "#ff4a3a", "#000", dot * .25);
     const hall = this.village.hall;
     polygon(ctx, diamond(hall.x, hall.y, 4), "#e9b56c", "#f6d797", 7);
     if (this.village.rival && !this.village.rival.hall.dead) {
@@ -4725,7 +4731,7 @@ function drawUnit(ctx, unit, time, selected) {
   const hurt = time - unit.hitAt < .12;
   const big = spec.mounted || unit.type === "bombarda";
   oval(ctx, x + 2, y + 1, big ? 17 : spec.beast ? 13 : 11, big ? 6 : 5, "#3a472aa8");
-  if (selected) oval(ctx, x, y, big ? 19 : 14, big ? 9 : 7, unit.team === "jogador" ? "#7fb0ff22" : "#ff7a6622", unit.team === "jogador" ? "#b9d4ff" : "#ff9c88", 1.8);
+  if (selected) oval(ctx, x, y, big ? 19 : 14, big ? 9 : 7, unit.team === (globalThis.EQUIPE_LOCAL || "jogador") ? "#7fb0ff22" : "#ff7a6622", unit.team === (globalThis.EQUIPE_LOCAL || "jogador") ? "#b9d4ff" : "#ff9c88", 1.8);
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(unit.face, 1);
@@ -15498,7 +15504,7 @@ function selectedTroopCards(view,selection){
   if(!view.troopCardsOpen&&!selected)return [];
   const groups=new Map(),live=new Set(view.village.units);
   for(const u of picked){
-    if(u.dead||u.team!=="jogador"||!live.has(u)||(!view.troopCardsOpen&&!selected.has(u)))continue;
+    if(u.dead||u.team!==(globalThis.EQUIPE_LOCAL || "jogador")||!live.has(u)||(!view.troopCardsOpen&&!selected.has(u)))continue;
     const key=u.squad||u;let members=groups.get(key);if(!members){members=[];groups.set(key,members);}members.push(u);
   }
   return [...groups.values()].map(troopCardData);
@@ -18022,9 +18028,9 @@ function jzHighlight(ctx, view) {
     if(slot&&Math.hypot(w.x-slot[0]-.5,w.y-slot[1]-.5)<.4){
       w.task='refugio';w.state='refugiado';w.arrival=null;
       // V171: chegou na porta: ENTRA no Centro (some do mapa e os inimigos não o acham mais)
-      if(!w.noCentro&&(this.team||'jogador')==='jogador'&&!this.isGnomeFaction){w.noCentro=true;w.embarked=true;w.route=[];w.goal=null;w.x=slot[0]+.5;w.y=slot[1]+.5;}
+      if(!w.noCentro&&((this.team||'jogador')==='jogador'||this.humano)&&!this.isGnomeFaction){w.noCentro=true;w.embarked=true;w.route=[];w.goal=null;w.x=slot[0]+.5;w.y=slot[1]+.5;}
       // A IA pode voltar a trabalhar após 5 s seguros. Jogador aguarda ordem.
-      if(((this.team||'jogador')==='rival'||this.isGnomeFaction)&&!w.refugeDanger&&this.time-(w.refugeSafeSince??this.time)>=5){w.refuge=false;w.refugeSlot=null;w.noCentro=false;w.embarked=false;w.refugeAntes=null;this.clear(w);}
+      if((((this.team||'jogador')==='rival'&&!this.humano)||this.isGnomeFaction)&&!w.refugeDanger&&this.time-(w.refugeSafeSince??this.time)>=5){w.refuge=false;w.refugeSlot=null;w.noCentro=false;w.embarked=false;w.refugeAntes=null;this.clear(w);}
       return;
     }
     if(this.time>=(w.refugeRetry||0))shelter(this,w);
@@ -18631,7 +18637,7 @@ function captureUISummary(){
   const summary={idle:0,builders:0,houses:0,sites:0,farmers:0,farms:0,activeFarms:0,buildersByTarget:new Map(),collectors:new Map(),structures:[]};
   for(const a of village.workers){if(a.state==="ocioso")summary.idle++;if(a.state==="construindo"){summary.builders++;summary.buildersByTarget.set(a.target,(summary.buildersByTarget.get(a.target)||0)+1);}if(a.task==="cultivar")summary.farmers++;if(a.state==="coletando")summary.collectors.set(a.target,(summary.collectors.get(a.target)||0)+1);}
   for(const b of village.buildings){if(!b.done)summary.sites++;if(b.kind==="casa"&&b.done)summary.houses++;if(b.kind==="fazenda"&&b.done){summary.farms++;if(!b.exhausted)summary.activeFarms++;}summary.structures.push(b,b.kind,b.done,b.exhausted,b.x,b.y);}
-  summary.population=village.workers.length;for(const u of village.units)if(u.team==="jogador")summary.population++;for(const b of village.boats||[])if(!b.dead)summary.population++;
+  summary.population=village.workers.length;for(const u of village.units)if(u.team===(globalThis.EQUIPE_LOCAL || "jogador"))summary.population++;for(const b of village.boats||[])if(!b.dead)summary.population++;
   summary.popCap=Math.min(POP_MAX,village.level.pop+summary.houses*currentHousePop());summary.populationBlocked=village.hall.queue>0&&summary.population>=summary.popCap;
   return summary;
 }
@@ -18944,7 +18950,7 @@ const panelActions = {
   "jz-select":()=>{const jz=village.jazidaInfo?.(selection.node);if(jz&&jz.members.length)setSelection({kind:"workers",workers:jz.members.filter(w=>village.workers.includes(w))});},
   "pec-order":()=>livestockOrder(village,selection.sheep,Math.max(1,Math.floor(Number(byId("pec-workers").value)||1))),
   "pec-abate":()=>{const b=selection.building,n=Math.min(curralCount(b)-(b.pecSlaughter||0),Math.max(1,Math.floor(Number(byId("pec-count").value)||1)));if(n>0){if(!b.pecSlaughter)b.pecTimer=15;b.pecSlaughter=(b.pecSlaughter||0)+n;}else showToast("Sem ovelhas disponíveis.");},
-  "pec-upgrade":()=>{const b=selection.building,l=curralLevel(b),cost={madeira:60*l};if(l>=4||b.pecUpgrade||!village.canPay(cost))return showToast("Evolução indisponível.");village.pay(cost);b.pecUpgrade=30*l;},
+  "pec-upgrade":()=>{const b=selection.building,l=curralLevel(b),cost={madeira:60*l};if(l>=4||b.pecUpgrade||!village.canPay(cost))return showToast("Evolução indisponível.");village.evoluirCurral(b,cost,30*l);},
   bandeira: () => { if (typeof EditorBandeira !== "undefined") EditorBandeira.abrir(); }, // V175
   "bandeira-sortear": () => { if (typeof Bandeiras === "undefined") return; village.bandeira = Bandeiras.sortear(); try { localStorage.setItem("aldeia-bandeira", JSON.stringify(village.bandeira)); } catch (e) { /* sem armazenamento */ } showToast("Nova bandeira hasteada!"); }, // V176
   "retirar-aldeoes": () => { const n = village.retirarAldeoes ? village.retirarAldeoes() : 0; showToast(n ? n + (n === 1 ? " aldeão saiu" : " aldeões saíram") + " do Centro e voltaram ao trabalho." : "Ninguém está abrigado no Centro."); }, // V171
@@ -18957,7 +18963,7 @@ const panelActions = {
       if (worker.state === "ocioso") village.sendToBuild(worker, village.hall);
     }
   },
-  rally: () => { village.hall.rally = null; },
+  rally: () => { village.definirEncontro(village.hall, null); },
   build: button => {
     const kind = button?.dataset.build || "casa";
     if (placing && placing.kind === kind) stopPlacement(); else startPlacement(kind);
@@ -19098,7 +19104,7 @@ function useMap(x, y, modifier, touch = false) {
   }
   if (target.unit) {
     const u = target.unit;
-    if (u.team === "jogador") {
+    if (u.team === (globalThis.EQUIPE_LOCAL || "jogador")) {
       setSelection({ kind: "squad", squad: u.squad || selectedTroopGroup([u]) });
       return;
     }
@@ -19197,7 +19203,7 @@ function useMap(x, y, modifier, touch = false) {
   if (target.sheep) { setSelection({ kind: "sheep", sheep: target.sheep }); return; }
   if (selection.kind === "hall" && (target.node || target.tile)) {
     const [tx, ty] = target.node ? [target.node.x, target.node.y] : target.tile;
-    village.hall.rally = { x: tx, y: ty, node: target.node };
+    village.definirEncontro(village.hall, { x: tx, y: ty, node: target.node });
     showToast("Ponto de encontro definido.");
     view.showDestination(tx + .5, ty + .5);
     updateInterface();
@@ -19244,7 +19250,7 @@ canvas.addEventListener("pointerdown", event => {
   if (event.button !== 0 || gesture) return;
   canvas.setPointerCapture(event.pointerId);
   const doubleTarget = doubleTapTarget(event);
-  const doubleUnit = doubleTarget && selection.kind === "squad" && doubleTarget.team === "jogador" && !doubleTarget.dead ? doubleTarget : null;
+  const doubleUnit = doubleTarget && selection.kind === "squad" && doubleTarget.team === (globalThis.EQUIPE_LOCAL || "jogador") && !doubleTarget.dead ? doubleTarget : null;
   const markMode = !placing && (view.markMode || (doubleUnit ? "troops" : null));
   const bounds = canvas.getBoundingClientRect();
   if (markMode) view.markBox = { x0: clamp(event.clientX - bounds.left, 0, view.width), y0: clamp(event.clientY - bounds.top, 0, view.height), x1: clamp(event.clientX - bounds.left, 0, view.width), y1: clamp(event.clientY - bounds.top, 0, view.height) };
@@ -19663,8 +19669,8 @@ function updateDockPanel(dock){
 "use strict";
 const troopPicks=new Set();let troopListMode="groups",troopCommand=null;
 view.troopCardMembers=troopPicks;
-function troopCandidates(){const type=byId("troops-type").value;return village.units.filter(u=>u.team==="jogador"&&!u.dead&&(type==="all"||type===u.type));}
-function pickedTroops(){return [...troopPicks].filter(u=>!u.dead&&village.units.includes(u)&&u.team==="jogador");}
+function troopCandidates(){const type=byId("troops-type").value;return village.units.filter(u=>u.team===(globalThis.EQUIPE_LOCAL || "jogador")&&!u.dead&&(type==="all"||type===u.type));}
+function pickedTroops(){return [...troopPicks].filter(u=>!u.dead&&village.units.includes(u)&&u.team===(globalThis.EQUIPE_LOCAL || "jogador"));}
 function setTroopsOpen(open){
   if(open)abrirPainelUnico("troops");
   view.troopCardsOpen=open;
@@ -19688,7 +19694,7 @@ function refreshTroops(){
     const members=list.troopRows[Number(input.dataset.troopRow)].members,count=members.filter(u=>troopPicks.has(u)).length;
     uiWrite(input,"checked",count===members.length);uiWrite(input,"indeterminate",count>0&&count<members.length);
   }
-  const count=pickedTroops().length;uiWrite(byId("troops-summary"),"textContent",count+" marcadas · "+village.units.filter(u=>u.team==="jogador"&&!u.dead).length+" tropas no total");
+  const count=pickedTroops().length;uiWrite(byId("troops-summary"),"textContent",count+" marcadas · "+village.units.filter(u=>u.team===(globalThis.EQUIPE_LOCAL || "jogador")&&!u.dead).length+" tropas no total");
   for(const key of ["troops-select","troops-center","troops-move","troops-attack"])uiWrite(byId(key),"disabled",!count||Boolean(village.result));
 }
 function selectPickedTroops(center=false){
@@ -19719,11 +19725,11 @@ function armTroopOrder(kind){
   document.addEventListener("pointerdown",event=>{if(!byId("troops-panel").hidden&&!byId("troops-panel").contains(event.target)&&!byId("troops-toggle").contains(event.target))setTroopsOpen(false);});
   document.addEventListener("keydown",event=>{if(event.key==="Escape"){troopCommand=null;uiWrite(byId("troops-order-cancel"),"hidden",true);setTroopsOpen(false);}});
   const update=updateInterface;updateInterface=function(...args){const result=update.apply(this,args);refreshTroops();return result;};
-  panelActions["building-rally-clear"]=()=>{if(selection.kind==="building")selection.building.rally=null;};
+  panelActions["building-rally-clear"]=()=>{if(selection.kind==="building")village.definirEncontro(selection.building,null);};
   Ganchos.camada(globalThis, "useMap", "tropas-ui:ordens", map => function (x,y,modifier,touch=false) {
     if(placing)return map(x,y,modifier,touch);
     const hit=view.selectAt(x,y,false,touch),[wx,wy]=unproject(...view.worldAt(x,y));
-    const enemy=hit.enemyTarget||((hit.unit?.team!=="jogador")?hit.unit:null)||((hit.worker?.team==="rival")?hit.worker:null)||((hit.building?.team==="rival")?hit.building:null);
+    const outro=x=>x&&(x.team||"jogador")!==(globalThis.EQUIPE_LOCAL || "jogador")?x:null;const enemy=hit.enemyTarget||outro(hit.unit)||outro(hit.worker)||outro(hit.building)||(hit.hall&&village.hall!==hit.hall?hit.hall:null);
     if(troopCommand){
       const members=troopCommand.members.filter(u=>!u.dead&&village.units.includes(u));
       if(!members.length){troopCommand=null;uiWrite(byId("troops-order-cancel"),"hidden",true);showToast("As tropas marcadas não estão mais disponíveis.");return;}
@@ -19741,10 +19747,10 @@ function armTroopOrder(kind){
     }
     if(selection.kind==="building"&&selection.building.done&&BUILDINGS[selection.building.kind].trains){
       const b=selection.building;
-      if(enemy&&village.isAlive(enemy)){b.rally={x:Math.floor(enemy.x),y:Math.floor(enemy.y),target:enemy};showToast("As próximas tropas atacarão o alvo marcado.");updateInterface();return;}
+      if(enemy&&village.isAlive(enemy)){village.definirEncontro(b,{x:Math.floor(enemy.x),y:Math.floor(enemy.y),target:enemy});showToast("As próximas tropas atacarão o alvo marcado.");updateInterface();return;}
       if(!hit.worker&&!hit.unit&&!hit.building&&!hit.hall&&!hit.node&&!hit.sheep&&!hit.boat){
         const tx=Math.floor(wx),ty=Math.floor(wy);if(!inside(tx,ty)||village.blocked(tx,ty)){showToast("Escolha um ponto de encontro livre em terra firme.");return;}
-        b.rally={x:tx,y:ty,target:null};view.showDestination(tx+.5,ty+.5);sound.ui("ack");showToast("Ponto de encontro definido para "+BUILDINGS[b.kind].name+".");setSelection({kind:"none"});updateInterface();return;
+        village.definirEncontro(b,{x:tx,y:ty,target:null});view.showDestination(tx+.5,ty+.5);sound.ui("ack");showToast("Ponto de encontro definido para "+BUILDINGS[b.kind].name+".");setSelection({kind:"none"});updateInterface();return;
       }
     }
     return map(x,y,modifier,touch);
@@ -19773,7 +19779,7 @@ const PATROL = { arrive: 1.8, retry: 1.5, maxPoints: 3 };
 Object.assign(Village.prototype, {
   setStance(members, stance) {
     for (const u of members) {
-      if (u.dead || u.team !== "jogador") continue;
+      if (u.dead || u.team !== (this.team || "jogador")) continue;
       if (u.patrol) this.leavePatrol(u);
       guardReset(this,u);u.guardPoint=[u.x,u.y];u.guardReturning=false;u.guardEngaged=false;u.order=null;u.target=null;
       u.stance = stance;
@@ -19782,7 +19788,7 @@ Object.assign(Village.prototype, {
   },
 
   startPatrol(members, points) {
-    const alive = members.filter(u => !u.dead && u.team === "jogador" && this.units.includes(u));
+    const alive = members.filter(u => !u.dead && u.team === (this.team || "jogador") && this.units.includes(u));
     if (!alive.length || points.length < 2) return null;
     for (const u of alive) { if (u.patrol) this.leavePatrol(u); u.stance = "ronda"; }
     const patrol = { id: (this.nextPatrolId = (this.nextPatrolId || 0) + 1), points: points.map(p => [p[0], p[1]]), index: 0, dir: 1, retry: 0, members: new Set(alive) };
@@ -19874,7 +19880,7 @@ Object.assign(Village.prototype, {
 
 // ---------- Seleção: toque duplo sem arrastar = mesmo tipo visível na tela ----------
 function selectSameTypeOnScreen(unit) {
-  const onScreen = village.units.filter(u => u.team === "jogador" && !u.dead && u.type === unit.type && (() => {
+  const onScreen = village.units.filter(u => u.team === (globalThis.EQUIPE_LOCAL || "jogador") && !u.dead && u.type === unit.type && (() => {
     const [wx, wy] = project(u.x, u.y);
     const sx = view.rect.x + (wx - view.camera.x) * view.scale, sy = view.rect.y + (wy - view.camera.y) * view.scale;
     return sx >= 0 && sy >= 0 && sx <= view.width && sy <= view.height;
@@ -20410,7 +20416,7 @@ function postWorkers(v, b) { return v.workers.filter(w => postWorks(w, b)); }
 // aldeões de campanha, caravana e província seguem a logística própria (acampamento + caravana)
 function postEnforced(v, w) { return !w.campaign && !w.caravan && !w.prospecting && !w.province && v.workers.includes(w); }
 function postsOf(v, type) { return v.buildings.filter(b => postAlive(v, b) && BUILDINGS[b.kind].post === type); }
-function postPlayer(v) { return !v.world && v.team !== "rival"; }
+function postPlayer(v) { return (!v.world && v.team !== "rival") || Boolean(v.humano); } // V179: no PvP a vila de lá é de gente
 
 (() => {
   const P = Village.prototype, gather = P.gather, drop = P.dropSiteFor, deposit = P.deposit, updateWorker = P.updateWorker, clear = P.clear;
@@ -21017,7 +21023,7 @@ function drawPocoes(ctx, view) {
   ctx.globalAlpha = 1;
   // brilho embaixo de quem está sob efeito
   for (const u of v.units) {
-    if (u.dead || u.team !== "jogador") continue;
+    if (u.dead || u.team !== (globalThis.EQUIPE_LOCAL || "jogador")) continue;
     const cor = u._fury > t ? POCOES.tipos.furia.cor : u._haste > t ? POCOES.tipos.celeridade.cor : t - (u._healAt ?? -9) < .35 ? POCOES.tipos.cura.cor : null;
     if (!cor) continue; const [ux, uy] = project(u.x, u.y);
     ctx.globalAlpha = .55 + .25 * Math.sin(t * 10 + u.id); oval(ctx, ux, uy, 12, 6, null, cor, 2); ctx.globalAlpha = 1;
@@ -29309,7 +29315,7 @@ const Bussolas = (() => {
     if (!alvo || !de || typeof village === "undefined") return;
     const w = mundo.world || mundo;
     if (w !== village) return;
-    const meu = alvo.team === "jogador" || alvo === w.hall || alvo.owner === w || alvo.owner?.isGnomeFaction;
+    const meu = alvo.team === (globalThis.EQUIPE_LOCAL || "jogador") || alvo === w.hall || alvo.owner === w || alvo.owner?.isGnomeFaction;
     const hostil = de.team === "rival" || de.team === "inimigo";
     if (!meu || !hostil || alvo.team === "rival") return;
     const x = alvo.x + (alvo.size ? alvo.size / 2 : 0), y = alvo.y + (alvo.size ? alvo.size / 2 : 0), t = w.time;
@@ -29812,7 +29818,7 @@ if (typeof village !== "undefined" && village && !village.world) { Missoes.inici
 //             o save é COPIADO por cima dela, objeto por objeto, mantendo as funções da partida
 //             nova. Objetos que só existem no save nascem com a classe certa.
 // =========================================================
-const VERSAO_JOGO = "V178";
+const VERSAO_JOGO = "V179";
 const SAVE = { banco: "aldeia-cc", loja: "saves", chave: "continuar", autosave: 120, manter: new Set(["decos", "listeners"]),
   // classes que são só "máquina" (filas de caminho, áreas de trabalho): ficam as da partida nova, vazias
   classesNovas: new Set(["NavigationQueue", "RouteWorkspace", "SeparationGrid", "CombatSectors", "AIProximity"]) };
@@ -30134,7 +30140,7 @@ const MenuInicial = (() => {
       const resumo = info ? `<small class="mi-info">${esc(new Date(info.quando).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }))} · ${Math.floor(info.tempo / 60)} min de jogo${info.objetivo ? "<br>" + esc(info.objetivo) : ""}</small>` : "";
       p.innerHTML = noJogo
         ? botao("voltar-jogo", "Continuar jogando", "autofocus") + botao("salvar", "Salvar agora") + botao("config", "Configurações") + botao("salvar-sair", "Salvar e voltar ao menu")
-        : (info ? botao("continuar", "Continuar" + resumo, "autofocus") : "") + botao("novo", "Novo jogo", info ? "" : "autofocus") + botao("config", "Configurações") + botao("sair", "Sair") +
+        : (info ? botao("continuar", "Continuar" + resumo, "autofocus") : "") + botao("novo", "Novo jogo", info ? "" : "autofocus") + (typeof Multijogador !== "undefined" ? botao("mp", "⚔️ Multijogador") : "") + botao("config", "Configurações") + botao("sair", "Sair") +
           ((typeof Salvar === "undefined" || !(await Salvar.disponivel())) ? '<p class="mi-aviso">Este navegador não deixa salvar a partida (aba anônima ou página incorporada). Dá para jogar, mas o progresso não fica guardado.</p>' : "");
     } else if (tela === "novo") {
       p.innerHTML = `<p class="mi-texto">Começar uma partida nova? <b>O jogo salvo será apagado.</b></p>` + botao("novo-sim", "Sim, começar do zero") + botao("principal", "Voltar");
@@ -30164,6 +30170,7 @@ const MenuInicial = (() => {
     else if (orig.checked !== el.checked) { orig.checked = el.checked; orig.dispatchEvent(new Event("change", { bubbles: true })); orig.dispatchEvent(new Event("input", { bubbles: true })); }
   }
   async function acao(id) {
+    if (id === "mp" || id.startsWith("mp-")) return Multijogador.acao(id, $("#mi-painel")); // V179: saguão PvP
     if (id.startsWith("config")) { tela = id === "config" ? "config:graficos" : id; return render(); }
     if (id === "principal") { tela = "principal"; return render(); }
     if (id === "novo") { if (info) { tela = "novo"; return render(); } return fechar(); }
@@ -30786,4 +30793,249 @@ const FilaProducao = (() => {
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", iniciar); else iniciar();
   }
   return { itens, atualizar };
+})();
+
+// ===== multijogador.js =====
+"use strict";
+// Multijogador PvP (V179): um rei contra o outro. O jogador 1 (quem convidou) fica com a vila
+// de cá; o jogador 2 (quem aceitou) assume a vila de lá — a do Caldrogo, com a IA desligada.
+// Os dois computadores rodam o MESMO mundo; o jogador 2 só enxerga pelo lado de lá.
+// Numa partida online, toda ação do jogador (coletar, construir, treinar, mover, atacar,
+// poções, ponto de encontro...) NÃO acontece na hora: vira uma ORDEM que vai ao servidor e
+// volta no turno seguinte para os dois computadores, que a executam no mesmo passo.
+// Os objetos do jogo viajam como referências (id do aldeão, coordenada do recurso, id do prédio...).
+const Multijogador = (() => {
+  // ações do jogador que mexem no mundo
+  const METODOS = ["train", "cancelTrain", "upgrade", "cancelUpgrade", "move", "walk", "gather", "hunt", "sendToBuild", "sendToHall", "clear",
+    "placeBuilding", "placeWall", "removeBuilding", "reseedFarm", "assignFarm", "addProfession", "removeProfession",
+    "trainSquad", "cancelSquad", "moveSquad", "attackWith", "stopSquad", "setStance", "orderMove", "startPatrol", "leavePatrol", "addPatrolPoint",
+    "buyPotion", "throwPotion", "assignAlchemy", "removeAlchemyWorker", "retirarAldeoes",
+    "trainFishingBoat", "cancelFishingBoat", "orderFishing", "returnFishingBoat", "stopFishingBoat", "routeBoat", "autoFish",
+    "definirEncontro", "evoluirCurral"];
+  const DEVOLVE_ERRO = new Set(["trainSquad", "buyPotion", "placeBuilding", "placeWall", "trainFishingBoat"]); // a tela mostra o texto se vier string
+  // ações sobre tropas rodam no mundo (é lá que vivem tropas e esquadrões); as de economia, na vila de quem mandou
+  const NO_MUNDO = new Set(["moveSquad", "attackWith", "stopSquad", "orderMove"]); // posturas e rondas rodam na vila de quem mandou (time certo)
+  let aplicando = false, MUNDO = null, EU = 1;
+
+  // ------------------------------------------------------------------ referências
+  function ref(v, x) {
+    if (x === null || x === undefined || typeof x === "number" || typeof x === "string" || typeof x === "boolean") return x;
+    if (Array.isArray(x)) return { $l: x.map(y => ref(v, y)) };
+    if (x === v.hall) return { $h: "J" };
+    if (v.rival && x === v.rival.hall) return { $h: "R" };
+    if (v.gnomes && x === v.gnomes.hall) return { $h: "G" };
+    if (v.workers.includes(x)) return { $w: x.id };
+    if (v.rival && v.rival.workers.includes(x)) return { $rw: x.id };
+    if (v.buildings.includes(x)) return { $b: x.id };
+    if (v.rival && v.rival.buildings.includes(x)) return { $rb: x.id };
+    if (v.gnomes && v.gnomes.buildings.includes(x)) return { $gb: x.id };
+    if ((v.squads || []).includes(x)) return { $s: x.id };
+    if (x.members && Array.isArray(x.members)) return { $sm: x.members.map(u => u.id) }; // grupo marcado na tela
+    if (v.units.includes(x)) return { $u: x.id };
+    if ((v.sheep || []).includes(x)) return { $o: x.id };
+    if ((v.boats || []).includes(x)) return { $bt: x.id };
+    if (typeof x.x === "number" && typeof x.y === "number" && x.type && v.nodes.get(indexOfTile(x.x, x.y)) === x) return { $n: [x.x, x.y] };
+    if (Object.getPrototypeOf(x) === Object.prototype) { const o = {}; for (const k of Object.keys(x)) o[k] = ref(v, x[k]); return { $o2: o }; }
+    throw new Error("objeto sem referência de rede");
+  }
+  function desref(v, r) {
+    if (r === null || typeof r !== "object") return r;
+    if (r.$l) return r.$l.map(y => desref(v, y));
+    if (r.$h) return r.$h === "J" ? v.hall : r.$h === "R" ? v.rival?.hall : v.gnomes?.hall;
+    if ("$w" in r) return v.workers.find(w => w.id === r.$w);
+    if ("$rw" in r) return v.rival?.workers.find(w => w.id === r.$rw);
+    if ("$b" in r) return v.buildings.find(b => b.id === r.$b);
+    if ("$rb" in r) return v.rival?.buildings.find(b => b.id === r.$rb);
+    if ("$gb" in r) return v.gnomes?.buildings.find(b => b.id === r.$gb);
+    if ("$s" in r) return (v.squads || []).find(s => s.id === r.$s);
+    if (r.$sm) return { members: r.$sm.map(id => v.units.find(u => u.id === id)).filter(u => u && !u.dead), selectionOnly: true };
+    if ("$u" in r) return v.units.find(u => u.id === r.$u);
+    if ("$o" in r) return (v.sheep || []).find(s => s.id === r.$o);
+    if ("$bt" in r) return (v.boats || []).find(b => b.id === r.$bt);
+    if (r.$n) return v.nodes.get(indexOfTile(r.$n[0], r.$n[1])) || null;
+    if (r.$o2) { const o = {}; for (const k of Object.keys(r.$o2)) o[k] = desref(v, r.$o2[k]); return o; }
+    return r;
+  }
+
+  // ------------------------------------------------------------------ ações novas (antes eram escritas direto pela tela)
+  Object.assign(Village.prototype, {
+    // ponto de encontro do Centro (predio = hall) ou de um quartel; null apaga
+    definirEncontro(predio, encontro) { if (predio) predio.rally = encontro || null; return true; },
+    // evolução do curral
+    evoluirCurral(b, custo, tempo) { if (!b || b.pecUpgrade || !this.canPay(custo)) return false; this.pay(custo); b.pecUpgrade = tempo; return true; }
+  });
+
+  // ------------------------------------------------------------------ interceptar
+  const online = v => typeof Lockstep !== "undefined" && Lockstep.ativo && Lockstep.partidaAtual && !Lockstep.dentro && !aplicando && MUNDO && (v === MUNDO || v === MUNDO.rival) && globalThis.salaAtual;
+  // cada ação vira ordem; instalado só nas duas vilas da partida online (o jogo solo nem passa aqui)
+  function interceptar(vila) {
+    for (const m of METODOS) {
+      const propria = Object.prototype.hasOwnProperty.call(vila, m) ? vila[m] : null;
+      if (typeof (propria || vila[m]) !== "function") continue;
+      vila[m] = function (...a) {
+        const base = propria || Object.getPrototypeOf(this)[m];
+        if (!online(this)) return base.apply(this, a);
+        if (m === "buyPotion" || m === "throwPotion") { try { showToast("As poções entram no PvP numa próxima versão."); } catch (e) { /* ok */ } return m === "buyPotion" ? "As poções entram no PvP numa próxima versão." : false; }
+        let args; try { args = a.map(x => ref(MUNDO, x)); } catch (e) { console.warn("ação sem rede:", m, e.message); return DEVOLVE_ERRO.has(m) ? "Ação indisponível no multijogador." : false; }
+        salaAtual.ordem({ t: "chamar", m, a: args });
+        return DEVOLVE_ERRO.has(m) ? (m === "placeBuilding" ? true : null) : true;
+      };
+    }
+  }
+  // o servidor carimba quem mandou (o.j): ninguém dá ordem na vila do outro
+  if (typeof Lockstep !== "undefined") Lockstep.ORDENS.chamar = (v, o) => {
+    const lado = NO_MUNDO.has(o.m) ? v : (o.j === 2 ? v.rival : v);
+    if (!lado || !METODOS.includes(o.m) || typeof lado[o.m] !== "function") return;
+    const args = (o.a || []).map(x => desref(v, x));
+    if (!donoDe(v, o.j, args)) return;
+    aplicando = true; try { lado[o.m](...args); } finally { aplicando = false; }
+  };
+  // só mexe no que é seu: aldeões, prédios e tropas do próprio time
+  function donoDe(v, j, args) {
+    const time = j === 2 ? "rival" : "jogador", minha = j === 2 ? v.rival : v;
+    const ok = x => {
+      if (!x || typeof x !== "object") return true;
+      if (Array.isArray(x)) return x.every(ok);
+      if (x.members) return x.members.every(u => u.team === time);
+      if (v.workers.includes(x) || v.rival?.workers.includes(x)) return minha.workers.includes(x);
+      if (v.buildings.includes(x) || v.rival?.buildings.includes(x)) return minha.buildings.includes(x);
+      if (x === v.hall || x === v.rival?.hall) return x === minha.hall;
+      return true;
+    };
+    // o primeiro argumento é o "sujeito" da ação (quem age); alvos podem ser do outro
+    return ok(args[0]);
+  }
+
+  // ------------------------------------------------------------------ partida PvP: cada um do seu lado
+  function preparar(mundo, eu) {
+    MUNDO = mundo; EU = eu === 2 ? 2 : 1;
+    if (mundo.ai) mundo.ai.update = () => {}; // sem IA: a vila de lá é de gente
+    interceptar(mundo); if (mundo.rival) { interceptar(mundo.rival); mundo.rival.humano = true; } // a vila de lá segue as regras de jogador
+    // começo igual para os dois: a vila de cá ganhou o bônus inicial do jogo solo; a de lá ganha o mesmo
+    if (mundo.rival && !mundo.rival._bonusPvP) { mundo.rival._bonusPvP = true; for (const k of Object.keys(mundo.rival.stock)) mundo.rival.stock[k] = mundo.stock[k]; }
+    globalThis.EQUIPE_LOCAL = EU === 2 ? "rival" : "jogador";
+    try { const loja = document.getElementById("potion-shop"); if (loja) loja.style.display = "none"; } catch (e) { /* sem tela */ }
+    if (EU === 2 && mundo.rival) {
+      const lá = mundo.rival;
+      // fora da simulação, a vila de lá enxerga a de cá como "rival" (para a tela); dentro, nada muda
+      Object.defineProperty(lá, "rival", { configurable: true, get: () => (Lockstep.dentro ? undefined : mundo), set: () => {} });
+      village = lá;
+      if (typeof view !== "undefined") { if ("village" in view) view.village = lá; try { view.centerOn(lá.hall.x + 2, lá.hall.y + 2); } catch (e) { /* ok */ } }
+    }
+  }
+  const minhaVila = () => (EU === 2 ? MUNDO?.rival : MUNDO);
+
+  // ------------------------------------------------------------------ saguão no menu: quem está online, desafiar, aceitar
+  let conexao = null, sala = null, aviso = "", estadoTela = "inicio", painel = null;
+  let quemOnline = [], recebidos = [], enviados = new Map(), meuNome = "";
+  try { meuNome = localStorage.getItem("aldeia-nome") || ""; } catch (e) { /* sem armazenamento */ }
+  const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const btn = (id, t, extra = "") => `<button type="button" class="mi-b" data-mi="${id}" ${extra}>${t}</button>`;
+  const mini = (id, t, cls = "") => `<button type="button" class="mp-mini ${cls}" data-mi="${id}">${t}</button>`;
+  function tela(estado) {
+    estadoTela = estado || estadoTela; const p = painel; if (!p || !p.isConnected) return;
+    if (estadoTela === "nome") {
+      p.innerHTML = `<p class="mi-texto"><b>⚔️ Multijogador</b> · um rei contra o outro</p>` +
+        `<label class="mp-campo">Seu nome de rei<input id="mp-nome" maxlength="18" value="${esc(meuNome)}" placeholder="Ex.: Jonathan" autocomplete="off"></label>` +
+        (aviso ? `<p class="mi-aviso">${esc(aviso)}</p>` : "") + btn("mp-entrar-saguao", "Entrar no saguão", "autofocus") + btn("principal", "Voltar");
+      return;
+    }
+    if (estadoTela === "conectando") { p.innerHTML = `<p class="mi-texto">Conectando ao servidor…</p>` + btn("mp-cancelar", "Cancelar"); return; }
+    if (estadoTela === "saguao") {
+      const conv = recebidos.map(c => `<li class="mp-convite">⚔️ <b>${esc(c.de.nome)}</b> te desafiou!<span>${mini("mp-aceitar:" + c.cid, "Aceitar", "ok")}${mini("mp-recusar:" + c.cid, "Recusar")}</span></li>`).join("");
+      const lista = quemOnline.length ? quemOnline.map(j => `<li>🛡️ ${esc(j.nome)}<span>${[...enviados.values()].includes(j.id) ? "<i>convite enviado…</i>" : mini("mp-convidar:" + j.id, "Desafiar", "ok")}</span></li>`).join("")
+        : `<li class="mp-vazio">Ninguém online agora. Chame um amigo para abrir o jogo e entrar em Multijogador.</li>`;
+      p.innerHTML = `<p class="mi-texto">Você está online como <b>${esc(meuNome)}</b></p>` +
+        (aviso ? `<p class="mi-aviso">${esc(aviso)}</p>` : "") +
+        (conv ? `<ul class="mp-lista">${conv}</ul>` : "") +
+        `<p class="mp-titulo">Online agora</p><ul class="mp-lista">${lista}</ul>` +
+        `<details class="mp-codigo-box"><summary>Jogar com código de sala</summary>${btn("mp-criar", "Criar sala")}<div class="mp-entrar"><input id="mp-codigo" maxlength="4" placeholder="CÓDIGO" autocomplete="off" spellcheck="false" aria-label="Código da sala">${btn("mp-entrar", "Entrar")}</div></details>` +
+        btn("mp-cancelar", "Sair do saguão");
+      return;
+    }
+    if (estadoTela === "sala") {
+      const js = sala.jogadores || [], eu = js.find(j => j.numero === sala.voce);
+      p.innerHTML = `<p class="mi-texto">Sala</p><p class="mp-codigo">${esc(sala.codigo)}</p>` +
+        `<p class="mi-texto"><small>Mande este código para o seu adversário.</small></p>` +
+        `<ul class="mp-lista">${[1, 2].map(n => { const j = js.find(x => x.numero === n); return `<li>${n === sala.voce ? "👑 Você" : j ? "⚔️ " + esc(j.nome) : "… esperando adversário"}${j?.pronto ? " · <b>pronto</b>" : ""}</li>`; }).join("")}</ul>` +
+        (eu?.pronto ? btn("mp-pronto-nao", "Cancelar pronto") : btn("mp-pronto", "Estou pronto", js.length === 2 ? "autofocus" : "")) + btn("mp-voltar-saguao", "Voltar ao saguão");
+    }
+  }
+  function conectar() {
+    if (conexao) return conexao;
+    tela("conectando");
+    try {
+      conexao = Rede.conectar(undefined, {
+        "bem-vindo": m => { meuNome = m.nome; aviso = ""; tela("saguao"); },
+        online: m => { quemOnline = m.jogadores || []; tela(); },
+        convite: m => { recebidos = recebidos.filter(c => c.de.id !== m.de.id).concat(m); try { typeof sound !== "undefined" && sound.ui?.("ack"); } catch (e) { /* ok */ } tela(); },
+        "convite-enviado": m => { enviados.set(m.cid, m.para.id); tela(); },
+        "convite-cancelado": m => { recebidos = recebidos.filter(c => c.cid !== m.cid); enviados.delete(m.cid); tela(); },
+        recusado: m => { enviados.delete(m.cid); aviso = m.por + " recusou o desafio."; tela(); },
+        sala: (m, info) => { sala = { ...info }; tela("sala"); },
+        jogadores: (m, info) => { if (sala) { sala.jogadores = info.jogadores; tela(); } },
+        erro: m => { aviso = m.motivo; tela(); },
+        falha: () => { conexao = null; aviso = "Não deu para falar com o servidor. O multijogador funciona em aldeia-cc.onrender.com."; tela("nome"); },
+        fechada: () => { conexao = null; },
+        comecar: (m, info) => { location.href = location.pathname + Rede.urlDaPartida(info.semente, info.codigo, info.chave) + "&eu=" + info.voce + "&modo=classico"; }
+      });
+    } catch (e) { conexao = null; aviso = "Este endereço não tem servidor de salas. Abra o jogo em aldeia-cc.onrender.com."; tela("nome"); return null; }
+    return conexao;
+  }
+  function acao(id, p) {
+    painel = p;
+    const [nome, arg] = id.split(":");
+    if (nome === "mp") { aviso = ""; return conexao ? tela("saguao") : tela("nome"); }
+    if (nome === "mp-entrar-saguao") {
+      meuNome = (document.getElementById("mp-nome")?.value || "").trim().slice(0, 18);
+      if (!meuNome) { aviso = "Escolha um nome para os outros te acharem."; return tela("nome"); }
+      try { localStorage.setItem("aldeia-nome", meuNome); } catch (e) { /* ok */ }
+      const r = conectar(); r?.ola(meuNome); return;
+    }
+    if (nome === "mp-cancelar") { conexao?.fechar(); conexao = null; sala = null; quemOnline = []; recebidos = []; enviados.clear(); aviso = ""; return tela("nome"); }
+    if (nome === "mp-convidar") { conexao?.convidar(arg); return; }
+    if (nome === "mp-aceitar" || nome === "mp-recusar") { conexao?.responder(arg, nome === "mp-aceitar"); recebidos = recebidos.filter(c => c.cid !== arg); return tela(); }
+    if (nome === "mp-pronto" || nome === "mp-pronto-nao") { conexao?.pronto(nome === "mp-pronto"); return; }
+    if (nome === "mp-voltar-saguao") { conexao?.fechar(); conexao = null; sala = null; const r = conectar(); r?.ola(meuNome); return; }
+    if (nome === "mp-criar" || nome === "mp-entrar") {
+      const codigo = (document.getElementById("mp-codigo")?.value || "").trim().toUpperCase();
+      if (nome === "mp-entrar" && codigo.length !== 4) { aviso = "Digite o código de 4 letras da sala."; return tela(); }
+      const r = conectar(); if (!r) return;
+      if (nome === "mp-criar") r.criar(meuNome || "Rei"); else r.entrar(codigo, meuNome || "Rei");
+    }
+  }
+
+  // ------------------------------------------------------------------ selo da partida online
+  function selo() {
+    if (typeof document === "undefined" || typeof innerWidth !== "number" || !Lockstep.ativo) return;
+    const s = Rede.salaDaURL(); if (!s) return;
+    const el = document.createElement("div"); el.id = "mp-selo"; el.className = "mp-selo"; el.setAttribute("aria-live", "polite");
+    document.body.appendChild(el);
+    const atualizar = () => {
+      // fim de partida visto do lado de lá: a vitória de um é a derrota do outro
+      if (EU === 2 && MUNDO?.result && !village.result) village.result = /^Vitória/.test(MUNDO.result) ? "Derrota. Seu Centro da Cidade foi destruído." : "Vitória! Você destruiu o Centro da Cidade do adversário.";
+      const r = globalThis.salaAtual, js = r?.info?.jogadores || [], on = js.filter(j => j.conectado).length;
+      const atras = Lockstep.partidaAtual ? Lockstep.partidaAtual.passosDisponiveis : 0;
+      el.innerHTML = `🌐 Sala <b>${esc(s.codigo)}</b> · ${Multijogador.eu === 2 ? "vila de lá" : "vila de cá"} · ${on === 2 ? "⚔️ 1 contra 1" : "esperando o adversário"}${atras > 40 ? " · alcançando…" : ""}${Multijogador.dessinc ? ' · <span class="mp-erro">fora de sincronia</span>' : ""}`;
+    };
+    setInterval(atualizar, 500); atualizar();
+  }
+  if (typeof document !== "undefined" && typeof innerWidth === "number") {
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", selo); else setTimeout(selo, 0);
+    const css = document.createElement("style");
+    css.textContent = `.mp-entrar{display:flex;gap:6px;align-items:stretch}.mp-entrar input{flex:1;min-width:0;padding:8px 10px;border:3px solid #0c0704;border-radius:4px;background:#f4e8c8;color:#2a1808;font:700 20px/1 var(--font-display,monospace);letter-spacing:.3em;text-transform:uppercase;text-align:center}.mp-entrar .mi-b{flex:0 0 auto;width:auto;padding-inline:18px}
+.mp-codigo{margin:2px 0 4px;text-align:center;font:700 44px/1 var(--font-display,monospace);letter-spacing:.25em;color:#f2d08a;text-shadow:3px 3px 0 #0c0704}
+.mp-lista{list-style:none;margin:8px 0;padding:0;display:grid;gap:4px}.mp-lista li{padding:6px 10px;border:2px solid #0c0704;border-radius:4px;background:#00000040;color:#f4e8c8;font-size:14px}
+.mp-campo{display:grid;gap:4px;margin:6px 0;color:#f4e8c8;font-size:14px}.mp-campo input{padding:9px 10px;border:3px solid #0c0704;border-radius:4px;background:#f4e8c8;color:#2a1808;font:700 18px/1 system-ui,sans-serif}
+.mp-titulo{margin:10px 0 0;color:#f2d08a;font-size:13px;letter-spacing:.08em;text-transform:uppercase}
+.mp-lista li{display:flex;align-items:center;justify-content:space-between;gap:8px}.mp-lista li span{display:flex;gap:6px;flex:none}.mp-lista i{color:#c2ad86;font-size:12px}
+.mp-convite{background:#5a2a1a99!important;border-color:#f2d08a!important;animation:mp-pisca 1s ease-in-out 3}@keyframes mp-pisca{50%{filter:brightness(1.5)}}
+.mp-vazio{color:#c2ad86!important;font-size:13px!important;justify-content:center!important;text-align:center}
+.mp-mini{padding:5px 10px;border:2px solid #0c0704;border-radius:4px;background:#6b5539;color:#fff;font:700 13px/1 system-ui,sans-serif;cursor:pointer}.mp-mini.ok{background:linear-gradient(#e9c66f,#b9832f);color:#2a1808}
+.mp-codigo-box{margin:8px 0;color:#f4e8c8;font-size:13px}.mp-codigo-box summary{cursor:pointer;color:#c2ad86;margin-bottom:6px}
+.mp-selo{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:60;padding:5px 12px;border:2px solid #0c0704;border-radius:8px;background:#2a1d11e6;color:#f4e8c8;font:600 13px/1.2 system-ui,sans-serif;pointer-events:none;white-space:nowrap}.mp-selo b{color:#f2d08a;letter-spacing:.1em}.mp-erro{color:#ff9f88}`;
+    document.head.appendChild(css);
+  }
+
+  return { acao, ref, desref, METODOS, preparar, minhaVila, get mundo() { return MUNDO; }, get eu() { return EU; }, dessinc: false };
 })();

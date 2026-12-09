@@ -20,7 +20,7 @@ const Bussolas = (() => {
     if (!alvo || !de || typeof village === "undefined") return;
     const w = mundo.world || mundo;
     if (w !== village) return;
-    const meu = alvo.team === "jogador" || alvo === w.hall || alvo.owner === w || alvo.owner?.isGnomeFaction;
+    const meu = alvo.team === (globalThis.EQUIPE_LOCAL || "jogador") || alvo === w.hall || alvo.owner === w || alvo.owner?.isGnomeFaction;
     const hostil = de.team === "rival" || de.team === "inimigo";
     if (!meu || !hostil || alvo.team === "rival") return;
     const x = alvo.x + (alvo.size ? alvo.size / 2 : 0), y = alvo.y + (alvo.size ? alvo.size / 2 : 0), t = w.time;

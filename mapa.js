@@ -801,7 +801,7 @@ class VillageMap {
       const cyv = visionOf.reduce((a, u) => a + u.y, 0) / visionOf.length;
       const spread = Math.max(0, ...visionOf.map(u => Math.hypot(u.x - cxv, u.y - cyv)));
       const spec = militarySpec(village,visionOf[0]);
-      const ally = visionOf[0].team === "jogador";
+      const ally = visionOf[0].team === (globalThis.EQUIPE_LOCAL || "jogador");
       drawVision(ctx, cxv, cyv, spec.los + spread, ally ? "#fff0b8d0" : "#ffb3a3d0", ally ? "#fff3c012" : "#ff6a5014", village.time);
       if (!spec.melee) drawVision(ctx, cxv, cyv, spec.range + spread, "#ff9a7aaa", null, village.time, false);
     }
@@ -1293,7 +1293,7 @@ class VillageMap {
     }
     const dot = 1.7 * this.dpr / this.miniScale;
     for (const sheep of this.village.sheep) oval(ctx, ...project(sheep.x, sheep.y), dot * .9, dot * .7, "#ffffff");
-    for (const unit of this.village.units) oval(ctx, ...project(unit.x, unit.y), dot, dot * .75, unit.team === "jogador" ? "#5b8cff" : "#ff4a3a", "#000", dot * .25);
+    for (const unit of this.village.units) oval(ctx, ...project(unit.x, unit.y), dot, dot * .75, unit.team === (globalThis.EQUIPE_LOCAL || "jogador") ? "#5b8cff" : "#ff4a3a", "#000", dot * .25);
     const hall = this.village.hall;
     polygon(ctx, diamond(hall.x, hall.y, 4), "#e9b56c", "#f6d797", 7);
     if (this.village.rival && !this.village.rival.hall.dead) {

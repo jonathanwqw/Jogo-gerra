@@ -89,9 +89,9 @@
     if(slot&&Math.hypot(w.x-slot[0]-.5,w.y-slot[1]-.5)<.4){
       w.task='refugio';w.state='refugiado';w.arrival=null;
       // V171: chegou na porta: ENTRA no Centro (some do mapa e os inimigos não o acham mais)
-      if(!w.noCentro&&(this.team||'jogador')==='jogador'&&!this.isGnomeFaction){w.noCentro=true;w.embarked=true;w.route=[];w.goal=null;w.x=slot[0]+.5;w.y=slot[1]+.5;}
+      if(!w.noCentro&&((this.team||'jogador')==='jogador'||this.humano)&&!this.isGnomeFaction){w.noCentro=true;w.embarked=true;w.route=[];w.goal=null;w.x=slot[0]+.5;w.y=slot[1]+.5;}
       // A IA pode voltar a trabalhar após 5 s seguros. Jogador aguarda ordem.
-      if(((this.team||'jogador')==='rival'||this.isGnomeFaction)&&!w.refugeDanger&&this.time-(w.refugeSafeSince??this.time)>=5){w.refuge=false;w.refugeSlot=null;w.noCentro=false;w.embarked=false;w.refugeAntes=null;this.clear(w);}
+      if((((this.team||'jogador')==='rival'&&!this.humano)||this.isGnomeFaction)&&!w.refugeDanger&&this.time-(w.refugeSafeSince??this.time)>=5){w.refuge=false;w.refugeSlot=null;w.noCentro=false;w.embarked=false;w.refugeAntes=null;this.clear(w);}
       return;
     }
     if(this.time>=(w.refugeRetry||0))shelter(this,w);

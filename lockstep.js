@@ -9,6 +9,7 @@
 //     e a IA trabalhem por contagem e não pelo tempo da máquina;
 //   · aplica as ordens do turno antes de andar.
 // Lockstep.hash(mundo) resume o estado; se os dois lados derem hashes diferentes, dessincronizou.
+// Time de quem está nesta tela: globalThis.EQUIPE_LOCAL ("rival" para o jogador 2 do PvP). Só para a TELA, nunca para a simulação.
 const Lockstep = (() => {
   const PASSO = 0.05;            // 20 passos por segundo de jogo
   const PASSOS_POR_TURNO = 2;    // o servidor fecha um turno a cada 100 ms

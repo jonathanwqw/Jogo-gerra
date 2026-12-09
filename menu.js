@@ -75,7 +75,7 @@ const MenuInicial = (() => {
       const resumo = info ? `<small class="mi-info">${esc(new Date(info.quando).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }))} · ${Math.floor(info.tempo / 60)} min de jogo${info.objetivo ? "<br>" + esc(info.objetivo) : ""}</small>` : "";
       p.innerHTML = noJogo
         ? botao("voltar-jogo", "Continuar jogando", "autofocus") + botao("salvar", "Salvar agora") + botao("config", "Configurações") + botao("salvar-sair", "Salvar e voltar ao menu")
-        : (info ? botao("continuar", "Continuar" + resumo, "autofocus") : "") + botao("novo", "Novo jogo", info ? "" : "autofocus") + botao("config", "Configurações") + botao("sair", "Sair") +
+        : (info ? botao("continuar", "Continuar" + resumo, "autofocus") : "") + botao("novo", "Novo jogo", info ? "" : "autofocus") + (typeof Multijogador !== "undefined" ? botao("mp", "⚔️ Multijogador") : "") + botao("config", "Configurações") + botao("sair", "Sair") +
           ((typeof Salvar === "undefined" || !(await Salvar.disponivel())) ? '<p class="mi-aviso">Este navegador não deixa salvar a partida (aba anônima ou página incorporada). Dá para jogar, mas o progresso não fica guardado.</p>' : "");
     } else if (tela === "novo") {
       p.innerHTML = `<p class="mi-texto">Começar uma partida nova? <b>O jogo salvo será apagado.</b></p>` + botao("novo-sim", "Sim, começar do zero") + botao("principal", "Voltar");
@@ -105,6 +105,7 @@ const MenuInicial = (() => {
     else if (orig.checked !== el.checked) { orig.checked = el.checked; orig.dispatchEvent(new Event("change", { bubbles: true })); orig.dispatchEvent(new Event("input", { bubbles: true })); }
   }
   async function acao(id) {
+    if (id === "mp" || id.startsWith("mp-")) return Multijogador.acao(id, $("#mi-painel")); // V179: saguão PvP
     if (id.startsWith("config")) { tela = id === "config" ? "config:graficos" : id; return render(); }
     if (id === "principal") { tela = "principal"; return render(); }
     if (id === "novo") { if (info) { tela = "novo"; return render(); } return fechar(); }

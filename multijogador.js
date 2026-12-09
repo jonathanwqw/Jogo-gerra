@@ -1,0 +1,243 @@
+"use strict";
+// Multijogador PvP (V179): um rei contra o outro. O jogador 1 (quem convidou) fica com a vila
+// de cá; o jogador 2 (quem aceitou) assume a vila de lá — a do Caldrogo, com a IA desligada.
+// Os dois computadores rodam o MESMO mundo; o jogador 2 só enxerga pelo lado de lá.
+// Numa partida online, toda ação do jogador (coletar, construir, treinar, mover, atacar,
+// poções, ponto de encontro...) NÃO acontece na hora: vira uma ORDEM que vai ao servidor e
+// volta no turno seguinte para os dois computadores, que a executam no mesmo passo.
+// Os objetos do jogo viajam como referências (id do aldeão, coordenada do recurso, id do prédio...).
+const Multijogador = (() => {
+  // ações do jogador que mexem no mundo
+  const METODOS = ["train", "cancelTrain", "upgrade", "cancelUpgrade", "move", "walk", "gather", "hunt", "sendToBuild", "sendToHall", "clear",
+    "placeBuilding", "placeWall", "removeBuilding", "reseedFarm", "assignFarm", "addProfession", "removeProfession",
+    "trainSquad", "cancelSquad", "moveSquad", "attackWith", "stopSquad", "setStance", "orderMove", "startPatrol", "leavePatrol", "addPatrolPoint",
+    "buyPotion", "throwPotion", "assignAlchemy", "removeAlchemyWorker", "retirarAldeoes",
+    "trainFishingBoat", "cancelFishingBoat", "orderFishing", "returnFishingBoat", "stopFishingBoat", "routeBoat", "autoFish",
+    "definirEncontro", "evoluirCurral"];
+  const DEVOLVE_ERRO = new Set(["trainSquad", "buyPotion", "placeBuilding", "placeWall", "trainFishingBoat"]); // a tela mostra o texto se vier string
+  // ações sobre tropas rodam no mundo (é lá que vivem tropas e esquadrões); as de economia, na vila de quem mandou
+  const NO_MUNDO = new Set(["moveSquad", "attackWith", "stopSquad", "orderMove"]); // posturas e rondas rodam na vila de quem mandou (time certo)
+  let aplicando = false, MUNDO = null, EU = 1;
+
+  // ------------------------------------------------------------------ referências
+  function ref(v, x) {
+    if (x === null || x === undefined || typeof x === "number" || typeof x === "string" || typeof x === "boolean") return x;
+    if (Array.isArray(x)) return { $l: x.map(y => ref(v, y)) };
+    if (x === v.hall) return { $h: "J" };
+    if (v.rival && x === v.rival.hall) return { $h: "R" };
+    if (v.gnomes && x === v.gnomes.hall) return { $h: "G" };
+    if (v.workers.includes(x)) return { $w: x.id };
+    if (v.rival && v.rival.workers.includes(x)) return { $rw: x.id };
+    if (v.buildings.includes(x)) return { $b: x.id };
+    if (v.rival && v.rival.buildings.includes(x)) return { $rb: x.id };
+    if (v.gnomes && v.gnomes.buildings.includes(x)) return { $gb: x.id };
+    if ((v.squads || []).includes(x)) return { $s: x.id };
+    if (x.members && Array.isArray(x.members)) return { $sm: x.members.map(u => u.id) }; // grupo marcado na tela
+    if (v.units.includes(x)) return { $u: x.id };
+    if ((v.sheep || []).includes(x)) return { $o: x.id };
+    if ((v.boats || []).includes(x)) return { $bt: x.id };
+    if (typeof x.x === "number" && typeof x.y === "number" && x.type && v.nodes.get(indexOfTile(x.x, x.y)) === x) return { $n: [x.x, x.y] };
+    if (Object.getPrototypeOf(x) === Object.prototype) { const o = {}; for (const k of Object.keys(x)) o[k] = ref(v, x[k]); return { $o2: o }; }
+    throw new Error("objeto sem referência de rede");
+  }
+  function desref(v, r) {
+    if (r === null || typeof r !== "object") return r;
+    if (r.$l) return r.$l.map(y => desref(v, y));
+    if (r.$h) return r.$h === "J" ? v.hall : r.$h === "R" ? v.rival?.hall : v.gnomes?.hall;
+    if ("$w" in r) return v.workers.find(w => w.id === r.$w);
+    if ("$rw" in r) return v.rival?.workers.find(w => w.id === r.$rw);
+    if ("$b" in r) return v.buildings.find(b => b.id === r.$b);
+    if ("$rb" in r) return v.rival?.buildings.find(b => b.id === r.$rb);
+    if ("$gb" in r) return v.gnomes?.buildings.find(b => b.id === r.$gb);
+    if ("$s" in r) return (v.squads || []).find(s => s.id === r.$s);
+    if (r.$sm) return { members: r.$sm.map(id => v.units.find(u => u.id === id)).filter(u => u && !u.dead), selectionOnly: true };
+    if ("$u" in r) return v.units.find(u => u.id === r.$u);
+    if ("$o" in r) return (v.sheep || []).find(s => s.id === r.$o);
+    if ("$bt" in r) return (v.boats || []).find(b => b.id === r.$bt);
+    if (r.$n) return v.nodes.get(indexOfTile(r.$n[0], r.$n[1])) || null;
+    if (r.$o2) { const o = {}; for (const k of Object.keys(r.$o2)) o[k] = desref(v, r.$o2[k]); return o; }
+    return r;
+  }
+
+  // ------------------------------------------------------------------ ações novas (antes eram escritas direto pela tela)
+  Object.assign(Village.prototype, {
+    // ponto de encontro do Centro (predio = hall) ou de um quartel; null apaga
+    definirEncontro(predio, encontro) { if (predio) predio.rally = encontro || null; return true; },
+    // evolução do curral
+    evoluirCurral(b, custo, tempo) { if (!b || b.pecUpgrade || !this.canPay(custo)) return false; this.pay(custo); b.pecUpgrade = tempo; return true; }
+  });
+
+  // ------------------------------------------------------------------ interceptar
+  const online = v => typeof Lockstep !== "undefined" && Lockstep.ativo && Lockstep.partidaAtual && !Lockstep.dentro && !aplicando && MUNDO && (v === MUNDO || v === MUNDO.rival) && globalThis.salaAtual;
+  // cada ação vira ordem; instalado só nas duas vilas da partida online (o jogo solo nem passa aqui)
+  function interceptar(vila) {
+    for (const m of METODOS) {
+      const propria = Object.prototype.hasOwnProperty.call(vila, m) ? vila[m] : null;
+      if (typeof (propria || vila[m]) !== "function") continue;
+      vila[m] = function (...a) {
+        const base = propria || Object.getPrototypeOf(this)[m];
+        if (!online(this)) return base.apply(this, a);
+        if (m === "buyPotion" || m === "throwPotion") { try { showToast("As poções entram no PvP numa próxima versão."); } catch (e) { /* ok */ } return m === "buyPotion" ? "As poções entram no PvP numa próxima versão." : false; }
+        let args; try { args = a.map(x => ref(MUNDO, x)); } catch (e) { console.warn("ação sem rede:", m, e.message); return DEVOLVE_ERRO.has(m) ? "Ação indisponível no multijogador." : false; }
+        salaAtual.ordem({ t: "chamar", m, a: args });
+        return DEVOLVE_ERRO.has(m) ? (m === "placeBuilding" ? true : null) : true;
+      };
+    }
+  }
+  // o servidor carimba quem mandou (o.j): ninguém dá ordem na vila do outro
+  if (typeof Lockstep !== "undefined") Lockstep.ORDENS.chamar = (v, o) => {
+    const lado = NO_MUNDO.has(o.m) ? v : (o.j === 2 ? v.rival : v);
+    if (!lado || !METODOS.includes(o.m) || typeof lado[o.m] !== "function") return;
+    const args = (o.a || []).map(x => desref(v, x));
+    if (!donoDe(v, o.j, args)) return;
+    aplicando = true; try { lado[o.m](...args); } finally { aplicando = false; }
+  };
+  // só mexe no que é seu: aldeões, prédios e tropas do próprio time
+  function donoDe(v, j, args) {
+    const time = j === 2 ? "rival" : "jogador", minha = j === 2 ? v.rival : v;
+    const ok = x => {
+      if (!x || typeof x !== "object") return true;
+      if (Array.isArray(x)) return x.every(ok);
+      if (x.members) return x.members.every(u => u.team === time);
+      if (v.workers.includes(x) || v.rival?.workers.includes(x)) return minha.workers.includes(x);
+      if (v.buildings.includes(x) || v.rival?.buildings.includes(x)) return minha.buildings.includes(x);
+      if (x === v.hall || x === v.rival?.hall) return x === minha.hall;
+      return true;
+    };
+    // o primeiro argumento é o "sujeito" da ação (quem age); alvos podem ser do outro
+    return ok(args[0]);
+  }
+
+  // ------------------------------------------------------------------ partida PvP: cada um do seu lado
+  function preparar(mundo, eu) {
+    MUNDO = mundo; EU = eu === 2 ? 2 : 1;
+    if (mundo.ai) mundo.ai.update = () => {}; // sem IA: a vila de lá é de gente
+    interceptar(mundo); if (mundo.rival) { interceptar(mundo.rival); mundo.rival.humano = true; } // a vila de lá segue as regras de jogador
+    // começo igual para os dois: a vila de cá ganhou o bônus inicial do jogo solo; a de lá ganha o mesmo
+    if (mundo.rival && !mundo.rival._bonusPvP) { mundo.rival._bonusPvP = true; for (const k of Object.keys(mundo.rival.stock)) mundo.rival.stock[k] = mundo.stock[k]; }
+    globalThis.EQUIPE_LOCAL = EU === 2 ? "rival" : "jogador";
+    try { const loja = document.getElementById("potion-shop"); if (loja) loja.style.display = "none"; } catch (e) { /* sem tela */ }
+    if (EU === 2 && mundo.rival) {
+      const lá = mundo.rival;
+      // fora da simulação, a vila de lá enxerga a de cá como "rival" (para a tela); dentro, nada muda
+      Object.defineProperty(lá, "rival", { configurable: true, get: () => (Lockstep.dentro ? undefined : mundo), set: () => {} });
+      village = lá;
+      if (typeof view !== "undefined") { if ("village" in view) view.village = lá; try { view.centerOn(lá.hall.x + 2, lá.hall.y + 2); } catch (e) { /* ok */ } }
+    }
+  }
+  const minhaVila = () => (EU === 2 ? MUNDO?.rival : MUNDO);
+
+  // ------------------------------------------------------------------ saguão no menu: quem está online, desafiar, aceitar
+  let conexao = null, sala = null, aviso = "", estadoTela = "inicio", painel = null;
+  let quemOnline = [], recebidos = [], enviados = new Map(), meuNome = "";
+  try { meuNome = localStorage.getItem("aldeia-nome") || ""; } catch (e) { /* sem armazenamento */ }
+  const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const btn = (id, t, extra = "") => `<button type="button" class="mi-b" data-mi="${id}" ${extra}>${t}</button>`;
+  const mini = (id, t, cls = "") => `<button type="button" class="mp-mini ${cls}" data-mi="${id}">${t}</button>`;
+  function tela(estado) {
+    estadoTela = estado || estadoTela; const p = painel; if (!p || !p.isConnected) return;
+    if (estadoTela === "nome") {
+      p.innerHTML = `<p class="mi-texto"><b>⚔️ Multijogador</b> · um rei contra o outro</p>` +
+        `<label class="mp-campo">Seu nome de rei<input id="mp-nome" maxlength="18" value="${esc(meuNome)}" placeholder="Ex.: Jonathan" autocomplete="off"></label>` +
+        (aviso ? `<p class="mi-aviso">${esc(aviso)}</p>` : "") + btn("mp-entrar-saguao", "Entrar no saguão", "autofocus") + btn("principal", "Voltar");
+      return;
+    }
+    if (estadoTela === "conectando") { p.innerHTML = `<p class="mi-texto">Conectando ao servidor…</p>` + btn("mp-cancelar", "Cancelar"); return; }
+    if (estadoTela === "saguao") {
+      const conv = recebidos.map(c => `<li class="mp-convite">⚔️ <b>${esc(c.de.nome)}</b> te desafiou!<span>${mini("mp-aceitar:" + c.cid, "Aceitar", "ok")}${mini("mp-recusar:" + c.cid, "Recusar")}</span></li>`).join("");
+      const lista = quemOnline.length ? quemOnline.map(j => `<li>🛡️ ${esc(j.nome)}<span>${[...enviados.values()].includes(j.id) ? "<i>convite enviado…</i>" : mini("mp-convidar:" + j.id, "Desafiar", "ok")}</span></li>`).join("")
+        : `<li class="mp-vazio">Ninguém online agora. Chame um amigo para abrir o jogo e entrar em Multijogador.</li>`;
+      p.innerHTML = `<p class="mi-texto">Você está online como <b>${esc(meuNome)}</b></p>` +
+        (aviso ? `<p class="mi-aviso">${esc(aviso)}</p>` : "") +
+        (conv ? `<ul class="mp-lista">${conv}</ul>` : "") +
+        `<p class="mp-titulo">Online agora</p><ul class="mp-lista">${lista}</ul>` +
+        `<details class="mp-codigo-box"><summary>Jogar com código de sala</summary>${btn("mp-criar", "Criar sala")}<div class="mp-entrar"><input id="mp-codigo" maxlength="4" placeholder="CÓDIGO" autocomplete="off" spellcheck="false" aria-label="Código da sala">${btn("mp-entrar", "Entrar")}</div></details>` +
+        btn("mp-cancelar", "Sair do saguão");
+      return;
+    }
+    if (estadoTela === "sala") {
+      const js = sala.jogadores || [], eu = js.find(j => j.numero === sala.voce);
+      p.innerHTML = `<p class="mi-texto">Sala</p><p class="mp-codigo">${esc(sala.codigo)}</p>` +
+        `<p class="mi-texto"><small>Mande este código para o seu adversário.</small></p>` +
+        `<ul class="mp-lista">${[1, 2].map(n => { const j = js.find(x => x.numero === n); return `<li>${n === sala.voce ? "👑 Você" : j ? "⚔️ " + esc(j.nome) : "… esperando adversário"}${j?.pronto ? " · <b>pronto</b>" : ""}</li>`; }).join("")}</ul>` +
+        (eu?.pronto ? btn("mp-pronto-nao", "Cancelar pronto") : btn("mp-pronto", "Estou pronto", js.length === 2 ? "autofocus" : "")) + btn("mp-voltar-saguao", "Voltar ao saguão");
+    }
+  }
+  function conectar() {
+    if (conexao) return conexao;
+    tela("conectando");
+    try {
+      conexao = Rede.conectar(undefined, {
+        "bem-vindo": m => { meuNome = m.nome; aviso = ""; tela("saguao"); },
+        online: m => { quemOnline = m.jogadores || []; tela(); },
+        convite: m => { recebidos = recebidos.filter(c => c.de.id !== m.de.id).concat(m); try { typeof sound !== "undefined" && sound.ui?.("ack"); } catch (e) { /* ok */ } tela(); },
+        "convite-enviado": m => { enviados.set(m.cid, m.para.id); tela(); },
+        "convite-cancelado": m => { recebidos = recebidos.filter(c => c.cid !== m.cid); enviados.delete(m.cid); tela(); },
+        recusado: m => { enviados.delete(m.cid); aviso = m.por + " recusou o desafio."; tela(); },
+        sala: (m, info) => { sala = { ...info }; tela("sala"); },
+        jogadores: (m, info) => { if (sala) { sala.jogadores = info.jogadores; tela(); } },
+        erro: m => { aviso = m.motivo; tela(); },
+        falha: () => { conexao = null; aviso = "Não deu para falar com o servidor. O multijogador funciona em aldeia-cc.onrender.com."; tela("nome"); },
+        fechada: () => { conexao = null; },
+        comecar: (m, info) => { location.href = location.pathname + Rede.urlDaPartida(info.semente, info.codigo, info.chave) + "&eu=" + info.voce + "&modo=classico"; }
+      });
+    } catch (e) { conexao = null; aviso = "Este endereço não tem servidor de salas. Abra o jogo em aldeia-cc.onrender.com."; tela("nome"); return null; }
+    return conexao;
+  }
+  function acao(id, p) {
+    painel = p;
+    const [nome, arg] = id.split(":");
+    if (nome === "mp") { aviso = ""; return conexao ? tela("saguao") : tela("nome"); }
+    if (nome === "mp-entrar-saguao") {
+      meuNome = (document.getElementById("mp-nome")?.value || "").trim().slice(0, 18);
+      if (!meuNome) { aviso = "Escolha um nome para os outros te acharem."; return tela("nome"); }
+      try { localStorage.setItem("aldeia-nome", meuNome); } catch (e) { /* ok */ }
+      const r = conectar(); r?.ola(meuNome); return;
+    }
+    if (nome === "mp-cancelar") { conexao?.fechar(); conexao = null; sala = null; quemOnline = []; recebidos = []; enviados.clear(); aviso = ""; return tela("nome"); }
+    if (nome === "mp-convidar") { conexao?.convidar(arg); return; }
+    if (nome === "mp-aceitar" || nome === "mp-recusar") { conexao?.responder(arg, nome === "mp-aceitar"); recebidos = recebidos.filter(c => c.cid !== arg); return tela(); }
+    if (nome === "mp-pronto" || nome === "mp-pronto-nao") { conexao?.pronto(nome === "mp-pronto"); return; }
+    if (nome === "mp-voltar-saguao") { conexao?.fechar(); conexao = null; sala = null; const r = conectar(); r?.ola(meuNome); return; }
+    if (nome === "mp-criar" || nome === "mp-entrar") {
+      const codigo = (document.getElementById("mp-codigo")?.value || "").trim().toUpperCase();
+      if (nome === "mp-entrar" && codigo.length !== 4) { aviso = "Digite o código de 4 letras da sala."; return tela(); }
+      const r = conectar(); if (!r) return;
+      if (nome === "mp-criar") r.criar(meuNome || "Rei"); else r.entrar(codigo, meuNome || "Rei");
+    }
+  }
+
+  // ------------------------------------------------------------------ selo da partida online
+  function selo() {
+    if (typeof document === "undefined" || typeof innerWidth !== "number" || !Lockstep.ativo) return;
+    const s = Rede.salaDaURL(); if (!s) return;
+    const el = document.createElement("div"); el.id = "mp-selo"; el.className = "mp-selo"; el.setAttribute("aria-live", "polite");
+    document.body.appendChild(el);
+    const atualizar = () => {
+      // fim de partida visto do lado de lá: a vitória de um é a derrota do outro
+      if (EU === 2 && MUNDO?.result && !village.result) village.result = /^Vitória/.test(MUNDO.result) ? "Derrota. Seu Centro da Cidade foi destruído." : "Vitória! Você destruiu o Centro da Cidade do adversário.";
+      const r = globalThis.salaAtual, js = r?.info?.jogadores || [], on = js.filter(j => j.conectado).length;
+      const atras = Lockstep.partidaAtual ? Lockstep.partidaAtual.passosDisponiveis : 0;
+      el.innerHTML = `🌐 Sala <b>${esc(s.codigo)}</b> · ${Multijogador.eu === 2 ? "vila de lá" : "vila de cá"} · ${on === 2 ? "⚔️ 1 contra 1" : "esperando o adversário"}${atras > 40 ? " · alcançando…" : ""}${Multijogador.dessinc ? ' · <span class="mp-erro">fora de sincronia</span>' : ""}`;
+    };
+    setInterval(atualizar, 500); atualizar();
+  }
+  if (typeof document !== "undefined" && typeof innerWidth === "number") {
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", selo); else setTimeout(selo, 0);
+    const css = document.createElement("style");
+    css.textContent = `.mp-entrar{display:flex;gap:6px;align-items:stretch}.mp-entrar input{flex:1;min-width:0;padding:8px 10px;border:3px solid #0c0704;border-radius:4px;background:#f4e8c8;color:#2a1808;font:700 20px/1 var(--font-display,monospace);letter-spacing:.3em;text-transform:uppercase;text-align:center}.mp-entrar .mi-b{flex:0 0 auto;width:auto;padding-inline:18px}
+.mp-codigo{margin:2px 0 4px;text-align:center;font:700 44px/1 var(--font-display,monospace);letter-spacing:.25em;color:#f2d08a;text-shadow:3px 3px 0 #0c0704}
+.mp-lista{list-style:none;margin:8px 0;padding:0;display:grid;gap:4px}.mp-lista li{padding:6px 10px;border:2px solid #0c0704;border-radius:4px;background:#00000040;color:#f4e8c8;font-size:14px}
+.mp-campo{display:grid;gap:4px;margin:6px 0;color:#f4e8c8;font-size:14px}.mp-campo input{padding:9px 10px;border:3px solid #0c0704;border-radius:4px;background:#f4e8c8;color:#2a1808;font:700 18px/1 system-ui,sans-serif}
+.mp-titulo{margin:10px 0 0;color:#f2d08a;font-size:13px;letter-spacing:.08em;text-transform:uppercase}
+.mp-lista li{display:flex;align-items:center;justify-content:space-between;gap:8px}.mp-lista li span{display:flex;gap:6px;flex:none}.mp-lista i{color:#c2ad86;font-size:12px}
+.mp-convite{background:#5a2a1a99!important;border-color:#f2d08a!important;animation:mp-pisca 1s ease-in-out 3}@keyframes mp-pisca{50%{filter:brightness(1.5)}}
+.mp-vazio{color:#c2ad86!important;font-size:13px!important;justify-content:center!important;text-align:center}
+.mp-mini{padding:5px 10px;border:2px solid #0c0704;border-radius:4px;background:#6b5539;color:#fff;font:700 13px/1 system-ui,sans-serif;cursor:pointer}.mp-mini.ok{background:linear-gradient(#e9c66f,#b9832f);color:#2a1808}
+.mp-codigo-box{margin:8px 0;color:#f4e8c8;font-size:13px}.mp-codigo-box summary{cursor:pointer;color:#c2ad86;margin-bottom:6px}
+.mp-selo{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:60;padding:5px 12px;border:2px solid #0c0704;border-radius:8px;background:#2a1d11e6;color:#f4e8c8;font:600 13px/1.2 system-ui,sans-serif;pointer-events:none;white-space:nowrap}.mp-selo b{color:#f2d08a;letter-spacing:.1em}.mp-erro{color:#ff9f88}`;
+    document.head.appendChild(css);
+  }
+
+  return { acao, ref, desref, METODOS, preparar, minhaVila, get mundo() { return MUNDO; }, get eu() { return EU; }, dessinc: false };
+})();

@@ -267,7 +267,7 @@ function drawPocoes(ctx, view) {
   ctx.globalAlpha = 1;
   // brilho embaixo de quem está sob efeito
   for (const u of v.units) {
-    if (u.dead || u.team !== "jogador") continue;
+    if (u.dead || u.team !== (globalThis.EQUIPE_LOCAL || "jogador")) continue;
     const cor = u._fury > t ? POCOES.tipos.furia.cor : u._haste > t ? POCOES.tipos.celeridade.cor : t - (u._healAt ?? -9) < .35 ? POCOES.tipos.cura.cor : null;
     if (!cor) continue; const [ux, uy] = project(u.x, u.y);
     ctx.globalAlpha = .55 + .25 * Math.sin(t * 10 + u.id); oval(ctx, ux, uy, 12, 6, null, cor, 2); ctx.globalAlpha = 1;

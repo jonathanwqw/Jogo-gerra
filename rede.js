@@ -36,6 +36,9 @@ const Rede = (() => {
     };
     return {
       info,
+      ola: nome => mandar({ t: "ola", nome }),
+      convidar: id => mandar({ t: "convidar", para: id }),
+      responder: (cid, aceito) => mandar({ t: "responder", cid, aceito }),
       criar: nome => mandar({ t: "criar", nome }),
       entrar: (codigo, nome) => mandar({ t: "entrar", codigo, nome }),
       pronto: (sim = true) => mandar({ t: "pronto", pronto: sim }),
@@ -43,7 +46,7 @@ const Rede = (() => {
       ordem: ordem => mandar({ t: "ordem", ordem }),
       hash: (passo, h) => mandar({ t: "hash", passo, h }),
       // liga a simulação local aos turnos da sala
-      jogar(v) { info.partida = Lockstep.partida(v, { enviarHash: (p, h) => mandar({ t: "hash", passo: p, h }) }); Lockstep.partidaAtual = info.partida; return info.partida; },
+      jogar(v) { if (typeof Multijogador !== "undefined" && Multijogador.mundo) v = Multijogador.mundo; info.partida = Lockstep.partida(v, { enviarHash: (p, h) => mandar({ t: "hash", passo: p, h }) }); Lockstep.partidaAtual = info.partida; return info.partida; },
       fechar: () => { try { ws.close(); } catch (e) { /* ok */ } },
       get aberta() { return ws.readyState === 1; }
     };
@@ -51,7 +54,7 @@ const Rede = (() => {
   // URL para (re)carregar a página já dentro da partida
   const urlDaPartida = (semente, codigo, chave) => "?semente=" + semente + "&sala=" + encodeURIComponent(codigo) + "&chave=" + encodeURIComponent(chave);
   function salaDaURL() {
-    try { const q = new URLSearchParams(location.search); return q.get("sala") && q.get("chave") ? { codigo: q.get("sala"), chave: q.get("chave"), semente: +q.get("semente") } : null; } catch (e) { return null; }
+    try { const q = new URLSearchParams(location.search); return q.get("sala") && q.get("chave") ? { codigo: q.get("sala"), chave: q.get("chave"), semente: +q.get("semente"), eu: +q.get("eu") === 2 ? 2 : 1 } : null; } catch (e) { return null; }
   }
   return { conectar, urlPadrao, urlDaPartida, salaDaURL };
 })();
@@ -63,11 +66,13 @@ if (typeof document !== "undefined" && typeof innerWidth === "number" && typeof 
       if (typeof village === "undefined") return;
       const r = Rede.conectar(undefined, {
         fechada: () => typeof showToast === "function" && showToast("Conexão com a sala perdida. Recarregue para voltar."),
-        dessincronia: m => console.error("Dessincronia no passo", m.passo, m.hashes),
+        dessincronia: m => { console.error("Dessincronia no passo", m.passo, m.hashes); if (typeof Multijogador !== "undefined") Multijogador.dessinc = true; },
+        fim: m => typeof showToast === "function" && showToast(m.motivo === "abandono" ? "O adversário abandonou a partida." : "Fim de partida."),
         caiu: m => typeof showToast === "function" && showToast("O outro jogador caiu. A partida espera por ele."),
         voltou: () => typeof showToast === "function" && showToast("O outro jogador voltou."),
         erro: m => typeof showToast === "function" && showToast(m.motivo)
       });
+      if (typeof Multijogador !== "undefined") Multijogador.preparar(village, sala.eu); // PvP: o jogador 2 assume a vila de lá
       r.jogar(village); r.voltar(sala.codigo, sala.chave); globalThis.salaAtual = r;
     };
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", ligar); else setTimeout(ligar, 0);

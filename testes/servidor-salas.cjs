@@ -26,6 +26,18 @@ function jogo(url,semente,codigo,chave,rotulo){
  const idx=await get(porta,'/');assert.equal(idx.status,200);assert(idx.corpo.includes('aldeia.js'),'index do jogo');
  assert.equal((await get(porta,'/aldeia.js')).status,200);
  for(const c of ['/servidor/servidor.js','/testes/lockstep.cjs','/.git/config','/../etc/passwd','/entregas/x.zip'])assert.equal((await get(porta,c)).status,404,'bloqueado: '+c);
+ // saguão: quem está online, desafiar, recusar, aceitar (começa direto, quem convidou é o 1)
+ {const x=cliente(url),y=cliente(url),z=cliente(url);await Promise.all([x.aberta,y.aberta,z.aberta]);
+  x.mandar({t:'ola',nome:'Jonathan'});y.mandar({t:'ola',nome:'Visitante'});z.mandar({t:'ola',nome:'Terceiro'});
+  const bx=await x.esperar('bem-vindo'),by=await y.esperar('bem-vindo');await espera(300);
+  const lx=x.msgs.filter(m=>m.t==='online').pop();assert(lx&&lx.jogadores.some(j=>j.nome==='Visitante')&&!lx.jogadores.some(j=>j.id===bx.id),'lista de online sem eu mesmo');
+  x.mandar({t:'convidar',para:by.id});const cv=await y.esperar('convite');assert.equal(cv.de.nome,'Jonathan');
+  y.mandar({t:'responder',cid:cv.cid,aceito:false});assert.equal((await x.esperar('recusado')).por,'Visitante');
+  x.mandar({t:'convidar',para:by.id});const cv2=await y.esperar('convite');y.mandar({t:'responder',cid:cv2.cid,aceito:true});
+  const s1=await x.esperar('sala'),s2=await y.esperar('sala');assert.equal(s1.voce,1);assert.equal(s2.voce,2);assert.equal(s1.codigo,s2.codigo);
+  await x.esperar('comecar');await y.esperar('comecar');await espera(300);
+  const lz=z.msgs.filter(m=>m.t==='online').pop();assert(lz&&lz.jogadores.length===0,'quem entrou em partida sai da lista');
+  x.ws.close();y.ws.close();z.ws.close();await espera(100);}
  // salas
  const a=cliente(url),b=cliente(url),c=cliente(url);await Promise.all([a.aberta,b.aberta,c.aberta]);
  c.mandar({t:'entrar',codigo:'ZZZZ'});assert.match((await c.esperar('erro')).motivo,/não encontrada/);
@@ -60,7 +72,7 @@ function jogo(url,semente,codigo,chave,rotulo){
  const conf=A.ler('__ev.conferido'),des=A.ler('__ev.dessincronia.length')+B2.ler('__ev.dessincronia.length');
  assert(conf>=3,'o servidor conferiu os hashes: '+conf);assert.equal(des,0,'sem dessincronia');
  assert(A.ler('village.workers.length+village.hall.queue')>=4,'a ordem de treinar chegou');assert(A.ler('village.workers.some(w=>w.task==="coletar"||w.state==="coletando")'),'a ordem de coletar chegou');
- console.log('SERVIDOR-SALAS: HTTP ok, salas ok (código '+sa.codigo+'), '+fimA+' passos em rede, '+conf+' conferências sem dessincronia, queda e volta ok, hash '+hashA);
+ console.log('SERVIDOR-SALAS: HTTP ok, saguão (online/desafiar/recusar/aceitar) ok, salas ok (código '+sa.codigo+'), '+fimA+' passos em rede, '+conf+' conferências sem dessincronia, queda e volta ok, hash '+hashA);
  }finally{await srv.fechar();}
  process.exit(0);
 })().catch(e=>{console.error(e);process.exit(1);});

@@ -42,7 +42,7 @@ function selectedTroopCards(view,selection){
   if(!view.troopCardsOpen&&!selected)return [];
   const groups=new Map(),live=new Set(view.village.units);
   for(const u of picked){
-    if(u.dead||u.team!=="jogador"||!live.has(u)||(!view.troopCardsOpen&&!selected.has(u)))continue;
+    if(u.dead||u.team!==(globalThis.EQUIPE_LOCAL || "jogador")||!live.has(u)||(!view.troopCardsOpen&&!selected.has(u)))continue;
     const key=u.squad||u;let members=groups.get(key);if(!members){members=[];groups.set(key,members);}members.push(u);
   }
   return [...groups.values()].map(troopCardData);

@@ -483,7 +483,7 @@ function drawUnit(ctx, unit, time, selected) {
   const hurt = time - unit.hitAt < .12;
   const big = spec.mounted || unit.type === "bombarda";
   oval(ctx, x + 2, y + 1, big ? 17 : spec.beast ? 13 : 11, big ? 6 : 5, "#3a472aa8");
-  if (selected) oval(ctx, x, y, big ? 19 : 14, big ? 9 : 7, unit.team === "jogador" ? "#7fb0ff22" : "#ff7a6622", unit.team === "jogador" ? "#b9d4ff" : "#ff9c88", 1.8);
+  if (selected) oval(ctx, x, y, big ? 19 : 14, big ? 9 : 7, unit.team === (globalThis.EQUIPE_LOCAL || "jogador") ? "#7fb0ff22" : "#ff7a6622", unit.team === (globalThis.EQUIPE_LOCAL || "jogador") ? "#b9d4ff" : "#ff9c88", 1.8);
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(unit.face, 1);

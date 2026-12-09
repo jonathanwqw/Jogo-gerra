@@ -578,7 +578,7 @@ function captureUISummary(){
   const summary={idle:0,builders:0,houses:0,sites:0,farmers:0,farms:0,activeFarms:0,buildersByTarget:new Map(),collectors:new Map(),structures:[]};
   for(const a of village.workers){if(a.state==="ocioso")summary.idle++;if(a.state==="construindo"){summary.builders++;summary.buildersByTarget.set(a.target,(summary.buildersByTarget.get(a.target)||0)+1);}if(a.task==="cultivar")summary.farmers++;if(a.state==="coletando")summary.collectors.set(a.target,(summary.collectors.get(a.target)||0)+1);}
   for(const b of village.buildings){if(!b.done)summary.sites++;if(b.kind==="casa"&&b.done)summary.houses++;if(b.kind==="fazenda"&&b.done){summary.farms++;if(!b.exhausted)summary.activeFarms++;}summary.structures.push(b,b.kind,b.done,b.exhausted,b.x,b.y);}
-  summary.population=village.workers.length;for(const u of village.units)if(u.team==="jogador")summary.population++;for(const b of village.boats||[])if(!b.dead)summary.population++;
+  summary.population=village.workers.length;for(const u of village.units)if(u.team===(globalThis.EQUIPE_LOCAL || "jogador"))summary.population++;for(const b of village.boats||[])if(!b.dead)summary.population++;
   summary.popCap=Math.min(POP_MAX,village.level.pop+summary.houses*currentHousePop());summary.populationBlocked=village.hall.queue>0&&summary.population>=summary.popCap;
   return summary;
 }
@@ -891,7 +891,7 @@ const panelActions = {
   "jz-select":()=>{const jz=village.jazidaInfo?.(selection.node);if(jz&&jz.members.length)setSelection({kind:"workers",workers:jz.members.filter(w=>village.workers.includes(w))});},
   "pec-order":()=>livestockOrder(village,selection.sheep,Math.max(1,Math.floor(Number(byId("pec-workers").value)||1))),
   "pec-abate":()=>{const b=selection.building,n=Math.min(curralCount(b)-(b.pecSlaughter||0),Math.max(1,Math.floor(Number(byId("pec-count").value)||1)));if(n>0){if(!b.pecSlaughter)b.pecTimer=15;b.pecSlaughter=(b.pecSlaughter||0)+n;}else showToast("Sem ovelhas disponíveis.");},
-  "pec-upgrade":()=>{const b=selection.building,l=curralLevel(b),cost={madeira:60*l};if(l>=4||b.pecUpgrade||!village.canPay(cost))return showToast("Evolução indisponível.");village.pay(cost);b.pecUpgrade=30*l;},
+  "pec-upgrade":()=>{const b=selection.building,l=curralLevel(b),cost={madeira:60*l};if(l>=4||b.pecUpgrade||!village.canPay(cost))return showToast("Evolução indisponível.");village.evoluirCurral(b,cost,30*l);},
   bandeira: () => { if (typeof EditorBandeira !== "undefined") EditorBandeira.abrir(); }, // V175
   "bandeira-sortear": () => { if (typeof Bandeiras === "undefined") return; village.bandeira = Bandeiras.sortear(); try { localStorage.setItem("aldeia-bandeira", JSON.stringify(village.bandeira)); } catch (e) { /* sem armazenamento */ } showToast("Nova bandeira hasteada!"); }, // V176
   "retirar-aldeoes": () => { const n = village.retirarAldeoes ? village.retirarAldeoes() : 0; showToast(n ? n + (n === 1 ? " aldeão saiu" : " aldeões saíram") + " do Centro e voltaram ao trabalho." : "Ninguém está abrigado no Centro."); }, // V171
@@ -904,7 +904,7 @@ const panelActions = {
       if (worker.state === "ocioso") village.sendToBuild(worker, village.hall);
     }
   },
-  rally: () => { village.hall.rally = null; },
+  rally: () => { village.definirEncontro(village.hall, null); },
   build: button => {
     const kind = button?.dataset.build || "casa";
     if (placing && placing.kind === kind) stopPlacement(); else startPlacement(kind);
@@ -1045,7 +1045,7 @@ function useMap(x, y, modifier, touch = false) {
   }
   if (target.unit) {
     const u = target.unit;
-    if (u.team === "jogador") {
+    if (u.team === (globalThis.EQUIPE_LOCAL || "jogador")) {
       setSelection({ kind: "squad", squad: u.squad || selectedTroopGroup([u]) });
       return;
     }
@@ -1144,7 +1144,7 @@ function useMap(x, y, modifier, touch = false) {
   if (target.sheep) { setSelection({ kind: "sheep", sheep: target.sheep }); return; }
   if (selection.kind === "hall" && (target.node || target.tile)) {
     const [tx, ty] = target.node ? [target.node.x, target.node.y] : target.tile;
-    village.hall.rally = { x: tx, y: ty, node: target.node };
+    village.definirEncontro(village.hall, { x: tx, y: ty, node: target.node });
     showToast("Ponto de encontro definido.");
     view.showDestination(tx + .5, ty + .5);
     updateInterface();
@@ -1191,7 +1191,7 @@ canvas.addEventListener("pointerdown", event => {
   if (event.button !== 0 || gesture) return;
   canvas.setPointerCapture(event.pointerId);
   const doubleTarget = doubleTapTarget(event);
-  const doubleUnit = doubleTarget && selection.kind === "squad" && doubleTarget.team === "jogador" && !doubleTarget.dead ? doubleTarget : null;
+  const doubleUnit = doubleTarget && selection.kind === "squad" && doubleTarget.team === (globalThis.EQUIPE_LOCAL || "jogador") && !doubleTarget.dead ? doubleTarget : null;
   const markMode = !placing && (view.markMode || (doubleUnit ? "troops" : null));
   const bounds = canvas.getBoundingClientRect();
   if (markMode) view.markBox = { x0: clamp(event.clientX - bounds.left, 0, view.width), y0: clamp(event.clientY - bounds.top, 0, view.height), x1: clamp(event.clientX - bounds.left, 0, view.width), y1: clamp(event.clientY - bounds.top, 0, view.height) };

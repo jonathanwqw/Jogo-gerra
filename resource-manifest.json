@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "a3ff360222f2217b",
+    "version": "11cebf2e2e4dd5c5",
     "dependencies": []
   },
   {
@@ -52,7 +52,7 @@
     "path": "aldeoes-seguranca-v70.js",
     "type": "other",
     "group": "engine",
-    "version": "3d8a264789347b92",
+    "version": "020ab1f429dc2a15",
     "dependencies": []
   },
   {
@@ -164,7 +164,7 @@
     "path": "bussolas.js",
     "type": "other",
     "group": "engine",
-    "version": "2412f763c40cd015",
+    "version": "23f5dcf53fa74eb3",
     "dependencies": []
   },
   {
@@ -220,7 +220,7 @@
     "path": "combate-visual.js",
     "type": "other",
     "group": "engine",
-    "version": "c578df96351b14ab",
+    "version": "0fae776960bd6a2e",
     "dependencies": []
   },
   {
@@ -617,7 +617,7 @@
     "path": "index-dev.html",
     "type": "other",
     "group": "engine",
-    "version": "6c3a08fc01818338",
+    "version": "ae37eb99a7de9002",
     "dependencies": [
       "file:manifest.webmanifest",
       "file:icones/icone.svg",
@@ -755,7 +755,8 @@
       "file:menu.js",
       "file:bloqueios.js",
       "file:bandeiras.js",
-      "file:fila.js"
+      "file:fila.js",
+      "file:multijogador.js"
     ]
   },
   {
@@ -763,7 +764,7 @@
     "path": "index.html",
     "type": "other",
     "group": "engine",
-    "version": "c7952c133fe1ef37",
+    "version": "34d20d753a5eb90a",
     "dependencies": [
       "file:manifest.webmanifest",
       "file:icones/icone.svg",
@@ -798,7 +799,7 @@
     "path": "jogo.js",
     "type": "other",
     "group": "engine",
-    "version": "ac40870a493192a5",
+    "version": "ce673ffcd8d651d8",
     "dependencies": []
   },
   {
@@ -854,7 +855,7 @@
     "path": "lockstep.js",
     "type": "other",
     "group": "engine",
-    "version": "d8d8d83ab30ce5a1",
+    "version": "667a8a25d91726a8",
     "dependencies": []
   },
   {
@@ -883,7 +884,7 @@
     "path": "mapa.js",
     "type": "other",
     "group": "engine",
-    "version": "c36f0d4e80451f30",
+    "version": "15738c67342fdca7",
     "dependencies": []
   },
   {
@@ -899,7 +900,7 @@
     "path": "menu.js",
     "type": "other",
     "group": "engine",
-    "version": "f6acd4363438b27a",
+    "version": "c97581d7390f7501",
     "dependencies": []
   },
   {
@@ -924,6 +925,14 @@
     "type": "other",
     "group": "engine",
     "version": "47ca190005a68f73",
+    "dependencies": []
+  },
+  {
+    "id": "file:multijogador.js",
+    "path": "multijogador.js",
+    "type": "other",
+    "group": "engine",
+    "version": "544499fa7dc76e90",
     "dependencies": []
   },
   {
@@ -1083,7 +1092,7 @@
     "path": "pocoes.js",
     "type": "other",
     "group": "engine",
-    "version": "44e090b97b507d91",
+    "version": "25ec9d4e0e45e160",
     "dependencies": []
   },
   {
@@ -1235,7 +1244,7 @@
     "path": "postos.js",
     "type": "other",
     "group": "engine",
-    "version": "008a04826876b9de",
+    "version": "facb0dd45d953f80",
     "dependencies": []
   },
   {
@@ -1275,7 +1284,7 @@
     "path": "rede.js",
     "type": "other",
     "group": "engine",
-    "version": "f17f82c4a0a715e1",
+    "version": "c8157f958d63dd52",
     "dependencies": []
   },
   {
@@ -1299,7 +1308,7 @@
     "path": "salvar.js",
     "type": "other",
     "group": "engine",
-    "version": "3189d26ae6a8e889",
+    "version": "ed9b42ac9cd46c73",
     "dependencies": []
   },
   {
@@ -3323,7 +3332,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "4ffe39d180606b74",
+    "version": "dabc8fa071a58b09",
     "dependencies": []
   },
   {
@@ -3371,7 +3380,7 @@
     "path": "tropas-posturas.js",
     "type": "other",
     "group": "engine",
-    "version": "c6591da04296930b",
+    "version": "6c63b2f10c82d141",
     "dependencies": []
   },
   {
@@ -3379,7 +3388,7 @@
     "path": "tropas-status.js",
     "type": "other",
     "group": "engine",
-    "version": "6ef011192ab5e3fc",
+    "version": "6497ce1e542856ac",
     "dependencies": []
   },
   {
@@ -3387,7 +3396,7 @@
     "path": "tropas-ui.js",
     "type": "other",
     "group": "engine",
-    "version": "52b76ec1d2d7fcfa",
+    "version": "bf2c3775255ff7dc",
     "dependencies": []
   },
   {

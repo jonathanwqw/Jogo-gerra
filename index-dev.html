@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <!-- DEV -->
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#22251d">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Aldeia CC">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icones/icone.svg" type="image/svg+xml">
+  <link rel="icon" href="icones/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
+  <meta name="description" content="Reúna recursos, treine aldeões e evolua o Centro da Cidade em uma aldeia isométrica jogável no navegador.">
+  <title>Aldeia CC</title>
+  <link rel="stylesheet" href="fontes/fontes.css">
+  <link rel="stylesheet" href="estilo.css">
+  <link rel="stylesheet" href="limpa-tela.css">
+  <link rel="stylesheet" href="icones-paineis.css">
+  <link rel="stylesheet" href="ui-discreta.css">
+  <script src="audio-formato.js" defer></script>
+  <script src="resource-catalog.js" defer></script>
+  <script src="ganchos.js" defer></script>
+  <script src="protocolo-rede.js" defer></script>
+  <script src="lockstep.js" defer></script>
+  <script src="rede.js" defer></script>
+  <script src="icones.js" defer></script>
+  <script src="mundo.js" defer></script>
+  <script src="combate.js" defer></script>
+  <script src="economia.js" defer></script>
+  <script src="acampamentos.js" defer></script>
+  <script src="santuario.js" defer></script>
+  <script src="mapa.js" defer></script>
+  <script src="combate-visual.js" defer></script>
+  <script src="economia-visual.js" defer></script>
+  <script src="acampamentos-visual.js" defer></script>
+  <script src="audio.js" defer></script>
+  <script src="recursos-v48.js" defer></script>
+  <script src="audio-arquivos.js" defer></script>
+  <script src="audio-natureza.js" defer></script>
+  <script src="ia.js" defer></script>
+  <script src="ia-estrategia.js" defer></script>
+  <script src="ia-exercitos.js" defer></script>
+  <script src="ia-expansao.js" defer></script>
+  <script src="ia-governo.js" defer></script>
+  <script src="politica/influencia.js" defer></script>
+  <script src="politica/previsao.js" defer></script>
+  <script src="politica/utilidade.js" defer></script>
+  <script src="politica/provincias.js" defer></script>
+  <script src="politica/conselho.js" defer></script>
+  <script src="politica/governadores.js" defer></script>
+  <script src="politica/economia.js" defer></script>
+  <script src="politica/guerra.js" defer></script>
+  <script src="politica/tesoureiro.js" defer></script>
+  <script src="politica/marechal.js" defer></script>
+  <script src="politica/estado.js" defer></script>
+  <script src="politica/dossie.js" defer></script>
+  <script src="politica/memoria.js" defer></script>
+  <script src="politica/assistentes.js" defer></script>
+  <script src="politica/coordenacao.js" defer></script>
+  <script src="politica/vocacao.js" defer></script>
+  <script src="ia-comando.js" defer></script>
+  <script src="legibilidade.js" defer></script>
+  <script src="desempenho.js" defer></script>
+  <script src="aldeia-nova.js" defer></script>
+  <script src="ambiente.js" defer></script>
+  <script src="hidrografia.js" defer></script>
+  <script src="coast-frame.js" defer></script><script src="parallel-scheduler.js" defer></script><script src="coast-parallel.js" defer></script><script src="resource-warmup.js" defer></script><script src="agua-visual.js" defer></script>
+  <script src="pescaria.js" defer></script>
+  <script src="pescaria-visual.js" defer></script>
+  <script src="navegacao.js" defer></script>
+  <script src="movimento.js" defer></script>
+  <script src="tropas-status.js" defer></script>
+  <script src="media-monitor.js" defer></script>
+  <script src="sprite-kernel.js" defer></script><script src="sprite-parallel.js" defer></script>
+  <script src="personagens-v125.js" defer></script>
+  <script src="pixel-arte.js" defer></script>
+  <script src="costa-suave.js" defer></script>
+  <script src="casas-v60.js" defer></script>
+  <script src="arqueiros-v64.js" defer></script>
+  <script src="torre-v71.js" defer></script>
+  <script src="centro-v67.js" defer></script>
+  <script src="desempenho-v46.js" defer></script>
+  <script src="pecuaria.js" defer></script>
+  <script src="alquimia-definicoes.js" defer></script>
+  <script src="content-definitions.js" defer></script>
+  <script src="event-bus.js" defer></script>
+  <script src="entity-lifecycle.js" defer></script>
+  <script src="arquitetura-v49.js" defer></script>
+  <script src="diagnostic-bot.js" defer></script>
+  <script src="audit-bot.js" defer></script>
+  <script src="game-clock.js" defer></script>
+  <script src="jazidas.js" defer></script>
+  <script src="jazidas-visual.js" defer></script>
+  <script src="aldeoes-seguranca-v70.js" defer></script>
+  <script src="jogo.js" defer></script>
+  <script src="audit-ui.js" defer></script>
+  <script src="trabalhadores-ui.js" defer></script>
+  <script src="pescaria-ui.js" defer></script>
+  <script src="tropas-ui.js" defer></script>
+  <script src="tropas-posturas.js" defer></script>
+  <script src="formacao.js" defer></script>
+  <script src="muros-passagem.js" defer></script>
+  <script src="muros-regras.js" defer></script>
+  <script src="postos.js" defer></script>
+  <script src="postos-visual.js" defer></script>
+  <script src="pocoes.js" defer></script>
+  <script src="santuario-visual.js" defer></script>
+  <script src="mao-do-rei.js" defer></script>
+  <script src="desempenho-v86.js" defer></script>
+  <script src="chao-camadas.js" defer></script>
+  <script src="gpu-chao.js" defer></script>
+  <script src="resolucao-blocos.js" defer></script>
+  <script src="quartel-v105.js" defer></script>
+  <script src="militares-v106.js" defer></script>
+  <script src="postos-v111.js" defer></script>
+  <script src="jornada-vozes.js" defer></script>
+  <script src="jornada-etapa2.js" defer></script>
+  <script src="jornada-etapa3.js" defer></script>
+  <script src="historia.js" defer></script>
+  <script src="floresta-v108.js" defer></script>
+  <script src="predios-prontos.js" defer></script>
+  <script src="audit-fases.js" defer></script>
+  <script src="limpa-tela.js" defer></script>
+  <script src="alquimia.js" defer></script>
+  <script src="vila-gnoma.js" defer></script>
+  <script src="nevoa-camadas.js" defer></script>
+  <script src="pocao-redemoinho.js" defer></script>
+  <script src="pocoes-v146.js" defer></script>
+  <script src="pocao-areia.js" defer></script>
+  <script src="pocoes-v150.js" defer></script>
+  <script src="pocao-rebeliao.js" defer></script>
+  <script src="raiozeiro.js" defer></script>
+  <script src="tropas-magicas.js" defer></script>
+  <script src="tropas-elementais.js" defer></script>
+  <script src="ondas-ataque.js" defer></script>
+  <script src="compressao.js" defer></script>
+  <script src="tropas-arcanas.js" defer></script>
+  <script src="sons-v159.js" defer></script>
+  <script src="bussolas.js" defer></script>
+  <script src="missoes.js" defer></script>
+  <script src="salvar.js" defer></script>
+  <script src="menu.js" defer></script>
+  <script src="bloqueios.js" defer></script>
+  <script src="bandeiras.js" defer></script>
+  <script src="fila.js" defer></script>
+  <script src="multijogador.js" defer></script>
+  <script src="letreiro.js" defer></script>
+  <script>
+    // Registra o service worker (instalação como app + funcionamento offline).
+    // V85: versão nova baixada fica esperando; aparece um aviso e o jogador escolhe atualizar.
+    if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js", {updateViaCache:"none"}).then(r => {
+      const offer = w => {
+        if (!w || !navigator.serviceWorker.controller || document.getElementById("nova-versao")) return;
+        const b = document.createElement("button"); b.id = "nova-versao"; b.type = "button";
+        b.textContent = "Nova versão pronta — tocar para atualizar";
+        b.style.cssText = "position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:2000;padding:10px 16px;border-radius:8px;border:1px solid #c9a45c;background:#2a1d12;color:#f3e6c4;font:600 14px system-ui;box-shadow:0 6px 18px #0009";
+        b.onclick = () => { b.textContent = "Atualizando…"; w.postMessage("atualizar"); };
+        document.body.appendChild(b);
+      };
+      let reloading = false;
+      navigator.serviceWorker.addEventListener("controllerchange", () => { if (!reloading) { reloading = true; location.reload(); } });
+      if (r.waiting) offer(r.waiting);
+      r.addEventListener("updatefound", () => { const w = r.installing; w && w.addEventListener("statechange", () => { if (w.state === "installed") offer(w); }); });
+      r.update();
+    }).catch(() => {}));
+  </script>
+</head>
+<body class="tela-limpa">
+  <header class="hud">
+    <div class="brand"><span class="crest" aria-hidden="true"><span data-icon="hall"></span></span><h1>Aldeia <em>CC</em></h1></div>
+    <div id="inventory" class="inventory" aria-label="Estoques e população"></div>
+    <div id="clean-control-dock" class="clean-control-dock">
+      <button id="clean-controls-toggle" class="clean-controls-toggle" type="button" aria-label="Abrir controles" aria-controls="clean-carousel" aria-expanded="false" title="Controles"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <div id="fila-producao" class="fila-producao" role="list" aria-label="Fila de produção" hidden></div>
+      <div id="clean-carousel" class="clean-carousel" hidden>
+      <div class="time-controls">
+      <span class="clock"><span data-icon="hourglass" aria-hidden="true"></span><span id="clock" aria-label="Tempo de jogo">00:00</span></span><span id="day-phase" class="day-phase" title="Cada dia dura 24 minutos de jogo">Dia 1</span>
+      <button id="pause" class="icon-button" title="Pausar (Espaço)" aria-label="Pausar"></button>
+      <button id="speed" class="icon-button speed" title="Alterar velocidade (teclas 1 a 4)" aria-label="Velocidade">1×</button>
+      <button id="sound" class="icon-button" title="Ajustar som (M)" aria-label="Som" aria-controls="sound-panel"></button>
+      <button id="help" class="icon-button" title="Como jogar" aria-label="Como jogar" data-icon="scroll"></button>
+      <div id="sound-panel" class="sound-panel" role="dialog" aria-label="Configurações" hidden>
+        <h2><span data-icon="speaker" aria-hidden="true"></span>Som</h2>
+        <label class="slider"><span>Volume geral</span><input id="snd-master" type="range" min="0" max="100"><b id="snd-master-val"></b></label>
+        <label class="slider"><span>Efeitos</span><input id="snd-sfx" type="range" min="0" max="100"><b id="snd-sfx-val"></b></label>
+        <label class="slider"><span>Ambiente</span><input id="snd-amb" type="range" min="0" max="100"><b id="snd-amb-val"></b></label>
+        <label class="slider"><span>Voz da Mão do Rei</span><input id="snd-rei-vol" type="range" min="0" max="100"><b id="snd-rei-vol-val"></b></label>
+        <label class="check"><input id="snd-rei" type="checkbox"><span>Conselhos da Mão do Rei</span><button id="snd-rei-test" type="button" class="mini">Ouvir</button></label>
+        <label class="check"><input id="snd-muted" type="checkbox"><span>Sem som</span><kbd>M</kbd></label>
+        <h2 class="perf-title">Tela</h2>
+        <label class="check"><input id="clean-minimap" type="checkbox"><span>Mostrar minimapa</span></label>
+        <h2 class="perf-title">Desempenho</h2>
+        <label class="check"><input id="perf-30" type="checkbox"><span>Limitar a 30 FPS (esquenta menos)</span></label>
+        <label class="check"><input id="perf-meter-on" type="checkbox"><span>Mostrar medidor na tela</span></label>
+        <label class="check"><input id="perf-grid" type="checkbox" checked><span>Grade de pixels no mapa</span></label>
+        <label class="check"><input id="perf-gpu" type="checkbox"><span>Chão pela placa de vídeo (experimental; recarrega o jogo)</span></label>
+        <p>Os sons do mapa vêm de onde acontecem: mais altos perto do centro da tela e abafados ao longe.</p>
+        <p class="versao">Versão do jogo: <b>V187</b> · Estúdios Mercury</p>
+      </div>
+      </div>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section id="field" class="field" aria-label="Mapa da aldeia">
+      <canvas id="map" aria-label="Mapa isométrico. Use o mouse ou toque para selecionar e dar ordens. As setas movem a câmera." tabindex="0"></canvas>
+      <div class="shortcuts" aria-label="Atalhos de seleção">
+        <div class="rival-stack">
+          <button id="rival-base" class="map-button" title="Ver a base da IA"><span data-icon="sword"></span><span id="rival-label">Rival · N1</span></button>
+          <button id="potion-shop" class="map-button potion-shop" title="Poções" aria-haspopup="true" aria-expanded="false"><img id="potion-shop-img" alt="" width="22" height="22"><span>Poções</span></button>
+          <div id="potion-fan" class="potion-fan" hidden></div>
+        </div>
+        <button id="hall" class="map-button" title="Selecionar e centralizar o Centro da Cidade"><span data-icon="hall" aria-hidden="true"></span><span>Centro</span></button>
+        <button id="idle" class="map-button" title="Ir para o próximo aldeão ocioso"><span data-icon="person" aria-hidden="true"></span><span>Ociosos</span><b id="idle-count">3</b></button>
+        <button id="all" class="map-button" title="Selecionar todos os aldeões"><span data-icon="people" aria-hidden="true"></span><span>Todos</span></button>
+        <button id="mark-toggle" class="map-button" type="button" title="Marcar uma área" aria-expanded="false" aria-controls="mark-panel"><span data-icon="selectBox" aria-hidden="true"></span><span id="mark-label">Marcar</span></button>
+      </div>
+      <nav id="clean-shortcuts-left" class="shortcuts shortcuts-left" aria-label="Aldeia e seleção"></nav>
+      <section id="mark-panel" class="mark-panel" hidden><strong>Marcar por área</strong><div><button type="button" data-mark-mode="workers">Trabalhadores</button><button type="button" data-mark-mode="troops">Tropas</button></div><small>Escolha o tipo e arraste um retângulo no mapa.</small></section>
+      <div id="placement" class="placement" hidden>
+        <span class="placement-icon" data-icon="house" aria-hidden="true"></span>
+        <span id="placement-text" class="placement-text"></span>
+        <button id="placement-cancel" class="icon-button" type="button" title="Cancelar (Esc)" aria-label="Cancelar construção" data-icon="close"></button>
+      </div>
+      <div id="toast" class="toast" role="status" hidden></div>
+      <div id="paused" class="paused" hidden><span data-icon="pause" aria-hidden="true"></span>Jogo pausado</div>
+      <button id="workers-toggle" class="map-button workers-toggle" type="button" aria-controls="workers-panel" aria-expanded="false" title="Distribuir trabalhadores"><span data-icon="people" aria-hidden="true"></span><span>Trabalhadores</span></button>
+      <button id="troops-toggle" class="map-button troops-toggle" type="button" aria-controls="troops-panel" aria-expanded="false"><span data-icon="sword" aria-hidden="true"></span><span>Tropas</span></button>
+      <button id="troops-order-cancel" class="map-button troops-order-cancel" type="button" hidden>Cancelar ordem</button>
+      <section id="troops-panel" class="workers-panel troops-panel" aria-labelledby="troops-title" hidden>
+        <header class="workers-heading"><div><h2 id="troops-title">Tropas</h2><p id="troops-summary" aria-live="polite"></p></div><button id="troops-close" class="icon-button" type="button" aria-label="Fechar tropas" data-icon="close"></button></header>
+        <div class="troops-filters"><button type="button" id="troops-groups" aria-pressed="true">Grupos</button><button type="button" id="troops-units" aria-pressed="false">Unidades</button><select id="troops-type" aria-label="Tipo de tropa"></select></div>
+        <div class="troops-picks"><button type="button" id="troops-all">Marcar todos</button><button type="button" id="troops-clear">Limpar</button></div>
+        <div id="troops-list" class="troops-list"></div>
+        <div class="troops-orders"><button type="button" id="troops-select">Selecionar</button><button type="button" id="troops-center">Localizar</button><button type="button" id="troops-move">Mover</button><button type="button" id="troops-attack">Atacar</button></div>
+        <p class="workers-note">Marque grupos ou unidades. Mover pede um destino no mapa; Atacar pede um inimigo.</p>
+      </section>
+      <section id="workers-panel" class="workers-panel" aria-labelledby="workers-title" hidden>
+        <header class="workers-heading"><div><h2 id="workers-title">Trabalhadores</h2><p id="workers-summary" aria-live="polite"></p></div><button id="workers-close" class="icon-button" type="button" aria-label="Fechar trabalhadores" data-icon="close"></button></header>
+        <div id="profession-rows" class="profession-rows"></div>
+        <p class="workers-note">O + usa um ocioso. O − libera um trabalhador; ele entrega a carga antes de parar.</p>
+      </section>
+      <div class="map-tools">
+        <div class="zoom">
+          <button id="zoom-out" class="map-button" title="Afastar" aria-label="Afastar" data-icon="minus"></button>
+          <button id="zoom-in" class="map-button" title="Aproximar" aria-label="Aproximar" data-icon="plus"></button>
+        </div>
+        <canvas id="minimap" hidden role="img" aria-label="Minimapa navegável da aldeia" title="Clique para mover a câmera"></canvas>
+      </div>
+    </section>
+
+    <aside hidden class="sidebar" aria-label="Informações e comandos">
+      <nav class="tabs" aria-label="Painéis">
+        <button class="tab" id="selection-tab" aria-pressed="true" aria-controls="selection-panel"><span data-icon="pointer" aria-hidden="true"></span>Seleção</button>
+        <button class="tab" id="economy-tab" aria-pressed="false" aria-controls="economy-panel" title="Informações (D)"><span data-icon="scroll" aria-hidden="true"></span>Informações</button>
+        <button class="tab" id="flag-tab" aria-pressed="false" aria-controls="flag-panel" title="Bandeira da vila"><span data-icon="flag" aria-hidden="true"></span>Bandeira</button>
+      </nav>
+      <section id="selection-panel" class="side-content" aria-labelledby="selection-tab"></section>
+      <section id="economy-panel" class="side-content" aria-labelledby="economy-tab" hidden></section>
+      <section id="flag-panel" class="side-content" aria-labelledby="flag-tab" hidden></section>
+    </aside>
+    <div id="sidebar-fundo" class="sidebar-fundo" hidden></div>
+  </main>
+
+  <dialog id="instructions" aria-labelledby="help-title">
+    <form method="dialog"><button class="icon-button dialog-close" aria-label="Fechar instruções" data-icon="close" autofocus></button></form>
+    <p class="note">Versão 45 · Bot Estrategista de Caldrogo V2 agregado</p>
+    <h2 id="help-title"><span data-icon="scroll" aria-hidden="true"></span>Como jogar</h2>
+    <p>Treine aldeões, reúna recursos e desenvolva o Centro da Cidade até o nível 5.</p>
+    <ol>
+      <li><strong>No toque:</strong> toque no aldeão ou na tropa para selecionar e depois no destino. Ele recebe a ordem e a seleção se desfaz sozinha. Para mandar de novo, toque nele outra vez. Dois toques no mesmo objeto abrem seu painel de informações e comandos.</li>
+      <li>Selecione um aldeão ou toque em <strong>Todos</strong>. Em seguida, toque em um recurso para coletar ou no chão para andar.</li>
+      <li>Os aldeões entregam cargas cheias ao Centro e voltam ao trabalho. Toque no Centro com um aldeão selecionado para entregar de imediato ou ajudar numa melhoria.</li>
+      <li>Com aldeões selecionados, use <strong>Construir › Casa</strong> (tecla <kbd>Q</kbd>). Clique no mapa para colocar a fundação — verde é válido, vermelho bloqueado. A casa custa 25 de madeira, leva 25 s com 1 aldeão e dá +5 de população (máx. 200). Shift mantém o modo para colocar várias.</li>
+      <li>Rebanhos de ovelhas pastam pelo mapa e fogem quando um aldeão se aproxima. Selecione aldeões e toque numa ovelha para abatê-la: ela para, e a carcaça rende 100 de comida.</li>
+      <li>Construa um <strong>Quartel</strong> (tecla <kbd>W</kbd> com aldeões) e treine um esquadrão de 5 espadachins ou uma dupla de arqueiros. Toque num soldado para selecionar a tropa e ver o círculo de visão; toque no chão para marchar ou num lobo/bandido para atacar.</li>
+      <li>Mais construções militares: <strong>Atalaia</strong> (<kbd>E</kbd>, torre com arqueiro que atira sozinho), <strong>Cavalariça</strong> (<kbd>R</kbd>, batedores e cavaleiros de ferro) e <strong>Fundição</strong> (<kbd>T</kbd>, monta a Bombarda). Lanceiros causam +15 contra cavalaria; dardeiros, +3 contra arqueiros.</li>
+      <li><strong>Moinho</strong> (<kbd>A</kbd>) e <strong>Fazenda</strong> (<kbd>F</kbd>): o trigo cresce com o fazendeiro cuidando e depois é colhido e entregue no moinho. Fazenda esgotada pode ser replantada. <strong>Paliçada</strong> (<kbd>Z</kbd>) e <strong>Muralha</strong> (<kbd>X</kbd>): clique no início e no fim; os trechos se ligam sozinhos. A Fundição também monta a <strong>Catapulta</strong>.</li>
+      <li><strong>Cais:</strong> selecione um aldeão, abra Construir e escolha Cais. Posicione em terra firme junto à água. Depois da obra, selecione o cais para construir barcos pesqueiros. Tocar no chão vazio fecha o painel de comandos.</li>
+      <li>O nível de ataque do rival cresce com o tempo de jogo e aparece no botão Rival. As caixas de identificação, vida e recarga aparecem nas tropas marcadas pela aba Tropas; apenas unidades de tiro mostram recarga.</li>
+      <li><strong>Tropas:</strong> use o botão abaixo de Trabalhadores para marcar grupos ou unidades. Mover pede um destino; Atacar pede um inimigo. No Quartel, Cavalariça ou Fundição prontos, toque no chão ou em um inimigo para encaminhar as próximas tropas.</li>
+      <li>Selecione o Centro para treinar ou melhorar. Com o Centro selecionado, toque em um recurso ou no chão para definir o ponto de encontro dos novos aldeões.</li>
+    </ol>
+    <p class="keys"><kbd>Espaço</kbd> Pausa <kbd>1</kbd>–<kbd>4</kbd> Velocidade <kbd>D</kbd> Informações <kbd>Q</kbd> Casa <kbd>S</kbd> Parar <kbd>M</kbd> Som <kbd>Esc</kbd> Cancelar / limpar</p>
+  </dialog>
+</body>
+</html>

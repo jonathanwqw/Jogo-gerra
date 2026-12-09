@@ -1,0 +1,22 @@
+ALDEIA CC — V108: FLORESTAS EM BOSQUES
+
+- ÁRVORES SOLTAS: continuam exatamente como antes.
+- FLORESTAS: as árvores são agrupadas em BOSQUES, cada um desenhado numa IMAGEM SÓ,
+  em 3 tamanhos/formatos: pequeno (2x2), comprido (3x2 ou 2x3) e grande (3x3).
+  No mapa padrão: ~90 bosques (~27 grandes, ~36 compridos, ~28 pequenos) com ~550
+  árvores; ~185 árvores continuam soltas (bordas e árvores isoladas).
+- Visual do bosque: chão de mata com moitas, sombras, copas encostadas; 1 ou 2 espécies
+  dominantes por bosque (carvalho, carvalho escuro, pinheiro, pinheiro azulado) e às vezes
+  um de outono. Cores tiradas das árvores soltas, para combinar com elas.
+- DESGASTE, árvore por árvore dentro do bosque: cheia -> desbastada (abaixo de 2/3 da
+  madeira) -> rala (abaixo de 1/3) -> toco (cortada). A imagem do bosque é refeita na hora,
+  só quando algo muda, então o desgaste aparece exatamente onde o aldeão está cortando.
+  O chão de mata fica: a clareira mostra que ali havia floresta. Bosque todo cortado some.
+- A árvore que cai no fim do corte (V96) é a peça "rala" da espécie.
+- SÓ O DESENHO MUDOU: cada árvore continua sendo um recurso (coleta, caminho, bloqueio,
+  clique para mandar coletar). Quem está atrás de um bosque aparece em silhueta, como
+  atrás dos prédios.
+- Mais leve: na vista de floresta, 24-27 fps com bosques contra 21-24 com árvores soltas
+  (mesma página, CPU 4x mais lenta).
+- Peças: sprites/floresta/pecas.png (gerado por testes/gerar-floresta-v108.py).
+- Teste novo: testes/floresta.cjs. FLORESTA.on = false volta ao desenho antigo.

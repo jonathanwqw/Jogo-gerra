@@ -1,0 +1,10 @@
+V139 — Painel do navio no padrão do jogo
+
+• O painel "Navio de transporte" deixou o estilo próprio (verde, fonte do sistema, × solto)
+  e agora usa a mesma moldura, cabeçalho, fonte, botão de fechar e botões dos painéis
+  de Tropas e Trabalhadores (classes workers-panel / troops-panel / troops-orders / workers-note).
+• Linha de carga com o ícone do barco e "N/20 soldados a bordo"; botões em pares:
+  Embarcar / Desembarcar e Cancelar embarque / Navegar.
+• Fica na mesma posição dos outros painéis (inclusive no modo tela limpa e em telas baixas).
+• O atalho do navio na barra lateral fica marcado enquanto o painel está aberto, como Tropas.
+• Cache do sw: aldeia-v139-painel-navio.

@@ -1,0 +1,36 @@
+ALDEIA CC — V120 — ATUALIZAÇÃO LIMPA TELA
+
+- Barra superior retirada da área do jogo; o mapa usa a altura toda.
+- Recursos aparecem em cartões laterais ao receber entregas no Centro ou nos
+  postos (madeireira, pedreira e mina), e quando aumenta o estoque disponível.
+- O cartão mostra o total disponível, fica por 2 segundos e recua suavemente.
+  Uma nova entrega renova o tempo do mesmo cartão, sem criar cópias.
+- Entregas nos postos continuam seguindo a logística existente: o cartão não
+  credita material no tesouro antes do transporte ao Centro.
+- Seta curta na lateral esquerda, inicialmente com 50% de opacidade. Após o
+  primeiro toque fica com opacidade plena e abre/recolhe o carrossel.
+- Tempo, dia, pausa, velocidade, configurações, ajuda, consulta de recursos e
+  zoom ficam no carrossel horizontal. Fecha ao tocar fora ou apertar Esc.
+- Rival, poções, Centro, ociosos, selecionar aldeões, marcar área, trabalhadores
+  e tropas ficam apenas com ícones claros na lateral direita. Mantêm títulos
+  e nomes acessíveis. Rival usa coroa e trabalhadores usam martelo para não
+  repetir os ícones de tropas e seleção de aldeões.
+- Em telas baixas, os atalhos usam duas ou três colunas para caber.
+- Minimapa desligado por padrão. Nas configurações, Tela > Mostrar minimapa.
+  A preferência fica salva. Desligado, o minimapa não é desenhado.
+- Dica "Arraste para mover a câmera" removida; o gesto continua funcionando.
+- Auditoria movida para dentro das configurações.
+- As animações respeitam a preferência de movimento reduzido do dispositivo.
+
+A economia, as tropas, a história, os recursos, as vozes e as regras do jogo
+foram preservados. Os botões antigos foram reaproveitados com os mesmos IDs
+para manter os comandos e as ações existentes.
+
+VERIFICAÇÃO
+Testados cartões e entregas reais no Centro/postos, duração de 2s e saída,
+renovação do tempo, gastos e rival, seta/carrossel, consulta manual, minimapa,
+preferência salva, atalhos acessíveis, zoom recolhido e auditoria nas opções.
+Passaram também interface, ganchos, vozes, postos, catálogo e o capítulo completo
+com o Voss ativo, incluindo as duas escolhas do pó e o desbloqueio dos gnomos.
+HTML conferido quanto a IDs e estrutura. Sem ensaio visual no navegador neste
+ambiente; os layouts responsivos foram conferidos pelo CSS e testes de estrutura.

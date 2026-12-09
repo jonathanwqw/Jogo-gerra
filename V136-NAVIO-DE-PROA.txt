@@ -1,0 +1,36 @@
+ALDEIA CC — V136: NAVIO DE PROA, ESPUMA NO CASCO E MAR ABERTO NA NÉVOA
+Base: V135 (travessia na água).
+
+NAVIO
+- Tirada a escadinha do cais.
+- Tiradas as elipses brancas ("fiapos de bruma") que passavam por cima do navio e o "V" de linhas.
+- O navio é desenhado com a proa para a direita/baixo e navega SEMPRE de proa, nesse rumo
+  (ao longo da costa, afastando-se um pouco da terra). Antes ele saía de ré.
+- A outra ilha fica À FRENTE, no mesmo rumo: na chegada o navio vem de trás, no mesmo sentido,
+  até o porto. Ida e volta seguem a mesma lógica (nada de "entrar na névoa e dar ré").
+- Recorte na linha d'água: a parte de baixo do casco fica afundada, tingida da cor do mar.
+- Espuma em partículas de pixel nascendo exatamente na linha d'água: borda de espuma colada no
+  casco, onda da proa abrindo para os dois lados (forma o "V" atrás), esteira batida atrás da
+  popa que se espalha e demora a sumir. Parado no cais: marolinha batendo no casco.
+  A intensidade acompanha a velocidade (sai devagar, acelera, freia no porto).
+- Leve balanço do casco.
+
+NÉVOA NA TRAVESSIA
+- O navio não passa mais "por cima das nuvens": em volta dele a névoa se desfaz e aparece o mar
+  aberto, que fecha de novo devagar atrás (≈5 s). A terra nunca é coberta (o mar aberto só
+  aparece longe da costa).
+- Aproveitando o processamento livre da viagem: brilhos do sol piscando e cristas de onda em pixel.
+- Ao abrir o painel do navio, a névoa em volta do cais se abre (o navio não fica escondido).
+- A faixa de objetivo some durante toda a viagem e volta na chegada.
+
+ILHA DA ENSEADA
+- Corrigido o losango/"triângulo gigante" de praia em volta da ilha: a ilha era gerada primeiro
+  no formato padrão e a costa antiga (segmentos de praia na borda do mapa) não era apagada.
+- As três lagoas são marcadas como lagos (água doce, sem arrebentação de mar).
+- O anel de mar em volta da ilha ficou mais largo: o navio no cais fica fora da névoa.
+
+TÉCNICO
+- Tudo em navegacao-v133.js; aldeia.js/index.html/catálogo regenerados (testes/gerar-catalogo.cjs).
+- Cache do aplicativo: aldeia-v136-navio-de-proa.
+- Testes: travessia-v133, interface, agua, renderizacao, coast-parallel e verificar-catalogo OK.
+  Ida e volta conferidas no navegador (Playwright) com capturas de tela.

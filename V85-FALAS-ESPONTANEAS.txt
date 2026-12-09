@@ -1,0 +1,40 @@
+V85 — AS FALAS NÃO APARECIAM NO JOGO
+
+O que havia
+1. As falas eram condicionais demais e não havia falas espontâneas.
+   - Cada uma esperava uma situação bem específica.
+   - 60 s de silêncio no começo e 75 s entre falas.
+   - Quem joga ativo (aldeões ocupados) passava minutos sem ouvir nada.
+   - Medido no navegador: primeira fala só com 1 min 48 s de jogo.
+2. Versão antiga presa no celular.
+   - O jogo instalado guarda uma cópia para jogar offline e só troca de versão
+     quando TODAS as janelas do jogo fecham.
+   - Muito provavelmente o jogo aberto ainda era o de antes das vozes.
+3. Legenda numa camada baixa: no celular podia ficar atrás das barras do jogo.
+
+O que mudou
+- Falas espontâneas.
+  - A primeira vem entre 25 e 45 s de jogo.
+  - Sem nada a dizer por 1,5 a 2,5 min, a Mão do Rei comenta o dia a dia ou dá
+    um conselho que cabe no momento (sorteado, sem repetir em seguida):
+    - padeiro cantando (de dia, em paz);
+    - fogos se apagando / silêncio da noite (à noite, em paz);
+    - a ovelha que fugiu (com ovelhas no mapa);
+    - saqueadores, arqueiro barato, muros x soldados (pouco exército);
+    - nunca mande a tropa inteira (com tropa);
+    - cavalaria (com cavaleiros); canhão desprotegido (com canhão);
+    - sem quartel; comida/madeira/ouro acabando.
+  - Em batalha não há cotidiano: só os avisos de guerra.
+- Começa com 20 s (antes 60); 45 s entre falas (antes 75); fumaça do Rival aos 2 min.
+- Legenda acima do mapa e das barras do jogo.
+- Atualização do jogo:
+  - com versão nova baixada, aparece em cima "Nova versão pronta — tocar para
+    atualizar"; tocando, recarrega já na nova (testado);
+  - o painel Som mostra "Versão do jogo: V85".
+
+Medido
+- Partida de 20 min sem o jogador agir: 12 falas até a derrota (aos 15 min),
+  a primeira aos 47 s.
+- No navegador, em velocidade normal, a primeira fala saiu antes de 1 min.
+
+Teste: testes/mao-do-rei.cjs (+ espontâneas). Suíte: 57/57.

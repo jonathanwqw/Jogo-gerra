@@ -1,0 +1,40 @@
+ALDEIA CC — MADEIREIRA, PEDREIRA E IMAGEM 5% MAIS LEVE — V20
+
+CONSTRUÇÕES (valores do AoE2: Acampamento de Madeira / de Mineração)
+Madeireira (tecla C)  100 madeira, 35 s, 1.000 de vida, 2×2.
+Pedreira   (tecla P)  100 madeira, 35 s, 1.000 de vida, 2×2.
+Liberadas a partir do Centro da Cidade no nível 3. Antes disso o botão fica
+esmaecido e a tecla/ordem responde "Requer o Centro da Cidade no nível 3".
+
+BÔNUS (vale enquanto houver pelo menos uma pronta, para todos os aldeões do recurso)
++5% de velocidade de coleta.
++10% de carga: 11 por viagem em vez de 10 (painel do aldeão e barrinha de carga
+mostram o novo limite).
+Madeireira só afeta madeira; Pedreira só afeta pedra.
+
+REGRA DE ENTREGA (a principal)
+Madeira → Madeireira ou Centro, o que estiver mais perto do lenhador.
+Pedra   → Pedreira ou Centro, o que estiver mais perto do pedreiro.
+Cada recurso no seu canto: madeira nunca vai para a Pedreira, nem pedra para a
+Madeireira. Construções em obra ou destruídas não recebem entregas.
+Uso típico: jazida de pedra longe da base → coloque uma Pedreira ao lado; os
+pedreiros passam a coletar e entregar ali, sem voltar ao Centro.
+O painel da construção mostra quantos aldeões do recurso existem e quantos
+estão entregando ali.
+
+IMAGEM
+A densidade de pixels do mapa foi multiplicada por 0,95 (RENDER_QUALITY em
+mapa.js). O ajuste automático de desempenho que já existia continua por cima.
+
+ARQUIVOS
+acampamentos.js (novo: regras), acampamentos-visual.js (novo: desenho),
+mundo.js (bônus na coleta e na carga, requisito de nível, entrega ignora
+construção destruída, versões básicas das funções para os testes parciais),
+mapa.js (qualidade 0,95 e barrinha de carga), jogo.js (menu, painel, textos),
+icones.js (ícones), index.html, sw.js. Cache: aldeia-acampamentos-v20.
+
+VALIDAÇÃO
+node testes/acampamentos.cjs — qualidade 95%, nível 3, custo, bônus só com a
+construção pronta e só no seu recurso, coleta 1,050×, carga 11, regras de
+entrega, ciclo real: 7 viagens sem se afastar mais de 2,1 quadrados da jazida.
+Todos os 18 testes da pasta testes/ passaram.

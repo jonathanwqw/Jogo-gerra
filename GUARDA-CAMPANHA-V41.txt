@@ -1,0 +1,49 @@
+ALDEIA CC — VERSÃO 41 · ENTREGA 2: CORREÇÃO DO GARGALO 1 (guarda das campanhas)
+
+O PROBLEMA (diagnóstico da v40, 7 mapas × 40 min)
+  A campanha abria, não achava 4 soldados livres, fechava "sem guarnição"
+  em 120 s, reabria 30 s depois e repetia (4 a 6 vezes por partida, 13 a
+  22 min perdidos). Os soldados existiam, mas estavam todos comprometidos
+  (guarda da Fortaleza, guarnições das vilas, reserva de expansão).
+  Até o minuto 30 nenhuma campanha marchava; só 3 de 7 marcharam até 40.
+
+O QUE MUDOU (politica/dossie.js)
+  c) NÃO ABRE SEM GUARDA: tendWar só abre quando há 4 soldados para a guarda
+     (livres ou já reservados). Se faltar, ENCOMENDA.
+  b) ENCOMENDA EM VEZ DE DESISTIR: o dossiê treina um esquadrão de guarda
+     (lanceiros; senão espadachins ou dardeiros) pago pela Fortaleza. Ele
+     nasce RESERVADO (campaignGuard = "reserva"): a guarda da Fortaleza, a
+     expansão e o Marechal não o pegam. Uma campanha sem guarda espera até
+     8 min (guardWait) em vez de fechar em 2 min; guarda que saiu e não chega
+     em 8 min fecha como "guarda não chegou".
+  A encomenda da guarda (um esquadrão) pode usar o estoque real, inclusive o
+  cofre: é despesa de guerra planejada. Compras comuns continuam respeitando
+  o cofre e o celeiro.
+  O diagnóstico ganhou os motivos "aguardando tropa para a guarda (x de 4,
+  N encomendados / encomenda falhou: falta comida…)" e "esperando guarda
+  encomendada".
+
+RESULTADO — mesmos 7 mapas × 40 min
+                          v40 (antes)        v41 (agora)
+  campanhas que marcharam   3 de 7             7 de 7
+  partida da 1ª campanha    33:34–35:24        27:20–34:28
+  fechadas "sem guarnição"  4–6 por partida    0
+  tempo em "guarda sem tropa" 789–1.333 s      2–6 s
+  1ª campanha abre          logo após a 1ª vila, mas em ciclo
+                            → 1 a 4 min após a 1ª vila, e segue
+
+NOVA ORDEM DOS GARGALOS (v41)
+  1. COLETA: 747 a 907 s (12–15 min) — os coletores da campanha são poucos
+     (cota de 35% da capital) e a coleta de ouro é lenta; termina pelo
+     limite de 10 min com o caixa incompleto.
+  2. MARCHA SEM ALVO AVISTADO: 333 a 370 s — o exército sai e procura, porque
+     o alvo exige avistamento de ≤ 30 s e Voss não tem olhos perto do rei;
+     várias campanhas terminam no tempo, ainda procurando.
+  3. ABERTURA: 10 min de regra + espera da 1ª vila (166 a 722 s).
+
+PRÓXIMAS ENTREGAS DO PLANO
+  3. Tesoureiro e coleta coordenados (ataca o gargalo 1).
+  4. Memória e reconhecimento de Voss (ataca o gargalo 2: batedor confirma
+     a região antes da marcha; observação antiga orienta para onde ir).
+
+TESTES: 35 de 35 (novo: testes/guarda-campanha.cjs).

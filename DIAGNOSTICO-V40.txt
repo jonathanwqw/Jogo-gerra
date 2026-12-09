@@ -1,0 +1,65 @@
+ALDEIA CC — VERSÃO 40 · ENTREGA 1: DIAGNÓSTICO DAS CAMPANHAS DE VOSS
+(sobre a v39 = v38 do usuário + legibilidade)
+
+O QUE ENTROU (politica/diagnostico.js — só observa, não muda decisões)
+- Abertura: por que Voss ainda não abriu campanha, na mesma ordem do
+  tendWar (regra dos 10 min, Centro < nível 2, esperando 1ª vila, cerco,
+  limite de campanhas, sem quartel, intervalo, sem fonte conhecida).
+- Cada campanha: etapa (guarda, coleta, recrutamento, reunião, marcha),
+  impedimento atual, desde quando, quem pode resolver e a alternativa.
+  Separa: guarda sem tropa livre / guarda em viagem / guarda sem rota;
+  caixa insuficiente / quartel ocupado / sem prédio que treina / população
+  no limite / meta já encomendada; exército se reunindo / a caminho /
+  em combate / sem alvo avistado.
+- Coleta e treino: aldeões por fonte, carregando, caixa por recurso,
+  nascidos, na fila e meta.
+- Marcos: abriu (objetivo, meta, fontes), exército formado (reunindo),
+  saiu em direção ao alvo, fechou (com a última situação).
+- Quando a guarda falta, mostra ONDE estão as tropas de Voss
+  (guarda da Fortaleza, guarnições de vila, reserva de expansão,
+  campanhas, Marechal, incursão, emboscada, livres).
+- O registro só ganha entrada quando muda etapa ou motivo; o tempo em
+  cada motivo é somado (gargalos).
+
+CONSULTA (console do navegador)
+  village.ai.politics.dossier.diagnostico()       → texto
+  village.ai.politics.dossier.gargalos()          → tempo por motivo
+  village.ai.politics.dossier.tropas()            → quem segura cada soldado
+  village.ai.politics.dossier.summary().diagnostico → dados completos
+
+RESULTADO — 7 MAPAS × 40 MIN (5 com rei passivo, 2 com ataque leve aos 7 min)
+Marcos da 1ª campanha:
+  mapa | 1ª vila | abriu | coleta | formou | partiu
+   1   | 19:46   | 19:48 |   —    |   —    |   —
+   2   | 12:46   | 12:48 | 23:52  | 33:56  | 34:18
+   3   | 22:02   | 22:04 | 35:28  |   —    |   —
+   4   | 12:46   | 12:48 | 23:10  | 33:14  | 33:34
+   5   | 12:46   | 12:48 |   —    |   —    |   —
+   6*  | 21:16   | 21:18 |   —    |   —    |   —
+   7*  | 20:56   | 20:58 | 24:58  | 35:02  | 35:24
+  (* = com ataque leve do rei)
+
+Gargalos (tempo somado):
+  1. GUARDA SEM TROPA LIVRE — maior gargalo em 6 de 7 mapas
+     (789 a 1.333 s por partida). Ciclo: abre → não acha 4 soldados livres
+     → fecha "sem guarnição" em 120 s → reabre 30 s depois → repete
+     (4 a 6 vezes por partida). As tropas existem (15–24), mas estão todas
+     comprometidas: guarda da Fortaleza 7–12, guarnições de vila 4–8,
+     reserva de expansão 2, emboscada 2.
+  2. COLETA LENTA — 260 a 870 s; termina pelo limite de 600 s com o caixa
+     pela metade (ex.: madeira 528/1050, ouro 410/1170). A cota de 35% dos
+     aldeões da capital limita os coletores.
+  3. SEM ALVO AVISTADO NA MARCHA — 277 a 360 s procurando depois de sair:
+     o alvo exige avistamento recente (≤ 30 s) e Voss não tem olhos perto
+     do rei.
+  4. ABERTURA — 10 min de regra + 166 a 722 s esperando a 1ª vila.
+
+PRÓXIMA ENTREGA (correção do gargalo 1), opções:
+  a) A guarda da campanha conta com a reserva de contenção/guarnições quando
+     sobra além do mínimo (empréstimo de tropa com compromisso registrado).
+  b) Em vez de fechar em 120 s, a campanha ESPERA a tropa (sem consumir a
+     vaga de campanha nem o intervalo) e encomenda os 4 soldados da guarda.
+  c) Abrir só quando há 4 soldados livres (e registrar isso como motivo de
+     abertura), evitando o ciclo abre/fecha.
+
+TESTES: 34 de 34 (novo: testes/diagnostico.cjs).

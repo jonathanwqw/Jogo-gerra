@@ -1,0 +1,45 @@
+ALDEIA CC — V119 — ETAPA 3 E CONCLUSÃO DO CAPÍTULO 1
+
+COMO CONTINUAR
+A história segue automaticamente depois do abrigo dos moradores na Etapa 2.
+As 49 gravações anteriores foram preservadas. As novas falas estão em texto,
+com retratos e o mesmo avanço por toque, aguardando a dublagem.
+
+NOVAS CENAS
+- Relato da neta e preparação da expedição.
+- Casa do sino em área conectada ao povoado, com torre, gaiola e fada.
+- Confronto com a bruxa e três capangas, usando o combate normal do jogo.
+- Abertura da gaiola: exige proximidade das tropas durante 10 segundos.
+- Descoberta da origem do pó e escolha: destruir ou guardar como prova.
+- Volta à senhora, confissão da dívida e decisão da neta de morar na vila.
+- Mapa das remessas, enseada alcançável e um barco de cenário junto à costa.
+- Retorno à vila, aliança gnoma e encerramento do Capítulo 1.
+- Gancho da continuação: Floresta das Fadas, além do mar.
+
+GNOMOS
+O desbloqueio fica salvo neste navegador. Ao terminar, dois adultos resgatados
+passam a ser trabalhadores selecionáveis, preservando a contagem de população.
+No Centro, "Treinar gnomo" custa 50 de comida e usa a fila normal de 25 segundos,
+com uma vaga de população, bloqueio de capacidade e cancelamento com estorno.
+Os gnomos trabalham como os aldeões. A partida clássica mantém seu comportamento.
+
+FALAS PARA DUBLAGEM
+53 falas em sons/jornada/etapa3-falas.json, com ID, personagem, tags e texto.
+FALAS-ETAPA3-ELEVENLABS.txt reúne todas por personagem, com pausas entre falas.
+Personagens: Mão do Rei, aldeão, neta, senhora, artesão, bruxa e fada.
+
+VISUAL
+Casa do sino, gaiola, fada presa/livre, bruxa, gnomo trabalhador e retratos de
+bruxa e fada. Os dez retratos anteriores foram preservados. A névoa continua
+cobrindo o mar e o exterior; só a área investigada da costa é revelada.
+O barco é cenário, sem alterar as regras de treinamento e navegação dos barcos.
+
+VALIDAÇÃO
+As duas escolhas do pó passaram. Testado o percurso completo desde a abertura,
+com o Voss ativo: aproximadamente 382 s na simulação automática, sem o tempo de
+leitura e preparação real do jogador. Quatro inimigos da casa do sino derrotados,
+fada libertada, retorno, costa e desbloqueio concluídos.
+Testados persistência entre sessões, treinamento, estorno, população, botão do
+Centro e preservação da partida clássica. A costa rejeita lagos sem ligação ao mar.
+Passaram também Etapas 1 e 2, vozes anteriores, ganchos, interface, caminhos e poções.
+Visual conferido por renderização Canvas; sem ensaio de navegador neste ambiente.

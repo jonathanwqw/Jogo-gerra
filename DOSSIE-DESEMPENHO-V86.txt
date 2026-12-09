@@ -1,0 +1,210 @@
+DOSSIÊ DE DESEMPENHO — ALDEIA CC (V86)
+Base: auditoria V81 do celular (Android, 8 núcleos, 8 GB)
+Data da auditoria: 30/11, 43 min de sessão, 80 min de jogo
+Nada deste dossiê foi aplicado: cada proposta espera a sua autorização.
+
+======================================================================
+1. COMO ESTÁ O JOGO AGORA (o que a auditoria mostrou)
+======================================================================
+Geral: média de 24,9 FPS; quadro de 40 ms; 25% dos quadros acima de 50 ms.
+Fim da sessão: 106 tropas, 35 aldeões seus, 118 aldeões e 154 prédios do Rival.
+
+Por fase da partida (médias das janelas lentas):
+
+                 quadro  simulação  desenho  chão  pixel  efeitos  RESTO  fora do JS
+ 0–10 min          29 ms    2,4 ms    13 ms   1,8   2,4    0,3     8,4    13 ms
+10–25 min          41 ms    5,9 ms    21 ms   2,5   3,4    0,6    14,3    13 ms
+25–43 min          90 ms   14,5 ms    42 ms   5,5   5,4    1,2    29,7    33 ms
+
+  RESTO = tropas, aldeões, prédios, árvores e marcas no mapa.
+  Fora do JS = trabalho da placa de vídeo do celular (composição da tela).
+
+Conclusões
+- O que cresce com a partida é o RESTO do desenho (8 -> 30 ms) e a simulação
+  (2 -> 14 ms). É a quantidade de coisas no mapa.
+- Chão/água, pixelização e efeitos crescem pouco: as correções da V80 seguraram.
+- IA e navegação são pequenas (menos de 1,3 ms somadas).
+- Simulação: o jogo perdeu 638 s de tempo de jogo. Na velocidade 2 a simulação
+  passou do limite de 8 ms por quadro e o jogo ficou mais lento que o normal.
+- Zoom afastado piora: escala 0,34 -> 74 ms por quadro.
+- A resolução já caiu sozinha para 0,75 (o jogo baixou a nitidez para aguentar).
+- Poses de soldado: 759 refeitas em 43 min, cache cheio (560). Aceitável depois da
+  V80, mas no limite com tantas tropas.
+- Manchas de sangue: 240 (o máximo) o tempo todo no fim de jogo.
+
+Medições feitas aqui (cena de fim de jogo com os números da auditoria)
+
+Comandos de desenho por quadro numa batalha (cada comando custa CPU no celular):
+  ~240  elipses das MANCHAS DE SANGUE, desenhadas de novo a cada quadro
+        (+ até 120 brilhos das poças)
+  ~160  partículas (sangue, poeira) desenhadas uma a uma
+  ~165  quadradinhos de efeitos em pixel (folhas, poeira)
+  ~105  soldados (já são imagens prontas: correto)
+  ~170  árvores e recursos (com zoom afastado)
+
+Simulação, por passo:
+  combate (tropas, busca de alvo, índice de combate refeito todo passo) ~33%
+  IA do Rival ~28%
+  checagem de casa bloqueada (blocked: 3 camadas de funções empilhadas) ~10%
+  ovelhas ~9%
+  aldeões (trabalho, recurso mais perto) ~9–17%
+
+======================================================================
+2. TÉCNICAS DA INDÚSTRIA PARA CADA PROBLEMA
+======================================================================
+(referências públicas: GDC/CppCon, documentação de engines, livros clássicos)
+
+A) Muitos comandos de desenho
+   - "Batching" (agrupar desenhos iguais num só comando): base do Unity 2D Sprite
+     Batching, do batching 2D do Godot e do PixiJS/Phaser.
+   - "Decal baking" / render-to-texture: marcas permanentes (sangue, queimado,
+     pegadas) são pintadas UMA vez numa camada e só a camada é desenhada.
+     Usado em RTS e ARPGs para manchas e crateras.
+   - LOD visual (nível de detalhe): longe/zoom afastado, desenha versão mais
+     simples (sem sombras finas e detalhes). Padrão em RTS com zoom.
+   - Orçamento de efeitos (effect budget) e fusão de decals próximos.
+
+B) Simulação pesada com muitas unidades
+   - Data-Oriented Design (Mike Acton, CppCon 2014) / ECS (Unity DOTS):
+     dados em arrays contíguos; perguntas frequentes ("esta casa está bloqueada?")
+     viram consulta direta num mapa pronto, em vez de cadeias de funções.
+   - Particionamento espacial incremental (Game Programming Patterns, R. Nystrom):
+     a grade de vizinhança é atualizada só para quem andou, não reconstruída inteira.
+   - "Time slicing" / LOD de simulação: entidades pouco importantes (animais,
+     coisas fora da tela) atualizam com menos frequência e são interpoladas.
+     Comum em RTS e simuladores de cidade.
+   - "Fix Your Timestep" (Glenn Fiedler): passo fixo + acumulador; quando o
+     aparelho não aguenta, há escolhas explícitas: descartar tempo (como hoje),
+     passo maior, ou reduzir a velocidade.
+
+C) Placa de vídeo / composição (o "fora do JS")
+   - Canvas "desynchronized" (Chrome/Android): pinta direto, menos etapas de composição.
+   - Menos camadas com filtro (sombras CSS) sobre o mapa que muda todo quadro.
+   - Escala dinâmica de resolução (o jogo já faz: está em 0,75).
+
+D) O passo maior da indústria web
+   - Renderizar com WebGL e sprite batching (PixiJS, Phaser, Construct): milhares de
+     sprites em poucos comandos. É uma troca de motor de desenho: projeto grande.
+
+======================================================================
+3. PROPOSTAS (com quanto muda do jogo atual)
+======================================================================
+"Visual" = quanto a imagem fica diferente do que é hoje.
+"Mecânica" = quanto as regras/resultados do jogo mudam.
+Os ganhos são estimativas pelas medições; a confirmação é uma nova auditoria.
+
+P1  Manchas de sangue "assadas" numa camada
+    Hoje: 240–360 elipses redesenhadas todo quadro.
+    Proposta: pintar cada mancha uma vez numa camada; a camada é redesenhada só
+    quando surge ou some mancha, e o desbotar anda em passos de 8 por segundo.
+    Visual: ~1–2% (o desbotar fica em degraus finos). Mecânica: 0%.
+    Ganho esperado: -240 a -360 comandos por quadro em batalha
+    (a maior fatia do RESTO).
+
+P2  Partículas e efeitos em pixel agrupados por cor
+    Hoje: ~160 + ~165 comandos por quadro.
+    Proposta: um comando por cor.
+    Visual: ~1% (partículas translúcidas da MESMA cor sobrepostas não escurecem em
+    dobro). Mecânica: 0%.
+    Ganho: -250 a -300 comandos por quadro em batalha.
+
+P3  Mapa de casas bloqueadas pronto (Data-Oriented)
+    Hoje: blocked() passa por 3 camadas de funções a cada pergunta.
+    Proposta: mapa em array, refeito só quando algo muda.
+    Visual: 0%. Mecânica: 0% (mesma resposta, mais rápido).
+    Ganho: ~8–10% da simulação.
+
+P4  Índice de combate incremental
+    Hoje: grade de vizinhança refeita inteira a cada passo.
+    Proposta: atualizar só quem mudou de setor.
+    Visual: 0%. Mecânica: 0% (busca exata igual).
+    Ganho: ~6–8% da simulação.
+
+P5  Ovelhas com simulação mais leve (time slicing)
+    Proposta: rebanho calcula a 10 vezes por segundo (hoje 20), movimento
+    interpolado; longe da tela, 5 vezes por segundo.
+    Visual: 0–1%. Mecânica: ~2% (a ovelha reage ao susto até 0,1–0,2 s depois).
+    Ganho: ~5–7% da simulação.
+
+P6  LOD com zoom afastado (escala abaixo de 0,5)
+    Proposta: sem sombras pequenas, sem brilho das poças, árvores sem detalhe fino.
+    Visual: ~5–10%, SÓ com o zoom bem afastado. De perto, 0%. Mecânica: 0%.
+    Ganho: o pior caso da auditoria (74 ms com zoom 0,34).
+
+P7  O que fazer quando a velocidade 2 não cabe no aparelho
+    Hoje: o jogo descarta tempo e fica mais lento (perdeu 638 s).
+    a) Passo de simulação maior (0,1 s) só enquanto estiver atrasado.
+       Mecânica: ~3–5% (colisões e flechas menos precisas nesses momentos).
+    b) Aviso "aparelho no limite: velocidade 1,5x" e reduzir sozinho.
+       Mecânica: 0%, mas o jogo fica mais lento quando lotado.
+    c) Deixar como está.
+
+P8  Canvas "desynchronized" + sombras do HUD sem filtro CSS
+    (sombras viram imagem pronta)
+    Visual: ~0–1%. Mecânica: 0%.
+    Ganho: no "fora do JS" (13 ms). Incerto: só a auditoria confirma.
+
+P9  (Projeto grande, depois) Trocar o desenho para WebGL com batching
+    Visual: ~2–4% (recalibrar pixelização/filtragem). Mecânica: 0%.
+    Ganho: o maior de todos (desenho 2–5x mais rápido em geral).
+    Custo e risco altos: semanas de trabalho.
+
+P10 (Alternativa barata ao P1) Menos manchas
+    Proposta: limite 240 -> 120 e fundir poças próximas numa só.
+    Visual: ~3–5% (menos sangue no chão). Mecânica: 0%.
+
+======================================================================
+4. RECOMENDAÇÃO
+======================================================================
+Primeiro lote (quase sem mudança visível, maior ganho por esforço):
+  P1 + P2 + P3 + P4. Visual somado: ~1–3%. Mecânica: 0%.
+  Estimativa no fim de jogo:
+  - RESTO do desenho: 30 -> ~15–20 ms;
+  - simulação: -15–20%.
+Depois, conforme você aprovar: P5, P6, P7 (escolher a/b/c), P8.
+P9 só se ainda faltar desempenho depois do resto.
+
+======================================================================
+5. APLICADO NA V86 (com a sua autorização) E MEDIDO
+======================================================================
+Aprovados: P1, P2, P3, P4, P5, P8, P7 opção b. Não aplicado: P6.
+Código: desempenho-v86.js (+ uma linha no mapa.js para o P8).
+
+Simulação, cena de fim de jogo (mediana de vários testes, V85 -> V86):
+  passo completo              1,42 ms -> 1,17 ms   (-18%)
+  pergunta "casa bloqueada?"  227 ns  -> 44 ns     (5x mais rápida, mesma resposta)
+  ovelhas                     0,117   -> 0,052 ms  (-55%)
+  índice de combate           sem ganho mensurável (já era barato); fica, pois o
+                              resultado é idêntico
+
+Desenho, batalha com 240 manchas:
+  elipses das manchas por quadro  ~370 -> ~95–120 (-70%)
+  partículas e efeitos em pixel   1 comando por partícula -> 1 por cor
+  - Diferença de imagem medida pixel a pixel (mesmo quadro, com e sem camada):
+    0,18% a 0,33% dos pixels da tela, nas bordas das manchas e no desbotar em
+    degraus (dentro do 1–2% previsto).
+  - A camada é refeita ~8x por segundo numa batalha e não é refeita ao mover a
+    câmera.
+
+P7b: com o aparelho no limite, a velocidade cai sozinha e aparece
+     "Aparelho no limite: velocidade reduzida para 1,5×".
+     Testado: 20x mais lento, caiu de 8x para 6x com o aviso.
+
+P8: aplicada só a parte do canvas direto ("desynchronized").
+    As sombras do HUD ficaram como estão: o HUD só repinta quando um número muda
+    (~5x/s), não a cada quadro. Trocar as sombras mudaria o visual sem ganho
+    mensurável aqui.
+
+======================================================================
+6. ACHADOS NOVOS (medidos depois do dossiê) — esperam sua decisão
+======================================================================
+P11 Soldado atingido é redesenhado "à mão" por 0,12 s (para piscar).
+    Numa batalha alguém sempre está sendo atingido:
+    260–460 traços vetoriais por quadro.
+    Proposta: o piscar usa a mesma imagem pronta do soldado com um brilho por cima
+    (imagem pronta também).
+    Visual: ~2–3% (o piscar fica um brilho uniforme sobre o soldado, em vez do
+    redesenho com filtro). Mecânica: 0%.
+P12 Minimapa redesenhado a cada quadro: ~200 elipses + ~120 polígonos por quadro.
+    Proposta: redesenhar 5 vezes por segundo (e na hora ao clicar/arrastar).
+    Visual: ~1% (pontos do minimapa andam em passos de 0,2 s). Mecânica: 0%.

@@ -1,0 +1,33 @@
+ALDEIA CC — V123 — PAINÉIS, ATALHOS E CADEADOS
+
+ATALHOS LATERAIS
+- Atalho da coroa retirado da tela e da navegação por teclado.
+- Esquerda: Centro, ociosos, selecionar aldeões e marcar área.
+- Direita: poções, trabalhadores e tropas.
+- Imagens PNG dark em pixel art da V121 mantidas.
+- Pop-ups dos recursos ficam junto à coluna esquerda sem cobrir os botões.
+
+UM PAINEL POR VEZ
+Ao abrir trabalhadores, tropas, poções, marcação, configurações, painel do NPC,
+economia, ajuda ou Auditoria, o painel anterior fecha. O estado dos botões
+(ativo/expandido) é sincronizado. Ordens pendentes de tropas e mira de poção são
+canceladas ao abrir outro painel, evitando aplicar uma ordem do painel anterior.
+Abrir e fechar o mesmo botão continua funcionando. As cenas da Jornada e seus
+diálogos não são fechados por este mecanismo.
+
+CADEADO
+Novo PNG dark em pixel art: sprites/ui/cadeado-dark-pixel-v123.png.
+Cartas indisponíveis de construção e treinamento mostram o cadeado no lugar
+da imagem. O nome e o custo continuam disponíveis. A imagem normal reaparece
+quando o requisito for cumprido, os recursos forem suficientes ou a fila liberar.
+Ações que já possuem estado desabilitado também usam o cadeado.
+O título do comando explica nível/pré-requisito, falta de recursos ou fila cheia.
+Os requisitos e os preços existentes foram preservados.
+
+VERIFICAÇÃO
+72 combinações de troca entre painéis, divisão dos atalhos e retirada da coroa.
+Testados nível de construção, arqueiros, falta de recursos, fila cheia,
+liberação automática e ausência de compra ao tocar numa carta bloqueada.
+Passaram também interface, Limpa Tela, ganchos, imagens dos painéis, movimento
+& seleção de tropas e pescaria. Sintaxe, catálogo e integridade do ZIP conferidos.
+Sem ensaio visual completo em navegador neste ambiente.

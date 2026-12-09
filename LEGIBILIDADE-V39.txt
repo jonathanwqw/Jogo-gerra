@@ -1,0 +1,24 @@
+ALDEIA CC — VERSÃO 39 (sobre a v38 do usuário: repasses, contabilidade e assistentes)
+O jogador enxerga o plano de Voss a tempo de agir. (legibilidade.js, cartas-ui.js)
+
+1. "VER NO MAPA" NAS CARTAS — toda carta que fala de um lugar (região, vila,
+   ataque, mina) ganha o botão; ele leva a câmera até lá e marca o ponto.
+2. MARCAS DAS OPERAÇÕES DE VOSS — depois que a campanha é anunciada, a região
+   dominada aparece com contorno tracejado e etiqueta:
+   "Voss · Garra no Ouro · ouro 340/1035". O posto de entrega da campanha e o
+   exército em marcha ("⚔ Garra no Ouro (12)") também ganham etiqueta.
+3. ALERTA DE CAPTURA — aldeão cercado ganha anel vermelho pulsando e uma
+   corrente; aparece "Voss está cercando um aldeão seu!" com botão Ver, toca o
+   alarme e, se o jogo estava acelerado (2×, 4×, 8×), volta para 1×.
+   (LEGIBILIDADE.autoSlow = false desliga a volta para 1×.)
+4. SINAL CEDO (5 a 8 min) — Lourenço avisa onde os agrimensores de Voss estão
+   medindo terra: é a região que ele de fato quer para a próxima vila. A região
+   fica marcada no mapa por 3 minutos.
+5. RELATÓRIO DE CAMPANHA — quando uma campanha termina, Lourenço conta o efeito
+   com os números reais: quantos soldados saíram contra a meta, quanto o caixa
+   juntou contra a cota, postos derrubados, mortos, obras, aldeões levados e
+   tempo com a mina ocupada. Ex.: "A campanha Garra no Ouro saiu manca: 6
+   soldados de 12. O caixa dele ficou em 480 de 1035. Derrubamos o posto dele
+   na região."
+
+TESTES: 33 de 33 (novo: testes/legibilidade.cjs).

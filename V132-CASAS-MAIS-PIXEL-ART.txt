@@ -1,0 +1,10 @@
+V132 — CASAS COM PIXELS MAIS APARENTES
+
+Revisão visual da V131: as quatro casas foram redesenhadas com blocos de cor maiores, contornos em degraus e menos texturas e detalhes finos, adequados a quadros de 150×150.
+Mantidos os quatro modelos, as cores, a isometria, o fundo transparente e os quatro quadros animados de cada casa.
+
+Arte: gerador de imagens integrado, usando o atlas anterior como referência. Pedido principal: MUCH COARSER authentic low-resolution pixel art, virtual grid roughly60x60 per150x150 cell, large square clusters, stepped contours, few tones per material, no painterly texture or tiny wood grain, same2:1 isometric view and4x4 layout. As operações posteriores apenas recortaram, alinharam e exportaram os PNGs.
+
+sprites/casas-gnomas-v132/: 16 quadros individuais de 150×150, atlas de 600×600 e metadados. Aplicados às casas gnomas e às cenas, mantendo as regras e os demais personagens.
+
+Conferidos: tamanhos, alpha, bases, quadros, relógio de animação/pausa, aplicação apenas às casas gnomas, ganchos, catálogo offline e sintaxe JavaScript. Sem conferência visual em navegador nesta sessão.

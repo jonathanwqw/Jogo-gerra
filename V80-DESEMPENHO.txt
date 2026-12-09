@@ -1,0 +1,39 @@
+V80 — DESEMPENHO (a partir da auditoria do celular, V73, Android, 8 núcleos)
+
+O que a auditoria mostrou (7,6 min de jogo)
+- Média de 38 FPS, com quadro médio de 26 ms:
+  - desenho na CPU: 13,5 ms;
+  - lógica: 2,2 ms (IA 0,18 ms, navegação 0,03 ms);
+  - cerca de 11 ms "não atribuídos", fora do JavaScript (GPU/composição do celular).
+- Quedas fortes nas batalhas: aos ~425–455 s, com ~48 tropas, o desenho subiu para
+  40–63 ms e o FPS caiu para 12–17.
+- A lógica (IA, navegação, simulação) NÃO é o gargalo.
+
+Causa 1 — poses dos soldados refeitas sem parar (corrigido)
+- Cada pose é desenhada uma vez, pixelizada e guardada. O nome da pose misturava
+  passo (8) x golpe (9) x respiração (8) x lado (2): ~1300 poses por tipo de tropa.
+- O cache tem 420. Numa batalha ele era esvaziado e refeito o tempo todo; cada pose
+  refeita custa desenho vetorial + leitura da GPU (getImageData) + pixelização.
+- Reproduzido no navegador com 48 soldados lutando: 106 poses refeitas por segundo.
+- Agora a respiração só entra com o soldado parado, e no golpe o passo fica fixo
+  (diferença imperceptível). Cache 420 -> 560.
+- Resultado: 11,6 refeitas/s (acerto de 99,5%; o cache estabiliza em 246 poses).
+- No perfil da batalha, o custo dos sprites caiu de ~13% para ~3% do tempo.
+
+Causa 2 — água redesenhando o chão inteiro 8 vezes por segundo (ajustado)
+- Cada passo da animação da água redesenha a imagem do chão em tela cheia.
+- Agora o ritmo é adaptativo:
+  - abaixo de 34 FPS por 1,5 s seguidos, a água anima 4 vezes por segundo
+    (metade dos redesenhos);
+  - acima de 46 FPS, volta a 8.
+- Em aparelho rápido nada muda.
+- O medidor de desempenho mostra "Água 8/s" ou "Água 4/s".
+- Verificado: normal 8/s (7–8 redesenhos/s); com CPU 6x mais lenta, 4/s (2,6/s);
+  ao voltar ao normal, 8/s.
+
+Não mexido
+- A resolução já é limitada (~1,6 milhão de pixels).
+- A pixelização do quadro inteiro é o visual do jogo e foi mantida.
+
+Testes: 56/56.
+Para comparar, grave uma nova auditoria no celular na mesma situação (batalha grande).

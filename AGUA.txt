@@ -1,0 +1,54 @@
+ALDEIA CC — MAR, PRAIAS, LAGOS E CÓRREGOS PROCEDURAIS
+
+MARGEM EM CAMADAS DE SPRITES
+1. Fundo e profundidade da água, com transição de cor suave.
+2. Faixa de areia seca e areia molhada.
+3. Sombra submersa junto à margem.
+4. Lâmina de água avançando e recuando sobre a areia.
+5. Espuma residual.
+6. Crista de espuma e pequenas bolhas.
+As camadas têm sprites/atlas independentes gerados em Canvas e reutilizados.
+As três camadas móveis consultam o MESMO quadro de fase em cada trecho da margem:
+a água não avança fora de sincronia com a espuma. São 32 quadros por ciclo de
+4 segundos. Reflexos da superfície e correnteza continuam em movimento entre
+os quadros de espuma. A pausa congela todos os movimentos pelo relógio do jogo.
+
+MAPAS DIFERENTES
+Uma semente aleatória é criada a cada nova partida/recarregamento. Ela gera
+lagos maiores, lagoas menores, curvas da costa e conexões de córregos diferentes.
+As bacias são ligadas a outras bacias a jusante e, onde a topologia permite, ao
+mar. Algumas lagoas podem ficar isoladas. Os córregos têm largura variável,
+curvas suavizadas e reflexos que se deslocam na direção da sua saída. Nos lagos,
+a superfície tem ondulação mais calma.
+
+TERRENO E ACESSO
+Todo o perímetro é água, continuando visualmente para além dos limites do mapa.
+Água impede construção e deslocamento terrestre. A geração protege as regiões
+das duas bases e seus recursos iniciais. A rede só é aceita mantendo a terra
+conectada. Trilhas terrestres são restauradas retirando árvores quando necessário,
+sem alterar a água. Recursos submersos são retirados antes do início da partida;
+animais que cairiam na água são reposicionados em terra.
+
+DESEMPENHO
+Areia e sombra ficam em cache por setor. As ondas de espuma são compostas uma
+vez por quadro de animação e reaproveitadas entre quadros e na pausa. Reflexos
+usam padrões de textura, evitando desenhar milhares de tiles individualmente.
+A máscara da superfície usa meia resolução e só é refeita ao mover a câmera ou
+mudar o zoom/tamanho da tela. Os efeitos de margem são limitados à região visível.
+
+VALIDAÇÃO
+- 24 sementes: perímetro aquático, bases secas, lagos/córregos, terra conectada,
+  reprodução da mesma semente e diferenças entre sementes distintas.
+- 6 mapas completos: caminho entre bases, recursos e fauna fora da água.
+- Movimento direto, construção e navegação impedidos sobre água.
+- Partida simulada com IA até a destruição do Centro da Cidade.
+- Renderização de costa, lago e mapa completo; camadas separadas, quadros de
+  espuma diferentes, sincronia, pausa e reaproveitamento da máscara.
+O desempenho e a apresentação no Chrome/Android ainda precisam de conferência real.
+
+ATUALIZAR
+Extraia TODOS os arquivos do ZIP sobre a pasta do jogo. Abra o endereço original
+com o servidor ligado e atualize a página para carregar a nova versão do cache.
+Arquivos novos obrigatórios: hidrografia.js e agua-visual.js.
+
+Testes opcionais: node testes/validar.cjs ou node testes/agua.cjs

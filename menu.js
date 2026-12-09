@@ -72,13 +72,15 @@ const MenuInicial = (() => {
     const p = $("#mi-painel"); if (!p) return;
     if (tela === "principal") {
       if (!noJogo) info = typeof Salvar !== "undefined" ? await Salvar.info() : null;
-      const resumo = info ? `<small class="mi-info">${esc(new Date(info.quando).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }))} · ${Math.floor(info.tempo / 60)} min de jogo${info.objetivo ? "<br>" + esc(info.objetivo) : ""}</small>` : "";
+      const compativel = info && info.compativel !== false;
+      const avisoVersao = info && !compativel ? `<p class="mi-aviso" role="status">Há uma partida salva da versão <b>${esc(info.versao || "desconhecida")}</b>. Ela não pode ser continuada nesta versão (<b>${esc(info.versaoAtual || VERSAO_JOGO)}</b>). O save foi preservado.</p>` : "";
+      const resumo = compativel ? `<small class="mi-info">${esc(new Date(info.quando).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }))} · ${Math.floor(info.tempo / 60)} min de jogo${info.objetivo ? "<br>" + esc(info.objetivo) : ""}</small>` : "";
       p.innerHTML = noJogo
         ? botao("voltar-jogo", "Continuar jogando", "autofocus") + botao("salvar", "Salvar agora") + botao("config", "Configurações") + botao("salvar-sair", "Salvar e voltar ao menu")
-        : (info ? botao("continuar", "Continuar" + resumo, "autofocus") : "") + botao("novo", "Novo jogo", info ? "" : "autofocus") + (typeof Multijogador !== "undefined" ? botao("mp", "⚔️ Multijogador") : "") + botao("config", "Configurações") + botao("sair", "Sair") +
+        : avisoVersao + (compativel ? botao("continuar", "Continuar" + resumo, "autofocus") : "") + botao("novo", "Novo jogo", compativel ? "" : "autofocus") + (typeof Multijogador !== "undefined" ? botao("mp", "⚔️ Multijogador") : "") + botao("config", "Configurações") + botao("sair", "Sair") +
           ((typeof Salvar === "undefined" || !(await Salvar.disponivel())) ? '<p class="mi-aviso">Este navegador não deixa salvar a partida (aba anônima ou página incorporada). Dá para jogar, mas o progresso não fica guardado.</p>' : "");
     } else if (tela === "novo") {
-      p.innerHTML = `<p class="mi-texto">Começar uma partida nova? <b>O jogo salvo será apagado.</b></p>` + botao("novo-sim", "Sim, começar do zero") + botao("principal", "Voltar");
+      p.innerHTML = `<p class="mi-texto">Começar uma partida nova? <b>O save anterior será preservado em arquivo quando a nova partida for salva.</b></p>` + botao("novo-sim", "Sim, começar do zero") + botao("principal", "Voltar");
     } else if (tela === "sair") {
       p.innerHTML = `<p class="mi-texto">Obrigado por jogar!<br>Pode fechar esta aba quando quiser.</p>` + botao("principal", "Voltar ao menu");
     } else if (tela.startsWith("config")) {
@@ -108,9 +110,10 @@ const MenuInicial = (() => {
     if (id === "mp" || id.startsWith("mp-")) return Multijogador.acao(id, $("#mi-painel")); // V179: saguão PvP
     if (id.startsWith("config")) { tela = id === "config" ? "config:graficos" : id; return render(); }
     if (id === "principal") { tela = "principal"; return render(); }
-    if (id === "novo") { if (info) { tela = "novo"; return render(); } return fechar(); }
-    if (id === "novo-sim") { await Salvar?.apagar(); info = null; return fechar(); }
+    if (id === "novo") { if (info) { tela = "novo"; return render(); } if (typeof Salvar !== "undefined") Salvar.novaPartida(); return fechar(); }
+    if (id === "novo-sim") { if (typeof Salvar !== "undefined") Salvar.novaPartida(); info = null; return fechar(); }
     if (id === "continuar") {
+      if (info?.compativel === false) { tela = "principal"; return render(); }
       const p = $("#mi-painel"); if (p) p.innerHTML = '<p class="mi-texto">Carregando…</p>';
       try { const m = await Salvar.carregar(); if (!m) { tela = "principal"; info = null; return render(); } } catch (e) { console.error(e); if (p) p.innerHTML = '<p class="mi-texto">Não deu para carregar este save.</p>' + botao("principal", "Voltar"); return; }
       return fechar();

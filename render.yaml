@@ -4,11 +4,11 @@ services:
     name: aldeia-cc
     runtime: node
     plan: free            # grátis (dorme após ~15 min sem ninguém). Troque para starter para ficar sempre ligado.
-    rootDir: servidor
-    buildCommand: npm ci
-    startCommand: node servidor.js
+    rootDir: "."       # jogo, mídias e servidor pertencem ao mesmo deploy
+    buildCommand: npm ci --prefix servidor --omit=dev && node ferramentas/montar-pacote.cjs
+    startCommand: node servidor/servidor.js
     healthCheckPath: /saude
     envVars:
       - key: RAIZ_JOGO
-        value: ..
+        value: .
     autoDeploy: true

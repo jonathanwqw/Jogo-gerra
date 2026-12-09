@@ -86,9 +86,11 @@ const Lockstep = (() => {
     pararTropa: (v, o) => { for (const s of esquadroes(v, o.esquadrao)) v.stopSquad(s); }
   };
   function aplicar(v, ordem) {
-    const f = ORDENS[ordem && ordem.t];
+    // Rotas antigas permanecem para testes/solo; não são uma entrada de rede.
+    if (ordem && ordem.j !== undefined && ordem.t !== "chamar") return false;
+    const f = Object.prototype.hasOwnProperty.call(ORDENS, ordem && ordem.t) ? ORDENS[ordem.t] : null;
     if (!f) return false;
-    try { f(v, ordem); return true; } catch (e) { if (typeof console !== "undefined") console.warn("ordem falhou", ordem.t, e); return false; }
+    try { return f(v, ordem) !== false; } catch (e) { if (typeof console !== "undefined") console.warn("ordem falhou", ordem.t, e); return false; }
   }
 
   // Um passo da simulação: zera as cotas por passo (caminhos e IA), aplica ordens, anda PASSO s.
@@ -119,22 +121,106 @@ const Lockstep = (() => {
     for (let i = 0; i < texto.length; i++) { h ^= texto.charCodeAt(i); h = Math.imul(h, 0x01000193); }
     return (h >>> 0).toString(16).padStart(8, "0");
   }
-  function resumo(v) {
-    const p = [];
-    const lado = (w, rot) => {
-      if (!w) return;
-      p.push(rot, w.time, JSON.stringify(w.stock), w.hall.level, w.hall.hp, w.hall.queue, w.hall.training, w.hall.progress);
-      for (const a of w.workers) p.push("w", a.id, a.x, a.y, a.hp, a.cargo, a.state);
-      for (const b of w.buildings) p.push("b", b.id, b.kind, b.hp, b.progress, b.done ? 1 : 0, (b.queue || []).length);
-    };
-    lado(v, "J"); lado(v.rival, "R"); lado(v.gnomes, "G"); lado(v.gnomes2, "G2");
-    if (v.water) p.push("agua", v.waterSeed);
-    for (const u of v.units) p.push("u", u.id, u.team, u.type, u.x, u.y, u.hp);
-    let recursos = 0; for (const n of v.nodes.values()) recursos += n.amount;
-    p.push("n", recursos, (v.sheep || []).length);
-    return p.join("|");
+  // Esquema explícito: apenas dados da simulação, nunca o objeto inteiro da tela.
+  // A ordem dos arrays/Map/Set é preservada, pois decide desempates da simulação.
+  const HASH_SCHEMA = 2;
+  const propriedade = Object.getOwnPropertyDescriptor, chaves = Object.keys, ehArray = Array.isArray;
+  const CAMPOS_NO = ["x","y","type","kind","amount","initialAmount","alchemyRemaining","dead"];
+  const CAMPOS_ENTIDADE = (`id type kind team x y vx vy hp maxHp dead isWorker isBuilding isHall
+    level size task state target route goal order arrival cargo cargoType carryMax campaignCargo
+    travel lastTrip profession roleFarm workSlot fieldGoal fieldWait farmer jobReservation
+    done started progress queue training upgrading workerOrders paidCost rally cooldown anim pending pendingThrow
+    food growth exhausted stored animals reserved pecLevel pecUpgrade pecSlaughter pecTimer boatQueue boatTraining landing
+    stance guardPoint guardReturning guardEngaged guardRetry guardIgnored guardIgnoreUntil returning repath retarget home wander
+    patrol squad formation breach breachDone waterBlocked waterRetryAt slow lastAim lastAttackerTeam
+    _navigationPending _navigationFailed _navMove _navWalk _navReturnTargets _navFailure
+    moveIntent walkIntent motionWatch motionRetryAfter motionChaseBlocked chaseMotionTries chaseMotionTarget
+    refuge refugeSlot refugeDanger refugeRetry refugeAntes refugeSafeSince noCentro _dropTarget _waitPost transport carrying
+    alchemyJob alchemyBag pecJob gnomo embarked boat dockId school auto castTime
+    _frozen _congelado _rooted _shock _fury _haste _hiddenUntil _poison _poisonIn _queima _queimaDe _queimaTick
+    _healAt _inHeal _aguaAcc _fogoAcc _molhado _arrastado _empurrado _sink _sinkAt _sinkSlow _sinkSpeed _noCubo
+    fantasma fantasmaDesde fantasmaAte hpScale _amarrado _canalizando
+    members points index dir retry _geloVez _ondaPronta _cuboPronto _jorro`).split(/\s+/).filter(Boolean);
+  const CAMPOS_VILA = (`time team stock total nextBuildingId nextUnitId nextBoatId nextPatrolId
+    pocaoSeq whirlSeq navigationRevision waterSeed result coins relation lost saleStock harvested sold consumed
+    sourceAfter sourceSeen renasceEm thinkAfter postsAfter motionRepairTick motionRepairs`).split(/\s+/).filter(Boolean);
+  const CAMPOS_EFEITO = (`id kind type team x y x0 y0 x1 y1 z0 t t0 thrown start end nextPulse pulses dur done fim target alvo shooter spec hit damage
+    fromTower radius range ox oy dx dy W H alcance dano quem atingidos presos sumidos fantasmas squad
+    chega golpe ultimo proximo afundando engolidos dentro de desde ate u d a b w phase left finished
+    energia fase prog origem origens seed comidos arrastados quebrou`).split(/\s+/).filter(Boolean);
+  const LISTAS_EFEITO = ['projectiles','potionZones','whirls','raios','raizes','areias','nevoas','gelos','venenos','rebelioes','amarras','ondas','fogos','cubos','buracosCubo','pecJobs'];
+  function campos(obj, nomes) {
+    const out = {};
+    if (!obj) return out;
+    for (const k of nomes) {
+      const d = propriedade(obj,k);
+      if (d && 'value' in d && typeof d.value !== 'function') out[k] = d.value;
+    }
+    return out;
   }
-  const hash = v => fnv(resumo(v));
+  function resumo(v) {
+    const refs = new Map(), lados = [[v,'J'],[v.rival,'R'],[v.gnomes,'G'],[v.gnomes2,'G2']];
+    const registrar = (o,nome) => { if (o && typeof o === 'object' && !refs.has(o)) refs.set(o,nome); };
+    const lista = (xs,nome) => { let i=0; for (const x of xs || []) registrar(x,nome+':'+(x.id ?? i)+':'+i++); };
+    for (const [w,nome] of lados) if (w) {
+      registrar(w,nome); registrar(w.hall,nome+':centro'); lista(w.workers,nome+':aldeao'); lista(w.buildings,nome+':predio'); lista(w.patrols,nome+':ronda');
+    }
+    lista(v.units,'tropa'); lista(v.squads,'grupo'); lista(v.sheep,'ovelha'); lista(v.herds,'rebanho'); lista(v.boats,'barco'); lista(v.fishSchools,'cardume');
+    for (const [k,n] of v.nodes || []) registrar(n,'recurso:'+k);
+    const projetar = xs => Array.from(xs || [],o=>campos(o,CAMPOS_ENTIDADE));
+    const estoque = (w,k,defs) => w[k] || Object.fromEntries(Object.keys(defs || {}).map(t=>[t,0]));
+    const vila = (w,nome) => {
+      if (!w) return [nome,null];
+      const data = campos(w,CAMPOS_VILA);
+      // As consultas dos painéis criam esses estoques vazios. A presença do cache não é uma diferença.
+      data.potions = w.potions || Object.fromEntries(Object.keys(typeof POCOES !== 'undefined' ? POCOES.tipos : {}).map(k=>[k,w.world || w.isGnomeFaction ? 0 : POCOES.inicialTeste || 0]));
+      data.ingredients = estoque(w,'ingredients',typeof ALQUIMIA !== 'undefined' ? ALQUIMIA.materiais : {});
+      data.missoes = campos(w.missoes,['ativas','nivel','seq','feitas','trocadas','ultimoPasso']); // fila de comemoração pertence à tela
+      return [nome,data,campos(w.hall,CAMPOS_ENTIDADE),projetar(w.workers),projetar(w.buildings),projetar(w.patrols)];
+    };
+    const nav = v.navigation;
+    const job = j => j ? campos(j,['owner','entity','targets','kind','domain','priority','target','revision','signature','serial','sx','sy']) : null;
+    const navegacao = nav ? {
+      clock:nav.clock,serial:nav.serial,urgentRun:nav.urgentRun,current:job(nav.current),
+      jobs:Array.from(nav.jobs || [],([u,j])=>[u,job(j)]),
+      lanes:(nav.lanes || []).map((lane,i)=>lane.slice(nav.heads[i]).filter(j=>nav.jobs.get(j.entity)===j).map(job))
+    } : {clock:0,serial:0,urgentRun:0,current:null,jobs:[],lanes:[[],[]]};
+    const dados = [HASH_SCHEMA,estado.semente,estado.passo,estado.sorte?.estado() ?? null,
+      lados.map(([w,n])=>vila(w,n)),projetar(v.units),projetar(v.squads),projetar(v.sheep),
+      Array.from(v.herds || [],h=>campos(h,['id','x','y','goal','state','timer','wander','members'])),
+      projetar(v.boats),Array.from(v.fishSchools || [],f=>campos(f,['id','x','y','amount','initialAmount','component','angle','rx','ry'])),
+      Array.from(v.nodes || [],([k,n])=>[k,CAMPOS_NO.map(c=>propriedade(n,c)?.value)]),
+      v.nodes?.revision ?? null,navegacao,
+      LISTAS_EFEITO.map(k=>[k,Array.from(v[k] || [],e=>campos(e,CAMPOS_EFEITO))])];
+    // Codificação estável com referências e ciclos. Não chama getters nem percorre funções/DOM/canvas.
+    const vistos = new Map();
+    function codificar(x) {
+      if (x === null) return null;
+      if (typeof x === 'undefined') return ['$undefined'];
+      if (typeof x === 'number') return Number.isFinite(x) ? (Object.is(x,-0) ? ['$numero','-0'] : x) : ['$numero',String(x)];
+      if (typeof x !== 'object') return typeof x === 'function' ? ['$funcao'] : x;
+      if (refs.has(x)) return ['$ref',refs.get(x)];
+      if (vistos.has(x)) return ['$ciclo',vistos.get(x)];
+      vistos.set(x,vistos.size);
+      if (ehArray(x)) return x.map(codificar);
+      if (x instanceof Map) return ['$map',Array.from(x,([k,y])=>[codificar(k),codificar(y)])];
+      if (x instanceof Set) return ['$set',Array.from(x,codificar)];
+      if (ArrayBuffer.isView(x)) return ['$array',x.constructor.name,Array.from(x,codificar)];
+      // Alvo que já saiu das listas (morto/embarcado): identifica sem trazer caches de desenho.
+      const entity = 'hp' in x && ('id' in x || x.isBuilding || x.isWorker);
+      const obj = entity ? campos(x,CAMPOS_ENTIDADE) : x;
+      return ['$obj',chaves(obj).sort().flatMap(k=>{
+        const d=propriedade(obj,k);
+        return d && 'value' in d && typeof d.value !== 'function' && !['eventos','face','step','renderSprite','_hpShown'].includes(k) ? [[k,codificar(d.value)]] : [];
+      })];
+    }
+    return JSON.stringify(codificar(dados));
+  }
+  function hash(v) {
+    const texto=resumo(v), imul=Math.imul;let a=0x811c9dc5,b=0x9e3779b9;
+    for(let i=0;i<texto.length;i++){const c=texto.charCodeAt(i);a=imul(a^c,0x01000193);b=imul(b^c,0x85ebca6b);}
+    return 'ls2:'+(a>>>0).toString(16).padStart(8,'0')+(b>>>0).toString(16).padStart(8,'0');
+  }
 
   // ---------------------------------------------------------------- partida em rede
   // Recebe os turnos do servidor e anda a simulação só até onde já tem ordens.
@@ -142,14 +228,17 @@ const Lockstep = (() => {
   // A cada HASH_A_CADA passos, manda o resumo do estado para o servidor conferir.
   const HASH_A_CADA = 40;
   function partida(v, { enviarHash = null, aoAvancar = null } = {}) {
-    const turnos = new Map(); let ultimo = -1;
+    const turnos = new Map(); let ultimo = -1, interrompida = false;
     const p = {
       // V183: só conta como recebido até o último turno CONTÍNUO (um turno que falta nunca vira "turno vazio")
-      receber(n, ordens) { if (n <= ultimo || turnos.has(n)) return; turnos.set(n, ordens || []); while (turnos.has(ultimo + 1)) ultimo++; },
+      receber(n, ordens) { if (interrompida || n <= ultimo || turnos.has(n)) return; turnos.set(n, ordens || []); while (turnos.has(ultimo + 1)) ultimo++; },
       get passosDisponiveis() { return (ultimo + 1) * PASSOS_POR_TURNO - estado.passo; },
       get turnoRecebido() { return ultimo; },
+      interromper() { interrompida = true; },
+      get interrompida() { return interrompida; },
       // anda no máximo `limite` passos (atrasado, alcança aos poucos sem travar a tela)
       avancar(limite = 6) {
+        if (interrompida) return 0;
         let feitos = 0;
         while (feitos < limite && estado.passo < (ultimo + 1) * PASSOS_POR_TURNO) {
           const n = Math.floor(estado.passo / PASSOS_POR_TURNO), primeiro = estado.passo % PASSOS_POR_TURNO === 0;
@@ -173,7 +262,7 @@ const Lockstep = (() => {
 
   return {
     partidaAtual: null,
-    PASSO, PASSOS_POR_TURNO, HASH_A_CADA, gerador, partida, ativar, executar, mundo, passo, aplicar, hash, resumo, ORDENS,
+    PASSO, PASSOS_POR_TURNO, HASH_A_CADA, HASH_SCHEMA, gerador, partida, ativar, executar, mundo, passo, aplicar, hash, resumo, ORDENS,
     get ativo() { return estado.ativo; }, get dentro() { return estado.dentro; }, get semente() { return estado.semente; }, get numeroPasso() { return estado.passo; },
     sorteEstado: () => estado.sorte && estado.sorte.estado()
   };

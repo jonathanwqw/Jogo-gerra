@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "11704701f2f51438",
+    "version": "4ca73466ffea0221",
     "dependencies": []
   },
   {
@@ -625,7 +625,7 @@
     "path": "index-dev.html",
     "type": "other",
     "group": "engine",
-    "version": "94f3abea32a1a092",
+    "version": "6fea8309a977f126",
     "dependencies": [
       "file:manifest.webmanifest",
       "file:icones/icone.svg",
@@ -766,7 +766,8 @@
       "file:bandeiras.js",
       "file:fila.js",
       "file:multijogador.js",
-      "file:letreiro.js"
+      "file:letreiro.js",
+      "file:protocolo-rede.js"
     ]
   },
   {
@@ -873,7 +874,7 @@
     "path": "lockstep.js",
     "type": "other",
     "group": "engine",
-    "version": "7139971e86ef07ee",
+    "version": "bd9ca2684a5ef3c3",
     "dependencies": []
   },
   {
@@ -918,7 +919,7 @@
     "path": "menu.js",
     "type": "other",
     "group": "engine",
-    "version": "c97581d7390f7501",
+    "version": "af29b85a4f0c9139",
     "dependencies": []
   },
   {
@@ -950,7 +951,7 @@
     "path": "multijogador.js",
     "type": "other",
     "group": "engine",
-    "version": "98cca7d71fdd871b",
+    "version": "dcf72a87aa6190ab",
     "dependencies": []
   },
   {
@@ -1302,7 +1303,7 @@
     "path": "rede.js",
     "type": "other",
     "group": "engine",
-    "version": "e80310f4a6fc70b9",
+    "version": "5cd333d192a02145",
     "dependencies": []
   },
   {
@@ -1326,7 +1327,7 @@
     "path": "salvar.js",
     "type": "other",
     "group": "engine",
-    "version": "dd8fa3649c40de9c",
+    "version": "78ba0d74b84b111a",
     "dependencies": []
   },
   {
@@ -4846,7 +4847,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "e33bb5d1f5aaceb9",
+    "version": "c7d927df99d0505f",
     "dependencies": []
   },
   {
@@ -4953,6 +4954,14 @@
     "type": "other",
     "group": "engine",
     "version": "f719a7a3ad4a6cec",
+    "dependencies": []
+  },
+  {
+    "id": "file:protocolo-rede.js",
+    "path": "protocolo-rede.js",
+    "type": "other",
+    "group": "engine",
+    "version": "6c31596da3c1b4de",
     "dependencies": []
   }
 ]

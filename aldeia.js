@@ -1,5 +1,5 @@
 "use strict";
-// Aldeia CC — pacote gerado por testes/montar-pacote.cjs a partir de index-dev.html. NÃO EDITE: edite os arquivos de origem.
+// Aldeia CC — pacote gerado por ferramentas/montar-pacote.cjs a partir de index-dev.html. NÃO EDITE: edite os arquivos de origem.
 
 // ===== audio-formato.js =====
 "use strict";
@@ -168,6 +168,86 @@ const Ganchos = (() => {
   return Object.freeze(api);
 })();
 
+// ===== protocolo-rede.js =====
+'use strict';
+// Contrato compartilhado entre navegador e servidor. Valida dados; não decide propriedade.
+const ProtocoloRede=(()=>{
+ const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+ const record=o=>!!o&&typeof o==='object'&&!Array.isArray(o);
+ const exact=(o,keys)=>record(o)&&Object.keys(o).length===keys.length&&keys.every(k=>own(o,k));
+ const finite=n=>typeof n==='number'&&Number.isFinite(n)&&Math.abs(n)<=1e6;
+ const id=n=>Number.isSafeInteger(n)&&n>=0;
+ const text=s=>typeof s==='string'&&s.length>0&&s.length<=80;
+ const optional=(value,test)=>value==null||test(value);
+ const point=p=>exact(p,['$l'])&&Array.isArray(p.$l)&&p.$l.length===2&&p.$l.every(finite);
+ const many=(value,test,min=0,max=256)=>exact(value,['$l'])&&Array.isArray(value.$l)&&value.$l.length>=min&&value.$l.length<=max&&value.$l.every(test);
+ function reference(r,kinds){
+  if(!record(r))return false;
+  for(const key of kinds){
+   if(key==='$h'&&exact(r,[key])&&['J','R','G','G2'].includes(r[key]))return true;
+   if((key==='$n'||key==='$f')&&exact(r,[key])&&Array.isArray(r[key])&&r[key].length===2&&r[key].every(finite))return true;
+   if(key==='$sm'&&exact(r,[key])&&Array.isArray(r[key])&&r[key].length>0&&r[key].length<=256&&r[key].every(id)&&new Set(r[key]).size===r[key].length)return true;
+   if(key==='$p'&&exact(r,[key,'lado'])&&id(r[key])&&['J','R'].includes(r.lado))return true;
+   if(!['$h','$n','$f','$sm','$p'].includes(key)&&exact(r,[key])&&id(r[key]))return true;
+  }
+  return false;
+ }
+ const worker=r=>reference(r,['$w','$rw']);
+ const building=r=>reference(r,['$b','$rb','$h']);
+ const unit=r=>reference(r,['$u']);
+ const group=r=>reference(r,['$s','$sm']);
+ const boat=r=>reference(r,['$bt']);
+ const node=r=>reference(r,['$n']);
+ const target=r=>reference(r,['$u','$w','$rw','$b','$rb','$gb','$gb2','$h','$o']);
+ const workers=r=>many(r,worker), units=r=>many(r,unit,1);
+ const points=r=>many(r,point,1,256);
+ const key=text;
+ const rules=Object.create(null);
+ for(const m of ['train','cancelTrain','upgrade','cancelUpgrade','retirarAldeoes'])rules[m]=a=>a.length===0||(m==='train'&&a.length===1&&a[0]==null);
+ for(const m of ['clear'])rules[m]=a=>a.length===1&&worker(a[0]);
+ for(const m of ['move'])rules[m]=a=>a.length===3&&worker(a[0])&&finite(a[1])&&finite(a[2]);
+ rules.walk=a=>a.length>=2&&a.length<=3&&worker(a[0])&&points(a[1])&&optional(a[2],x=>['parar','entregar','construir','coletar','pecuaria','alquimia','abater','cultivar','transporte-levar','transporte-buscar','alquimia-fonte','alquimia-entrega'].includes(x));
+ rules.gather=a=>a.length===2&&worker(a[0])&&node(a[1]);
+ rules.hunt=a=>a.length===2&&worker(a[0])&&reference(a[1],['$o']);
+ for(const m of ['sendToBuild','assignFarm'])rules[m]=a=>a.length===2&&worker(a[0])&&building(a[1]);
+ rules.sendToHall=a=>a.length>=2&&a.length<=3&&worker(a[0])&&['entregar','construir','abrigar'].includes(a[1])&&optional(a[2],x=>typeof x==='boolean');
+ rules.placeBuilding=a=>a.length>=3&&a.length<=5&&key(a[0])&&finite(a[1])&&finite(a[2])&&optional(a[3],workers)&&optional(a[4],x=>typeof x==='boolean');
+ rules.placeWall=a=>a.length>=5&&a.length<=6&&key(a[0])&&a.slice(1,5).every(finite)&&optional(a[5],workers);
+ for(const m of ['removeBuilding','reseedFarm','cancelSquad','removeAlchemyWorker'])rules[m]=a=>a.length===1&&building(a[0]);
+ for(const m of ['addProfession','removeProfession','buyPotion'])rules[m]=a=>a.length===1&&key(a[0]);
+ rules.trainSquad=a=>a.length>=2&&a.length<=3&&building(a[0])&&key(a[1])&&(a.length<3||a[2]==null); // funding é interno, nunca uma conta recebida da rede
+ rules.moveSquad=a=>a.length===3&&group(a[0])&&finite(a[1])&&finite(a[2]);
+ rules.attackWith=a=>a.length===2&&group(a[0])&&target(a[1]);
+ rules.stopSquad=a=>a.length===1&&group(a[0]);
+ rules.setStance=a=>a.length===2&&units(a[0])&&['ataque','defesa','ronda'].includes(a[1]);
+ rules.orderMove=a=>a.length===3&&unit(a[0])&&finite(a[1])&&finite(a[2]);
+ rules.startPatrol=a=>a.length===2&&units(a[0])&&many(a[1],point,2,3);
+ rules.leavePatrol=a=>a.length===1&&unit(a[0]);
+ rules.addPatrolPoint=a=>a.length===2&&reference(a[0],['$p'])&&point(a[1]);
+ rules.throwPotion=a=>a.length===3&&key(a[0])&&finite(a[1])&&finite(a[2]);
+ rules.assignAlchemy=a=>a.length>=2&&a.length<=3&&worker(a[0])&&building(a[1])&&optional(a[2],node);
+ for(const m of ['trainFishingBoat','cancelFishingBoat'])rules[m]=a=>a.length<=1&&optional(a[0],building);
+ rules.orderFishing=a=>a.length===2&&boat(a[0])&&reference(a[1],['$f']);
+ for(const m of ['returnFishingBoat','stopFishingBoat','autoFish'])rules[m]=a=>a.length===1&&boat(a[0]);
+ rules.routeBoat=a=>a.length===4&&boat(a[0])&&finite(a[1])&&finite(a[2])&&['indo','indo_pescar','voltando','parado','aguardando_cardume'].includes(a[3]);
+ rules.definirEncontro=a=>{
+  if(a.length!==2||!building(a[0]))return false;
+  if(a[1]==null)return true;
+  const o=a[1];if(!exact(o,['$o2'])||!record(o.$o2))return false;
+  const v=o.$o2,keys=Object.keys(v);
+  return keys.every(k=>['x','y','node','target'].includes(k))&&own(v,'x')&&own(v,'y')&&finite(v.x)&&finite(v.y)&&optional(v.node,node)&&optional(v.target,target);
+ };
+ // Compatibilidade com a UI V187: custo e tempo antigos podem chegar, mas são recalculados pelo motor.
+ rules.evoluirCurral=a=>a.length>=1&&a.length<=3&&building(a[0])&&(a.length<2||a[1]==null||(exact(a[1],['$o2'])&&exact(a[1].$o2,['madeira'])&&finite(a[1].$o2.madeira)&&a[1].$o2.madeira>=0))&&(a.length<3||finite(a[2]));
+ rules.comprarIngrediente=a=>a.length>=1&&a.length<=2&&key(a[0])&&(a.length<2||(Number.isSafeInteger(a[1])&&a[1]>=1&&a[1]<=1000000));
+ function validar(o){
+  try{return record(o)&&Object.keys(o).every(k=>['t','m','a','j'].includes(k))&&o.t==='chamar'&&own(rules,o.m)&&Array.isArray(o.a)&&rules[o.m](o.a);}
+  catch{return false;}
+ }
+ return Object.freeze({validar,metodos:Object.freeze(Object.keys(rules)),reference});
+})();
+if(typeof module!=='undefined'&&module.exports)module.exports=ProtocoloRede;
+
 // ===== lockstep.js =====
 "use strict";
 // Multiplayer — etapa 1: simulação determinística (lockstep).
@@ -257,9 +337,11 @@ const Lockstep = (() => {
     pararTropa: (v, o) => { for (const s of esquadroes(v, o.esquadrao)) v.stopSquad(s); }
   };
   function aplicar(v, ordem) {
-    const f = ORDENS[ordem && ordem.t];
+    // Rotas antigas permanecem para testes/solo; não são uma entrada de rede.
+    if (ordem && ordem.j !== undefined && ordem.t !== "chamar") return false;
+    const f = Object.prototype.hasOwnProperty.call(ORDENS, ordem && ordem.t) ? ORDENS[ordem.t] : null;
     if (!f) return false;
-    try { f(v, ordem); return true; } catch (e) { if (typeof console !== "undefined") console.warn("ordem falhou", ordem.t, e); return false; }
+    try { return f(v, ordem) !== false; } catch (e) { if (typeof console !== "undefined") console.warn("ordem falhou", ordem.t, e); return false; }
   }
 
   // Um passo da simulação: zera as cotas por passo (caminhos e IA), aplica ordens, anda PASSO s.
@@ -290,22 +372,106 @@ const Lockstep = (() => {
     for (let i = 0; i < texto.length; i++) { h ^= texto.charCodeAt(i); h = Math.imul(h, 0x01000193); }
     return (h >>> 0).toString(16).padStart(8, "0");
   }
-  function resumo(v) {
-    const p = [];
-    const lado = (w, rot) => {
-      if (!w) return;
-      p.push(rot, w.time, JSON.stringify(w.stock), w.hall.level, w.hall.hp, w.hall.queue, w.hall.training, w.hall.progress);
-      for (const a of w.workers) p.push("w", a.id, a.x, a.y, a.hp, a.cargo, a.state);
-      for (const b of w.buildings) p.push("b", b.id, b.kind, b.hp, b.progress, b.done ? 1 : 0, (b.queue || []).length);
-    };
-    lado(v, "J"); lado(v.rival, "R"); lado(v.gnomes, "G"); lado(v.gnomes2, "G2");
-    if (v.water) p.push("agua", v.waterSeed);
-    for (const u of v.units) p.push("u", u.id, u.team, u.type, u.x, u.y, u.hp);
-    let recursos = 0; for (const n of v.nodes.values()) recursos += n.amount;
-    p.push("n", recursos, (v.sheep || []).length);
-    return p.join("|");
+  // Esquema explícito: apenas dados da simulação, nunca o objeto inteiro da tela.
+  // A ordem dos arrays/Map/Set é preservada, pois decide desempates da simulação.
+  const HASH_SCHEMA = 2;
+  const propriedade = Object.getOwnPropertyDescriptor, chaves = Object.keys, ehArray = Array.isArray;
+  const CAMPOS_NO = ["x","y","type","kind","amount","initialAmount","alchemyRemaining","dead"];
+  const CAMPOS_ENTIDADE = (`id type kind team x y vx vy hp maxHp dead isWorker isBuilding isHall
+    level size task state target route goal order arrival cargo cargoType carryMax campaignCargo
+    travel lastTrip profession roleFarm workSlot fieldGoal fieldWait farmer jobReservation
+    done started progress queue training upgrading workerOrders paidCost rally cooldown anim pending pendingThrow
+    food growth exhausted stored animals reserved pecLevel pecUpgrade pecSlaughter pecTimer boatQueue boatTraining landing
+    stance guardPoint guardReturning guardEngaged guardRetry guardIgnored guardIgnoreUntil returning repath retarget home wander
+    patrol squad formation breach breachDone waterBlocked waterRetryAt slow lastAim lastAttackerTeam
+    _navigationPending _navigationFailed _navMove _navWalk _navReturnTargets _navFailure
+    moveIntent walkIntent motionWatch motionRetryAfter motionChaseBlocked chaseMotionTries chaseMotionTarget
+    refuge refugeSlot refugeDanger refugeRetry refugeAntes refugeSafeSince noCentro _dropTarget _waitPost transport carrying
+    alchemyJob alchemyBag pecJob gnomo embarked boat dockId school auto castTime
+    _frozen _congelado _rooted _shock _fury _haste _hiddenUntil _poison _poisonIn _queima _queimaDe _queimaTick
+    _healAt _inHeal _aguaAcc _fogoAcc _molhado _arrastado _empurrado _sink _sinkAt _sinkSlow _sinkSpeed _noCubo
+    fantasma fantasmaDesde fantasmaAte hpScale _amarrado _canalizando
+    members points index dir retry _geloVez _ondaPronta _cuboPronto _jorro`).split(/\s+/).filter(Boolean);
+  const CAMPOS_VILA = (`time team stock total nextBuildingId nextUnitId nextBoatId nextPatrolId
+    pocaoSeq whirlSeq navigationRevision waterSeed result coins relation lost saleStock harvested sold consumed
+    sourceAfter sourceSeen renasceEm thinkAfter postsAfter motionRepairTick motionRepairs`).split(/\s+/).filter(Boolean);
+  const CAMPOS_EFEITO = (`id kind type team x y x0 y0 x1 y1 z0 t t0 thrown start end nextPulse pulses dur done fim target alvo shooter spec hit damage
+    fromTower radius range ox oy dx dy W H alcance dano quem atingidos presos sumidos fantasmas squad
+    chega golpe ultimo proximo afundando engolidos dentro de desde ate u d a b w phase left finished
+    energia fase prog origem origens seed comidos arrastados quebrou`).split(/\s+/).filter(Boolean);
+  const LISTAS_EFEITO = ['projectiles','potionZones','whirls','raios','raizes','areias','nevoas','gelos','venenos','rebelioes','amarras','ondas','fogos','cubos','buracosCubo','pecJobs'];
+  function campos(obj, nomes) {
+    const out = {};
+    if (!obj) return out;
+    for (const k of nomes) {
+      const d = propriedade(obj,k);
+      if (d && 'value' in d && typeof d.value !== 'function') out[k] = d.value;
+    }
+    return out;
   }
-  const hash = v => fnv(resumo(v));
+  function resumo(v) {
+    const refs = new Map(), lados = [[v,'J'],[v.rival,'R'],[v.gnomes,'G'],[v.gnomes2,'G2']];
+    const registrar = (o,nome) => { if (o && typeof o === 'object' && !refs.has(o)) refs.set(o,nome); };
+    const lista = (xs,nome) => { let i=0; for (const x of xs || []) registrar(x,nome+':'+(x.id ?? i)+':'+i++); };
+    for (const [w,nome] of lados) if (w) {
+      registrar(w,nome); registrar(w.hall,nome+':centro'); lista(w.workers,nome+':aldeao'); lista(w.buildings,nome+':predio'); lista(w.patrols,nome+':ronda');
+    }
+    lista(v.units,'tropa'); lista(v.squads,'grupo'); lista(v.sheep,'ovelha'); lista(v.herds,'rebanho'); lista(v.boats,'barco'); lista(v.fishSchools,'cardume');
+    for (const [k,n] of v.nodes || []) registrar(n,'recurso:'+k);
+    const projetar = xs => Array.from(xs || [],o=>campos(o,CAMPOS_ENTIDADE));
+    const estoque = (w,k,defs) => w[k] || Object.fromEntries(Object.keys(defs || {}).map(t=>[t,0]));
+    const vila = (w,nome) => {
+      if (!w) return [nome,null];
+      const data = campos(w,CAMPOS_VILA);
+      // As consultas dos painéis criam esses estoques vazios. A presença do cache não é uma diferença.
+      data.potions = w.potions || Object.fromEntries(Object.keys(typeof POCOES !== 'undefined' ? POCOES.tipos : {}).map(k=>[k,w.world || w.isGnomeFaction ? 0 : POCOES.inicialTeste || 0]));
+      data.ingredients = estoque(w,'ingredients',typeof ALQUIMIA !== 'undefined' ? ALQUIMIA.materiais : {});
+      data.missoes = campos(w.missoes,['ativas','nivel','seq','feitas','trocadas','ultimoPasso']); // fila de comemoração pertence à tela
+      return [nome,data,campos(w.hall,CAMPOS_ENTIDADE),projetar(w.workers),projetar(w.buildings),projetar(w.patrols)];
+    };
+    const nav = v.navigation;
+    const job = j => j ? campos(j,['owner','entity','targets','kind','domain','priority','target','revision','signature','serial','sx','sy']) : null;
+    const navegacao = nav ? {
+      clock:nav.clock,serial:nav.serial,urgentRun:nav.urgentRun,current:job(nav.current),
+      jobs:Array.from(nav.jobs || [],([u,j])=>[u,job(j)]),
+      lanes:(nav.lanes || []).map((lane,i)=>lane.slice(nav.heads[i]).filter(j=>nav.jobs.get(j.entity)===j).map(job))
+    } : {clock:0,serial:0,urgentRun:0,current:null,jobs:[],lanes:[[],[]]};
+    const dados = [HASH_SCHEMA,estado.semente,estado.passo,estado.sorte?.estado() ?? null,
+      lados.map(([w,n])=>vila(w,n)),projetar(v.units),projetar(v.squads),projetar(v.sheep),
+      Array.from(v.herds || [],h=>campos(h,['id','x','y','goal','state','timer','wander','members'])),
+      projetar(v.boats),Array.from(v.fishSchools || [],f=>campos(f,['id','x','y','amount','initialAmount','component','angle','rx','ry'])),
+      Array.from(v.nodes || [],([k,n])=>[k,CAMPOS_NO.map(c=>propriedade(n,c)?.value)]),
+      v.nodes?.revision ?? null,navegacao,
+      LISTAS_EFEITO.map(k=>[k,Array.from(v[k] || [],e=>campos(e,CAMPOS_EFEITO))])];
+    // Codificação estável com referências e ciclos. Não chama getters nem percorre funções/DOM/canvas.
+    const vistos = new Map();
+    function codificar(x) {
+      if (x === null) return null;
+      if (typeof x === 'undefined') return ['$undefined'];
+      if (typeof x === 'number') return Number.isFinite(x) ? (Object.is(x,-0) ? ['$numero','-0'] : x) : ['$numero',String(x)];
+      if (typeof x !== 'object') return typeof x === 'function' ? ['$funcao'] : x;
+      if (refs.has(x)) return ['$ref',refs.get(x)];
+      if (vistos.has(x)) return ['$ciclo',vistos.get(x)];
+      vistos.set(x,vistos.size);
+      if (ehArray(x)) return x.map(codificar);
+      if (x instanceof Map) return ['$map',Array.from(x,([k,y])=>[codificar(k),codificar(y)])];
+      if (x instanceof Set) return ['$set',Array.from(x,codificar)];
+      if (ArrayBuffer.isView(x)) return ['$array',x.constructor.name,Array.from(x,codificar)];
+      // Alvo que já saiu das listas (morto/embarcado): identifica sem trazer caches de desenho.
+      const entity = 'hp' in x && ('id' in x || x.isBuilding || x.isWorker);
+      const obj = entity ? campos(x,CAMPOS_ENTIDADE) : x;
+      return ['$obj',chaves(obj).sort().flatMap(k=>{
+        const d=propriedade(obj,k);
+        return d && 'value' in d && typeof d.value !== 'function' && !['eventos','face','step','renderSprite','_hpShown'].includes(k) ? [[k,codificar(d.value)]] : [];
+      })];
+    }
+    return JSON.stringify(codificar(dados));
+  }
+  function hash(v) {
+    const texto=resumo(v), imul=Math.imul;let a=0x811c9dc5,b=0x9e3779b9;
+    for(let i=0;i<texto.length;i++){const c=texto.charCodeAt(i);a=imul(a^c,0x01000193);b=imul(b^c,0x85ebca6b);}
+    return 'ls2:'+(a>>>0).toString(16).padStart(8,'0')+(b>>>0).toString(16).padStart(8,'0');
+  }
 
   // ---------------------------------------------------------------- partida em rede
   // Recebe os turnos do servidor e anda a simulação só até onde já tem ordens.
@@ -313,14 +479,17 @@ const Lockstep = (() => {
   // A cada HASH_A_CADA passos, manda o resumo do estado para o servidor conferir.
   const HASH_A_CADA = 40;
   function partida(v, { enviarHash = null, aoAvancar = null } = {}) {
-    const turnos = new Map(); let ultimo = -1;
+    const turnos = new Map(); let ultimo = -1, interrompida = false;
     const p = {
       // V183: só conta como recebido até o último turno CONTÍNUO (um turno que falta nunca vira "turno vazio")
-      receber(n, ordens) { if (n <= ultimo || turnos.has(n)) return; turnos.set(n, ordens || []); while (turnos.has(ultimo + 1)) ultimo++; },
+      receber(n, ordens) { if (interrompida || n <= ultimo || turnos.has(n)) return; turnos.set(n, ordens || []); while (turnos.has(ultimo + 1)) ultimo++; },
       get passosDisponiveis() { return (ultimo + 1) * PASSOS_POR_TURNO - estado.passo; },
       get turnoRecebido() { return ultimo; },
+      interromper() { interrompida = true; },
+      get interrompida() { return interrompida; },
       // anda no máximo `limite` passos (atrasado, alcança aos poucos sem travar a tela)
       avancar(limite = 6) {
+        if (interrompida) return 0;
         let feitos = 0;
         while (feitos < limite && estado.passo < (ultimo + 1) * PASSOS_POR_TURNO) {
           const n = Math.floor(estado.passo / PASSOS_POR_TURNO), primeiro = estado.passo % PASSOS_POR_TURNO === 0;
@@ -344,7 +513,7 @@ const Lockstep = (() => {
 
   return {
     partidaAtual: null,
-    PASSO, PASSOS_POR_TURNO, HASH_A_CADA, gerador, partida, ativar, executar, mundo, passo, aplicar, hash, resumo, ORDENS,
+    PASSO, PASSOS_POR_TURNO, HASH_A_CADA, HASH_SCHEMA, gerador, partida, ativar, executar, mundo, passo, aplicar, hash, resumo, ORDENS,
     get ativo() { return estado.ativo; }, get dentro() { return estado.dentro; }, get semente() { return estado.semente; }, get numeroPasso() { return estado.passo; },
     sorteEstado: () => estado.sorte && estado.sorte.estado()
   };
@@ -371,10 +540,16 @@ const Rede = (() => {
     const fila = [], info = { codigo: null, voce: null, semente: null, chave: null, jogadores: [], partida: null, alinharAte: null, alinhadoEnviado: false, esperandoSeguir: false, progressoOutro: null };
     let ws = null, fechadoDePropósito = false, tentativas = 0, voltarPedido = null, mundo = null, ultimoProgresso = 0;
     const emitir = (nome, dado) => { try { eventos[nome] && eventos[nome](dado, info); } catch (e) { console.warn("evento", nome, e); } };
-    const mandar = m => { const t = JSON.stringify(m); if (ws && ws.readyState === 1) ws.send(t); else fila.push(t); };
+    const mandar = m => { if (info.encerrada) return false; const t = JSON.stringify(m); if (ws && ws.readyState === 1) ws.send(t); else fila.push(t); };
+    function encerrar(m) {
+      info.encerrada = true; info.esperandoSeguir = true;
+      info.motivoFim = m.mensagem || (m.motivo === "abandono" ? "O adversário abandonou a partida." : "Fim de partida.");
+      info.partida?.interromper(); fechadoDePropósito = true;
+      try { localStorage.removeItem("aldeia-partida-online"); } catch (e) { /* sem armazenamento */ }
+    }
     // peneira: só avisa "alinhado" quando chegou exatamente ao último turno pedido
     function verificarAlinhamento() {
-      const p = info.partida; if (!p || info.alinharAte === null || info.alinhadoEnviado) return;
+      const p = info.partida; if (info.encerrada || !p || info.alinharAte === null || info.alinhadoEnviado) return;
       if (p.turnoRecebido < info.alinharAte) return;
       if (Lockstep.numeroPasso !== (info.alinharAte + 1) * Lockstep.PASSOS_POR_TURNO) return;
       info.alinhadoEnviado = true;
@@ -386,6 +561,7 @@ const Rede = (() => {
       p.receber(n, ordens);
     }
     function abrir() {
+      if (fechadoDePropósito || info.encerrada) return;
       ws = new Ws(url);
       ws.onopen = () => {
         tentativas = 0; info.jaConectou = true;
@@ -401,6 +577,7 @@ const Rede = (() => {
       };
       ws.onmessage = ev => {
         let m; try { m = JSON.parse(typeof ev.data === "string" ? ev.data : String(ev.data)); } catch (e) { return; }
+        if (info.encerrada) return;
         switch (m.t) {
           case "sala":
             Object.assign(info, { codigo: m.codigo, voce: m.voce, semente: m.semente, chave: m.chave, jogadores: m.jogadores });
@@ -415,10 +592,19 @@ const Rede = (() => {
           case "faltantes": if (info.partida) { info.partida.pedindoFalta = false; for (const t of m.turnos) info.partida.receber(t.n, t.ordens); } break;
           case "turno": receberTurno(m.n, m.ordens); break;
           case "alinhar": info.jogadores = m.jogadores || info.jogadores; info.alinharAte = m.ate; info.alinhadoEnviado = false; info.esperandoSeguir = true; info.progressoOutro = null; verificarAlinhamento(); break;
-          case "seguir": info.jogadores = m.jogadores || info.jogadores; info.alinharAte = null; info.esperandoSeguir = false; info.progressoOutro = null; break;
+          case "seguir":
+            if (m.conferido !== true || !info.esperandoSeguir || !info.alinhadoEnviado) {
+              const fim = { t: "fim", motivo: "dessincronia", mensagem: "A sincronização não foi confirmada. Volte ao menu para iniciar outra partida." };
+              encerrar(fim); emitir("fim", fim); return;
+            }
+            info.jogadores = m.jogadores || info.jogadores; info.alinharAte = null; info.esperandoSeguir = false; info.progressoOutro = null;
+            try { sessionStorage.removeItem("aldeia-refazer-" + info.codigo); } catch (e) { /* sem armazenamento */ }
+            if (typeof Multijogador !== "undefined") Multijogador.dessinc = false;
+            break;
+          case "fim": encerrar(m); break;
           case "progresso": info.progressoOutro = m.fracao; break;
           case "refazer": // peneira: o resumo não bateu — refaz a partida inteira pelo registro do servidor
-            try { const k = "aldeia-refazer-" + info.codigo, n = +(sessionStorage.getItem(k) || 0); if (n < 3) { sessionStorage.setItem(k, n + 1); location.reload(); } } catch (e) { location.reload(); }
+            try { const k = "aldeia-refazer-" + info.codigo, n = +(sessionStorage.getItem(k) || 0); if (n < 3) { sessionStorage.setItem(k, n + 1); location.reload(); } else { const fim = {t:"fim",motivo:"dessincronia",mensagem:"A recuperação não foi concluída. Volte ao menu para iniciar outra partida."}; encerrar(fim); emitir("fim",fim); } } catch (e) { location.reload(); }
             break;
           case "versao": // peneira: versão diferente sempre desencontra — atualiza e volta
             atualizarVersao(m.atual); break;
@@ -474,7 +660,7 @@ if (typeof document !== "undefined" && typeof innerWidth === "number" && typeof 
       const r = Rede.conectar(undefined, {
         fechada: () => typeof showToast === "function" && showToast("Conexão com a sala perdida. Recarregue para voltar."),
         dessincronia: m => { console.error("Dessincronia no passo", m.passo, m.hashes); if (typeof Multijogador !== "undefined") Multijogador.dessinc = true; },
-        fim: m => { try { localStorage.removeItem("aldeia-partida-online"); } catch (e) { /* ok */ } if (typeof showToast === "function") showToast(m.motivo === "abandono" ? "O adversário abandonou a partida." : "Fim de partida."); },
+        fim: m => { try { localStorage.removeItem("aldeia-partida-online"); } catch (e) { /* ok */ } if (typeof showToast === "function") showToast(m.mensagem || (m.motivo === "abandono" ? "O adversário abandonou a partida." : "Fim de partida.")); },
         caiu: m => typeof showToast === "function" && showToast("O outro jogador caiu. A partida espera por ele."),
         voltou: () => typeof showToast === "function" && showToast("O outro jogador voltou."),
         erro: m => typeof showToast === "function" && showToast(m.motivo)
@@ -29972,7 +30158,7 @@ if (typeof village !== "undefined" && village && !village.world) { if (!(typeof 
 // Aldeia CC — V171: SAVE NO NAVEGADOR (por versão)
 // - Guarda a partida inteira no IndexedDB do navegador (cabe bem mais que o localStorage).
 // - Cada save leva a VERSÃO do jogo. Abriu uma versão nova? Os saves de versões antigas são
-//   apagados (uma versão nova pode ter mudado as regras e um save velho quebraria a partida).
+//   preservados. O menu avisa que são de outra versão e não permite continuá-los.
 // - Salva sozinho a cada 2 minutos de jogo, e quando você volta ao menu ("Salvar e sair").
 // - "Continuar" no menu inicial carrega o último save; "Novo jogo" começa outra partida.
 //
@@ -30143,15 +30329,50 @@ const Salvar = (() => {
       tx.oncomplete = () => { db.close(); ok(out); }; tx.onerror = () => { db.close(); erro(tx.error); }; tx.onabort = () => { db.close(); erro(tx.error); };
     });
   }
-  // apaga saves de outras versões
-  async function limparVersoesAntigas() {
-    try {
-      const chaves = await op("readonly", l => l.getAllKeys()) || [];
-      for (const k of chaves) { const meta = await op("readonly", l => l.get(k)).then(s => s?.meta); if (!meta || meta.versao !== VERSAO_JOGO) await op("readwrite", l => l.delete(k)); }
-    } catch (e) { /* sem banco: sem save */ }
-  }
+  // Entrada antiga mantida por compatibilidade. A limpeza automática está desativada.
+  async function limparVersoesAntigas() { return []; }
+  const metadados = (s,chave) => ({...(s?.meta || {}),versao:s?.meta?.versao || "desconhecida",chave,
+    compativel:chave === SAVE.chave && s?.meta?.versao === VERSAO_JOGO,versaoAtual:VERSAO_JOGO});
   async function info() {
-    try { const s = await op("readonly", l => l.get(SAVE.chave)); return s?.meta?.versao === VERSAO_JOGO ? s.meta : null; } catch (e) { return null; }
+    try {
+      const atual = await op("readonly", l => l.get(SAVE.chave));
+      if (atual !== undefined) return metadados(atual,SAVE.chave);
+      // Alguns pacotes antigos usavam outras chaves. Mostra o aviso mesmo sem slot ativo.
+      const chaves = await op("readonly", l => l.getAllKeys()) || [];
+      let antigo = null;
+      for (const chave of chaves) {
+        const s = await op("readonly", l => l.get(chave));
+        if (s !== undefined && s?.meta?.versao !== VERSAO_JOGO && (!antigo || (+s?.meta?.quando || 0) > (+antigo.quando || 0))) antigo = metadados(s,chave);
+      }
+      return antigo;
+    } catch (e) { return null; }
+  }
+  // Cada novo jogo solicita um arquivo; autosaves da mesma partida só atualizam seu slot.
+  let novaGeracao = 0, geracaoSalva = 0;
+  function novaPartida() { novaGeracao++; }
+  async function gravarSave(novo,arquivarAtual) {
+    const db = await abrir();
+    return new Promise((ok,erro) => {
+      const tx = db.transaction(SAVE.loja,"readwrite"), loja = tx.objectStore(SAVE.loja);
+      tx.oncomplete = () => { db.close(); ok(); };
+      tx.onerror = tx.onabort = () => { db.close(); erro(tx.error || new Error("Não foi possível preservar e gravar a partida.")); };
+      const leitura = loja.get(SAVE.chave);
+      leitura.onsuccess = () => {
+        const anterior = leitura.result;
+        if (anterior === undefined || (!arquivarAtual && anterior?.meta?.versao === VERSAO_JOGO)) { loja.put(novo,SAVE.chave); return; }
+        // Busca uma chave livre: nenhum arquivo prévio é sobrescrito, mesmo com datas iguais.
+        const prefixo = "arquivo:" + encodeURIComponent(String(anterior?.meta?.versao || "desconhecida")) + ":" + String(anterior?.meta?.quando || 0) + ":";
+        const tentar = n => {
+          const chave = prefixo + n, consulta = loja.count(chave);
+          consulta.onsuccess = () => {
+            if (consulta.result) { tentar(n+1); return; }
+            loja.add(anterior,chave); loja.put(novo,SAVE.chave);
+          };
+        };
+        tentar(0);
+      };
+      // Arquivo anterior e slot atual são gravados na mesma transação: falha reverte ambos.
+    });
   }
   // ------------------------------------------------------------ salvar / carregar a partida atual
   let salvando = false, ultimoAuto = 0;
@@ -30160,12 +30381,13 @@ const Salvar = (() => {
     if (village.result) return false;                         // partida acabou
     salvando = true;
     try {
-      const t0 = performance.now(), nos = serializar(village);
+      const geracao = novaGeracao, t0 = performance.now(), nos = serializar(village);
       const j = village.jornada;
       const meta = { versao: VERSAO_JOGO, quando: Date.now(), tempo: village.time, motivo, modo: typeof MODO_JORNADA !== "undefined" && MODO_JORNADA ? "historia" : "classico",
         objetivo: j?.objetivo || null, populacao: village.workers.length + village.units.filter(u => u.team === "jogador" && !u.dead).length, ms: 0 };
       meta.ms = Math.round(performance.now() - t0);
-      await op("readwrite", l => l.put({ meta, nos }, SAVE.chave));
+      await gravarSave({meta,nos},geracao !== geracaoSalva);
+      geracaoSalva = geracao;
       ultimoAuto = village.time;
       return meta;
     } catch (e) { console.warn("Save falhou:", e); return false; }
@@ -30220,7 +30442,7 @@ const Salvar = (() => {
     if (village.jornada?.dialogo) return;
     if (village.time - ultimoAuto >= SAVE.autosave) { ultimoAuto = village.time; salvar("auto").then(m => { if (m) Salvar.avisar?.("Jogo salvo"); }); }
   }
-  return { serializar, restaurar, salvar, carregar, apagar, info, disponivel, limparVersoesAntigas, passo, depoisDeCarregar, avisar: null };
+  return { serializar, restaurar, salvar, carregar, apagar, info, novaPartida, disponivel, limparVersoesAntigas, passo, depoisDeCarregar, avisar: null };
 })();
 
 if (typeof globalThis.updateInterface === "function") {
@@ -30303,13 +30525,15 @@ const MenuInicial = (() => {
     const p = $("#mi-painel"); if (!p) return;
     if (tela === "principal") {
       if (!noJogo) info = typeof Salvar !== "undefined" ? await Salvar.info() : null;
-      const resumo = info ? `<small class="mi-info">${esc(new Date(info.quando).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }))} · ${Math.floor(info.tempo / 60)} min de jogo${info.objetivo ? "<br>" + esc(info.objetivo) : ""}</small>` : "";
+      const compativel = info && info.compativel !== false;
+      const avisoVersao = info && !compativel ? `<p class="mi-aviso" role="status">Há uma partida salva da versão <b>${esc(info.versao || "desconhecida")}</b>. Ela não pode ser continuada nesta versão (<b>${esc(info.versaoAtual || VERSAO_JOGO)}</b>). O save foi preservado.</p>` : "";
+      const resumo = compativel ? `<small class="mi-info">${esc(new Date(info.quando).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }))} · ${Math.floor(info.tempo / 60)} min de jogo${info.objetivo ? "<br>" + esc(info.objetivo) : ""}</small>` : "";
       p.innerHTML = noJogo
         ? botao("voltar-jogo", "Continuar jogando", "autofocus") + botao("salvar", "Salvar agora") + botao("config", "Configurações") + botao("salvar-sair", "Salvar e voltar ao menu")
-        : (info ? botao("continuar", "Continuar" + resumo, "autofocus") : "") + botao("novo", "Novo jogo", info ? "" : "autofocus") + (typeof Multijogador !== "undefined" ? botao("mp", "⚔️ Multijogador") : "") + botao("config", "Configurações") + botao("sair", "Sair") +
+        : avisoVersao + (compativel ? botao("continuar", "Continuar" + resumo, "autofocus") : "") + botao("novo", "Novo jogo", compativel ? "" : "autofocus") + (typeof Multijogador !== "undefined" ? botao("mp", "⚔️ Multijogador") : "") + botao("config", "Configurações") + botao("sair", "Sair") +
           ((typeof Salvar === "undefined" || !(await Salvar.disponivel())) ? '<p class="mi-aviso">Este navegador não deixa salvar a partida (aba anônima ou página incorporada). Dá para jogar, mas o progresso não fica guardado.</p>' : "");
     } else if (tela === "novo") {
-      p.innerHTML = `<p class="mi-texto">Começar uma partida nova? <b>O jogo salvo será apagado.</b></p>` + botao("novo-sim", "Sim, começar do zero") + botao("principal", "Voltar");
+      p.innerHTML = `<p class="mi-texto">Começar uma partida nova? <b>O save anterior será preservado em arquivo quando a nova partida for salva.</b></p>` + botao("novo-sim", "Sim, começar do zero") + botao("principal", "Voltar");
     } else if (tela === "sair") {
       p.innerHTML = `<p class="mi-texto">Obrigado por jogar!<br>Pode fechar esta aba quando quiser.</p>` + botao("principal", "Voltar ao menu");
     } else if (tela.startsWith("config")) {
@@ -30339,9 +30563,10 @@ const MenuInicial = (() => {
     if (id === "mp" || id.startsWith("mp-")) return Multijogador.acao(id, $("#mi-painel")); // V179: saguão PvP
     if (id.startsWith("config")) { tela = id === "config" ? "config:graficos" : id; return render(); }
     if (id === "principal") { tela = "principal"; return render(); }
-    if (id === "novo") { if (info) { tela = "novo"; return render(); } return fechar(); }
-    if (id === "novo-sim") { await Salvar?.apagar(); info = null; return fechar(); }
+    if (id === "novo") { if (info) { tela = "novo"; return render(); } if (typeof Salvar !== "undefined") Salvar.novaPartida(); return fechar(); }
+    if (id === "novo-sim") { if (typeof Salvar !== "undefined") Salvar.novaPartida(); info = null; return fechar(); }
     if (id === "continuar") {
+      if (info?.compativel === false) { tela = "principal"; return render(); }
       const p = $("#mi-painel"); if (p) p.innerHTML = '<p class="mi-texto">Carregando…</p>';
       try { const m = await Salvar.carregar(); if (!m) { tela = "principal"; info = null; return render(); } } catch (e) { console.error(e); if (p) p.innerHTML = '<p class="mi-texto">Não deu para carregar este save.</p>' + botao("principal", "Voltar"); return; }
       return fechar();
@@ -30998,6 +31223,9 @@ const Multijogador = (() => {
     if (v.rival && v.rival.buildings.includes(x)) return { $rb: x.id };
     if (v.gnomes && v.gnomes.buildings.includes(x)) return { $gb: x.id };
     if ((v.squads || []).includes(x)) return { $s: x.id };
+    if ((v.patrols || []).includes(x)) return { $p: x.id, lado: "J" };
+    if ((v.rival?.patrols || []).includes(x)) return { $p: x.id, lado: "R" };
+    if ((v.fishSchools || []).includes(x)) return { $f: [x.x, x.y] };
     if (x.members && Array.isArray(x.members)) return { $sm: x.members.map(u => u.id) }; // grupo marcado na tela
     if (v.units.includes(x)) return { $u: x.id };
     if ((v.sheep || []).includes(x)) return { $o: x.id };
@@ -31017,7 +31245,9 @@ const Multijogador = (() => {
     if ("$rb" in r) return v.rival?.buildings.find(b => b.id === r.$rb);
     if ("$gb" in r) return v.gnomes?.buildings.find(b => b.id === r.$gb);
     if ("$s" in r) return (v.squads || []).find(s => s.id === r.$s);
-    if (r.$sm) return { members: r.$sm.map(id => v.units.find(u => u.id === id)).filter(u => u && !u.dead), selectionOnly: true };
+    if (r.$sm) return { members: r.$sm.map(id => v.units.find(u => u.id === id)), selectionOnly: true };
+    if ("$p" in r) return (r.lado === "R" ? v.rival?.patrols : v.patrols)?.find(p => p.id === r.$p);
+    if (r.$f) return (v.fishSchools || []).find(f => f.x === r.$f[0] && f.y === r.$f[1]);
     if ("$u" in r) return v.units.find(u => u.id === r.$u);
     if ("$o" in r) return (v.sheep || []).find(s => s.id === r.$o);
     if ("$bt" in r) return (v.boats || []).find(b => b.id === r.$bt);
@@ -31033,7 +31263,13 @@ const Multijogador = (() => {
     // evolução do curral
     // compra no Comandante desta vila (no PvP cada jogador tem o seu)
     comprarIngrediente(material, n = 1) { const g = this.gnomes; if (!g) return "Não há vila do Comandante por perto."; return g.buy(this, material, n); },
-    evoluirCurral(b, custo, tempo) { if (!b || b.pecUpgrade || !this.canPay(custo)) return false; this.pay(custo); b.pecUpgrade = tempo; return true; }
+    evoluirCurral(b, custo, tempo) {
+      // Os parâmetros antigos continuam aceitos no solo, mas o preço oficial vem do nível.
+      if (!b || !this.buildings.includes(b) || b.kind !== "curral" || !b.done || b.dead || b.pecUpgrade) return false;
+      const nivel = curralLevel(b); if (!Number.isInteger(nivel) || nivel >= 4 || nivel < 1) return false;
+      const oficial = { madeira: 60 * nivel }; if (!this.canPay(oficial)) return false;
+      this.pay(oficial); b.pecUpgrade = 30 * nivel; return true;
+    }
   });
 
   // ------------------------------------------------------------------ interceptar
@@ -31052,28 +31288,72 @@ const Multijogador = (() => {
       };
     }
   }
-  // o servidor carimba quem mandou (o.j): ninguém dá ordem na vila do outro
+  // O contrato filtra formas e argumentos; aqui a identidade e a propriedade são conferidas
+  // novamente no mundo atual. Alvos inimigos são permitidos, sujeitos inimigos não.
   if (typeof Lockstep !== "undefined") Lockstep.ORDENS.chamar = (v, o) => {
+    if (![1, 2].includes(o?.j) || !ProtocoloRede.validar(o)) return false;
     const lado = NO_MUNDO.has(o.m) ? v : (o.j === 2 ? v.rival : v);
-    if (!lado || !METODOS.includes(o.m) || typeof lado[o.m] !== "function") return;
-    const args = (o.a || []).map(x => desref(v, x));
-    if (!donoDe(v, o.j, args)) return;
-    aplicando = true; ordemDe = o.j === 2 ? 2 : 1; try { lado[o.m](...args); } finally { aplicando = false; ordemDe = 0; }
+    if (!lado || typeof lado[o.m] !== "function") return false;
+    const args = o.a.map(x => desref(v, x));
+    if (!validarExecucao(v, o.j, o.m, args)) return false;
+    if (o.m === "placeBuilding") args[3] = args[3] || [];
+    if (o.m === "placeWall") args[5] = args[5] || [];
+    if (o.m === "trainSquad") args[2] = null; // financiamento externo é exclusivo da simulação
+    if (o.m === "evoluirCurral") args.length = 1; // custo e duração são do motor
+    aplicando = true; ordemDe = o.j;
+    try { lado[o.m](...args); return true; }
+    finally { aplicando = false; ordemDe = 0; }
   };
-  // só mexe no que é seu: aldeões, prédios e tropas do próprio time
-  function donoDe(v, j, args) {
-    const time = j === 2 ? "rival" : "jogador", minha = j === 2 ? v.rival : v;
-    const ok = x => {
-      if (!x || typeof x !== "object") return true;
-      if (Array.isArray(x)) return x.every(ok);
-      if (x.members) return x.members.every(u => u.team === time);
-      if (v.workers.includes(x) || v.rival?.workers.includes(x)) return minha.workers.includes(x);
-      if (v.buildings.includes(x) || v.rival?.buildings.includes(x)) return minha.buildings.includes(x);
-      if (x === v.hall || x === v.rival?.hall) return x === minha.hall;
-      return true;
-    };
-    // o primeiro argumento é o "sujeito" da ação (quem age); alvos podem ser do outro
-    return ok(args[0]);
+  function validarExecucao(v, j, m, a) {
+    const mine = j === 2 ? v.rival : v, team = j === 2 ? "rival" : "jogador";
+    if (!mine) return false;
+    const alive = x => !!x && !x.dead && (typeof x.hp !== "number" || x.hp > 0);
+    const worker = x => alive(x) && mine.workers.includes(x);
+    const building = x => alive(x) && (mine.buildings.includes(x) || x === mine.hall);
+    const unit = x => alive(x) && v.units.includes(x) && x.team === team;
+    const list = (xs, check, empty = false) => Array.isArray(xs) && (empty || xs.length > 0) && new Set(xs).size === xs.length && xs.every(check);
+    const group = x => !!x && list(x.members, unit) && ((v.squads || []).includes(x) || x.selectionOnly === true);
+    const boat = x => alive(x) && (v.boats || []).includes(x) && (x.owner ? x.owner === mine : x.team === team);
+    const node = x => !!x && (typeof indexOfTile === "function" ? v.nodes.get(indexOfTile(x.x, x.y)) === x : [...v.nodes.values()].includes(x));
+    const known = x => alive(x) && (v.units.includes(x) || [v,v.rival,v.gnomes,v.gnomes2].filter(Boolean).some(w => x === w.hall || (w.workers || []).includes(x) || (w.buildings || []).includes(x)) || (v.sheep || []).includes(x));
+    const coord = n => Number.isFinite(n) && n >= 0 && n < (typeof SIZE === "number" ? SIZE : 128);
+    const point = p => Array.isArray(p) && p.length === 2 && p.every(coord);
+    const has = (table,key) => !!table && Object.prototype.hasOwnProperty.call(table,key);
+    switch(m) {
+      case "train": case "cancelTrain": case "upgrade": case "cancelUpgrade": case "retirarAldeoes": return true;
+      case "clear": return worker(a[0]);
+      case "move": return worker(a[0]) && coord(a[1]) && coord(a[2]);
+      case "walk": return worker(a[0]) && a[1].every(point);
+      case "gather": return worker(a[0]) && node(a[1]);
+      case "hunt": return worker(a[0]) && alive(a[1]) && (v.sheep || []).includes(a[1]);
+      case "sendToBuild": return worker(a[0]) && building(a[1]);
+      case "assignFarm": return worker(a[0]) && building(a[1]) && a[1].kind === "fazenda";
+      case "sendToHall": return worker(a[0]);
+      case "assignAlchemy": return worker(a[0]) && building(a[1]) && (a[2] == null || node(a[2]));
+      case "placeBuilding": return has(BUILDINGS,a[0]) && coord(a[1]) && coord(a[2]) && (a[3] == null || list(a[3],worker,true));
+      case "placeWall": return has(BUILDINGS,a[0]) && !!BUILDINGS[a[0]].wall && a.slice(1,5).every(coord) && (a[5] == null || list(a[5],worker,true));
+      case "removeBuilding": case "reseedFarm": case "cancelSquad": case "removeAlchemyWorker": return building(a[0]) && a[0] !== mine.hall;
+      case "evoluirCurral": return building(a[0]) && a[0].kind === "curral";
+      case "trainSquad": return building(a[0]) && a[0] !== mine.hall && has(SQUADS,a[1]) && (BUILDINGS[a[0].kind]?.trains || []).includes(a[1]);
+      case "moveSquad": return group(a[0]) && coord(a[1]) && coord(a[2]);
+      case "stopSquad": return group(a[0]);
+      case "attackWith": return group(a[0]) && known(a[1]) && (typeof v.hostileTo === "function" ? v.hostileTo({team},a[1]) : a[1].team !== team);
+      case "orderMove": return unit(a[0]) && coord(a[1]) && coord(a[2]);
+      case "leavePatrol": return unit(a[0]);
+      case "setStance": return list(a[0],unit);
+      case "startPatrol": return list(a[0],unit) && a[1].every(point);
+      case "addPatrolPoint": return (mine.patrols || []).includes(a[0]) && list([...a[0].members],unit) && point(a[1]);
+      case "addProfession": case "removeProfession": return has(PROFESSIONS,a[0]);
+      case "buyPotion": return has(POCOES.tipos,a[0]);
+      case "throwPotion": return has(POCOES.tipos,a[0]) && coord(a[1]) && coord(a[2]);
+      case "trainFishingBoat": case "cancelFishingBoat": return a[0] == null || (building(a[0]) && a[0].kind === "cais");
+      case "orderFishing": return boat(a[0]) && (v.fishSchools || []).includes(a[1]);
+      case "returnFishingBoat": case "stopFishingBoat": case "autoFish": return boat(a[0]);
+      case "routeBoat": return boat(a[0]) && coord(a[1]) && coord(a[2]);
+      case "definirEncontro": return building(a[0]) && (a[1] == null || (coord(a[1].x) && coord(a[1].y) && (a[1].node == null || node(a[1].node)) && (a[1].target == null || known(a[1].target))));
+      case "comprarIngrediente": return has(ALQUIMIA.materiais,a[0]);
+      default: return false;
+    }
   }
 
   // ------------------------------------------------------------------ partida PvP: cada um do seu lado
@@ -31261,6 +31541,19 @@ const Multijogador = (() => {
   // devolve true enquanto a tela de carregamento estiver na frente (o mapa não é desenhado)
   function avancarNaTela(p) {
     const r = globalThis.salaAtual;
+    if (r?.info?.encerrada) {
+      p.interromper();
+      mostrarCarga(1, r.info.motivoFim || "A partida foi interrompida.", "Partida encerrada");
+      if (typeof document !== "undefined") {
+        const el = telaCarga();
+        if (!el.querySelector("[data-mp-fim]")) {
+          const b = document.createElement("button"); b.type = "button"; b.className = "mi-b"; b.dataset.mpFim = "1"; b.textContent = "Voltar ao menu";
+          b.onclick = () => { r.fechar(); location.href = location.pathname; };
+          el.querySelector(".mp-carga-caixa").appendChild(b);
+        }
+      }
+      return true;
+    }
     const falta = p.passosDisponiveis;
     if (!carga && falta > ATRASO_CARREGAR) { carga = { total: falta, feitos: 0 }; recentrar = true; }
     if (carga) {

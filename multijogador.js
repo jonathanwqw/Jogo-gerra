@@ -34,6 +34,9 @@ const Multijogador = (() => {
     if (v.rival && v.rival.buildings.includes(x)) return { $rb: x.id };
     if (v.gnomes && v.gnomes.buildings.includes(x)) return { $gb: x.id };
     if ((v.squads || []).includes(x)) return { $s: x.id };
+    if ((v.patrols || []).includes(x)) return { $p: x.id, lado: "J" };
+    if ((v.rival?.patrols || []).includes(x)) return { $p: x.id, lado: "R" };
+    if ((v.fishSchools || []).includes(x)) return { $f: [x.x, x.y] };
     if (x.members && Array.isArray(x.members)) return { $sm: x.members.map(u => u.id) }; // grupo marcado na tela
     if (v.units.includes(x)) return { $u: x.id };
     if ((v.sheep || []).includes(x)) return { $o: x.id };
@@ -53,7 +56,9 @@ const Multijogador = (() => {
     if ("$rb" in r) return v.rival?.buildings.find(b => b.id === r.$rb);
     if ("$gb" in r) return v.gnomes?.buildings.find(b => b.id === r.$gb);
     if ("$s" in r) return (v.squads || []).find(s => s.id === r.$s);
-    if (r.$sm) return { members: r.$sm.map(id => v.units.find(u => u.id === id)).filter(u => u && !u.dead), selectionOnly: true };
+    if (r.$sm) return { members: r.$sm.map(id => v.units.find(u => u.id === id)), selectionOnly: true };
+    if ("$p" in r) return (r.lado === "R" ? v.rival?.patrols : v.patrols)?.find(p => p.id === r.$p);
+    if (r.$f) return (v.fishSchools || []).find(f => f.x === r.$f[0] && f.y === r.$f[1]);
     if ("$u" in r) return v.units.find(u => u.id === r.$u);
     if ("$o" in r) return (v.sheep || []).find(s => s.id === r.$o);
     if ("$bt" in r) return (v.boats || []).find(b => b.id === r.$bt);
@@ -69,7 +74,13 @@ const Multijogador = (() => {
     // evolução do curral
     // compra no Comandante desta vila (no PvP cada jogador tem o seu)
     comprarIngrediente(material, n = 1) { const g = this.gnomes; if (!g) return "Não há vila do Comandante por perto."; return g.buy(this, material, n); },
-    evoluirCurral(b, custo, tempo) { if (!b || b.pecUpgrade || !this.canPay(custo)) return false; this.pay(custo); b.pecUpgrade = tempo; return true; }
+    evoluirCurral(b, custo, tempo) {
+      // Os parâmetros antigos continuam aceitos no solo, mas o preço oficial vem do nível.
+      if (!b || !this.buildings.includes(b) || b.kind !== "curral" || !b.done || b.dead || b.pecUpgrade) return false;
+      const nivel = curralLevel(b); if (!Number.isInteger(nivel) || nivel >= 4 || nivel < 1) return false;
+      const oficial = { madeira: 60 * nivel }; if (!this.canPay(oficial)) return false;
+      this.pay(oficial); b.pecUpgrade = 30 * nivel; return true;
+    }
   });
 
   // ------------------------------------------------------------------ interceptar
@@ -88,28 +99,72 @@ const Multijogador = (() => {
       };
     }
   }
-  // o servidor carimba quem mandou (o.j): ninguém dá ordem na vila do outro
+  // O contrato filtra formas e argumentos; aqui a identidade e a propriedade são conferidas
+  // novamente no mundo atual. Alvos inimigos são permitidos, sujeitos inimigos não.
   if (typeof Lockstep !== "undefined") Lockstep.ORDENS.chamar = (v, o) => {
+    if (![1, 2].includes(o?.j) || !ProtocoloRede.validar(o)) return false;
     const lado = NO_MUNDO.has(o.m) ? v : (o.j === 2 ? v.rival : v);
-    if (!lado || !METODOS.includes(o.m) || typeof lado[o.m] !== "function") return;
-    const args = (o.a || []).map(x => desref(v, x));
-    if (!donoDe(v, o.j, args)) return;
-    aplicando = true; ordemDe = o.j === 2 ? 2 : 1; try { lado[o.m](...args); } finally { aplicando = false; ordemDe = 0; }
+    if (!lado || typeof lado[o.m] !== "function") return false;
+    const args = o.a.map(x => desref(v, x));
+    if (!validarExecucao(v, o.j, o.m, args)) return false;
+    if (o.m === "placeBuilding") args[3] = args[3] || [];
+    if (o.m === "placeWall") args[5] = args[5] || [];
+    if (o.m === "trainSquad") args[2] = null; // financiamento externo é exclusivo da simulação
+    if (o.m === "evoluirCurral") args.length = 1; // custo e duração são do motor
+    aplicando = true; ordemDe = o.j;
+    try { lado[o.m](...args); return true; }
+    finally { aplicando = false; ordemDe = 0; }
   };
-  // só mexe no que é seu: aldeões, prédios e tropas do próprio time
-  function donoDe(v, j, args) {
-    const time = j === 2 ? "rival" : "jogador", minha = j === 2 ? v.rival : v;
-    const ok = x => {
-      if (!x || typeof x !== "object") return true;
-      if (Array.isArray(x)) return x.every(ok);
-      if (x.members) return x.members.every(u => u.team === time);
-      if (v.workers.includes(x) || v.rival?.workers.includes(x)) return minha.workers.includes(x);
-      if (v.buildings.includes(x) || v.rival?.buildings.includes(x)) return minha.buildings.includes(x);
-      if (x === v.hall || x === v.rival?.hall) return x === minha.hall;
-      return true;
-    };
-    // o primeiro argumento é o "sujeito" da ação (quem age); alvos podem ser do outro
-    return ok(args[0]);
+  function validarExecucao(v, j, m, a) {
+    const mine = j === 2 ? v.rival : v, team = j === 2 ? "rival" : "jogador";
+    if (!mine) return false;
+    const alive = x => !!x && !x.dead && (typeof x.hp !== "number" || x.hp > 0);
+    const worker = x => alive(x) && mine.workers.includes(x);
+    const building = x => alive(x) && (mine.buildings.includes(x) || x === mine.hall);
+    const unit = x => alive(x) && v.units.includes(x) && x.team === team;
+    const list = (xs, check, empty = false) => Array.isArray(xs) && (empty || xs.length > 0) && new Set(xs).size === xs.length && xs.every(check);
+    const group = x => !!x && list(x.members, unit) && ((v.squads || []).includes(x) || x.selectionOnly === true);
+    const boat = x => alive(x) && (v.boats || []).includes(x) && (x.owner ? x.owner === mine : x.team === team);
+    const node = x => !!x && (typeof indexOfTile === "function" ? v.nodes.get(indexOfTile(x.x, x.y)) === x : [...v.nodes.values()].includes(x));
+    const known = x => alive(x) && (v.units.includes(x) || [v,v.rival,v.gnomes,v.gnomes2].filter(Boolean).some(w => x === w.hall || (w.workers || []).includes(x) || (w.buildings || []).includes(x)) || (v.sheep || []).includes(x));
+    const coord = n => Number.isFinite(n) && n >= 0 && n < (typeof SIZE === "number" ? SIZE : 128);
+    const point = p => Array.isArray(p) && p.length === 2 && p.every(coord);
+    const has = (table,key) => !!table && Object.prototype.hasOwnProperty.call(table,key);
+    switch(m) {
+      case "train": case "cancelTrain": case "upgrade": case "cancelUpgrade": case "retirarAldeoes": return true;
+      case "clear": return worker(a[0]);
+      case "move": return worker(a[0]) && coord(a[1]) && coord(a[2]);
+      case "walk": return worker(a[0]) && a[1].every(point);
+      case "gather": return worker(a[0]) && node(a[1]);
+      case "hunt": return worker(a[0]) && alive(a[1]) && (v.sheep || []).includes(a[1]);
+      case "sendToBuild": return worker(a[0]) && building(a[1]);
+      case "assignFarm": return worker(a[0]) && building(a[1]) && a[1].kind === "fazenda";
+      case "sendToHall": return worker(a[0]);
+      case "assignAlchemy": return worker(a[0]) && building(a[1]) && (a[2] == null || node(a[2]));
+      case "placeBuilding": return has(BUILDINGS,a[0]) && coord(a[1]) && coord(a[2]) && (a[3] == null || list(a[3],worker,true));
+      case "placeWall": return has(BUILDINGS,a[0]) && !!BUILDINGS[a[0]].wall && a.slice(1,5).every(coord) && (a[5] == null || list(a[5],worker,true));
+      case "removeBuilding": case "reseedFarm": case "cancelSquad": case "removeAlchemyWorker": return building(a[0]) && a[0] !== mine.hall;
+      case "evoluirCurral": return building(a[0]) && a[0].kind === "curral";
+      case "trainSquad": return building(a[0]) && a[0] !== mine.hall && has(SQUADS,a[1]) && (BUILDINGS[a[0].kind]?.trains || []).includes(a[1]);
+      case "moveSquad": return group(a[0]) && coord(a[1]) && coord(a[2]);
+      case "stopSquad": return group(a[0]);
+      case "attackWith": return group(a[0]) && known(a[1]) && (typeof v.hostileTo === "function" ? v.hostileTo({team},a[1]) : a[1].team !== team);
+      case "orderMove": return unit(a[0]) && coord(a[1]) && coord(a[2]);
+      case "leavePatrol": return unit(a[0]);
+      case "setStance": return list(a[0],unit);
+      case "startPatrol": return list(a[0],unit) && a[1].every(point);
+      case "addPatrolPoint": return (mine.patrols || []).includes(a[0]) && list([...a[0].members],unit) && point(a[1]);
+      case "addProfession": case "removeProfession": return has(PROFESSIONS,a[0]);
+      case "buyPotion": return has(POCOES.tipos,a[0]);
+      case "throwPotion": return has(POCOES.tipos,a[0]) && coord(a[1]) && coord(a[2]);
+      case "trainFishingBoat": case "cancelFishingBoat": return a[0] == null || (building(a[0]) && a[0].kind === "cais");
+      case "orderFishing": return boat(a[0]) && (v.fishSchools || []).includes(a[1]);
+      case "returnFishingBoat": case "stopFishingBoat": case "autoFish": return boat(a[0]);
+      case "routeBoat": return boat(a[0]) && coord(a[1]) && coord(a[2]);
+      case "definirEncontro": return building(a[0]) && (a[1] == null || (coord(a[1].x) && coord(a[1].y) && (a[1].node == null || node(a[1].node)) && (a[1].target == null || known(a[1].target))));
+      case "comprarIngrediente": return has(ALQUIMIA.materiais,a[0]);
+      default: return false;
+    }
   }
 
   // ------------------------------------------------------------------ partida PvP: cada um do seu lado
@@ -297,6 +352,19 @@ const Multijogador = (() => {
   // devolve true enquanto a tela de carregamento estiver na frente (o mapa não é desenhado)
   function avancarNaTela(p) {
     const r = globalThis.salaAtual;
+    if (r?.info?.encerrada) {
+      p.interromper();
+      mostrarCarga(1, r.info.motivoFim || "A partida foi interrompida.", "Partida encerrada");
+      if (typeof document !== "undefined") {
+        const el = telaCarga();
+        if (!el.querySelector("[data-mp-fim]")) {
+          const b = document.createElement("button"); b.type = "button"; b.className = "mi-b"; b.dataset.mpFim = "1"; b.textContent = "Voltar ao menu";
+          b.onclick = () => { r.fechar(); location.href = location.pathname; };
+          el.querySelector(".mp-carga-caixa").appendChild(b);
+        }
+      }
+      return true;
+    }
     const falta = p.passosDisponiveis;
     if (!carga && falta > ATRASO_CARREGAR) { carga = { total: falta, feitos: 0 }; recentrar = true; }
     if (carga) {

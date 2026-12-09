@@ -3,7 +3,7 @@
 // Aldeia CC — V171: SAVE NO NAVEGADOR (por versão)
 // - Guarda a partida inteira no IndexedDB do navegador (cabe bem mais que o localStorage).
 // - Cada save leva a VERSÃO do jogo. Abriu uma versão nova? Os saves de versões antigas são
-//   apagados (uma versão nova pode ter mudado as regras e um save velho quebraria a partida).
+//   preservados. O menu avisa que são de outra versão e não permite continuá-los.
 // - Salva sozinho a cada 2 minutos de jogo, e quando você volta ao menu ("Salvar e sair").
 // - "Continuar" no menu inicial carrega o último save; "Novo jogo" começa outra partida.
 //
@@ -174,15 +174,50 @@ const Salvar = (() => {
       tx.oncomplete = () => { db.close(); ok(out); }; tx.onerror = () => { db.close(); erro(tx.error); }; tx.onabort = () => { db.close(); erro(tx.error); };
     });
   }
-  // apaga saves de outras versões
-  async function limparVersoesAntigas() {
-    try {
-      const chaves = await op("readonly", l => l.getAllKeys()) || [];
-      for (const k of chaves) { const meta = await op("readonly", l => l.get(k)).then(s => s?.meta); if (!meta || meta.versao !== VERSAO_JOGO) await op("readwrite", l => l.delete(k)); }
-    } catch (e) { /* sem banco: sem save */ }
-  }
+  // Entrada antiga mantida por compatibilidade. A limpeza automática está desativada.
+  async function limparVersoesAntigas() { return []; }
+  const metadados = (s,chave) => ({...(s?.meta || {}),versao:s?.meta?.versao || "desconhecida",chave,
+    compativel:chave === SAVE.chave && s?.meta?.versao === VERSAO_JOGO,versaoAtual:VERSAO_JOGO});
   async function info() {
-    try { const s = await op("readonly", l => l.get(SAVE.chave)); return s?.meta?.versao === VERSAO_JOGO ? s.meta : null; } catch (e) { return null; }
+    try {
+      const atual = await op("readonly", l => l.get(SAVE.chave));
+      if (atual !== undefined) return metadados(atual,SAVE.chave);
+      // Alguns pacotes antigos usavam outras chaves. Mostra o aviso mesmo sem slot ativo.
+      const chaves = await op("readonly", l => l.getAllKeys()) || [];
+      let antigo = null;
+      for (const chave of chaves) {
+        const s = await op("readonly", l => l.get(chave));
+        if (s !== undefined && s?.meta?.versao !== VERSAO_JOGO && (!antigo || (+s?.meta?.quando || 0) > (+antigo.quando || 0))) antigo = metadados(s,chave);
+      }
+      return antigo;
+    } catch (e) { return null; }
+  }
+  // Cada novo jogo solicita um arquivo; autosaves da mesma partida só atualizam seu slot.
+  let novaGeracao = 0, geracaoSalva = 0;
+  function novaPartida() { novaGeracao++; }
+  async function gravarSave(novo,arquivarAtual) {
+    const db = await abrir();
+    return new Promise((ok,erro) => {
+      const tx = db.transaction(SAVE.loja,"readwrite"), loja = tx.objectStore(SAVE.loja);
+      tx.oncomplete = () => { db.close(); ok(); };
+      tx.onerror = tx.onabort = () => { db.close(); erro(tx.error || new Error("Não foi possível preservar e gravar a partida.")); };
+      const leitura = loja.get(SAVE.chave);
+      leitura.onsuccess = () => {
+        const anterior = leitura.result;
+        if (anterior === undefined || (!arquivarAtual && anterior?.meta?.versao === VERSAO_JOGO)) { loja.put(novo,SAVE.chave); return; }
+        // Busca uma chave livre: nenhum arquivo prévio é sobrescrito, mesmo com datas iguais.
+        const prefixo = "arquivo:" + encodeURIComponent(String(anterior?.meta?.versao || "desconhecida")) + ":" + String(anterior?.meta?.quando || 0) + ":";
+        const tentar = n => {
+          const chave = prefixo + n, consulta = loja.count(chave);
+          consulta.onsuccess = () => {
+            if (consulta.result) { tentar(n+1); return; }
+            loja.add(anterior,chave); loja.put(novo,SAVE.chave);
+          };
+        };
+        tentar(0);
+      };
+      // Arquivo anterior e slot atual são gravados na mesma transação: falha reverte ambos.
+    });
   }
   // ------------------------------------------------------------ salvar / carregar a partida atual
   let salvando = false, ultimoAuto = 0;
@@ -191,12 +226,13 @@ const Salvar = (() => {
     if (village.result) return false;                         // partida acabou
     salvando = true;
     try {
-      const t0 = performance.now(), nos = serializar(village);
+      const geracao = novaGeracao, t0 = performance.now(), nos = serializar(village);
       const j = village.jornada;
       const meta = { versao: VERSAO_JOGO, quando: Date.now(), tempo: village.time, motivo, modo: typeof MODO_JORNADA !== "undefined" && MODO_JORNADA ? "historia" : "classico",
         objetivo: j?.objetivo || null, populacao: village.workers.length + village.units.filter(u => u.team === "jogador" && !u.dead).length, ms: 0 };
       meta.ms = Math.round(performance.now() - t0);
-      await op("readwrite", l => l.put({ meta, nos }, SAVE.chave));
+      await gravarSave({meta,nos},geracao !== geracaoSalva);
+      geracaoSalva = geracao;
       ultimoAuto = village.time;
       return meta;
     } catch (e) { console.warn("Save falhou:", e); return false; }
@@ -251,7 +287,7 @@ const Salvar = (() => {
     if (village.jornada?.dialogo) return;
     if (village.time - ultimoAuto >= SAVE.autosave) { ultimoAuto = village.time; salvar("auto").then(m => { if (m) Salvar.avisar?.("Jogo salvo"); }); }
   }
-  return { serializar, restaurar, salvar, carregar, apagar, info, disponivel, limparVersoesAntigas, passo, depoisDeCarregar, avisar: null };
+  return { serializar, restaurar, salvar, carregar, apagar, info, novaPartida, disponivel, limparVersoesAntigas, passo, depoisDeCarregar, avisar: null };
 })();
 
 if (typeof globalThis.updateInterface === "function") {

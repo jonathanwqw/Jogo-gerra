@@ -7,6 +7,7 @@
 // tempos em tempos; se os resumos não batem, o servidor avisa a dessincronia.
 const http = require("http"), fs = require("fs"), path = require("path"), crypto = require("crypto");
 const { WebSocketServer } = require("ws");
+const ProtocoloRede = require("../protocolo-rede.js");
 
 const RAIZ = path.resolve(process.env.RAIZ_JOGO || path.join(__dirname, ".."));
 const TURNO_MS = 100, MAX_JOGADORES = 2, ESPERA_VOLTA_MS = 90_000, SALA_VAZIA_MS = 10 * 60_000;
@@ -91,13 +92,13 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
   }
 
   function receberHash(sala, jogador, passo, h) {
-    if (!Number.isInteger(passo) || typeof h !== "string") return;
+    if (sala.estado !== "jogando" || sala.alinhamento || !Number.isSafeInteger(passo) || passo <= 0 || passo > sala.turno * 2 || passo % 40 !== 0 || typeof h !== "string" || !h.length || h.length > 128) return;
     let porPasso = sala.hashes.get(passo);
     if (!porPasso) { porPasso = new Map(); sala.hashes.set(passo, porPasso); }
     porPasso.set(jogador.numero, h);
     if (porPasso.size === sala.jogadores.length) {
       const valores = new Set(porPasso.values());
-      if (valores.size > 1) { paraTodos(sala, { t: "dessincronia", passo, hashes: Object.fromEntries(porPasso) }); registrar("DESSINCRONIA", sala.codigo, passo); }
+      if (valores.size > 1) { paraTodos(sala, { t: "dessincronia", passo, hashes: Object.fromEntries(porPasso) }); registrar("DESSINCRONIA", sala.codigo, passo); pedirAlinhamento(sala); }
       else paraTodos(sala, { t: "conferido", passo });
       sala.hashes.delete(passo);
       for (const p of sala.hashes.keys()) if (p < passo - 2000) sala.hashes.delete(p);
@@ -105,12 +106,14 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
   }
 
   function receberOrdem(sala, jogador, ordem) {
-    if (sala.estado !== "jogando" || !ordem || typeof ordem.t !== "string") return;
+    if (sala.estado !== "jogando" || jogador.ws?.sala !== sala) return;
+    // Comandos antigos e argumentos internos ficam desativados somente na rede.
+    if (!ProtocoloRede.validar(ordem)) return enviar(jogador.ws, {t:"aviso",motivo:"Ordem inválida: nenhuma ação foi executada."});
     const agora = Date.now();
     jogador.ordens = jogador.ordens.filter(t => agora - t < 1000);
     if (jogador.ordens.length >= MAX_ORDENS_POR_SEGUNDO) return enviar(jogador.ws, { t: "aviso", motivo: "Ordens demais por segundo." });
     jogador.ordens.push(agora);
-    sala.pendentes.push({ ...ordem, j: jogador.numero }); // o servidor carimba quem mandou: ninguém manda pelo outro
+    sala.pendentes.push({ t: "chamar", m: ordem.m, a: ordem.a, j: jogador.numero }); // o servidor carimba quem mandou: ninguém manda pelo outro
   }
 
   function saiu(ws) {
@@ -125,12 +128,14 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
   // V183: peneira de alinhamento. Sempre que alguém (re)entra, todos param e cada um avisa quando chegou ao
   // último turno, com o resumo (hash) do estado. Iguais: a partida segue. Diferentes: o jogador 2 refaz tudo pelo registro.
   function pedirAlinhamento(sala) {
+    if (sala.estado !== "jogando") return;
+    sala.hashes.clear();
     sala.alinhamento = { ate: sala.turno - 1, hashes: new Map() };
     for (const j of sala.jogadores) j.alinhado = false;
     paraTodos(sala, { t: "alinhar", ate: sala.turno - 1, jogadores: resumoSala(sala) });
   }
   function receberAlinhado(sala, jogador, passo, h) {
-    const A = sala.alinhamento; if (!A || passo !== (A.ate + 1) * 2 || typeof h !== "string") return;
+    const A = sala.alinhamento; if (sala.estado !== "jogando" || !A || passo !== (A.ate + 1) * 2 || typeof h !== "string" || !h.length || h.length > 128) return;
     A.hashes.set(jogador.numero, h); jogador.alinhado = true;
     paraTodos(sala, { t: "jogadores", jogadores: resumoSala(sala) });
     if (!sala.jogadores.every(j => j.ws && j.alinhado)) return;
@@ -140,14 +145,22 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
       const j2 = sala.jogadores.find(j => j.numero === 2) || sala.jogadores[sala.jogadores.length - 1];
       j2.alinhado = false; enviar(j2.ws, { t: "refazer" }); return;
     }
-    sala.alinhamento = null;
-    paraTodos(sala, { t: "seguir", conferido: iguais, jogadores: resumoSala(sala) });
+    if (!iguais) {
+      // Preserva histórico e mundo dos clientes; nenhum vencedor é inventado.
+      sala.estado = "fim"; sala.alinhamento = null; clearInterval(sala.relogio);
+      for (const j of sala.jogadores) j.alinhado = false;
+      paraTodos(sala, { t: "fim", motivo: "dessincronia", mensagem: "Não foi possível sincronizar as partidas após duas tentativas. A partida foi interrompida para evitar resultados diferentes." });
+      return;
+    }
+    sala.alinhamento = null; sala.refeitos = 0;
+    paraTodos(sala, { t: "seguir", conferido: true, jogadores: resumoSala(sala) });
   }
   function voltar(ws, codigo, chave, desde = 0, versaoCliente = null) {
     if (versao && versaoCliente && versaoCliente !== versao) return enviar(ws, { t: "versao", atual: versao });
     const sala = salas.get(String(codigo || "").toUpperCase());
     const jogador = sala && sala.jogadores.find(j => j.chave === chave);
     if (!jogador) return enviar(ws, { t: "erro", motivo: "Não foi possível voltar para essa partida." });
+    if (sala.estado === "fim") return enviar(ws, { t: "fim", motivo: "encerrada", mensagem: "Esta partida foi encerrada. Volte ao menu para iniciar outra." });
     if (jogador.ws && jogador.ws !== ws) { try { jogador.ws.close(); } catch (e) { /* ok */ } }
     jogador.ws = ws; jogador.saiuEm = null; ws.sala = sala; ws.jogador = jogador; sala.vaziaDesde = null;
     // quem volta recebe os turnos que não tem (a partida inteira, se recarregou) e refaz até o turno atual
@@ -212,6 +225,7 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
     ws.on("message", dados => {
       let m; try { m = JSON.parse(dados); } catch (e) { return enviar(ws, { t: "erro", motivo: "Mensagem inválida." }); }
       const sala = ws.sala, jogador = ws.jogador;
+      if (jogador && jogador.ws !== ws) return; // conexão substituída não pode mais emitir ordens
       switch (m && m.t) {
         case "ola": if (!sala) { if (versao && m.versao && m.versao !== versao) { enviar(ws, { t: "versao", atual: versao }); break; } entrarNoSaguao(ws, m.nome); } break;
         case "convidar": convidar(ws, String(m.para || "")); break;

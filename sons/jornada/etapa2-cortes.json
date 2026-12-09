@@ -1,0 +1,209 @@
+[
+  {
+    "id": "etapa2-conselheiro-01",
+    "quem": "conselheiro",
+    "texto": "Foi você que tocou o sino?",
+    "arquivo": "sons/jornada/etapa2-conselheiro-01.ogg",
+    "origem": "ElevenLabs_2026-12-05T04_23_56_Jack John - Conversational and Upbeat_pvc_s50_sim75_v4.mp3",
+    "inicio": 0,
+    "fim": 1.79
+  },
+  {
+    "id": "etapa2-conselheiro-02",
+    "quem": "conselheiro",
+    "texto": "Quantos homens estão aqui?",
+    "arquivo": "sons/jornada/etapa2-conselheiro-02.ogg",
+    "origem": "ElevenLabs_2026-12-05T04_23_56_Jack John - Conversational and Upbeat_pvc_s50_sim75_v4.mp3",
+    "inicio": 3.19,
+    "fim": 4.75
+  },
+  {
+    "id": "etapa2-conselheiro-03",
+    "quem": "conselheiro",
+    "texto": "Podemos começar pelos da entrada. Mas precisamos tirar os moradores do caminho.",
+    "arquivo": "sons/jornada/etapa2-conselheiro-03.ogg",
+    "origem": "ElevenLabs_2026-12-05T04_23_56_Jack John - Conversational and Upbeat_pvc_s50_sim75_v4.mp3",
+    "inicio": 6.02,
+    "fim": 10.91
+  },
+  {
+    "id": "etapa2-conselheiro-04",
+    "quem": "conselheiro",
+    "texto": "Senhor, posicione os soldados. Se vierem pelo depósito, vão encontrar esse homem de costas.",
+    "arquivo": "sons/jornada/etapa2-conselheiro-04.ogg",
+    "origem": "ElevenLabs_2026-12-05T04_23_56_Jack John - Conversational and Upbeat_pvc_s50_sim75_v4.mp3",
+    "inicio": 11.68,
+    "fim": 17.35
+  },
+  {
+    "id": "etapa2-conselheiro-05",
+    "quem": "conselheiro",
+    "texto": "Com uma senhora que mora na floresta.",
+    "arquivo": "sons/jornada/etapa2-conselheiro-05.ogg",
+    "origem": "ElevenLabs_2026-12-05T04_23_56_Jack John - Conversational and Upbeat_pvc_s50_sim75_v4.mp3",
+    "inicio": 17.74,
+    "fim": 20.08
+  },
+  {
+    "id": "etapa2-conselheiro-06",
+    "quem": "conselheiro",
+    "texto": "Ela nos pediu notícias deste lugar.",
+    "arquivo": "sons/jornada/etapa2-conselheiro-06.ogg",
+    "origem": "ElevenLabs_2026-12-05T04_23_56_Jack John - Conversational and Upbeat_pvc_s50_sim75_v4.mp3",
+    "inicio": 20.67,
+    "fim": 22.85
+  },
+  {
+    "id": "etapa2-conselheiro-07",
+    "quem": "conselheiro",
+    "texto": "Primeiro cheguem vivos. O resto se conversa na vila.",
+    "arquivo": "sons/jornada/etapa2-conselheiro-07.ogg",
+    "origem": "ElevenLabs_2026-12-05T04_23_56_Jack John - Conversational and Upbeat_pvc_s50_sim75_v4.mp3",
+    "inicio": 23.41,
+    "fim": 26.86
+  },
+  {
+    "id": "etapa2-conselheiro-08",
+    "quem": "conselheiro",
+    "texto": "Senhor, eles precisam de um teto. Vamos preparar moradias antes que escureça.",
+    "arquivo": "sons/jornada/etapa2-conselheiro-08.ogg",
+    "origem": "ElevenLabs_2026-12-05T04_23_56_Jack John - Conversational and Upbeat_pvc_s50_sim75_v4.mp3",
+    "inicio": 27.25,
+    "fim": 31.95
+  },
+  {
+    "id": "etapa2-conselheiro-09",
+    "quem": "conselheiro",
+    "texto": "Sobre sua avó?",
+    "arquivo": "sons/jornada/etapa2-conselheiro-09.ogg",
+    "origem": "ElevenLabs_2026-12-05T04_23_56_Jack John - Conversational and Upbeat_pvc_s50_sim75_v4.mp3",
+    "inicio": 32.23,
+    "fim": 33.41
+  },
+  {
+    "id": "etapa2-aldeao-03",
+    "quem": "aldeao",
+    "texto": "Senhor… tem alguém naquela janela. Está fazendo sinal para a gente abaixar.",
+    "arquivo": "sons/jornada/etapa2-aldeao-03.ogg",
+    "origem": "ElevenLabs_2026-12-05T04_27_53_Raju - Clear, Natural and Warm_pvc_s50_sim75_v4.mp3",
+    "inicio": 0,
+    "fim": 5.1
+  },
+  {
+    "id": "etapa2-aldeao-04",
+    "quem": "aldeao",
+    "texto": "Encontramos um homem ferido no caminho.",
+    "arquivo": "sons/jornada/etapa2-aldeao-04.ogg",
+    "origem": "ElevenLabs_2026-12-05T04_27_53_Raju - Clear, Natural and Warm_pvc_s50_sim75_v4.mp3",
+    "inicio": 5.91,
+    "fim": 8.27
+  },
+  {
+    "id": "etapa2-aldeao-01",
+    "quem": "aldeao",
+    "texto": "Está vivo. Tratamos os ferimentos dele.",
+    "arquivo": "sons/jornada/etapa2-aldeao-01.ogg",
+    "origem": "ElevenLabs_2026-12-05T04_27_53_Raju - Clear, Natural and Warm_pvc_s50_sim75_v4.mp3",
+    "inicio": 8.88,
+    "fim": 11.46
+  },
+  {
+    "id": "etapa2-aldeao-02",
+    "quem": "aldeao",
+    "texto": "Está vivo, mas precisa de ajuda.",
+    "arquivo": "sons/jornada/etapa2-aldeao-02.ogg",
+    "origem": "ElevenLabs_2026-12-05T04_27_53_Raju - Clear, Natural and Warm_pvc_s50_sim75_v4.mp3",
+    "inicio": 11.94,
+    "fim": 14.48
+  },
+  {
+    "id": "etapa2-aldeao-05",
+    "quem": "aldeao",
+    "texto": "Tem gente presa lá dentro?",
+    "arquivo": "sons/jornada/etapa2-aldeao-05.ogg",
+    "origem": "ElevenLabs_2026-12-05T04_27_53_Raju - Clear, Natural and Warm_pvc_s50_sim75_v4.mp3",
+    "inicio": 14.95,
+    "fim": 16.63
+  },
+  {
+    "id": "etapa2-aldeao-06",
+    "quem": "aldeao",
+    "texto": "Pronto. Pode abrir os olhos. Já estamos lá fora.",
+    "arquivo": "sons/jornada/etapa2-aldeao-06.ogg",
+    "origem": "ElevenLabs_2026-12-05T04_27_53_Raju - Clear, Natural and Warm_pvc_s50_sim75_v4.mp3",
+    "inicio": 17.07,
+    "fim": 20.24
+  },
+  {
+    "id": "etapa2-aldeao-07",
+    "quem": "aldeao",
+    "texto": "Você conhece a senhora?",
+    "arquivo": "sons/jornada/etapa2-aldeao-07.ogg",
+    "origem": "ElevenLabs_2026-12-05T04_27_53_Raju - Clear, Natural and Warm_pvc_s50_sim75_v4.mp3",
+    "inicio": 20.71,
+    "fim": 22.25
+  },
+  {
+    "id": "etapa2-aldeao-08",
+    "quem": "aldeao",
+    "texto": "Por aqui! Fiquem juntos. A passagem já está perto.",
+    "arquivo": "sons/jornada/etapa2-aldeao-08.ogg",
+    "origem": "ElevenLabs_2026-12-05T04_27_53_Raju - Clear, Natural and Warm_pvc_s50_sim75_v4.mp3",
+    "inicio": 22.56,
+    "fim": 25.96
+  },
+  {
+    "id": "etapa2-artesao-01",
+    "quem": "artesao",
+    "texto": "Não atirem. Eu só quero chegar àquela porta.",
+    "arquivo": "sons/jornada/etapa2-artesao-01.ogg",
+    "origem": "ElevenLabs_2026-12-05T04_34_31_Bunty - Angry Young Man_pvc_s50_sim75_v4.mp3",
+    "inicio": 0,
+    "fim": 2.98
+  },
+  {
+    "id": "etapa2-artesao-02",
+    "quem": "artesao",
+    "texto": "Minha mulher. Meu menino. Quem deixou de trabalhar foi trancado junto com eles.",
+    "arquivo": "sons/jornada/etapa2-artesao-02.ogg",
+    "origem": "ElevenLabs_2026-12-05T04_34_31_Bunty - Angry Young Man_pvc_s50_sim75_v4.mp3",
+    "inicio": 4.1,
+    "fim": 9.42
+  },
+  {
+    "id": "etapa2-artesao-03",
+    "quem": "artesao",
+    "texto": "Consigo abrir. Preciso que me deem um pouco de tempo.",
+    "arquivo": "sons/jornada/etapa2-artesao-03.ogg",
+    "origem": "ElevenLabs_2026-12-05T04_34_31_Bunty - Angry Young Man_pvc_s50_sim75_v4.mp3",
+    "inicio": 10.14,
+    "fim": 13.05
+  },
+  {
+    "id": "etapa2-artesao-04",
+    "quem": "artesao",
+    "texto": "A trava está presa… Só mais um pouco!",
+    "arquivo": "sons/jornada/etapa2-artesao-04.ogg",
+    "origem": "ElevenLabs_2026-12-05T04_34_31_Bunty - Angry Young Man_pvc_s50_sim75_v4.mp3",
+    "inicio": 13.84,
+    "fim": 16.65
+  },
+  {
+    "id": "etapa2-artesao-05",
+    "quem": "artesao",
+    "texto": "Nós não temos como pagar por abrigo.",
+    "arquivo": "sons/jornada/etapa2-artesao-05.ogg",
+    "origem": "ElevenLabs_2026-12-05T04_34_31_Bunty - Angry Young Man_pvc_s50_sim75_v4.mp3",
+    "inicio": 17.32,
+    "fim": 19.52
+  },
+  {
+    "id": "etapa2-artesao-06",
+    "quem": "artesao",
+    "texto": "Deixe as ferramentas comigo. Posso ajudar a levantar o que faltar.",
+    "arquivo": "sons/jornada/etapa2-artesao-06.ogg",
+    "origem": "ElevenLabs_2026-12-05T04_34_31_Bunty - Angry Young Man_pvc_s50_sim75_v4.mp3",
+    "inicio": 20.25,
+    "fim": 23.56
+  }
+]

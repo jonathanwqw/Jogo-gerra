@@ -1,0 +1,320 @@
+[
+  {
+    "id": "relato-1",
+    "quem": "neta",
+    "tags": "[serious] [low voice]",
+    "texto": "Na casa do sino, eles guardavam caixas que ninguém podia abrir."
+  },
+  {
+    "id": "relato-2",
+    "quem": "conselheiro",
+    "tags": "[concerned]",
+    "texto": "E o que havia nessas caixas?"
+  },
+  {
+    "id": "relato-3",
+    "quem": "neta",
+    "tags": "[hesitant]",
+    "texto": "Pó. Do mesmo brilho que fica no fundo das garrafas da minha avó."
+  },
+  {
+    "id": "relato-4",
+    "quem": "aldeao",
+    "tags": "[uneasy]",
+    "texto": "As poções que nós compramos…"
+  },
+  {
+    "id": "relato-5",
+    "quem": "neta",
+    "tags": "[firm]",
+    "texto": "Eu preciso voltar lá. Tem alguém que não saiu com a gente."
+  },
+  {
+    "id": "relato-6",
+    "quem": "artesao",
+    "tags": "[serious]",
+    "texto": "A porta dos fundos tem uma trava de ferro. Procurem a argola por baixo da dobradiça."
+  },
+  {
+    "id": "relato-7",
+    "quem": "conselheiro",
+    "tags": "[determined]",
+    "texto": "Senhor, reúna as tropas. Desta vez, vamos até a casa do sino."
+  },
+  {
+    "id": "sino-1",
+    "quem": "aldeao",
+    "tags": "[whispers] [nervous]",
+    "texto": "Tem luz naquela gaiola. Está se mexendo."
+  },
+  {
+    "id": "sino-2",
+    "quem": "neta",
+    "tags": "[urgent]",
+    "texto": "Afaste-se dela!"
+  },
+  {
+    "id": "sino-3",
+    "quem": "bruxa",
+    "tags": "[amused] [cold]",
+    "texto": "A menina voltou. E trouxe gente para carregar as caixas."
+  },
+  {
+    "id": "sino-4",
+    "quem": "conselheiro",
+    "tags": "[firm]",
+    "texto": "Solte quem está aí dentro."
+  },
+  {
+    "id": "sino-5",
+    "quem": "bruxa",
+    "tags": "[mocking]",
+    "texto": "Vocês bebem o que eu vendo e depois vêm me ensinar o que é certo?"
+  },
+  {
+    "id": "sino-6",
+    "quem": "neta",
+    "tags": "[angry]",
+    "texto": "Eles não sabiam. Eu sei. E vou tirar ela daí."
+  },
+  {
+    "id": "sino-7",
+    "quem": "bruxa",
+    "tags": "[threatening]",
+    "texto": "Então venham buscar a chave."
+  },
+  {
+    "id": "grade-1",
+    "quem": "fada",
+    "tags": "[weak] [urgent]",
+    "texto": "Não quebrem as barras… A argola. Embaixo."
+  },
+  {
+    "id": "grade-2",
+    "quem": "neta",
+    "tags": "[gentle]",
+    "texto": "Eu estou aqui. Não vou sair sem você."
+  },
+  {
+    "id": "grade-3",
+    "quem": "conselheiro",
+    "tags": "[firm]",
+    "texto": "Protejam a porta. Precisamos de tempo para abrir essa trava."
+  },
+  {
+    "id": "livre-1",
+    "quem": "fada",
+    "tags": "[breathless] [relieved]",
+    "texto": "O ar… Eu tinha esquecido o cheiro da chuva."
+  },
+  {
+    "id": "livre-2",
+    "quem": "aldeao",
+    "tags": "[softly]",
+    "texto": "Esse brilho nas caixas vinha de você?"
+  },
+  {
+    "id": "livre-3",
+    "quem": "fada",
+    "tags": "[sad]",
+    "texto": "De mim. E de outras que já não estão aqui."
+  },
+  {
+    "id": "livre-4",
+    "quem": "neta",
+    "tags": "[shaken]",
+    "texto": "Ela dizia que era um ingrediente raro."
+  },
+  {
+    "id": "livre-5",
+    "quem": "fada",
+    "tags": "[bitter]",
+    "texto": "Era mais fácil vender assim."
+  },
+  {
+    "id": "livre-6",
+    "quem": "conselheiro",
+    "tags": "[grave]",
+    "texto": "Encontramos pó suficiente para muitas remessas. Isso ia para onde?"
+  },
+  {
+    "id": "livre-7",
+    "quem": "fada",
+    "tags": "[tired]",
+    "texto": "Para o mar. Os barcos voltavam vazios e saíam carregados."
+  },
+  {
+    "id": "livre-8",
+    "quem": "neta",
+    "tags": "[resolved]",
+    "texto": "Minha avó vai precisar olhar para mim quando responder."
+  },
+  {
+    "id": "po-destruir",
+    "quem": "fada",
+    "tags": "[softly] [relieved]",
+    "texto": "Deixem o vento levar. Ninguém mais vai vender o que tiraram de nós."
+  },
+  {
+    "id": "po-prova",
+    "quem": "conselheiro",
+    "tags": "[serious]",
+    "texto": "Ficará guardado como prova. Não vai para as poções nem para o comércio."
+  },
+  {
+    "id": "aviso-fada",
+    "quem": "fada",
+    "tags": "[serious] [softly]",
+    "texto": "Se seguirem essas remessas, procurem a Floresta das Fadas. Mas não entrem nela como quem vai buscar mercadoria."
+  },
+  {
+    "id": "volta-1",
+    "quem": "senhora",
+    "tags": "[shaken] [hesitant]",
+    "texto": "Você… voltou."
+  },
+  {
+    "id": "volta-2",
+    "quem": "neta",
+    "tags": "[hurt]",
+    "texto": "Olhe para mim, vó. O que tinha naquelas garrafas?"
+  },
+  {
+    "id": "volta-3",
+    "quem": "senhora",
+    "tags": "[quietly]",
+    "texto": "Eu sabia de onde vinha o pó."
+  },
+  {
+    "id": "volta-4",
+    "quem": "neta",
+    "tags": "[angry] [strained]",
+    "texto": "E continuou comprando?"
+  },
+  {
+    "id": "volta-5",
+    "quem": "senhora",
+    "tags": "[ashamed]",
+    "texto": "Continuei. As pessoas pagavam. Eu dizia a mim mesma que elas precisavam das poções."
+  },
+  {
+    "id": "volta-6",
+    "quem": "conselheiro",
+    "tags": "[stern]",
+    "texto": "E quando não conseguiu pagar?"
+  },
+  {
+    "id": "volta-7",
+    "quem": "senhora",
+    "tags": "[hesitant] [sad]",
+    "texto": "Eu entreguei minha neta. Disse que seria por pouco tempo."
+  },
+  {
+    "id": "volta-8",
+    "quem": "neta",
+    "tags": "[hurt] [low voice]",
+    "texto": "Você disse que eu ia ajudar uma amiga sua."
+  },
+  {
+    "id": "volta-9",
+    "quem": "senhora",
+    "tags": "[shaky]",
+    "texto": "Eu menti."
+  },
+  {
+    "id": "volta-10",
+    "quem": "senhora",
+    "tags": "[serious] [softly]",
+    "texto": "A dívida é minha. Não vou pedir que vocês paguem por ela."
+  },
+  {
+    "id": "volta-11",
+    "quem": "neta",
+    "tags": "[resolved]",
+    "texto": "Hoje eu volto para a vila. Não para esta casa."
+  },
+  {
+    "id": "volta-12",
+    "quem": "senhora",
+    "tags": "[sad]",
+    "texto": "Eu sei. As garrafas que restam ficam aqui. Não vendo mais nenhuma."
+  },
+  {
+    "id": "volta-13",
+    "quem": "conselheiro",
+    "tags": "[firm]",
+    "texto": "A decisão de voltar será dela. Agora vamos levá-la para casa."
+  },
+  {
+    "id": "mapa-1",
+    "quem": "artesao",
+    "tags": "[focused]",
+    "texto": "Este papel veio no fundo de uma das caixas. Tem o desenho de uma enseada."
+  },
+  {
+    "id": "mapa-2",
+    "quem": "aldeao",
+    "tags": "[surprised]",
+    "texto": "Eu conheço essas pedras. Ficam depois da mata, perto do mar."
+  },
+  {
+    "id": "mapa-3",
+    "quem": "neta",
+    "tags": "[serious]",
+    "texto": "Foi por ali que levaram as outras caixas. Eu ouvi os homens falando da maré."
+  },
+  {
+    "id": "mapa-4",
+    "quem": "conselheiro",
+    "tags": "[measured]",
+    "texto": "Vamos conferir a costa. A vila precisa saber de onde esses barcos vêm."
+  },
+  {
+    "id": "mar-1",
+    "quem": "aldeao",
+    "tags": "[whispers]",
+    "texto": "Senhor… um barco. Lá adiante."
+  },
+  {
+    "id": "mar-2",
+    "quem": "conselheiro",
+    "tags": "[grave]",
+    "texto": "Sem bandeira. E longe o bastante para não enxergarmos quem está a bordo."
+  },
+  {
+    "id": "mar-3",
+    "quem": "aldeao",
+    "tags": "[uneasy]",
+    "texto": "Eles estão esperando outra remessa?"
+  },
+  {
+    "id": "mar-4",
+    "quem": "conselheiro",
+    "tags": "[firm]",
+    "texto": "Hoje não vão recebê-la."
+  },
+  {
+    "id": "mar-5",
+    "quem": "conselheiro",
+    "tags": "[thoughtful]",
+    "texto": "Já temos um destino. Agora precisamos preparar a vila para chegar à Floresta das Fadas."
+  },
+  {
+    "id": "fim-1",
+    "quem": "artesao",
+    "tags": "[grateful] [determined]",
+    "texto": "Nós ficamos. Quem quiser aprender nosso ofício vai ter com quem contar."
+  },
+  {
+    "id": "fim-2",
+    "quem": "neta",
+    "tags": "[softly]",
+    "texto": "Obrigada por nos trazer de volta. Mesmo sem saber quem éramos."
+  },
+  {
+    "id": "fim-3",
+    "quem": "conselheiro",
+    "tags": "[warm] [serious]",
+    "texto": "A vila cresceu, senhor. E agora temos mais gente para defender. Vamos cuidar dela."
+  }
+]

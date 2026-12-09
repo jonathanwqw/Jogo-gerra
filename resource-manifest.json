@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "ea4f2f84d500acac",
+    "version": "add84cc0e7d4577f",
     "dependencies": []
   },
   {
@@ -100,7 +100,7 @@
     "path": "audio-arquivos.js",
     "type": "other",
     "group": "engine",
-    "version": "217f8f2a06534adf",
+    "version": "66c95f85e6f412e9",
     "dependencies": []
   },
   {
@@ -108,7 +108,7 @@
     "path": "audio-natureza.js",
     "type": "other",
     "group": "engine",
-    "version": "da9973640e4ba32f",
+    "version": "4db1bd3cf98f145c",
     "dependencies": []
   },
   {
@@ -116,7 +116,7 @@
     "path": "audio.js",
     "type": "other",
     "group": "engine",
-    "version": "b565d473bfaaaa4a",
+    "version": "c730031182e46e65",
     "dependencies": []
   },
   {
@@ -164,7 +164,7 @@
     "path": "bussolas.js",
     "type": "other",
     "group": "engine",
-    "version": "23f5dcf53fa74eb3",
+    "version": "64b4f3ab2bb04430",
     "dependencies": []
   },
   {
@@ -617,7 +617,7 @@
     "path": "index-dev.html",
     "type": "other",
     "group": "engine",
-    "version": "f24a9cf845baf8c4",
+    "version": "c6cc5fd86d4bfae4",
     "dependencies": [
       "file:manifest.webmanifest",
       "file:icones/icone.svg",
@@ -764,7 +764,7 @@
     "path": "index.html",
     "type": "other",
     "group": "engine",
-    "version": "2d0a628401d972bd",
+    "version": "3784deb8779c07a6",
     "dependencies": [
       "file:manifest.webmanifest",
       "file:icones/icone.svg",
@@ -799,7 +799,7 @@
     "path": "jogo.js",
     "type": "other",
     "group": "engine",
-    "version": "1939b89617527883",
+    "version": "4e06368f5ebe5bb8",
     "dependencies": []
   },
   {
@@ -831,7 +831,7 @@
     "path": "legibilidade.js",
     "type": "other",
     "group": "engine",
-    "version": "e58301f138dadf84",
+    "version": "72a73dcbbb8c2012",
     "dependencies": []
   },
   {
@@ -847,7 +847,7 @@
     "path": "limpa-tela.js",
     "type": "other",
     "group": "engine",
-    "version": "5f663d1662d42d63",
+    "version": "ce6d96acbde6b3a7",
     "dependencies": []
   },
   {
@@ -855,7 +855,7 @@
     "path": "lockstep.js",
     "type": "other",
     "group": "engine",
-    "version": "40f03a4b31023a99",
+    "version": "23065eac68d2c065",
     "dependencies": []
   },
   {
@@ -876,7 +876,7 @@
     "path": "mao-do-rei.js",
     "type": "other",
     "group": "engine",
-    "version": "e6d666d091f90446",
+    "version": "80c15912afd424fb",
     "dependencies": []
   },
   {
@@ -884,7 +884,7 @@
     "path": "mapa.js",
     "type": "other",
     "group": "engine",
-    "version": "2e6dd0133e368f17",
+    "version": "86fe1ccdd91b1753",
     "dependencies": []
   },
   {
@@ -916,7 +916,7 @@
     "path": "missoes.js",
     "type": "other",
     "group": "engine",
-    "version": "d9e9b3ccbd0e72b3",
+    "version": "f8c1701715415484",
     "dependencies": []
   },
   {
@@ -932,7 +932,7 @@
     "path": "multijogador.js",
     "type": "other",
     "group": "engine",
-    "version": "55cb7d10c8ec504b",
+    "version": "cfe063f5d0a7078a",
     "dependencies": []
   },
   {
@@ -1308,7 +1308,7 @@
     "path": "salvar.js",
     "type": "other",
     "group": "engine",
-    "version": "34ae421c2582e8cc",
+    "version": "bec11faa159860c6",
     "dependencies": []
   },
   {
@@ -1332,7 +1332,7 @@
     "path": "sons-v159.js",
     "type": "other",
     "group": "engine",
-    "version": "7e2c0180616f1c77",
+    "version": "4072e6560f2d0138",
     "dependencies": []
   },
   {
@@ -3332,7 +3332,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "ae79e20e9b42a0ff",
+    "version": "0a9e830b4b84a2a8",
     "dependencies": []
   },
   {

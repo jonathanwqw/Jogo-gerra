@@ -1304,10 +1304,10 @@ class VillageMap {
     }
     const cmds=comandantesDe(this.village);for(const g of cmds)if(!g.lost){const h=g.hall;polygon(ctx,diamond(h.x,h.y,HALL_SIZE),"#3d6a9e","#e6e2d6",8);}
     for (const b of [...this.village.buildings, ...(this.village.rival?.buildings || []),...cmds.flatMap(g=>g.buildings)]) {
-      const color = b.team === "gnomos" || b.team === "gnomos2" ? "#5b8fd0" : b.team === "rival" ? "#e95349" : b.kind === "fazenda" ? (b.exhausted ? "#8a6a42" : "#d9c25a") : BUILDINGS[b.kind].wall ? "#cfc8b4" : b.done ? "#e9b56c" : "#a08a5e";
+      const color = b.team === "gnomos" || b.team === "gnomos2" ? "#5b8fd0" : (b.team || "jogador") !== (globalThis.EQUIPE_LOCAL || "jogador") ? "#e95349" : b.kind === "fazenda" ? (b.exhausted ? "#8a6a42" : "#d9c25a") : BUILDINGS[b.kind].wall ? "#cfc8b4" : b.done ? "#e9b56c" : "#a08a5e";
       polygon(ctx, diamond(b.x, b.y, b.size), color, BUILDINGS[b.kind].wall ? null : "#f6d797", 4);
     }
-    for (const worker of [...this.village.workers, ...(this.village.rival?.workers || []),...cmds.flatMap(g=>g.workers)]) if (!worker.noCentro) oval(ctx, ...project(worker.x, worker.y), dot, dot * .75, worker.team === "gnomos" || worker.team === "gnomos2" ? "#e6e2d6" : worker.team === "rival" ? "#ff7866" : "#8fe3ff", "#0b2a33", dot * .25);
+    for (const worker of [...this.village.workers, ...(this.village.rival?.workers || []),...cmds.flatMap(g=>g.workers)]) if (!worker.noCentro) oval(ctx, ...project(worker.x, worker.y), dot, dot * .75, worker.team === "gnomos" || worker.team === "gnomos2" ? "#e6e2d6" : (worker.team || "jogador") !== (globalThis.EQUIPE_LOCAL || "jogador") ? "#ff7866" : "#8fe3ff", "#0b2a33", dot * .25);
     if (typeof drawFishingMinimap === "function") drawFishingMinimap(this);
     const [left, top] = this.worldAt(0, 0);
     ctx.strokeStyle = "#fbebba";

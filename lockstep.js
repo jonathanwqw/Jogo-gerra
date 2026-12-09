@@ -10,6 +10,8 @@
 //   · aplica as ordens do turno antes de andar.
 // Lockstep.hash(mundo) resume o estado; se os dois lados derem hashes diferentes, dessincronizou.
 // Time de quem está nesta tela: globalThis.EQUIPE_LOCAL ("rival" para o jogador 2 do PvP). Só para a TELA, nunca para a simulação.
+// V182: sorteio do navegador para som, tela e enfeites — nunca o da partida (senão cada computador gasta diferente)
+const sorteioDaTela = Math.random.bind(Math);
 const Lockstep = (() => {
   const PASSO = 0.05;            // 20 passos por segundo de jogo
   const PASSOS_POR_TURNO = 2;    // o servidor fecha um turno a cada 100 ms
@@ -39,6 +41,7 @@ const Lockstep = (() => {
     const M = Math, mr = M.random, perf = typeof performance !== "undefined" ? performance : null, pn = perf && perf.now, dn = Date.now;
     const congelado = estado.passo * PASSO * 1000;
     estado.dentro = true; M.random = estado.sorte;
+    if (typeof LOCKSTEP_ESPIAR_PASSO !== "undefined" && estado.passo >= LOCKSTEP_ESPIAR_PASSO && estado.passo < LOCKSTEP_ESPIAR_PASSO + 60) { const rec = (globalThis.__chamadas || (globalThis.__chamadas = {}))[estado.passo] = []; M.random = () => { rec.push(new Error().stack.split("\n").slice(2, 6).map(l => l.trim().replace(/\(?https?:\/\/[^/]+\/aldeia\.js:(\d+):\d+\)?/, "@$1")).join(" < ")); return estado.sorte(); }; }
     try { if (perf) perf.now = () => congelado; } catch (e) { /* somente leitura */ }
     Date.now = () => 1700000000000 + congelado;
     try { return fn(); }
@@ -90,6 +93,14 @@ const Lockstep = (() => {
 
   // Um passo da simulação: zera as cotas por passo (caminhos e IA), aplica ordens, anda PASSO s.
   function passo(v, ordens = []) {
+    if (typeof LOCKSTEP_DEPURAR !== "undefined" && LOCKSTEP_DEPURAR && estado.ultimoResumo) { // depuração: o mundo mudou fora da simulação?
+      const agora = resumo(v); if (agora !== estado.ultimoResumo) { const a = estado.ultimoResumo.split("|"), b = agora.split("|"); let i = 0; while (i < a.length && a[i] === b[i]) i++;
+        (globalThis.__fora || (globalThis.__fora = [])).push("passo " + estado.passo + ": " + a.slice(Math.max(0, i - 6), i + 1).join("|") + " -> " + b[i] + " | ultimo evento: " + (globalThis.__ultimoEvento || "?")); } }
+    const r = passo0(v, ordens);
+    if (typeof LOCKSTEP_DEPURAR !== "undefined" && LOCKSTEP_DEPURAR) estado.ultimoResumo = resumo(v);
+    return r;
+  }
+  function passo0(v, ordens = []) {
     return executar(() => {
       globalThis.POCAO_TIME = undefined; // nada da tela vaza para a simulação
       if (v.navigationQueue) v.navigationQueue().beginFrame();
@@ -97,6 +108,7 @@ const Lockstep = (() => {
       for (const o of ordens) aplicar(v, o);
       v.update(PASSO);
       if (Lockstep.aoPasso) Lockstep.aoPasso(v); // regras que andam junto com a simulação (ex.: missões do PvP)
+      if (typeof LOCKSTEP_DEPURAR !== "undefined" && LOCKSTEP_DEPURAR && estado.passo < 400) (globalThis.__trilha || (globalThis.__trilha = [])).push(estado.sorte.estado() + ":" + v.units.filter(u => u.team === "fera").map(u => u.x.toFixed(4) + "," + u.y.toFixed(4)).join(";"));
       estado.passo++;
     });
   }

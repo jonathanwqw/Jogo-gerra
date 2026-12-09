@@ -62,8 +62,8 @@ class SoundEngine {
     const w = this.white.getChannelData(0), br = this.brown.getChannelData(0);
     let lastB = 0;
     for (let i = 0; i < len; i++) {
-      w[i] = Math.random() * 2 - 1;
-      lastB = (lastB + .02 * (Math.random() * 2 - 1)) / 1.02;
+      w[i] = (typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) * 2 - 1;
+      lastB = (lastB + .02 * ((typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) * 2 - 1)) / 1.02;
       br[i] = lastB * 3.5;
     }
     this.apply();
@@ -130,7 +130,7 @@ class SoundEngine {
       node.connect(f); node = f; chain.push(f);
     }
     node.connect(x == null ? this.bus.ui : this.bus.sfx);
-    const pitch = opts.pitch ?? (1 + (Math.random() - .5) * .12);
+    const pitch = opts.pitch ?? (1 + ((typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) - .5) * .12);
     const dur = SOUNDS[key](this, input, t, { pitch, ...opts }) || .3;
     this.voices.set(key, (this.voices.get(key) || 0) + 1);
     this.total++;
@@ -174,7 +174,7 @@ class SoundEngine {
     g.gain.linearRampToValueAtTime(peak, s + a);
     g.gain.exponentialRampToValueAtTime(.0001, s + a + dur);
     src.connect(f); f.connect(g); g.connect(out);
-    src.start(s, Math.random() * 1.5); src.stop(s + a + dur + .05);
+    src.start(s, (typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) * 1.5); src.stop(s + a + dur + .05);
   }
 
   // Ambiente contínuo: vento leve que oscila devagar.
@@ -198,14 +198,14 @@ class SoundEngine {
     this.wind.gain.setTargetAtTime(.04 + (1 - clamp(view.scale, .12, 1)) * .07, t, 1.5);
     this.birdTimer -= dt;
     if (this.birdTimer <= 0) {
-      this.birdTimer = 2.5 + Math.random() * 6;
+      this.birdTimer = 2.5 + (typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) * 6;
       if (view.scale > .45) {
         const ctxNode = this.ctx.createGain();
         ctxNode.gain.value = .55;
         let n = ctxNode;
-        if (this.ctx.createStereoPanner) { const p = this.ctx.createStereoPanner(); p.pan.value = (Math.random() - .5) * 1.6; ctxNode.connect(p); n = p; }
+        if (this.ctx.createStereoPanner) { const p = this.ctx.createStereoPanner(); p.pan.value = ((typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) - .5) * 1.6; ctxNode.connect(p); n = p; }
         n.connect(this.bus.amb);
-        if (this.allowed("bird")) SOUNDS.bird(this, ctxNode, t + .01, { pitch: .85 + Math.random() * .35 });
+        if (this.allowed("bird")) SOUNDS.bird(this, ctxNode, t + .01, { pitch: .85 + (typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) * .35 });
         setTimeout(() => ctxNode.disconnect(), 2000);
       }
     }
@@ -253,7 +253,7 @@ const SOUNDS = {
   swing: (e, o, t) => { e.noise(o, t, { dur: .13, f0: 500, f1: 2600, Q: 1.6, a: .04, peak: .16 }); return .2; },
   clash: (e, o, t, p) => {
     const q = p.quiet ?? 1;
-    for (const f of [2150, 3230, 4420]) e.tone(o, t, { f0: f * (1 + (Math.random() - .5) * .04), dur: .26, a: .001, peak: .07 * q, pitch: p.pitch });
+    for (const f of [2150, 3230, 4420]) e.tone(o, t, { f0: f * (1 + ((typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) - .5) * .04), dur: .26, a: .001, peak: .07 * q, pitch: p.pitch });
     e.noise(o, t, { dur: .03, filter: "highpass", f0: 4000, peak: .25 * q });
     return .32;
   },
@@ -309,8 +309,8 @@ const SOUNDS = {
   creak: (e, o, t, p) => { e.tone(o, t, { type: "sawtooth", f0: 72, f1: 88, dur: .9, a: .2, peak: .06, vib: 6, vibRate: 3, pitch: p.pitch }); return 1.2; },
   anvil: (e, o, t, p) => { for (const [f, k] of [[1760, .12], [2650, .06], [4100, .03]]) e.tone(o, t, { f0: f, dur: .5, a: .001, peak: k, pitch: p.pitch }); e.noise(o, t, { dur: .02, filter: "highpass", f0: 3000, peak: .2 }); return .6; },
   bird: (e, o, t, p) => {
-    const n = 2 + Math.floor(Math.random() * 3);
-    for (let i = 0; i < n; i++) e.tone(o, t, { f0: 2600 + Math.random() * 600, f1: 3600 + Math.random() * 900, dur: .06, a: .01, peak: .05, delay: i * .11, pitch: p.pitch });
+    const n = 2 + Math.floor((typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) * 3);
+    for (let i = 0; i < n; i++) e.tone(o, t, { f0: 2600 + (typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) * 600, f1: 3600 + (typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) * 900, dur: .06, a: .01, peak: .05, delay: i * .11, pitch: p.pitch });
     return .5;
   }
 };
@@ -323,7 +323,7 @@ const activityTimers = new WeakMap();
 function rhythm(entity, key, interval, dt) {
   let t = activityTimers.get(entity);
   if (!t) { t = {}; activityTimers.set(entity, t); }
-  t[key] = (t[key] ?? Math.random() * interval) - dt;
+  t[key] = (t[key] ?? (typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) * interval) - dt;
   if (t[key] > 0) return false;
   t[key] += interval;
   if (t[key] < 0) t[key] = interval;
@@ -373,7 +373,7 @@ function scanActivity(village, dt) {
   for (const herd of village.herds || []) {
     if (!rhythm(herd, "idle", 12 + (herd.id % 5) * 3, dt)) continue;
     const grazing = village.sheep.filter(s => s.herd === herd && s.state === "pastando");
-    const s = grazing[Math.floor(Math.random() * grazing.length)];
+    const s = grazing[Math.floor((typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) * grazing.length)];
     if (s) sound.play("bleat", s.x, s.y, "o" + s.id);
   }
   for (const b of village.buildings) {

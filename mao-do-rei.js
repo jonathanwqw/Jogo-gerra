@@ -335,7 +335,7 @@ class KingsHand {
     return key;
   }
   idleGap() { return MAO_DO_REI.idleMin + this.rand() * (MAO_DO_REI.idleMax - MAO_DO_REI.idleMin); }
-  rand() { return typeof this.random === "function" ? this.random() : Math.random(); }
+  rand() { return typeof this.random === "function" ? this.random() : (typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()); } // V182: conselho é coisa de tela
   pick(candidates, t, force = false) {
     const L = MAO_DO_REI.lines;
     const ok = [...new Set(candidates)].filter(k => this.can(k) && (force || this.ready(k, t))).sort((a, b) => L[a].rank - L[b].rank);

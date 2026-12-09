@@ -1038,7 +1038,8 @@ function useMap(x, y, modifier, touch = false) {
     const underneath = view.selectAt(x, y, true, touch);
     if (underneath.hall || underneath.node || underneath.building || underneath.sheep) target = underneath;
   }
-  const enemyTarget = target.enemyTarget || (target.worker?.team === "rival" ? target.worker : null) || (target.building?.team === "rival" ? target.building : null);
+  const ehInimigo = x => x && (x.team || "jogador") !== (globalThis.EQUIPE_LOCAL || "jogador") && village.hostileTo({ team: (globalThis.EQUIPE_LOCAL || "jogador") }, x) ? x : null; // V182: inimigo = o time que não é o meu
+  const enemyTarget = target.enemyTarget || ehInimigo(target.worker) || ehInimigo(target.building);
   if (enemyTarget) {
     if (selection.kind === "squad") {
       village.attackWith(selection.squad, enemyTarget);
@@ -1093,7 +1094,7 @@ function useMap(x, y, modifier, touch = false) {
   if (selection.kind === "workers") {
     let success = false; village.gatherProblem = null; village.gatherNote = null;
     // V91: aldeões selecionados + toque numa madeireira/pedreira/mina pronta = vão trabalhar nela (até 5)
-    const postTarget = target.building?.done && BUILDINGS[target.building.kind]?.post && target.building.team !== "rival" ? target.building : null;
+    const postTarget = target.building?.done && BUILDINGS[target.building.kind]?.post && (target.building.team || "jogador") === (globalThis.EQUIPE_LOCAL || "jogador") ? target.building : null;
     if (postTarget) {
       const type = BUILDINGS[postTarget.kind].post, have = postWorkers(village, postTarget), cx = postTarget.x + 1, cy = postTarget.y + 1;
       let sent = 0, full = false, none = false;
@@ -1166,11 +1167,11 @@ function mapTapTarget(event) {
   const bounds = canvas.getBoundingClientRect(), x=event.clientX-bounds.left, y=event.clientY-bounds.top;
   const hit=view.selectAt(x,y,false,event.pointerType!=="mouse");
   if(hit.enemyTarget) return null;
-  if(hit.worker) return hit.worker.team==="rival"?null:hit.worker;
+  if(hit.worker) return (hit.worker.team||"jogador")!==(globalThis.EQUIPE_LOCAL || "jogador")?null:hit.worker; // V182: só o que é meu
   if(hit.unit) return hit.unit;
   if(hit.boat) return hit.boat;
   if(hit.hall) return village.hall;
-  if(hit.building) return hit.building.team==="rival"?null:hit.building;
+  if(hit.building) return (hit.building.team||"jogador")!==(globalThis.EQUIPE_LOCAL || "jogador")?null:hit.building;
   if(hit.sheep) return hit.sheep;
   const [wx,wy]=unproject(...view.worldAt(x,y));
   const fish=village.fishSchools.find(f=>f.amount>0&&fishContains(f,wx,wy));
@@ -1327,13 +1328,14 @@ function frameBody(now) {
   const realDt = Math.min(Math.max((now - lastFrame) / 1000, 0), .25);
   if (village.navigationQueue) village.navigationQueue().beginFrame();
   if (village.ai) village.ai.beginFrame();
-  if (typeof Lockstep !== "undefined" && Lockstep.partidaAtual) Lockstep.partidaAtual.avancar(Lockstep.partidaAtual.passosDisponiveis > 40 ? 40 : 6); // multiplayer: o servidor dita o ritmo
+  let carregandoMP = false;
+  if (typeof Lockstep !== "undefined" && Lockstep.ativo) { carregandoMP = Lockstep.partidaAtual && Lockstep.avancarNaTela ? Lockstep.avancarNaTela(Lockstep.partidaAtual) : true; } // multiplayer: só o servidor dita o ritmo (nada anda antes da sala)
   else gameClock.tick(now, speed, paused || hidden, step=>village.update(step));
   const auditUpdate=audit?performance.now()-auditStart:0;
   lastFrame = now;
   if(selectionDirtyV49){selectionDirtyV49=false;updateInterface();}
   const auditDrawStart=audit?performance.now():0;
-  view.draw(selection);
+  if (!carregandoMP) view.draw(selection); // V182: carregando a partida online — a tela de "Carregando" cobre e o mapa não é desenhado
   const auditDraw=audit?performance.now()-auditDrawStart:0;
   if (village.result && !byId("battle-result")) {
     const result = document.createElement("div");

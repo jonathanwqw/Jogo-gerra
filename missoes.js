@@ -289,7 +289,7 @@ const Missoes = (() => {
       atual = m;
       const its = itens(m.premio);
       const raios = Array.from({ length: 12 }, (_, i) => '<i style="--r:' + (i * 30) + 'deg"></i>').join("");
-      const faiscas = Array.from({ length: 22 }, (_, i) => '<i style="--a:' + (i * 16.4 + Math.random() * 8).toFixed(1) + 'deg;--d:' + (90 + Math.random() * 130).toFixed(0) + 'px;--t:' + (Math.random() * .25).toFixed(2) + 's"></i>').join("");
+      const faiscas = Array.from({ length: 22 }, (_, i) => '<i style="--a:' + (i * 16.4 + (typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) * 8).toFixed(1) + 'deg;--d:' + (90 + (typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) * 130).toFixed(0) + 'px;--t:' + ((typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) * .25).toFixed(2) + 's"></i>').join("");
       celeb.innerHTML = '<div class="ms-c-caixa"><div class="ms-c-raios" aria-hidden="true">' + raios + '</div>' +
         '<div class="ms-c-faiscas" aria-hidden="true">' + faiscas + '</div>' +
         '<div class="ms-c-bau" aria-hidden="true">' + BAU + '</div>' +

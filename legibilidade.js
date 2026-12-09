@@ -135,11 +135,11 @@ const LEGIBILIDADE = { earlyFrom: 300, earlyTo: 480, earlyMark: 180, alertGap: 8
       const fresh = ![...alerted.values()].some(at => t - at < LEGIBILIDADE.alertGap);
       alerted.set(a, t);
       if (!fresh) continue;
-      alert("Caldrogo está cercando um aldeão seu!", [a.x, a.y]);
+      alert((typeof Lockstep !== "undefined" && Lockstep.ativo ? "O inimigo" : "Caldrogo") + " está cercando um aldeão seu!", [a.x, a.y]);
       village.sound?.("alarm", a.x, a.y);
       if (LEGIBILIDADE.autoSlow && typeof speed !== "undefined" && speed > 1 && typeof changeSpeed === "function") changeSpeed(1);
     }
-    for (const a of [...alerted.keys()]) if (a.dead || a.team === "rival" || t - alerted.get(a) > 60) alerted.delete(a);
+    for (const a of [...alerted.keys()]) if (a.dead || (a.team || "jogador") !== (globalThis.EQUIPE_LOCAL || "jogador") || t - alerted.get(a) > 60) alerted.delete(a);
   }
 
   // ---------- Desenho ----------

@@ -64,6 +64,6 @@ var LimpaTela = (() => {
   minimap.hidden=!preferencias.minimap;opcao.checked=preferencias.minimap;
   if(preferencias.minimap&&typeof view!=="undefined")view.resize();
   // Captura as entregas reais, inclusive se uma compra ocorrer antes do próximo refresh da UI.
-  if(typeof architectureOf==="function")for(const evento of ["recurso.entregue","recurso.recebido-no-posto"])architectureOf(village).bus.subscribe(evento,e=>{if(e.team!=="rival"&&e.amount>0)receber(e.type);},"limpa-tela");
+  if(typeof architectureOf==="function")for(const evento of ["recurso.entregue","recurso.recebido-no-posto"])architectureOf(village).bus.subscribe(evento,e=>{if((e.team||"jogador")===(globalThis.EQUIPE_LOCAL || "jogador")&&e.amount>0)receber(e.type);},"limpa-tela");
   return {receber,mostrar,controles,setMinimap,get aberto(){return aberto;},get jaTocou(){return jaTocou;},get minimapa(){return preferencias.minimap;}};
 })();

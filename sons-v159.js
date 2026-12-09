@@ -49,14 +49,14 @@ Object.assign(SoundEngine.prototype, {
     const zoom = typeof view !== "undefined" ? Math.max(.55, Math.min(1, .6 + view.scale * .4)) : 1;
     if (st.g) st.g.gain.setTargetAtTime(st.base * zoom, now, 1);
     if (now < st.prox) return;
-    const opcoes = A.arquivos.filter(n => n !== st.n), n = opcoes[Math.floor(Math.random() * opcoes.length)];
+    const opcoes = A.arquivos.filter(n => n !== st.n), n = opcoes[Math.floor((typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) * opcoes.length)];
     if (!this.sampleBuffers.get(n)) { this.loadSample(n); st.prox = now + 1; return; }
     const v = this.playAmbientFile(n, 0, 0, 0, 1);
     if (!v) return;
     const base = A.ganho[n] ?? .6;
     v.gain.gain.setValueAtTime(0, now); v.gain.gain.linearRampToValueAtTime(base * zoom, now + A.cruza);
     const [a, b] = A.pausa;
-    Object.assign(st, { n, g: v.gain, base, prox: now + v.duration - A.cruza + a + Math.random() * (b - a) });
+    Object.assign(st, { n, g: v.gain, base, prox: now + v.duration - A.cruza + a + (typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) * (b - a) });
   }
 });
 

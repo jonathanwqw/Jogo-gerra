@@ -83,7 +83,7 @@ Object.assign(SoundEngine.prototype,{
     if(voice.done)return;const spatial=this.sampleSpatial(voice.x,voice.y);
     if(!this.ready||spatial.gain<.04||voice.part>=voice.buffers.length){this.finishSample(voice);return;}
     if(voice.corte&&voice.part===0)return this.startSampleCorte(voice);
-    const src=this.ctx.createBufferSource();voice.src=src;src.buffer=voice.buffers[voice.part++];const jit=SOUND_SAMPLES[voice.key]?.jitter;if(jit&&src.playbackRate)src.playbackRate.value=1+(Math.random()-.5)*jit;src.connect(voice.input);
+    const src=this.ctx.createBufferSource();voice.src=src;src.buffer=voice.buffers[voice.part++];const jit=SOUND_SAMPLES[voice.key]?.jitter;if(jit&&src.playbackRate)src.playbackRate.value=1+((typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random())-.5)*jit;src.connect(voice.input);
     src.onended=()=>{src.disconnect();if(voice.done)return;if(voice.part<voice.buffers.length)this.startSamplePart(voice);else this.finishSample(voice);};src.start(this.ctx.currentTime+.005);
   },
   finishSample(voice){

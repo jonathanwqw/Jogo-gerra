@@ -68,10 +68,10 @@ Object.assign(SoundEngine.prototype, {
   playBird() {
     if (nightLevel() > .35) return;
     const list = AMBIENT_FILES.birds;
-    let pick = list[Math.floor(Math.random() * list.length)];
+    let pick = list[Math.floor((typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) * list.length)];
     if (pick === this.lastBird) pick = list[(list.indexOf(pick) + 1) % list.length];
     this.lastBird = pick;
-    this.playAmbientFile(pick, AMBIENT_RULES.birds.gain * (.7 + Math.random() * .3), (Math.random() - .5) * 1.6, 0, .94 + Math.random() * .12);
+    this.playAmbientFile(pick, AMBIENT_RULES.birds.gain * (.7 + (typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) * .3), ((typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) - .5) * 1.6, 0, .94 + (typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) * .12);
   },
 
   // ---------- Grilos: repetem com pequenas pausas enquanto for noite ----------
@@ -81,12 +81,12 @@ Object.assign(SoundEngine.prototype, {
     const now = this.ctx.currentTime;
     if (this.cricket) {
       this.cricket.gain.gain.setTargetAtTime(target, now, .8);
-      if (now >= this.cricket.ends) { this.cricket = null; const [a, b] = AMBIENT_RULES.crickets.pause; this.cricketPause = a + Math.random() * (b - a); }
+      if (now >= this.cricket.ends) { this.cricket = null; const [a, b] = AMBIENT_RULES.crickets.pause; this.cricketPause = a + (typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) * (b - a); }
       return;
     }
     if (this.cricketPause > 0) { this.cricketPause -= dt; return; }
     if (target < .01) return;
-    const v = this.playAmbientFile(AMBIENT_FILES.crickets, 0, (Math.random() - .5) * .5, 0, .97 + Math.random() * .06);
+    const v = this.playAmbientFile(AMBIENT_FILES.crickets, 0, ((typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) - .5) * .5, 0, .97 + (typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) * .06);
     if (!v) return;
     v.gain.gain.setTargetAtTime(target, now, .25);
     this.cricket = { ...v, ends: now + v.duration };
@@ -137,7 +137,7 @@ Object.assign(SoundEngine.prototype, {
     // nova repetição: entra em fade enquanto a anterior sai
     const buffer = this.sampleBuffers.get(AMBIENT_FILES.waves);
     if (!buffer) { this.loadSample(AMBIENT_FILES.waves); return; }
-    const start = Math.max(now + .02, this.waveNext || 0), rate = .95 + Math.random() * .1, dur = buffer.duration / rate, fade = Math.min(rule.fade, dur / 3);
+    const start = Math.max(now + .02, this.waveNext || 0), rate = .95 + (typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) * .1, dur = buffer.duration / rate, fade = Math.min(rule.fade, dur / 3);
     const src = ctx.createBufferSource(), env = ctx.createGain();
     src.buffer = buffer; if (src.playbackRate) src.playbackRate.value = rate;
     env.gain.setValueAtTime(0, start);
@@ -156,21 +156,21 @@ Object.assign(SoundEngine.prototype, {
     if (night < .5) { this.owlTimer = Math.max(this.owlTimer ?? 0, 6); this.howlTimer = Math.max(this.howlTimer ?? 0, 10); return; }
     this.owlTimer = (this.owlTimer ?? 12) - dt;
     if (this.owlTimer <= 0) {
-      const [a, b] = AMBIENT_RULES.owl.every; this.owlTimer = a + Math.random() * (b - a);
-      this.playAmbientFile(AMBIENT_FILES.owl, AMBIENT_RULES.owl.gain * zoom * (.7 + Math.random() * .3), (Math.random() - .5) * 1.4, .15, .96 + Math.random() * .08);
+      const [a, b] = AMBIENT_RULES.owl.every; this.owlTimer = a + (typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) * (b - a);
+      this.playAmbientFile(AMBIENT_FILES.owl, AMBIENT_RULES.owl.gain * zoom * (.7 + (typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) * .3), ((typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) - .5) * 1.4, .15, .96 + (typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) * .08);
     }
     this.howlTimer = (this.howlTimer ?? 20) - dt;
     if (this.howlTimer <= 0) {
-      const [a, b] = AMBIENT_RULES.howl.every; this.howlTimer = a + Math.random() * (b - a);
+      const [a, b] = AMBIENT_RULES.howl.every; this.howlTimer = a + (typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) * (b - a);
       const wolves = village.units.filter(u => u.type === "lobo" && !u.dead);
       if (!wolves.length) return;
       // o uivo vem de um lobo de verdade: perto soa claro; longe, baixo e abafado, do lado em que ele está
-      const wolf = wolves[Math.floor(Math.random() * wolves.length)];
+      const wolf = wolves[Math.floor((typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) * wolves.length)];
       const s = this.spatial(wolf.x, wolf.y);
       const [wx] = project(wolf.x, wolf.y);
       const pan = clamp((wx - view.camera.x) * view.scale / (view.width / 2) * .7, -.85, .85);
       const gain = AMBIENT_RULES.howl.gain * Math.max(s.gain, .18) * zoom;
-      this.playAmbientFile(AMBIENT_FILES.howl, gain, pan, Math.max(s.muffle, s.gain < .2 ? .55 : 0), .95 + Math.random() * .1);
+      this.playAmbientFile(AMBIENT_FILES.howl, gain, pan, Math.max(s.muffle, s.gain < .2 ? .55 : 0), .95 + (typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) * .1);
     }
   },
 
@@ -217,9 +217,9 @@ const packTimers = new WeakMap();
       const s = sound.spatial(wolf.x, wolf.y);
       if (s.gain < .35) continue;
       let t = packTimers.get(home);
-      if (t == null) t = 2 + Math.random() * 6;
+      if (t == null) t = 2 + (typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) * 6;
       t -= dt;
-      if (t <= 0) { t = 18 + Math.random() * 16; sound.play("wolfNear", wolf.x, wolf.y, "pack"); }
+      if (t <= 0) { t = 18 + (typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) * 16; sound.play("wolfNear", wolf.x, wolf.y, "pack"); }
       packTimers.set(home, t);
     }
   };

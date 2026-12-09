@@ -160,6 +160,8 @@ const Ganchos = (() => {
 //   · aplica as ordens do turno antes de andar.
 // Lockstep.hash(mundo) resume o estado; se os dois lados derem hashes diferentes, dessincronizou.
 // Time de quem está nesta tela: globalThis.EQUIPE_LOCAL ("rival" para o jogador 2 do PvP). Só para a TELA, nunca para a simulação.
+// V182: sorteio do navegador para som, tela e enfeites — nunca o da partida (senão cada computador gasta diferente)
+const sorteioDaTela = Math.random.bind(Math);
 const Lockstep = (() => {
   const PASSO = 0.05;            // 20 passos por segundo de jogo
   const PASSOS_POR_TURNO = 2;    // o servidor fecha um turno a cada 100 ms
@@ -189,6 +191,7 @@ const Lockstep = (() => {
     const M = Math, mr = M.random, perf = typeof performance !== "undefined" ? performance : null, pn = perf && perf.now, dn = Date.now;
     const congelado = estado.passo * PASSO * 1000;
     estado.dentro = true; M.random = estado.sorte;
+    if (typeof LOCKSTEP_ESPIAR_PASSO !== "undefined" && estado.passo >= LOCKSTEP_ESPIAR_PASSO && estado.passo < LOCKSTEP_ESPIAR_PASSO + 60) { const rec = (globalThis.__chamadas || (globalThis.__chamadas = {}))[estado.passo] = []; M.random = () => { rec.push(new Error().stack.split("\n").slice(2, 6).map(l => l.trim().replace(/\(?https?:\/\/[^/]+\/aldeia\.js:(\d+):\d+\)?/, "@$1")).join(" < ")); return estado.sorte(); }; }
     try { if (perf) perf.now = () => congelado; } catch (e) { /* somente leitura */ }
     Date.now = () => 1700000000000 + congelado;
     try { return fn(); }
@@ -240,6 +243,14 @@ const Lockstep = (() => {
 
   // Um passo da simulação: zera as cotas por passo (caminhos e IA), aplica ordens, anda PASSO s.
   function passo(v, ordens = []) {
+    if (typeof LOCKSTEP_DEPURAR !== "undefined" && LOCKSTEP_DEPURAR && estado.ultimoResumo) { // depuração: o mundo mudou fora da simulação?
+      const agora = resumo(v); if (agora !== estado.ultimoResumo) { const a = estado.ultimoResumo.split("|"), b = agora.split("|"); let i = 0; while (i < a.length && a[i] === b[i]) i++;
+        (globalThis.__fora || (globalThis.__fora = [])).push("passo " + estado.passo + ": " + a.slice(Math.max(0, i - 6), i + 1).join("|") + " -> " + b[i] + " | ultimo evento: " + (globalThis.__ultimoEvento || "?")); } }
+    const r = passo0(v, ordens);
+    if (typeof LOCKSTEP_DEPURAR !== "undefined" && LOCKSTEP_DEPURAR) estado.ultimoResumo = resumo(v);
+    return r;
+  }
+  function passo0(v, ordens = []) {
     return executar(() => {
       globalThis.POCAO_TIME = undefined; // nada da tela vaza para a simulação
       if (v.navigationQueue) v.navigationQueue().beginFrame();
@@ -247,6 +258,7 @@ const Lockstep = (() => {
       for (const o of ordens) aplicar(v, o);
       v.update(PASSO);
       if (Lockstep.aoPasso) Lockstep.aoPasso(v); // regras que andam junto com a simulação (ex.: missões do PvP)
+      if (typeof LOCKSTEP_DEPURAR !== "undefined" && LOCKSTEP_DEPURAR && estado.passo < 400) (globalThis.__trilha || (globalThis.__trilha = [])).push(estado.sorte.estado() + ":" + v.units.filter(u => u.team === "fera").map(u => u.x.toFixed(4) + "," + u.y.toFixed(4)).join(";"));
       estado.passo++;
     });
   }
@@ -4216,10 +4228,10 @@ class VillageMap {
     }
     const cmds=comandantesDe(this.village);for(const g of cmds)if(!g.lost){const h=g.hall;polygon(ctx,diamond(h.x,h.y,HALL_SIZE),"#3d6a9e","#e6e2d6",8);}
     for (const b of [...this.village.buildings, ...(this.village.rival?.buildings || []),...cmds.flatMap(g=>g.buildings)]) {
-      const color = b.team === "gnomos" || b.team === "gnomos2" ? "#5b8fd0" : b.team === "rival" ? "#e95349" : b.kind === "fazenda" ? (b.exhausted ? "#8a6a42" : "#d9c25a") : BUILDINGS[b.kind].wall ? "#cfc8b4" : b.done ? "#e9b56c" : "#a08a5e";
+      const color = b.team === "gnomos" || b.team === "gnomos2" ? "#5b8fd0" : (b.team || "jogador") !== (globalThis.EQUIPE_LOCAL || "jogador") ? "#e95349" : b.kind === "fazenda" ? (b.exhausted ? "#8a6a42" : "#d9c25a") : BUILDINGS[b.kind].wall ? "#cfc8b4" : b.done ? "#e9b56c" : "#a08a5e";
       polygon(ctx, diamond(b.x, b.y, b.size), color, BUILDINGS[b.kind].wall ? null : "#f6d797", 4);
     }
-    for (const worker of [...this.village.workers, ...(this.village.rival?.workers || []),...cmds.flatMap(g=>g.workers)]) if (!worker.noCentro) oval(ctx, ...project(worker.x, worker.y), dot, dot * .75, worker.team === "gnomos" || worker.team === "gnomos2" ? "#e6e2d6" : worker.team === "rival" ? "#ff7866" : "#8fe3ff", "#0b2a33", dot * .25);
+    for (const worker of [...this.village.workers, ...(this.village.rival?.workers || []),...cmds.flatMap(g=>g.workers)]) if (!worker.noCentro) oval(ctx, ...project(worker.x, worker.y), dot, dot * .75, worker.team === "gnomos" || worker.team === "gnomos2" ? "#e6e2d6" : (worker.team || "jogador") !== (globalThis.EQUIPE_LOCAL || "jogador") ? "#ff7866" : "#8fe3ff", "#0b2a33", dot * .25);
     if (typeof drawFishingMinimap === "function") drawFishingMinimap(this);
     const [left, top] = this.worldAt(0, 0);
     ctx.strokeStyle = "#fbebba";
@@ -6008,8 +6020,8 @@ class SoundEngine {
     const w = this.white.getChannelData(0), br = this.brown.getChannelData(0);
     let lastB = 0;
     for (let i = 0; i < len; i++) {
-      w[i] = Math.random() * 2 - 1;
-      lastB = (lastB + .02 * (Math.random() * 2 - 1)) / 1.02;
+      w[i] = (typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) * 2 - 1;
+      lastB = (lastB + .02 * ((typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) * 2 - 1)) / 1.02;
       br[i] = lastB * 3.5;
     }
     this.apply();
@@ -6076,7 +6088,7 @@ class SoundEngine {
       node.connect(f); node = f; chain.push(f);
     }
     node.connect(x == null ? this.bus.ui : this.bus.sfx);
-    const pitch = opts.pitch ?? (1 + (Math.random() - .5) * .12);
+    const pitch = opts.pitch ?? (1 + ((typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) - .5) * .12);
     const dur = SOUNDS[key](this, input, t, { pitch, ...opts }) || .3;
     this.voices.set(key, (this.voices.get(key) || 0) + 1);
     this.total++;
@@ -6120,7 +6132,7 @@ class SoundEngine {
     g.gain.linearRampToValueAtTime(peak, s + a);
     g.gain.exponentialRampToValueAtTime(.0001, s + a + dur);
     src.connect(f); f.connect(g); g.connect(out);
-    src.start(s, Math.random() * 1.5); src.stop(s + a + dur + .05);
+    src.start(s, (typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) * 1.5); src.stop(s + a + dur + .05);
   }
 
   // Ambiente contínuo: vento leve que oscila devagar.
@@ -6144,14 +6156,14 @@ class SoundEngine {
     this.wind.gain.setTargetAtTime(.04 + (1 - clamp(view.scale, .12, 1)) * .07, t, 1.5);
     this.birdTimer -= dt;
     if (this.birdTimer <= 0) {
-      this.birdTimer = 2.5 + Math.random() * 6;
+      this.birdTimer = 2.5 + (typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) * 6;
       if (view.scale > .45) {
         const ctxNode = this.ctx.createGain();
         ctxNode.gain.value = .55;
         let n = ctxNode;
-        if (this.ctx.createStereoPanner) { const p = this.ctx.createStereoPanner(); p.pan.value = (Math.random() - .5) * 1.6; ctxNode.connect(p); n = p; }
+        if (this.ctx.createStereoPanner) { const p = this.ctx.createStereoPanner(); p.pan.value = ((typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) - .5) * 1.6; ctxNode.connect(p); n = p; }
         n.connect(this.bus.amb);
-        if (this.allowed("bird")) SOUNDS.bird(this, ctxNode, t + .01, { pitch: .85 + Math.random() * .35 });
+        if (this.allowed("bird")) SOUNDS.bird(this, ctxNode, t + .01, { pitch: .85 + (typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) * .35 });
         setTimeout(() => ctxNode.disconnect(), 2000);
       }
     }
@@ -6199,7 +6211,7 @@ const SOUNDS = {
   swing: (e, o, t) => { e.noise(o, t, { dur: .13, f0: 500, f1: 2600, Q: 1.6, a: .04, peak: .16 }); return .2; },
   clash: (e, o, t, p) => {
     const q = p.quiet ?? 1;
-    for (const f of [2150, 3230, 4420]) e.tone(o, t, { f0: f * (1 + (Math.random() - .5) * .04), dur: .26, a: .001, peak: .07 * q, pitch: p.pitch });
+    for (const f of [2150, 3230, 4420]) e.tone(o, t, { f0: f * (1 + ((typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) - .5) * .04), dur: .26, a: .001, peak: .07 * q, pitch: p.pitch });
     e.noise(o, t, { dur: .03, filter: "highpass", f0: 4000, peak: .25 * q });
     return .32;
   },
@@ -6255,8 +6267,8 @@ const SOUNDS = {
   creak: (e, o, t, p) => { e.tone(o, t, { type: "sawtooth", f0: 72, f1: 88, dur: .9, a: .2, peak: .06, vib: 6, vibRate: 3, pitch: p.pitch }); return 1.2; },
   anvil: (e, o, t, p) => { for (const [f, k] of [[1760, .12], [2650, .06], [4100, .03]]) e.tone(o, t, { f0: f, dur: .5, a: .001, peak: k, pitch: p.pitch }); e.noise(o, t, { dur: .02, filter: "highpass", f0: 3000, peak: .2 }); return .6; },
   bird: (e, o, t, p) => {
-    const n = 2 + Math.floor(Math.random() * 3);
-    for (let i = 0; i < n; i++) e.tone(o, t, { f0: 2600 + Math.random() * 600, f1: 3600 + Math.random() * 900, dur: .06, a: .01, peak: .05, delay: i * .11, pitch: p.pitch });
+    const n = 2 + Math.floor((typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) * 3);
+    for (let i = 0; i < n; i++) e.tone(o, t, { f0: 2600 + (typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) * 600, f1: 3600 + (typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) * 900, dur: .06, a: .01, peak: .05, delay: i * .11, pitch: p.pitch });
     return .5;
   }
 };
@@ -6269,7 +6281,7 @@ const activityTimers = new WeakMap();
 function rhythm(entity, key, interval, dt) {
   let t = activityTimers.get(entity);
   if (!t) { t = {}; activityTimers.set(entity, t); }
-  t[key] = (t[key] ?? Math.random() * interval) - dt;
+  t[key] = (t[key] ?? (typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) * interval) - dt;
   if (t[key] > 0) return false;
   t[key] += interval;
   if (t[key] < 0) t[key] = interval;
@@ -6319,7 +6331,7 @@ function scanActivity(village, dt) {
   for (const herd of village.herds || []) {
     if (!rhythm(herd, "idle", 12 + (herd.id % 5) * 3, dt)) continue;
     const grazing = village.sheep.filter(s => s.herd === herd && s.state === "pastando");
-    const s = grazing[Math.floor(Math.random() * grazing.length)];
+    const s = grazing[Math.floor((typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) * grazing.length)];
     if (s) sound.play("bleat", s.x, s.y, "o" + s.id);
   }
   for (const b of village.buildings) {
@@ -6449,7 +6461,7 @@ Object.assign(SoundEngine.prototype,{
     if(voice.done)return;const spatial=this.sampleSpatial(voice.x,voice.y);
     if(!this.ready||spatial.gain<.04||voice.part>=voice.buffers.length){this.finishSample(voice);return;}
     if(voice.corte&&voice.part===0)return this.startSampleCorte(voice);
-    const src=this.ctx.createBufferSource();voice.src=src;src.buffer=voice.buffers[voice.part++];const jit=SOUND_SAMPLES[voice.key]?.jitter;if(jit&&src.playbackRate)src.playbackRate.value=1+(Math.random()-.5)*jit;src.connect(voice.input);
+    const src=this.ctx.createBufferSource();voice.src=src;src.buffer=voice.buffers[voice.part++];const jit=SOUND_SAMPLES[voice.key]?.jitter;if(jit&&src.playbackRate)src.playbackRate.value=1+((typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random())-.5)*jit;src.connect(voice.input);
     src.onended=()=>{src.disconnect();if(voice.done)return;if(voice.part<voice.buffers.length)this.startSamplePart(voice);else this.finishSample(voice);};src.start(this.ctx.currentTime+.005);
   },
   finishSample(voice){
@@ -6541,10 +6553,10 @@ Object.assign(SoundEngine.prototype, {
   playBird() {
     if (nightLevel() > .35) return;
     const list = AMBIENT_FILES.birds;
-    let pick = list[Math.floor(Math.random() * list.length)];
+    let pick = list[Math.floor((typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) * list.length)];
     if (pick === this.lastBird) pick = list[(list.indexOf(pick) + 1) % list.length];
     this.lastBird = pick;
-    this.playAmbientFile(pick, AMBIENT_RULES.birds.gain * (.7 + Math.random() * .3), (Math.random() - .5) * 1.6, 0, .94 + Math.random() * .12);
+    this.playAmbientFile(pick, AMBIENT_RULES.birds.gain * (.7 + (typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) * .3), ((typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) - .5) * 1.6, 0, .94 + (typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) * .12);
   },
 
   // ---------- Grilos: repetem com pequenas pausas enquanto for noite ----------
@@ -6554,12 +6566,12 @@ Object.assign(SoundEngine.prototype, {
     const now = this.ctx.currentTime;
     if (this.cricket) {
       this.cricket.gain.gain.setTargetAtTime(target, now, .8);
-      if (now >= this.cricket.ends) { this.cricket = null; const [a, b] = AMBIENT_RULES.crickets.pause; this.cricketPause = a + Math.random() * (b - a); }
+      if (now >= this.cricket.ends) { this.cricket = null; const [a, b] = AMBIENT_RULES.crickets.pause; this.cricketPause = a + (typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) * (b - a); }
       return;
     }
     if (this.cricketPause > 0) { this.cricketPause -= dt; return; }
     if (target < .01) return;
-    const v = this.playAmbientFile(AMBIENT_FILES.crickets, 0, (Math.random() - .5) * .5, 0, .97 + Math.random() * .06);
+    const v = this.playAmbientFile(AMBIENT_FILES.crickets, 0, ((typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) - .5) * .5, 0, .97 + (typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) * .06);
     if (!v) return;
     v.gain.gain.setTargetAtTime(target, now, .25);
     this.cricket = { ...v, ends: now + v.duration };
@@ -6610,7 +6622,7 @@ Object.assign(SoundEngine.prototype, {
     // nova repetição: entra em fade enquanto a anterior sai
     const buffer = this.sampleBuffers.get(AMBIENT_FILES.waves);
     if (!buffer) { this.loadSample(AMBIENT_FILES.waves); return; }
-    const start = Math.max(now + .02, this.waveNext || 0), rate = .95 + Math.random() * .1, dur = buffer.duration / rate, fade = Math.min(rule.fade, dur / 3);
+    const start = Math.max(now + .02, this.waveNext || 0), rate = .95 + (typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) * .1, dur = buffer.duration / rate, fade = Math.min(rule.fade, dur / 3);
     const src = ctx.createBufferSource(), env = ctx.createGain();
     src.buffer = buffer; if (src.playbackRate) src.playbackRate.value = rate;
     env.gain.setValueAtTime(0, start);
@@ -6629,21 +6641,21 @@ Object.assign(SoundEngine.prototype, {
     if (night < .5) { this.owlTimer = Math.max(this.owlTimer ?? 0, 6); this.howlTimer = Math.max(this.howlTimer ?? 0, 10); return; }
     this.owlTimer = (this.owlTimer ?? 12) - dt;
     if (this.owlTimer <= 0) {
-      const [a, b] = AMBIENT_RULES.owl.every; this.owlTimer = a + Math.random() * (b - a);
-      this.playAmbientFile(AMBIENT_FILES.owl, AMBIENT_RULES.owl.gain * zoom * (.7 + Math.random() * .3), (Math.random() - .5) * 1.4, .15, .96 + Math.random() * .08);
+      const [a, b] = AMBIENT_RULES.owl.every; this.owlTimer = a + (typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) * (b - a);
+      this.playAmbientFile(AMBIENT_FILES.owl, AMBIENT_RULES.owl.gain * zoom * (.7 + (typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) * .3), ((typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) - .5) * 1.4, .15, .96 + (typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) * .08);
     }
     this.howlTimer = (this.howlTimer ?? 20) - dt;
     if (this.howlTimer <= 0) {
-      const [a, b] = AMBIENT_RULES.howl.every; this.howlTimer = a + Math.random() * (b - a);
+      const [a, b] = AMBIENT_RULES.howl.every; this.howlTimer = a + (typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) * (b - a);
       const wolves = village.units.filter(u => u.type === "lobo" && !u.dead);
       if (!wolves.length) return;
       // o uivo vem de um lobo de verdade: perto soa claro; longe, baixo e abafado, do lado em que ele está
-      const wolf = wolves[Math.floor(Math.random() * wolves.length)];
+      const wolf = wolves[Math.floor((typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) * wolves.length)];
       const s = this.spatial(wolf.x, wolf.y);
       const [wx] = project(wolf.x, wolf.y);
       const pan = clamp((wx - view.camera.x) * view.scale / (view.width / 2) * .7, -.85, .85);
       const gain = AMBIENT_RULES.howl.gain * Math.max(s.gain, .18) * zoom;
-      this.playAmbientFile(AMBIENT_FILES.howl, gain, pan, Math.max(s.muffle, s.gain < .2 ? .55 : 0), .95 + Math.random() * .1);
+      this.playAmbientFile(AMBIENT_FILES.howl, gain, pan, Math.max(s.muffle, s.gain < .2 ? .55 : 0), .95 + (typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) * .1);
     }
   },
 
@@ -6690,9 +6702,9 @@ const packTimers = new WeakMap();
       const s = sound.spatial(wolf.x, wolf.y);
       if (s.gain < .35) continue;
       let t = packTimers.get(home);
-      if (t == null) t = 2 + Math.random() * 6;
+      if (t == null) t = 2 + (typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) * 6;
       t -= dt;
-      if (t <= 0) { t = 18 + Math.random() * 16; sound.play("wolfNear", wolf.x, wolf.y, "pack"); }
+      if (t <= 0) { t = 18 + (typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) * 16; sound.play("wolfNear", wolf.x, wolf.y, "pack"); }
       packTimers.set(home, t);
     }
   };
@@ -13144,11 +13156,11 @@ const LEGIBILIDADE = { earlyFrom: 300, earlyTo: 480, earlyMark: 180, alertGap: 8
       const fresh = ![...alerted.values()].some(at => t - at < LEGIBILIDADE.alertGap);
       alerted.set(a, t);
       if (!fresh) continue;
-      alert("Caldrogo está cercando um aldeão seu!", [a.x, a.y]);
+      alert((typeof Lockstep !== "undefined" && Lockstep.ativo ? "O inimigo" : "Caldrogo") + " está cercando um aldeão seu!", [a.x, a.y]);
       village.sound?.("alarm", a.x, a.y);
       if (LEGIBILIDADE.autoSlow && typeof speed !== "undefined" && speed > 1 && typeof changeSpeed === "function") changeSpeed(1);
     }
-    for (const a of [...alerted.keys()]) if (a.dead || a.team === "rival" || t - alerted.get(a) > 60) alerted.delete(a);
+    for (const a of [...alerted.keys()]) if (a.dead || (a.team || "jogador") !== (globalThis.EQUIPE_LOCAL || "jogador") || t - alerted.get(a) > 60) alerted.delete(a);
   }
 
   // ---------- Desenho ----------
@@ -19106,7 +19118,8 @@ function useMap(x, y, modifier, touch = false) {
     const underneath = view.selectAt(x, y, true, touch);
     if (underneath.hall || underneath.node || underneath.building || underneath.sheep) target = underneath;
   }
-  const enemyTarget = target.enemyTarget || (target.worker?.team === "rival" ? target.worker : null) || (target.building?.team === "rival" ? target.building : null);
+  const ehInimigo = x => x && (x.team || "jogador") !== (globalThis.EQUIPE_LOCAL || "jogador") && village.hostileTo({ team: (globalThis.EQUIPE_LOCAL || "jogador") }, x) ? x : null; // V182: inimigo = o time que não é o meu
+  const enemyTarget = target.enemyTarget || ehInimigo(target.worker) || ehInimigo(target.building);
   if (enemyTarget) {
     if (selection.kind === "squad") {
       village.attackWith(selection.squad, enemyTarget);
@@ -19161,7 +19174,7 @@ function useMap(x, y, modifier, touch = false) {
   if (selection.kind === "workers") {
     let success = false; village.gatherProblem = null; village.gatherNote = null;
     // V91: aldeões selecionados + toque numa madeireira/pedreira/mina pronta = vão trabalhar nela (até 5)
-    const postTarget = target.building?.done && BUILDINGS[target.building.kind]?.post && target.building.team !== "rival" ? target.building : null;
+    const postTarget = target.building?.done && BUILDINGS[target.building.kind]?.post && (target.building.team || "jogador") === (globalThis.EQUIPE_LOCAL || "jogador") ? target.building : null;
     if (postTarget) {
       const type = BUILDINGS[postTarget.kind].post, have = postWorkers(village, postTarget), cx = postTarget.x + 1, cy = postTarget.y + 1;
       let sent = 0, full = false, none = false;
@@ -19234,11 +19247,11 @@ function mapTapTarget(event) {
   const bounds = canvas.getBoundingClientRect(), x=event.clientX-bounds.left, y=event.clientY-bounds.top;
   const hit=view.selectAt(x,y,false,event.pointerType!=="mouse");
   if(hit.enemyTarget) return null;
-  if(hit.worker) return hit.worker.team==="rival"?null:hit.worker;
+  if(hit.worker) return (hit.worker.team||"jogador")!==(globalThis.EQUIPE_LOCAL || "jogador")?null:hit.worker; // V182: só o que é meu
   if(hit.unit) return hit.unit;
   if(hit.boat) return hit.boat;
   if(hit.hall) return village.hall;
-  if(hit.building) return hit.building.team==="rival"?null:hit.building;
+  if(hit.building) return (hit.building.team||"jogador")!==(globalThis.EQUIPE_LOCAL || "jogador")?null:hit.building;
   if(hit.sheep) return hit.sheep;
   const [wx,wy]=unproject(...view.worldAt(x,y));
   const fish=village.fishSchools.find(f=>f.amount>0&&fishContains(f,wx,wy));
@@ -19395,13 +19408,14 @@ function frameBody(now) {
   const realDt = Math.min(Math.max((now - lastFrame) / 1000, 0), .25);
   if (village.navigationQueue) village.navigationQueue().beginFrame();
   if (village.ai) village.ai.beginFrame();
-  if (typeof Lockstep !== "undefined" && Lockstep.partidaAtual) Lockstep.partidaAtual.avancar(Lockstep.partidaAtual.passosDisponiveis > 40 ? 40 : 6); // multiplayer: o servidor dita o ritmo
+  let carregandoMP = false;
+  if (typeof Lockstep !== "undefined" && Lockstep.ativo) { carregandoMP = Lockstep.partidaAtual && Lockstep.avancarNaTela ? Lockstep.avancarNaTela(Lockstep.partidaAtual) : true; } // multiplayer: só o servidor dita o ritmo (nada anda antes da sala)
   else gameClock.tick(now, speed, paused || hidden, step=>village.update(step));
   const auditUpdate=audit?performance.now()-auditStart:0;
   lastFrame = now;
   if(selectionDirtyV49){selectionDirtyV49=false;updateInterface();}
   const auditDrawStart=audit?performance.now():0;
-  view.draw(selection);
+  if (!carregandoMP) view.draw(selection); // V182: carregando a partida online — a tela de "Carregando" cobre e o mapa não é desenhado
   const auditDraw=audit?performance.now()-auditDrawStart:0;
   if (village.result && !byId("battle-result")) {
     const result = document.createElement("div");
@@ -21730,7 +21744,7 @@ class KingsHand {
     return key;
   }
   idleGap() { return MAO_DO_REI.idleMin + this.rand() * (MAO_DO_REI.idleMax - MAO_DO_REI.idleMin); }
-  rand() { return typeof this.random === "function" ? this.random() : Math.random(); }
+  rand() { return typeof this.random === "function" ? this.random() : (typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()); } // V182: conselho é coisa de tela
   pick(candidates, t, force = false) {
     const L = MAO_DO_REI.lines;
     const ok = [...new Set(candidates)].filter(k => this.can(k) && (force || this.ready(k, t))).sort((a, b) => L[a].rank - L[b].rank);
@@ -24593,7 +24607,7 @@ var LimpaTela = (() => {
   minimap.hidden=!preferencias.minimap;opcao.checked=preferencias.minimap;
   if(preferencias.minimap&&typeof view!=="undefined")view.resize();
   // Captura as entregas reais, inclusive se uma compra ocorrer antes do próximo refresh da UI.
-  if(typeof architectureOf==="function")for(const evento of ["recurso.entregue","recurso.recebido-no-posto"])architectureOf(village).bus.subscribe(evento,e=>{if(e.team!=="rival"&&e.amount>0)receber(e.type);},"limpa-tela");
+  if(typeof architectureOf==="function")for(const evento of ["recurso.entregue","recurso.recebido-no-posto"])architectureOf(village).bus.subscribe(evento,e=>{if((e.team||"jogador")===(globalThis.EQUIPE_LOCAL || "jogador")&&e.amount>0)receber(e.type);},"limpa-tela");
   return {receber,mostrar,controles,setMinimap,get aberto(){return aberto;},get jaTocou(){return jaTocou;},get minimapa(){return preferencias.minimap;}};
 })();
 
@@ -29338,14 +29352,14 @@ Object.assign(SoundEngine.prototype, {
     const zoom = typeof view !== "undefined" ? Math.max(.55, Math.min(1, .6 + view.scale * .4)) : 1;
     if (st.g) st.g.gain.setTargetAtTime(st.base * zoom, now, 1);
     if (now < st.prox) return;
-    const opcoes = A.arquivos.filter(n => n !== st.n), n = opcoes[Math.floor(Math.random() * opcoes.length)];
+    const opcoes = A.arquivos.filter(n => n !== st.n), n = opcoes[Math.floor((typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) * opcoes.length)];
     if (!this.sampleBuffers.get(n)) { this.loadSample(n); st.prox = now + 1; return; }
     const v = this.playAmbientFile(n, 0, 0, 0, 1);
     if (!v) return;
     const base = A.ganho[n] ?? .6;
     v.gain.gain.setValueAtTime(0, now); v.gain.gain.linearRampToValueAtTime(base * zoom, now + A.cruza);
     const [a, b] = A.pausa;
-    Object.assign(st, { n, g: v.gain, base, prox: now + v.duration - A.cruza + a + Math.random() * (b - a) });
+    Object.assign(st, { n, g: v.gain, base, prox: now + v.duration - A.cruza + a + (typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) * (b - a) });
   }
 });
 
@@ -29373,10 +29387,10 @@ const Bussolas = (() => {
   function ataque(mundo, alvo, de) {
     if (!alvo || !de || typeof village === "undefined") return;
     const w = mundo.world || mundo;
-    if (w !== village) return;
+    if (w !== (village.world || village)) return; // V182: no PvP o jogador 2 enxerga pela vila de lá
     const meu = alvo.team === (globalThis.EQUIPE_LOCAL || "jogador") || alvo === w.hall || alvo.owner === w || alvo.owner?.isGnomeFaction;
-    const hostil = de.team === "rival" || de.team === "inimigo";
-    if (!meu || !hostil || alvo.team === "rival") return;
+    const eu = (globalThis.EQUIPE_LOCAL || "jogador"), hostil = de.team === "inimigo" || ((de.team === "rival" || de.team === "jogador") && de.team !== eu);
+    if (!meu || !hostil) return;
     const x = alvo.x + (alvo.size ? alvo.size / 2 : 0), y = alvo.y + (alvo.size ? alvo.size / 2 : 0), t = w.time;
     const perto = ataques.find(a => Math.hypot(a.x - x, a.y - y) < ATAQUE_JUNTA);
     if (perto) { perto.t = t; perto.x = x; perto.y = y; return; }
@@ -29738,7 +29752,7 @@ const Missoes = (() => {
       atual = m;
       const its = itens(m.premio);
       const raios = Array.from({ length: 12 }, (_, i) => '<i style="--r:' + (i * 30) + 'deg"></i>').join("");
-      const faiscas = Array.from({ length: 22 }, (_, i) => '<i style="--a:' + (i * 16.4 + Math.random() * 8).toFixed(1) + 'deg;--d:' + (90 + Math.random() * 130).toFixed(0) + 'px;--t:' + (Math.random() * .25).toFixed(2) + 's"></i>').join("");
+      const faiscas = Array.from({ length: 22 }, (_, i) => '<i style="--a:' + (i * 16.4 + (typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) * 8).toFixed(1) + 'deg;--d:' + (90 + (typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) * 130).toFixed(0) + 'px;--t:' + ((typeof sorteioDaTela === "function" ? sorteioDaTela() : Math.random()) * .25).toFixed(2) + 's"></i>').join("");
       celeb.innerHTML = '<div class="ms-c-caixa"><div class="ms-c-raios" aria-hidden="true">' + raios + '</div>' +
         '<div class="ms-c-faiscas" aria-hidden="true">' + faiscas + '</div>' +
         '<div class="ms-c-bau" aria-hidden="true">' + BAU + '</div>' +
@@ -29884,7 +29898,7 @@ if (typeof village !== "undefined" && village && !village.world) { if (!(typeof 
 //             o save é COPIADO por cima dela, objeto por objeto, mantendo as funções da partida
 //             nova. Objetos que só existem no save nascem com a classe certa.
 // =========================================================
-const VERSAO_JOGO = "V181";
+const VERSAO_JOGO = "V182";
 const SAVE = { banco: "aldeia-cc", loja: "saves", chave: "continuar", autosave: 120, manter: new Set(["decos", "listeners"]),
   // classes que são só "máquina" (filas de caminho, áreas de trabalho): ficam as da partida nova, vazias
   classesNovas: new Set(["NavigationQueue", "RouteWorkspace", "SeparationGrid", "CombatSectors", "AIProximity"]) };
@@ -30979,6 +30993,7 @@ const Multijogador = (() => {
   // ------------------------------------------------------------------ partida PvP: cada um do seu lado
   function preparar(mundo, eu) {
     MUNDO = mundo; EU = eu === 2 ? 2 : 1;
+    if (typeof LOCKSTEP_DEPURAR !== "undefined" && LOCKSTEP_DEPURAR) { const up = mundo.update; mundo.update = function (dt) { if (!Lockstep.dentro) (globalThis.__updFora || (globalThis.__updFora = [])).push(dt + " " + new Error().stack.split("\n").slice(2, 8).map(l => l.trim().replace(/\(?https?:\/\/[^/]+\/aldeia\.js:(\d+):\d+\)?/, "@$1")).join(" < ")); return up.call(this, dt); }; }
     if (mundo.ai) mundo.ai.update = () => {}; // sem IA: a vila de lá é de gente
     interceptar(mundo); if (mundo.rival) { interceptar(mundo.rival); mundo.rival.humano = true; } // a vila de lá segue as regras de jogador
     // V181: cada jogador ganha a sua vila do Comandante, simples (6 aldeões coletando, casinhas, sem IA),
@@ -30995,10 +31010,20 @@ const Multijogador = (() => {
     // começo igual para os dois: a vila de cá ganhou o bônus inicial do jogo solo; a de lá ganha o mesmo
     if (mundo.rival && !mundo.rival._bonusPvP) { mundo.rival._bonusPvP = true; for (const k of Object.keys(mundo.rival.stock)) mundo.rival.stock[k] = mundo.stock[k]; }
     globalThis.EQUIPE_LOCAL = EU === 2 ? "rival" : "jogador";
+    // V182: ovelhas e rebanhos são do mapa: as duas vilas enxergam e caçam as mesmas (só o mundo as move)
+    if (mundo.rival) { mundo.rival.sheep = mundo.sheep; mundo.rival.herds = mundo.herds; }
     if (EU === 2 && mundo.rival) {
       const lá = mundo.rival;
       // fora da simulação, a vila de lá enxerga a de cá como "rival" (para a tela); dentro, nada muda
       Object.defineProperty(lá, "rival", { configurable: true, get: () => (Lockstep.dentro ? undefined : mundo), set: () => {} });
+      // V182: o que só existe no mundo (cardumes, barcos, minas, gaivotas...) a tela do jogador 2 lê do mundo;
+      // dentro da simulação continua como antes (ausente), igual no computador do jogador 1
+      for (const k of ["fishSchools", "boats", "mines", "jazidas", "seagulls", "tileLooks", "aquatic", "strategicSites", "waterSeed", "navigationRevision", "boatRoutes", "boatTerrain"]) {
+        if (k in lá) continue;
+        Object.defineProperty(lá, k, { configurable: true, enumerable: false,
+          get: () => (Lockstep.dentro ? undefined : mundo[k]),
+          set(valor) { Object.defineProperty(lá, k, { value: valor, writable: true, configurable: true, enumerable: true }); } });
+      }
       village = lá;
       if (typeof view !== "undefined") { if ("village" in view) view.village = lá; try { view.centerOn(lá.hall.x + 2, lá.hall.y + 2); } catch (e) { /* ok */ } }
     }
@@ -31085,6 +31110,51 @@ const Multijogador = (() => {
     }
   }
 
+  // ------------------------------------------------------------------ V182: "Carregando…" em vez de mostrar a partida acelerada
+  // Ao entrar (ou voltar) a partida pode estar adiantada: a simulação alcança por baixo de uma tela de
+  // carregamento, sem desenhar o mapa, e só devolve o controle quando estiver em dia.
+  const ATRASO_CARREGAR = 60, ORCAMENTO_MS = 30;
+  let carga = null;
+  function telaCarga() {
+    let el = document.getElementById("mp-carga");
+    if (!el) {
+      el = document.createElement("div"); el.id = "mp-carga"; el.className = "mp-carga";
+      el.innerHTML = '<div class="mp-carga-caixa"><p class="mp-carga-titulo">Carregando a partida…</p><div class="mp-carga-barra"><i></i></div><p class="mp-carga-nota"></p></div>';
+      document.body.appendChild(el);
+    }
+    return el;
+  }
+  function mostrarCarga(fracao, nota) {
+    if (typeof document === "undefined") return;
+    const el = telaCarga(); el.hidden = false;
+    el.querySelector("i").style.width = Math.round(Math.max(0, Math.min(1, fracao)) * 100) + "%";
+    el.querySelector(".mp-carga-nota").textContent = nota;
+  }
+  function esconderCarga() {
+    const el = typeof document !== "undefined" && document.getElementById("mp-carga"); if (!el || el.hidden) return;
+    el.hidden = true;
+    // controle de volta: câmera na sua vila, nada selecionado, painel atualizado
+    try { setSelection({ kind: "none" }); const h = village.hall; view.centerOn(h.x + 2, h.y + 2); updateInterface(); } catch (e) { /* ok */ }
+  }
+  // devolve true enquanto estiver carregando (o mapa não é desenhado)
+  function avancarNaTela(p) {
+    if (p.turnoRecebido < 0) { mostrarCarga(0, "Conectando à sala…"); return true; }
+    const falta = p.passosDisponiveis;
+    if (!carga && falta > ATRASO_CARREGAR) carga = { total: falta, feitos: 0 };
+    if (carga) {
+      const fim = performance.now() + ORCAMENTO_MS;
+      while (p.passosDisponiveis > 2 && performance.now() < fim) carga.feitos += p.avancar(8);
+      carga.total = Math.max(carga.total, carga.feitos + p.passosDisponiveis);
+      if (p.passosDisponiveis <= 2) { carga = null; esconderCarga(); return false; }
+      mostrarCarga(carga.feitos / carga.total, "Alcançando o que aconteceu: " + Math.round(Lockstep.numeroPasso * Lockstep.PASSO) + " s de jogo");
+      return true;
+    }
+    esconderCarga();
+    p.avancar(6);
+    return false;
+  }
+  if (typeof Lockstep !== "undefined") Lockstep.avancarNaTela = avancarNaTela;
+
   // ------------------------------------------------------------------ selo da partida online
   function selo() {
     if (typeof document === "undefined" || typeof innerWidth !== "number" || !Lockstep.ativo) return;
@@ -31113,6 +31183,11 @@ const Multijogador = (() => {
 .mp-vazio{color:#c2ad86!important;font-size:13px!important;justify-content:center!important;text-align:center}
 .mp-mini{padding:5px 10px;border:2px solid #0c0704;border-radius:4px;background:#6b5539;color:#fff;font:700 13px/1 system-ui,sans-serif;cursor:pointer}.mp-mini.ok{background:linear-gradient(#e9c66f,#b9832f);color:#2a1808}
 .mp-codigo-box{margin:8px 0;color:#f4e8c8;font-size:13px}.mp-codigo-box summary{cursor:pointer;color:#c2ad86;margin-bottom:6px}
+.mp-carga{position:fixed;inset:0;z-index:400;display:grid;place-items:center;background:radial-gradient(#2a1d11f0,#0c0704fa);touch-action:none}.mp-carga[hidden]{display:none}
+.mp-carga-caixa{width:min(360px,86vw);padding:22px 20px;border:3px solid #0c0704;border-radius:10px;background:#3a2a18;box-shadow:inset 0 0 0 2px #e8c27a44,0 10px 30px #000c;text-align:center;color:#f4e8c8}
+.mp-carga-titulo{margin:0 0 14px;font:700 20px/1.2 var(--font-display,serif);color:#f2d08a;text-shadow:2px 2px 0 #0c0704}
+.mp-carga-barra{height:14px;border:2px solid #0c0704;border-radius:7px;background:#1a120b;overflow:hidden}.mp-carga-barra i{display:block;height:100%;width:0;background:linear-gradient(90deg,#9ee07a,#e6f59a);transition:width .15s}
+.mp-carga-nota{margin:10px 0 0;font-size:13px;color:#c2ad86}
 .mp-selo{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:60;padding:5px 12px;border:2px solid #0c0704;border-radius:8px;background:#2a1d11e6;color:#f4e8c8;font:600 13px/1.2 system-ui,sans-serif;pointer-events:none;white-space:nowrap}.mp-selo b{color:#f2d08a;letter-spacing:.1em}.mp-erro{color:#ff9f88}`;
     document.head.appendChild(css);
   }

@@ -115,6 +115,7 @@ const Multijogador = (() => {
   // ------------------------------------------------------------------ partida PvP: cada um do seu lado
   function preparar(mundo, eu) {
     MUNDO = mundo; EU = eu === 2 ? 2 : 1;
+    if (typeof LOCKSTEP_DEPURAR !== "undefined" && LOCKSTEP_DEPURAR) { const up = mundo.update; mundo.update = function (dt) { if (!Lockstep.dentro) (globalThis.__updFora || (globalThis.__updFora = [])).push(dt + " " + new Error().stack.split("\n").slice(2, 8).map(l => l.trim().replace(/\(?https?:\/\/[^/]+\/aldeia\.js:(\d+):\d+\)?/, "@$1")).join(" < ")); return up.call(this, dt); }; }
     if (mundo.ai) mundo.ai.update = () => {}; // sem IA: a vila de lá é de gente
     interceptar(mundo); if (mundo.rival) { interceptar(mundo.rival); mundo.rival.humano = true; } // a vila de lá segue as regras de jogador
     // V181: cada jogador ganha a sua vila do Comandante, simples (6 aldeões coletando, casinhas, sem IA),
@@ -131,10 +132,20 @@ const Multijogador = (() => {
     // começo igual para os dois: a vila de cá ganhou o bônus inicial do jogo solo; a de lá ganha o mesmo
     if (mundo.rival && !mundo.rival._bonusPvP) { mundo.rival._bonusPvP = true; for (const k of Object.keys(mundo.rival.stock)) mundo.rival.stock[k] = mundo.stock[k]; }
     globalThis.EQUIPE_LOCAL = EU === 2 ? "rival" : "jogador";
+    // V182: ovelhas e rebanhos são do mapa: as duas vilas enxergam e caçam as mesmas (só o mundo as move)
+    if (mundo.rival) { mundo.rival.sheep = mundo.sheep; mundo.rival.herds = mundo.herds; }
     if (EU === 2 && mundo.rival) {
       const lá = mundo.rival;
       // fora da simulação, a vila de lá enxerga a de cá como "rival" (para a tela); dentro, nada muda
       Object.defineProperty(lá, "rival", { configurable: true, get: () => (Lockstep.dentro ? undefined : mundo), set: () => {} });
+      // V182: o que só existe no mundo (cardumes, barcos, minas, gaivotas...) a tela do jogador 2 lê do mundo;
+      // dentro da simulação continua como antes (ausente), igual no computador do jogador 1
+      for (const k of ["fishSchools", "boats", "mines", "jazidas", "seagulls", "tileLooks", "aquatic", "strategicSites", "waterSeed", "navigationRevision", "boatRoutes", "boatTerrain"]) {
+        if (k in lá) continue;
+        Object.defineProperty(lá, k, { configurable: true, enumerable: false,
+          get: () => (Lockstep.dentro ? undefined : mundo[k]),
+          set(valor) { Object.defineProperty(lá, k, { value: valor, writable: true, configurable: true, enumerable: true }); } });
+      }
       village = lá;
       if (typeof view !== "undefined") { if ("village" in view) view.village = lá; try { view.centerOn(lá.hall.x + 2, lá.hall.y + 2); } catch (e) { /* ok */ } }
     }
@@ -221,6 +232,51 @@ const Multijogador = (() => {
     }
   }
 
+  // ------------------------------------------------------------------ V182: "Carregando…" em vez de mostrar a partida acelerada
+  // Ao entrar (ou voltar) a partida pode estar adiantada: a simulação alcança por baixo de uma tela de
+  // carregamento, sem desenhar o mapa, e só devolve o controle quando estiver em dia.
+  const ATRASO_CARREGAR = 60, ORCAMENTO_MS = 30;
+  let carga = null;
+  function telaCarga() {
+    let el = document.getElementById("mp-carga");
+    if (!el) {
+      el = document.createElement("div"); el.id = "mp-carga"; el.className = "mp-carga";
+      el.innerHTML = '<div class="mp-carga-caixa"><p class="mp-carga-titulo">Carregando a partida…</p><div class="mp-carga-barra"><i></i></div><p class="mp-carga-nota"></p></div>';
+      document.body.appendChild(el);
+    }
+    return el;
+  }
+  function mostrarCarga(fracao, nota) {
+    if (typeof document === "undefined") return;
+    const el = telaCarga(); el.hidden = false;
+    el.querySelector("i").style.width = Math.round(Math.max(0, Math.min(1, fracao)) * 100) + "%";
+    el.querySelector(".mp-carga-nota").textContent = nota;
+  }
+  function esconderCarga() {
+    const el = typeof document !== "undefined" && document.getElementById("mp-carga"); if (!el || el.hidden) return;
+    el.hidden = true;
+    // controle de volta: câmera na sua vila, nada selecionado, painel atualizado
+    try { setSelection({ kind: "none" }); const h = village.hall; view.centerOn(h.x + 2, h.y + 2); updateInterface(); } catch (e) { /* ok */ }
+  }
+  // devolve true enquanto estiver carregando (o mapa não é desenhado)
+  function avancarNaTela(p) {
+    if (p.turnoRecebido < 0) { mostrarCarga(0, "Conectando à sala…"); return true; }
+    const falta = p.passosDisponiveis;
+    if (!carga && falta > ATRASO_CARREGAR) carga = { total: falta, feitos: 0 };
+    if (carga) {
+      const fim = performance.now() + ORCAMENTO_MS;
+      while (p.passosDisponiveis > 2 && performance.now() < fim) carga.feitos += p.avancar(8);
+      carga.total = Math.max(carga.total, carga.feitos + p.passosDisponiveis);
+      if (p.passosDisponiveis <= 2) { carga = null; esconderCarga(); return false; }
+      mostrarCarga(carga.feitos / carga.total, "Alcançando o que aconteceu: " + Math.round(Lockstep.numeroPasso * Lockstep.PASSO) + " s de jogo");
+      return true;
+    }
+    esconderCarga();
+    p.avancar(6);
+    return false;
+  }
+  if (typeof Lockstep !== "undefined") Lockstep.avancarNaTela = avancarNaTela;
+
   // ------------------------------------------------------------------ selo da partida online
   function selo() {
     if (typeof document === "undefined" || typeof innerWidth !== "number" || !Lockstep.ativo) return;
@@ -249,6 +305,11 @@ const Multijogador = (() => {
 .mp-vazio{color:#c2ad86!important;font-size:13px!important;justify-content:center!important;text-align:center}
 .mp-mini{padding:5px 10px;border:2px solid #0c0704;border-radius:4px;background:#6b5539;color:#fff;font:700 13px/1 system-ui,sans-serif;cursor:pointer}.mp-mini.ok{background:linear-gradient(#e9c66f,#b9832f);color:#2a1808}
 .mp-codigo-box{margin:8px 0;color:#f4e8c8;font-size:13px}.mp-codigo-box summary{cursor:pointer;color:#c2ad86;margin-bottom:6px}
+.mp-carga{position:fixed;inset:0;z-index:400;display:grid;place-items:center;background:radial-gradient(#2a1d11f0,#0c0704fa);touch-action:none}.mp-carga[hidden]{display:none}
+.mp-carga-caixa{width:min(360px,86vw);padding:22px 20px;border:3px solid #0c0704;border-radius:10px;background:#3a2a18;box-shadow:inset 0 0 0 2px #e8c27a44,0 10px 30px #000c;text-align:center;color:#f4e8c8}
+.mp-carga-titulo{margin:0 0 14px;font:700 20px/1.2 var(--font-display,serif);color:#f2d08a;text-shadow:2px 2px 0 #0c0704}
+.mp-carga-barra{height:14px;border:2px solid #0c0704;border-radius:7px;background:#1a120b;overflow:hidden}.mp-carga-barra i{display:block;height:100%;width:0;background:linear-gradient(90deg,#9ee07a,#e6f59a);transition:width .15s}
+.mp-carga-nota{margin:10px 0 0;font-size:13px;color:#c2ad86}
 .mp-selo{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:60;padding:5px 12px;border:2px solid #0c0704;border-radius:8px;background:#2a1d11e6;color:#f4e8c8;font:600 13px/1.2 system-ui,sans-serif;pointer-events:none;white-space:nowrap}.mp-selo b{color:#f2d08a;letter-spacing:.1em}.mp-erro{color:#ff9f88}`;
     document.head.appendChild(css);
   }

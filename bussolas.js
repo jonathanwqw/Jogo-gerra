@@ -19,10 +19,10 @@ const Bussolas = (() => {
   function ataque(mundo, alvo, de) {
     if (!alvo || !de || typeof village === "undefined") return;
     const w = mundo.world || mundo;
-    if (w !== village) return;
+    if (w !== (village.world || village)) return; // V182: no PvP o jogador 2 enxerga pela vila de lá
     const meu = alvo.team === (globalThis.EQUIPE_LOCAL || "jogador") || alvo === w.hall || alvo.owner === w || alvo.owner?.isGnomeFaction;
-    const hostil = de.team === "rival" || de.team === "inimigo";
-    if (!meu || !hostil || alvo.team === "rival") return;
+    const eu = (globalThis.EQUIPE_LOCAL || "jogador"), hostil = de.team === "inimigo" || ((de.team === "rival" || de.team === "jogador") && de.team !== eu);
+    if (!meu || !hostil) return;
     const x = alvo.x + (alvo.size ? alvo.size / 2 : 0), y = alvo.y + (alvo.size ? alvo.size / 2 : 0), t = w.time;
     const perto = ataques.find(a => Math.hypot(a.x - x, a.y - y) < ATAQUE_JUNTA);
     if (perto) { perto.t = t; perto.x = x; perto.y = y; return; }

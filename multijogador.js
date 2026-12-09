@@ -17,7 +17,7 @@ const Multijogador = (() => {
   const DEVOLVE_ERRO = new Set(["trainSquad", "buyPotion", "placeBuilding", "placeWall", "trainFishingBoat", "comprarIngrediente"]); // a tela mostra o texto se vier string
   // ações sobre tropas rodam no mundo (é lá que vivem tropas e esquadrões); as de economia, na vila de quem mandou
   const NO_MUNDO = new Set(["moveSquad", "attackWith", "stopSquad", "orderMove"]); // posturas e rondas rodam na vila de quem mandou (time certo)
-  let aplicando = false, MUNDO = null, EU = 1;
+  let aplicando = false, MUNDO = null, EU = 1, ordemDe = 0;
 
   // ------------------------------------------------------------------ referências
   function ref(v, x) {
@@ -94,7 +94,7 @@ const Multijogador = (() => {
     if (!lado || !METODOS.includes(o.m) || typeof lado[o.m] !== "function") return;
     const args = (o.a || []).map(x => desref(v, x));
     if (!donoDe(v, o.j, args)) return;
-    aplicando = true; try { lado[o.m](...args); } finally { aplicando = false; }
+    aplicando = true; ordemDe = o.j === 2 ? 2 : 1; try { lado[o.m](...args); } finally { aplicando = false; ordemDe = 0; }
   };
   // só mexe no que é seu: aldeões, prédios e tropas do próprio time
   function donoDe(v, j, args) {
@@ -117,6 +117,12 @@ const Multijogador = (() => {
     MUNDO = mundo; EU = eu === 2 ? 2 : 1;
     if (typeof LOCKSTEP_DEPURAR !== "undefined" && LOCKSTEP_DEPURAR) { const up = mundo.update; mundo.update = function (dt) { if (!Lockstep.dentro) (globalThis.__updFora || (globalThis.__updFora = [])).push(dt + " " + new Error().stack.split("\n").slice(2, 8).map(l => l.trim().replace(/\(?https?:\/\/[^/]+\/aldeia\.js:(\d+):\d+\)?/, "@$1")).join(" < ")); return up.call(this, dt); }; }
     if (mundo.ai) mundo.ai.update = () => {}; // sem IA: a vila de lá é de gente
+    // V186: cada aviso do topo vai só para o dono — a vila de cá é do jogador 1, a de lá do 2;
+    // um aviso que nasce de uma ordem vai para quem deu a ordem
+    if (typeof showToast === "function") {
+      mundo.onMessage = msg => { if ((ordemDe || 1) === EU) showToast(msg); };
+      if (mundo.rival) mundo.rival.onMessage = msg => { if (EU === 2) showToast(msg); };
+    }
     interceptar(mundo); if (mundo.rival) { interceptar(mundo.rival); mundo.rival.humano = true; } // a vila de lá segue as regras de jogador
     // V181: cada jogador ganha a sua vila do Comandante, simples (6 aldeões coletando, casinhas, sem IA),
     // a do jogador 1 perto da vila de cá e a do 2 na posição espelhada, perto da vila de lá
@@ -125,6 +131,7 @@ const Multijogador = (() => {
       mundo.gnomes = VilaGnoma.simples(mundo, h, [h.x + 32, h.y + 12], "gnomos");
       mundo.gnomes2 = VilaGnoma.simples(mundo, r, [r.x - 32, r.y - 12], "gnomos2");
       mundo.rival.gnomes = mundo.gnomes2; // a vila de lá compra no Comandante dela
+      if (mundo.gnomes) mundo.gnomes.dono = mundo; if (mundo.gnomes2) mundo.gnomes2.dono = mundo.rival; // avisos do Comandante vão para o dono
       mundo.alquimiaPvP = mundo.rival.alquimiaPvP = true; // poções e tropas mágicas liberadas desde o começo
       // missões para os dois, sorteadas e premiadas dentro da simulação (iguais nos dois computadores)
       if (typeof Missoes !== "undefined") { Missoes.iniciar(mundo); Missoes.iniciar(mundo.rival); Lockstep.aoPasso = W => { Missoes.passo(W); if (W.rival) Missoes.passo(W.rival); }; }

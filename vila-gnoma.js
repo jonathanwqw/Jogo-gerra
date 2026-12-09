@@ -95,7 +95,7 @@ class GnomeVillage extends Village {
   if(this.lost)return;this.lost=true;this.relation="perdidos";this.hall.dead=true;this.hall.hp=0;this.hall.queue=0;this.hall.workerOrders=[];this.job=null;
   for(const w of this.workers){this.clear(w);w.dead=true;w.hp=0;}this.workers=[];
   for(const b of this.buildings){b.dead=true;b.hp=0;this.world.occupy(b,false);}this.buildings=[];this.world.occupy(this.hall,false);
-  this.world.onMessage("A vila do Comandante foi perdida.");
+  (this.dono || this.world).onMessage("A vila do Comandante foi perdida."); // V186: no PvP, só o dono deste Comandante vê
  }
  tick(dt){
   if(this.lost)return;

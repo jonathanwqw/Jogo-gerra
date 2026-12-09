@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "7d6409e212ecbaf7",
+    "version": "3b0d87876e0c1876",
     "dependencies": []
   },
   {
@@ -625,7 +625,7 @@
     "path": "index-dev.html",
     "type": "other",
     "group": "engine",
-    "version": "9e221b158b6075de",
+    "version": "1238013ce7ca8ae7",
     "dependencies": [
       "file:manifest.webmanifest",
       "file:icones/icone.svg",
@@ -773,7 +773,7 @@
     "path": "index.html",
     "type": "other",
     "group": "engine",
-    "version": "2845630cbbe97090",
+    "version": "9e9bfe8c8b634d66",
     "dependencies": [
       "file:manifest.webmanifest",
       "file:icones/icone.svg",
@@ -941,7 +941,7 @@
     "path": "multijogador.js",
     "type": "other",
     "group": "engine",
-    "version": "d53ab6f297b086c0",
+    "version": "98cca7d71fdd871b",
     "dependencies": []
   },
   {
@@ -1317,7 +1317,7 @@
     "path": "salvar.js",
     "type": "other",
     "group": "engine",
-    "version": "bdfec7887a1bd42e",
+    "version": "2e51bdb2f86de75f",
     "dependencies": []
   },
   {
@@ -4829,7 +4829,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "2357e75c99617d18",
+    "version": "f69b09242e96b887",
     "dependencies": []
   },
   {
@@ -4911,7 +4911,7 @@
     "path": "vila-gnoma.js",
     "type": "other",
     "group": "engine",
-    "version": "70ccca753af01798",
+    "version": "ed4475aa865ba400",
     "dependencies": []
   }
 ]

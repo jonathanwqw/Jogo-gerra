@@ -9,20 +9,22 @@ const Rede = (() => {
     if (typeof location === "undefined" || !location.host) return null;
     return (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws";
   }
-  // V183: peneiras — versão igual, nenhum turno pulado, reconexão sozinha (só pega o que faltou),
-  // alinhamento conferido pelo servidor antes de a partida seguir.
+  const PULSO_MS = 5_000, SEM_RESPOSTA_MS = 15_000, PRAZO_VOLTA_MS = 90_000;
   const versaoLocal = () => (typeof VERSAO_JOGO !== "undefined" ? VERSAO_JOGO : null);
   function conectar(url = urlPadrao(), eventos = {}) {
     const Ws = typeof WebSocket !== "undefined" ? WebSocket : null;
     if (!Ws || !url) throw new Error("Sem WebSocket neste ambiente.");
     const fila = [], info = { codigo: null, voce: null, semente: null, chave: null, jogadores: [], partida: null, alinharAte: null, alinhadoEnviado: false, esperandoSeguir: false, progressoOutro: null };
     let ws = null, fechadoDePropósito = false, tentativas = 0, voltarPedido = null, mundo = null, ultimoProgresso = 0;
+    let proximaTentativa = null, pulso = null, desconectouEm = null, ultimaResposta = 0;
     const emitir = (nome, dado) => { try { eventos[nome] && eventos[nome](dado, info); } catch (e) { console.warn("evento", nome, e); } };
-    const mandar = m => { if (info.encerrada || info.reconstruindo) return false; const t = JSON.stringify(m); if (ws && ws.readyState === 1) ws.send(t); else fila.push(t); };
+    const mandar = m => { if (info.encerrada || info.reconstruindo) return false; const t = JSON.stringify(m); if (ws?.readyState === 1 && (!voltarPedido || info.retomada)) { ws.send(t); return true; }
+      if (!voltarPedido) fila.push(t);
+      return false; };
     function encerrar(m) {
       info.encerrada = true; info.esperandoSeguir = true;
       info.motivoFim = m.mensagem || (m.motivo === "abandono" ? "O adversário abandonou a partida." : "Fim de partida.");
-      info.partida?.interromper(); fechadoDePropósito = true;
+      info.partida?.interromper(); fechadoDePropósito = true; pararRecuperacao();
       try { localStorage.removeItem("aldeia-partida-online"); } catch (e) { /* sem armazenamento */ }
     }
     // peneira: só avisa "alinhado" quando chegou exatamente ao último turno pedido
@@ -33,30 +35,91 @@ const Rede = (() => {
       info.alinhadoEnviado = true;
       mandar({ t: "alinhado", passo: Lockstep.numeroPasso, h: Lockstep.hash(mundo || p.mundo) });
     }
+    let ultimoTurnoServidor = -1;
+    function pedirFaltantes() {
+      const p = info.partida;
+      if (p && ultimoTurnoServidor > p.turnoRecebido && !p.pedindoFalta) {
+        p.pedindoFalta = mandar({ t: "turnos", desde: p.turnoRecebido + 1 });
+      }
+    }
     function receberTurno(n, ordens) {
       const p = info.partida; if (!p) return;
-      if (n > p.turnoRecebido + 1 && !p.pedindoFalta) { p.pedindoFalta = true; mandar({ t: "turnos", desde: p.turnoRecebido + 1 }); } // peneira: buraco na sequência
+      ultimoTurnoServidor = Math.max(ultimoTurnoServidor, n);
       p.receber(n, ordens);
+      pedirFaltantes();
+    }
+    function receberHistorico(m) {
+      const p = info.partida; if (!p) return;
+      p.pedindoFalta = false;
+      if (Number.isSafeInteger(m.ate)) ultimoTurnoServidor = Math.max(ultimoTurnoServidor, m.ate);
+      for (const t of m.turnos) p.receber(t.n, t.ordens);
+      pedirFaltantes();
+    }
+    function reconstruir(m) {
+      if (info.reconstruindo) return;
+      info.reconstruindo = true; info.esperandoSeguir = true;
+      info.partida?.interromper();
+      fechadoDePropósito = true; pararRecuperacao();
+      const busca = new URLSearchParams(location.search);
+      busca.set("semente", String(m.semente ?? info.semente));
+      busca.set("eu", String(m.voce ?? info.voce));
+      if ("?" + busca.toString() === location.search) location.reload();
+      else location.replace("?" + busca.toString());
+    }
+    function pedirVolta(socket) {
+      if (!voltarPedido || socket?.readyState !== 1) return;
+      const p = info.partida;
+      socket.send(JSON.stringify({ t: "voltar", ...voltarPedido, versao: versaoLocal(), desde: p ? p.turnoRecebido + 1 : 0 }));
+    }
+    function pararRecuperacao() {
+      clearTimeout(proximaTentativa); proximaTentativa = null;
+      clearInterval(pulso); pulso = null;
+      globalThis.removeEventListener?.("online", reavaliar);
+      globalThis.document?.removeEventListener?.("visibilitychange", aoVoltarParaAba);
+    }
+    function aoVoltarParaAba() {
+      if (document.visibilityState === "visible") reavaliar();
+    }
+    function reavaliar() {
+      if (fechadoDePropósito || !voltarPedido) return;
+      if (!ws || ws.readyState >= 2) {
+        clearTimeout(proximaTentativa); proximaTentativa = null; abrir();
+      } else if (ws.readyState === 1) {
+        ws.send(JSON.stringify({ t: "ping" }));
+      }
+    }
+    function tratarQueda(socket, evento) {
+      if (socket !== ws) return;
+      ws = null; info.retomada = false; info.jogadores = [];
+      emitir("fechada");
+      if (fechadoDePropósito || !voltarPedido) return;
+      desconectouEm ??= Date.now();
+      if (evento?.code === 4001 || Date.now() - desconectouEm >= PRAZO_VOLTA_MS) {
+        const mensagem = evento?.code === 4001 ? "Esta partida foi aberta em outra aba ou aparelho." : "A sala ficou sem conexão por muito tempo. Volte ao menu para verificar a partida.";
+        const fim = { t: "fim", motivo: "conexao", mensagem };
+        encerrar(fim); emitir("fim", fim); return;
+      }
+      const espera = Math.min(2000, 200 * 2 ** Math.min(tentativas++, 4));
+      proximaTentativa = setTimeout(() => { proximaTentativa = null; abrir(); }, espera);
+      emitir("reconectando", { espera, tentativa: tentativas });
     }
     function abrir() {
-      if (fechadoDePropósito || info.encerrada) return;
-      ws = new Ws(url);
-      ws.onopen = () => {
+      if (fechadoDePropósito || info.encerrada || (ws && ws.readyState <= 1)) return;
+      const socket = ws = new Ws(url);
+      ultimaResposta = Date.now();
+      socket.onopen = () => {
+        if (socket !== ws) return;
+        ultimaResposta = Date.now();
         info.jaConectou = true;
-        if (voltarPedido) { const p = info.partida; ws.send(JSON.stringify({ t: "voltar", codigo: voltarPedido.codigo, chave: voltarPedido.chave, versao: versaoLocal(), desde: p ? p.turnoRecebido + 1 : 0 })); }
-        while (fila.length) ws.send(fila.shift());
+        if (voltarPedido) pedirVolta(socket);
+        else while (fila.length) socket.send(fila.shift());
         emitir("aberta");
       };
-      ws.onerror = () => emitir("falha");
-      ws.onclose = () => {
-        emitir("fechada");
-        // peneira: a internet piscou — reconecta sozinho e pega só os turnos que faltaram (sem recarregar)
-        if (!fechadoDePropósito && voltarPedido) {
-          if (tentativas < 8) { const espera = Math.min(8000, 800 * 2 ** tentativas++); setTimeout(abrir, espera); emitir("reconectando", { espera, tentativa: tentativas }); }
-          else { const fim = { t: "fim", motivo: "conexao", mensagem: "Não foi possível voltar à partida após 8 tentativas. Volte ao menu e tente novamente." }; encerrar(fim); emitir("fim", fim); }
-        }
-      };
-      ws.onmessage = async ev => {
+      socket.onerror = () => { if (socket === ws) emitir("falha"); };
+      socket.onclose = evento => tratarQueda(socket, evento);
+      socket.onmessage = async ev => {
+        if (socket !== ws) return;
+        ultimaResposta = Date.now();
         let m; try { m = JSON.parse(typeof ev.data === "string" ? ev.data : String(ev.data)); } catch (e) { return; }
         if (info.encerrada) return;
         switch (m.t) {
@@ -67,13 +130,22 @@ const Rede = (() => {
           case "jogadores": case "caiu": case "voltou": info.jogadores = m.jogadores || info.jogadores;
             if (m.t === "caiu") { info.caiuEm = Date.now(); info.esperaMs = m.esperaMs; info.motivoDesconexao = m.motivo || null; info.versaoEsperada = m.versaoEsperada || null; }
             else if (m.t === "voltou") { info.caiuEm = null; info.motivoDesconexao = null; info.versaoEsperada = null; } break;
-          case "retomar":
+          case "pong":
+            if (info.retomada && m.jogadores) info.jogadores = m.jogadores;
+            break;
+          case "retomar": {
+            const sala = salaDaURL();
+            if (sala && (sala.semente !== m.semente || sala.eu !== m.voce)) { reconstruir(m); return; }
+            info.retomada = true;
+            desconectouEm = null;
+            if (!m.alinhamentoPendente) { info.alinharAte = null; info.esperandoSeguir = false; info.alinhadoEnviado = false; }
             Object.assign(info, { codigo: m.codigo, voce: m.voce, semente: m.semente, jogadores: m.jogadores });
             info.motivoDesconexao = null; info.versaoEsperada = null;
             tentativas = 0;
-            if (info.partida) for (const t of m.turnos) receberTurno(t.n, t.ordens);
+            receberHistorico(m);
             break;
-          case "faltantes": if (info.partida) { info.partida.pedindoFalta = false; for (const t of m.turnos) info.partida.receber(t.n, t.ordens); } break;
+          }
+          case "faltantes": receberHistorico(m); break;
           case "turno": receberTurno(m.n, m.ordens); break;
           case "alinhar": info.jogadores = m.jogadores || info.jogadores; info.alinharAte = m.ate; info.alinhadoEnviado = false; info.esperandoSeguir = true; info.progressoOutro = null; verificarAlinhamento(); break;
           case "seguir":
@@ -86,19 +158,7 @@ const Rede = (() => {
             break;
           case "fim": encerrar(m); break;
           case "progresso": info.progressoOutro = m.fracao; break;
-          case "refazer": {
-            if (info.reconstruindo) return;
-            info.reconstruindo = true; info.esperandoSeguir = true;
-            info.partida?.interromper();
-            fechadoDePropósito = true;
-            // Recria do turno zero com a semente e o lado confirmados pelo servidor.
-            const busca = new URLSearchParams(location.search);
-            busca.set("semente", String(m.semente ?? info.semente));
-            busca.set("eu", String(m.voce ?? info.voce));
-            if ("?" + busca.toString() === location.search) location.reload();
-            else location.replace("?" + busca.toString());
-            break;
-          }
+          case "refazer": reconstruir(m); break;
           case "erro":
             if (voltarPedido) {
               const fim = { t: "fim", motivo: "sala", mensagem: m.motivo || "O servidor não conseguiu retomar esta partida. Volte ao menu e crie outra sala." };
@@ -127,7 +187,22 @@ const Rede = (() => {
       criar: nome => mandar({ t: "criar", nome }),
       entrar: (codigo, nome) => mandar({ t: "entrar", codigo, nome }),
       pronto: (sim = true) => mandar({ t: "pronto", pronto: sim }),
-      voltar: (codigo, chave) => { info.chave = chave; voltarPedido = { codigo, chave }; if (ws.readyState === 1) ws.send(JSON.stringify({ t: "voltar", codigo, chave, versao: versaoLocal(), desde: info.partida ? info.partida.turnoRecebido + 1 : 0 })); },
+      voltar(codigo, chave) {
+        const primeira = !voltarPedido;
+        info.chave = chave; voltarPedido = { codigo, chave };
+        pedirVolta(ws);
+        if (!primeira) return;
+        globalThis.addEventListener?.("online", reavaliar);
+        globalThis.document?.addEventListener?.("visibilitychange", aoVoltarParaAba);
+        pulso = setInterval(() => {
+          const socket = ws;
+          if (!socket) return;
+          if (Date.now() - ultimaResposta >= SEM_RESPOSTA_MS) {
+            tratarQueda(socket);
+            try { socket.close(); } catch (e) { /* transporte já caiu */ }
+          } else if (socket.readyState === 1) socket.send(JSON.stringify({ t: "ping" }));
+        }, PULSO_MS);
+      },
       ordem: ordem => mandar({ t: "ordem", ordem }),
       hash: (passo, h) => mandar({ t: "hash", passo, h }),
       progresso: fracao => { const agora = Date.now(); if (agora - ultimoProgresso > 300) { ultimoProgresso = agora; mandar({ t: "progresso", fracao }); } },
@@ -139,7 +214,7 @@ const Rede = (() => {
         info.partida = Lockstep.partida(v, { enviarHash: (p, h) => mandar({ t: "hash", passo: p, h }), aoAvancar: () => verificarAlinhamento() });
         info.partida.mundo = v; Lockstep.partidaAtual = info.partida; return info.partida;
       },
-      fechar: () => { fechadoDePropósito = true; try { ws.close(); } catch (e) { /* ok */ } },
+      fechar: () => { fechadoDePropósito = true; pararRecuperacao(); try { ws?.close(); } catch (e) { /* ok */ } },
       get aberta() { return Boolean(ws && ws.readyState === 1); }
     };
   }
@@ -169,11 +244,10 @@ if (typeof document !== "undefined" && typeof innerWidth === "number" && typeof 
     const ligar = () => {
       if (typeof village === "undefined") return;
       const r = Rede.conectar(undefined, {
-        fechada: () => typeof showToast === "function" && showToast("Conexão com a sala perdida. Recarregue para voltar."),
         dessincronia: m => { console.error("Dessincronia no passo", m.passo, m.hashes); if (typeof Multijogador !== "undefined") Multijogador.dessinc = true; },
         fim: m => { try { localStorage.removeItem("aldeia-partida-online"); } catch (e) { /* ok */ } if (typeof showToast === "function") showToast(m.mensagem || (m.motivo === "abandono" ? "O adversário abandonou a partida." : "Fim de partida.")); },
         caiu: m => typeof showToast === "function" && showToast("O outro jogador caiu. A partida espera por ele."),
-        voltou: () => typeof showToast === "function" && showToast("O outro jogador voltou."),
+        voltou: m => m.numero !== globalThis.salaAtual?.info.voce && typeof showToast === "function" && showToast("O outro jogador voltou."),
         erro: m => typeof showToast === "function" && showToast(m.motivo)
       });
       try { localStorage.setItem("aldeia-partida-online", JSON.stringify({ busca: location.search, codigo: sala.codigo, chave: sala.chave, eu: sala.eu, quando: Date.now() })); } catch (e) { /* sem armazenamento */ } // V185: para voltar pelo link

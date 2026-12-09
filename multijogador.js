@@ -94,7 +94,8 @@ const Multijogador = (() => {
         const base = propria || Object.getPrototypeOf(this)[m];
         if (!online(this)) return base.apply(this, a);
         let args; try { args = a.map(x => ref(MUNDO, x)); } catch (e) { console.warn("ação sem rede:", m, e.message); return DEVOLVE_ERRO.has(m) ? "Ação indisponível no multijogador." : false; }
-        salaAtual.ordem({ t: "chamar", m, a: args });
+        const enviada = salaAtual.ordem({ t: "chamar", m, a: args });
+        if (!enviada) return DEVOLVE_ERRO.has(m) ? "Reconectando à sala. Tente a ação novamente quando voltar." : false;
         return DEVOLVE_ERRO.has(m) ? (m === "placeBuilding" ? true : null) : true;
       };
     }
@@ -308,10 +309,14 @@ const Multijogador = (() => {
     }
     return el;
   }
-  // V183: a mesma tela mostra quem está conectado; parada nos 99% enquanto o adversário não está online
+  // A presença dos dois lados vem da sala confirmada pelo servidor.
   function conexoes() {
-    const r = globalThis.salaAtual, js = r?.info?.jogadores || [], outro = js.find(j => j.numero !== EU);
-    return { eu: Boolean(r?.aberta), outro: Boolean(outro?.conectado), outroConhecido: Boolean(outro), outroAlinhado: Boolean(outro?.alinhado), versaoIncompativel: Boolean(outro?.versaoIncompativel), caiuEm: r?.info?.caiuEm, esperaMs: r?.info?.esperaMs };
+    const r = globalThis.salaAtual, info = r?.info || {};
+    const eu = Boolean(r?.aberta && info.retomada);
+    const outro = eu ? info.jogadores.find(j => j.numero !== info.voce) : null;
+    return { eu, outro: Boolean(outro?.naPartida), conectandoOutro: Boolean(outro?.conectado && !outro.naPartida),
+      outroConhecido: Boolean(outro), outroAlinhado: Boolean(outro?.alinhado),
+      versaoIncompativel: Boolean(outro?.versaoIncompativel), caiuEm: info.caiuEm, esperaMs: info.esperaMs };
   }
   function mostrarCarga(fracao, nota, titulo = "Carregando a partida…") {
     if (typeof document === "undefined") return;
@@ -320,8 +325,8 @@ const Multijogador = (() => {
     el.querySelector(".mp-carga-titulo").textContent = titulo;
     el.querySelector(".mp-carga-nota").textContent = nota;
     const on = conexoes(), linha = (nome, ok, txt) => '<li class="' + (ok ? "on" : "off") + '"><i></i>' + nome + ' <b>' + txt + '</b></li>';
-    const estadoOutro = on.versaoIncompativel ? "versão incompatível" : !on.outroConhecido ? "estado não recebido" : !on.outro ? "desconectado" : on.outroAlinhado ? "sincronizado" : "ligado · a sincronizar";
-    const html = linha("Você", on.eu, on.eu ? "conectado" : "sem conexão") + linha("Adversário", on.outro, estadoOutro);
+    const estadoOutro = on.versaoIncompativel ? "versão incompatível" : !on.outroConhecido ? "estado não recebido" : on.conectandoOutro ? "entrando na partida" : !on.outro ? "sem conexão com a sala" : on.outroAlinhado ? "na partida" : "na sala · preparando";
+    const html = linha("Você", on.eu, on.eu ? "na sala" : "confirmando ligação") + linha("Adversário", on.outro, estadoOutro);
     const st = el.querySelector(".mp-carga-status"); if (st.innerHTML !== html) st.innerHTML = html;
   }
   let recentrar = true; // depois que VOCÊ carregar (entrada ou volta), a câmera vai para a sua vila
@@ -335,13 +340,19 @@ const Multijogador = (() => {
   // V183: o que a tela de espera mostra quando não é você que está carregando
   function telaDeEspera(p) {
     const on = conexoes(), info = globalThis.salaAtual?.info || {};
-    if (!on.eu) { if (info.jaConectou) mostrarCarga(.99, "A sua internet caiu. Reconectando sozinho…", "Reconectando…"); else mostrarCarga(.05, "Conectando à sala…", "Carregando a partida…"); return true; }
+    if (!on.eu) {
+      if (globalThis.salaAtual?.aberta) mostrarCarga(.1, "Aguardando confirmação do servidor…", "Entrando na sala…");
+      else if (info.jaConectou) mostrarCarga(.99, "A conexão com a sala está sendo restabelecida.", "Reconectando…");
+      else mostrarCarga(.05, "Conectando à sala…", "Carregando a partida…");
+      return true;
+    }
     if (!on.outro) {
       if (on.versaoIncompativel || info.motivoDesconexao === "versao") {
         const esperada = info.versaoEsperada || (typeof VERSAO_JOGO !== "undefined" ? VERSAO_JOGO : "mais recente");
         mostrarCarga(.99, "O adversário precisa atualizar para a versão " + esperada + ". A partida só começa quando os dois usam a mesma versão.", "Atualização necessária");
         return true;
       }
+      if (on.conectandoOutro) { mostrarCarga(.99, "A partida começa assim que o adversário terminar de abrir a sala.", "Adversário entrando…"); return true; }
       if (!on.outroConhecido) { mostrarCarga(.99, "A sala ainda não confirmou o estado do adversário. A aguardar resposta do servidor…", "A confirmar a ligação…"); return true; }
       const resta = on.caiuEm && on.esperaMs ? Math.max(0, Math.ceil((on.caiuEm + on.esperaMs - Date.now()) / 1000)) : null;
       mostrarCarga(.99, resta !== null ? "Se ele não voltar em " + resta + " s, você vence por abandono." : "A partida começa assim que ele entrar.", "Esperando o adversário ficar online…");
@@ -403,9 +414,9 @@ const Multijogador = (() => {
       // fim de partida visto do lado de lá: a vitória de um é a derrota do outro
       if (MUNDO?.result) { try { localStorage.removeItem("aldeia-partida-online"); } catch (e) { /* ok */ } } // V185: acabou, não há para onde voltar
       if (EU === 2 && MUNDO?.result && !village.result) village.result = /^Vitória/.test(MUNDO.result) ? "Derrota. Seu Centro da Cidade foi destruído." : "Vitória! Você destruiu o Centro da Cidade do adversário.";
-      const r = globalThis.salaAtual, js = r?.info?.jogadores || [], on = js.filter(j => j.conectado).length;
+      const on = conexoes();
       const atras = Lockstep.partidaAtual ? Lockstep.partidaAtual.passosDisponiveis : 0;
-      el.innerHTML = `🌐 Sala <b>${esc(s.codigo)}</b> · ${Multijogador.eu === 2 ? "vila de lá" : "vila de cá"} · ${on === 2 ? "⚔️ 1 contra 1" : "esperando o adversário"}${atras > 40 ? " · alcançando…" : ""}${Multijogador.dessinc ? ' · <span class="mp-erro">fora de sincronia</span>' : ""}`;
+      el.innerHTML = `🌐 Sala <b>${esc(s.codigo)}</b> · ${Multijogador.eu === 2 ? "vila de lá" : "vila de cá"} · ${on.eu && on.outro ? "⚔️ 1 contra 1" : "esperando o adversário"}${atras > 40 ? " · alcançando…" : ""}${Multijogador.dessinc ? ' · <span class="mp-erro">fora de sincronia</span>' : ""}`;
     };
     setInterval(atualizar, 500); atualizar();
   }

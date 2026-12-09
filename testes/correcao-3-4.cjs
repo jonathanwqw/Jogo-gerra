@@ -89,10 +89,11 @@ function serverFixture(){
  let two=socket();send(two,{t:'entrar',codigo:room.codigo,nome:'Dois'});send(one,{t:'pronto'});send(two,{t:'pronto'});
  const key1=room.jogadores[0].chave,key2=room.jogadores[1].chave;
  function reconnect(number=2,version='V187'){const ws=socket();send(ws,{t:'voltar',codigo:room.codigo,chave:number===1?key1:key2,versao:version});if(number===2)two=ws;else one=ws;return ws;}
- return {server,get one(){return one;},get two(){return two;},room,send,reconnect,tick:()=>{for(const t of [...timers.values()])if(t.ms===100)t.fn();},close:()=>server.fechar()};
+ return {server,get one(){return one;},get two(){return two;},room,send,reconnect,tick:(ms=100)=>{for(const t of [...timers.values()])if(t.ms===ms)t.fn();},close:()=>server.fechar()};
 }
 test('alinhamento: hashes iguais liberam, incorretos não avançam e recuperação zera tentativas',async()=>{
  const f=serverFixture();try{
+  f.reconnect(1);
   f.reconnect();f.send(f.one,{t:'alinhado',passo:99,h:'igual'});f.send(f.two,{t:'alinhado',passo:0,h:'igual'});f.tick();assert.equal(f.room.turno,0);
   f.send(f.one,{t:'alinhado',passo:0,h:'diferente'});assert.equal(f.room.refeitos,1);f.tick();assert.equal(f.room.turno,0);
   f.reconnect();f.send(f.one,{t:'alinhado',passo:0,h:'igual'});f.send(f.two,{t:'alinhado',passo:0,h:'igual'});
@@ -102,6 +103,7 @@ test('alinhamento: hashes iguais liberam, incorretos não avançam e recuperaç�
 });
 test('alinhamento: após duas reconstruções diferentes, termina sem seguir falso nem turnos posteriores',async()=>{
  const f=serverFixture();try{
+  f.reconnect(1);
   for(let i=0;i<3;i++){
    f.reconnect();if(i===2)f.reconnect(1);f.send(f.one,{t:'alinhado',passo:0,h:'A'});f.send(f.two,{t:'alinhado',passo:0,h:'B'});f.tick();assert.equal(f.room.turno,0);
    if(i<2)assert.equal(f.two.messages.at(-1).t,'refazer');
@@ -117,7 +119,7 @@ test('V188: recarrega também o jogador 1 quando o estado divergente é o dele',
  const f=serverFixture();
  const hash=(ws,h)=>f.send(ws,{t:'alinhado',passo:0,h});
  try {
-  f.reconnect();hash(f.one,'estado antigo');hash(f.two,'replay');
+  f.reconnect(1);f.reconnect();hash(f.one,'estado antigo');hash(f.two,'replay');
   assert.equal(f.two.messages.at(-1).t,'refazer');
   hash(f.two,'estado antigo');f.tick();assert.equal(f.room.turno,0);
   f.reconnect();hash(f.one,'estado antigo');hash(f.two,'replay');
@@ -133,6 +135,7 @@ test('V188: recarrega também o jogador 1 quando o estado divergente é o dele',
 });
 test('hash periódico diferente pausa os dois lados e cria uma barreira no último turno',async()=>{
  const f=serverFixture();try{
+  f.reconnect(1);
   f.reconnect();for(const player of [f.one,f.two])f.send(player,{t:'alinhado',passo:0,h:'igual'});
   for(let i=0;i<20;i++)f.tick();assert.equal(f.room.turno,20);
   f.send(f.one,{t:'hash',passo:40,h:'A'});f.send(f.two,{t:'hash',passo:40,h:'B'});
@@ -176,14 +179,14 @@ test('versão incompatível ao retomar: servidor avisa os dois lados e limpa a p
  }finally{await f.close();}
 });
 function clientFixture(){
- const sockets=[];
+ const sockets=[],timers=[];
  class WS{constructor(){this.readyState=1;this.sent=[];sockets.push(this);}send(s){this.sent.push(JSON.parse(s));}close(){this.readyState=3;this.onclose?.();}}
  const storage=()=>{const m=new Map();return {getItem:k=>m.get(k)||null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k)};};
- const ctx=simulation({WebSocket:WS,localStorage:storage(),sessionStorage:storage(),location:{search:'',pathname:'/',reload(){this.reloadCount=(this.reloadCount||0)+1;}},setTimeout:()=>0});
+ const ctx=simulation({WebSocket:WS,localStorage:storage(),sessionStorage:storage(),location:{search:'',pathname:'/',reload(){this.reloadCount=(this.reloadCount||0)+1;}},setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length;}});
  vm.runInContext('class Village{}; const events=[];',ctx);
  vm.runInContext(source('rede.js'),ctx);vm.runInContext(source('multijogador.js'),ctx);
  vm.runInContext('const connection=Rede.conectar("ws://localhost/ws",{fim:m=>events.push(m)});const game=connection.jogar(world);globalThis.salaAtual=connection;',ctx);
- const ws=sockets[0];ws.onopen();return {ctx,ws,send:m=>ws.onmessage({data:JSON.stringify(m)})};
+ const ws=sockets[0];ws.onopen();return {ctx,ws,sockets,timers,send:m=>ws.onmessage({data:JSON.stringify(m)})};
 }
 test('cliente recusa seguir sem confirmação e interrompe inclusive avanço direto e novas ordens',()=>{
  for(const conferido of [false,undefined]){
@@ -220,10 +223,70 @@ test('cliente encerra com mensagem clara se o servidor não consegue retomar a s
  f.send({t:'erro',motivo:'Sala não encontrada.'});
  vm.runInContext('check.equal(connection.info.encerrada,true);check.equal(connection.info.motivoFim,"Sala não encontrada.");check.equal(game.avancar(5),0)',f.ctx);
 });
-test('cliente encerra em vez de ficar preso após esgotar as oito reconexões',()=>{
- const f=clientFixture();vm.runInContext('connection.voltar("ABCD","chave-teste")',f.ctx);
- for(let i=0;i<9;i++)f.ws.onclose();
- vm.runInContext('check.equal(connection.info.encerrada,true);check.match(connection.info.motivoFim,/8 tentativas/);check.equal(game.avancar(5),0)',f.ctx);
+test('cliente recupera rápido e mantém a sessão pendente durante instabilidade curta',()=>{
+ const f=clientFixture();
+ vm.runInContext('connection.voltar("ABCD","chave-teste"); const hora=Date.now(); Date.now=()=>hora;',f.ctx);
+ f.ws.onclose();
+ vm.runInContext('check.equal(Boolean(connection.info.encerrada),false);check.equal(connection.info.retomada,false);check.equal(connection.info.jogadores.length,0)',f.ctx);
+ assert.equal(f.timers[0].ms,200);f.timers.shift().fn();
+ const novo=f.sockets.at(-1);novo.onopen();
+ assert.equal(novo.sent[0].t,'voltar');assert.equal(novo.sent[0].desde,0);
+ f.ws.onclose();assert.equal(f.timers.length,0);
+ novo.onmessage({data:JSON.stringify({t:'retomar',codigo:'ABCD',voce:2,turnos:[],jogadores:[{numero:2,naPartida:true}]})});
+ vm.runInContext('check.equal(connection.info.retomada,true);check.equal(connection.info.voce,2)',f.ctx);
+});
+test('cliente só encerra reconexão ao atingir o prazo da sala',()=>{
+ const f=clientFixture();
+ vm.runInContext('connection.voltar("ABCD","chave-teste"); const hora=Date.now(); Date.now=()=>hora;',f.ctx);
+ f.ws.onclose();f.timers.shift().fn();
+ vm.runInContext('Date.now=()=>hora+90001;',f.ctx);
+ f.sockets.at(-1).onclose();
+ vm.runInContext('check.equal(connection.info.encerrada,true);check.equal(game.avancar(5),0)',f.ctx);
+});
+test('presença: os dois recebem os mesmos lugares e volta normal dispensa nova barreira',async()=>{
+ const f=serverFixture();try{
+  f.reconnect(1);
+  const primeiro=f.one.messages.find(m=>m.t==='retomar');
+  assert.deepEqual(primeiro.jogadores.map(j=>j.naPartida),[true,false]);
+  assert.equal(f.room.alinhamento,undefined);
+  f.reconnect(2);
+  for(const ws of [f.one,f.two]){
+   assert.deepEqual(ws.messages.at(-1).jogadores.map(j=>j.naPartida),[true,true]);
+   f.send(ws,{t:'alinhado',passo:0,h:'igual'});
+  }
+  f.tick();assert.equal(f.room.turno,1);
+  const antigo=f.two, voltou=f.reconnect(2);
+  assert.equal(voltou.messages.some(m=>m.t==='alinhar'),false);
+  assert.equal(voltou.messages.find(m=>m.t==='retomar').turnos[0].n,0);
+  antigo.emit('close');
+  f.send(f.one,{t:'ping'});
+  assert.equal(f.one.messages.at(-1).t,'pong');
+  assert.deepEqual(f.one.messages.at(-1).jogadores.map(j=>j.naPartida),[true,true]);
+  f.tick();assert.equal(f.room.turno,2);
+ }finally{await f.close();}
+});
+test('heartbeat remove um socket que parece aberto mas deixou de responder',async()=>{
+ const f=serverFixture();try{
+  f.reconnect(1);f.reconnect(2);
+  const parado=f.two;
+  parado.ultimaAtividade-=15_001;
+  assert.equal(parado.readyState,1);
+  f.tick(5000);
+  assert.equal(parado.readyState,3);
+  const aviso=f.one.messages.at(-1);
+  assert.equal(aviso.t,'caiu');
+  assert.deepEqual(aviso.jogadores.map(j=>j.naPartida),[true,false]);
+ }finally{await f.close();}
+});
+test('histórico parcial pede o lote seguinte sem depender de um turno ao vivo',()=>{
+ const f=clientFixture();
+ vm.runInContext('connection.voltar("ABCD","chave-teste")',f.ctx);
+ f.send({t:'retomar',codigo:'ABCD',voce:1,ate:2,turnos:[{n:0,ordens:[]}],jogadores:[]});
+ assert.deepEqual(f.ws.sent.at(-1),{t:'turnos',desde:1});
+ f.send({t:'faltantes',ate:2,turnos:[{n:1,ordens:[]}]});
+ assert.deepEqual(f.ws.sent.at(-1),{t:'turnos',desde:2});
+ f.send({t:'faltantes',ate:2,turnos:[{n:2,ordens:[]}]});
+ vm.runInContext('check.equal(game.turnoRecebido,2);check.equal(game.pedindoFalta,false);',f.ctx);
 });
 test('motor real: mesmas posições e hashes com implementações nativas de Math diferentes',()=>{
  function engine(eu, diferencaNativa){
@@ -267,9 +330,11 @@ test('WebSocket real: reconexões esgotam duas tentativas e recebem fim nos dois
   let one=await connect();one.send({t:'criar',nome:'Um'});const a=await one.wait('sala');
   let two=await connect();two.send({t:'entrar',codigo:a.codigo,nome:'Dois'});const b=await two.wait('sala');
   one.send({t:'pronto'});two.send({t:'pronto'});await one.wait('comecar');await two.wait('comecar');
+  one=await connect();one.send({t:'voltar',codigo:a.codigo,chave:a.chave,versao:'V187'});
   for(let attempt=0;attempt<3;attempt++){
-   two=await connect();two.send({t:'voltar',codigo:a.codigo,chave:b.chave,versao:'V187'});await two.wait('alinhar');await one.wait('alinhar');
-   if(attempt===2){one=await connect();one.send({t:'voltar',codigo:a.codigo,chave:a.chave,versao:'V187'});await one.wait('alinhar');await two.wait('alinhar');}
+   two=await connect();two.send({t:'voltar',codigo:a.codigo,chave:b.chave,versao:'V187'});await two.wait('alinhar');
+   if(attempt===0)await one.wait('alinhar');
+   if(attempt===2){one=await connect();one.send({t:'voltar',codigo:a.codigo,chave:a.chave,versao:'V187'});await one.wait('alinhar');}
    one.send({t:'alinhado',passo:0,h:'estado-A'});two.send({t:'alinhado',passo:0,h:'estado-B'});
    await two.wait(attempt<2?'refazer':'fim');
    if(attempt===1)assert.equal((await one.wait('refazer')).voce,1);

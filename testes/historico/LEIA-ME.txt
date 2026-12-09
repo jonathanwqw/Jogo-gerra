@@ -1,0 +1,4 @@
+Testes históricos (não fazem parte da suíte atual).
+arqueiros-v64/v65/v66 validam o redesign da torre (sprites/arqueiros, atalaia 5x5)
+que foi revertido na V69. Ficam guardados como referência e falham de propósito
+na configuração atual. A torre atual é coberta por testes/torre-v72.cjs.

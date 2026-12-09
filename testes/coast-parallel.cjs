@@ -1,0 +1,10 @@
+const vm=require('node:vm'),fs=require('node:fs'),assert=require('node:assert/strict');
+let worker, timer, closed=0, draws=0;
+const ctx=vm.createContext({Worker:class{constructor(){worker=this;}postMessage(m){this.msg=m;}terminate(){this.dead=true;}},OffscreenCanvas:class{},ImageBitmap:class{},setTimeout:f=>(timer=f,1),clearTimeout:()=>{},addEventListener:()=>{}});
+vm.runInContext(fs.readFileSync('coast-parallel.js','utf8')+';globalThis.api=CoastParallel;',ctx);
+const a={ready:new Uint8Array(32),frames:32,built:0,names:['a','b','c','d','e','f'],layers:new Map(),finishFrame(f){this.ready[f]=1;this.built++;}};
+for(const n of a.names)a.layers.set(n,{getContext:()=>({drawImage:()=>draws++})});
+const api=ctx.api;assert(api.schedule(a));assert(api.schedule(a));const images=()=>Array.from({length:6},()=>({width:96,height:64,close(){closed++;}}));
+worker.onmessage({data:{...worker.msg,images:images()}});assert.equal(a.built,1);assert.equal(draws,6);assert.equal(closed,6);assert.equal(api.stats().completed,1);
+assert(api.schedule(a));a.finishFrame(worker.msg.frame);worker.onmessage({data:{...worker.msg,images:images()}});assert.equal(draws,6);assert.equal(closed,12);
+assert(api.schedule(a));timer();assert.equal(api.stats().disabled,true);assert.equal(api.schedule(a),false);assert(worker.dead);console.log('Worker: fila única, entrega, resultado redundante, liberação e timeout OK (simulado)');

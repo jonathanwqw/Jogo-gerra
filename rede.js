@@ -10,10 +10,13 @@ const Rede = (() => {
     return (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws";
   }
   const PULSO_MS = 5_000, SEM_RESPOSTA_MS = 15_000, PRAZO_VOLTA_MS = 90_000;
+  let urlBase = null; // http(s)://host do servidor de salas (mesmo host do WebSocket)
+  const urlHttp = rota => (urlBase || "") + "/" + rota;
   const versaoLocal = () => (typeof VERSAO_JOGO !== "undefined" ? VERSAO_JOGO : null);
   function conectar(url = urlPadrao(), eventos = {}) {
     const Ws = typeof WebSocket !== "undefined" ? WebSocket : null;
     if (!Ws || !url) throw new Error("Sem WebSocket neste ambiente.");
+    try { const u = new URL(url); urlBase = (u.protocol === "wss:" ? "https://" : "http://") + u.host; } catch (e) { urlBase = ""; }
     const fila = [], info = { codigo: null, voce: null, semente: null, chave: null, jogadores: [], partida: null, alinharAte: null, alinhadoEnviado: false, esperandoSeguir: false, progressoOutro: null };
     let ws = null, fechadoDePropósito = false, tentativas = 0, voltarPedido = null, mundo = null, ultimoProgresso = 0;
     let proximaTentativa = null, pulso = null, desconectouEm = null, ultimaResposta = 0;
@@ -29,17 +32,18 @@ const Rede = (() => {
     }
     // peneira: só avisa "alinhado" quando chegou exatamente ao último turno pedido
     function verificarAlinhamento() {
-      const p = info.partida; if (info.encerrada || info.reconstruindo || !p || info.alinharAte === null || info.alinhadoEnviado) return;
+      const p = info.partida; if (info.encerrada || info.reconstruindo || info.adotando || !p || info.alinharAte === null || info.alinhadoEnviado) return;
       if (p.turnoRecebido < info.alinharAte) return;
       if (Lockstep.numeroPasso !== (info.alinharAte + 1) * Lockstep.PASSOS_POR_TURNO) return;
       info.alinhadoEnviado = true;
-      mandar({ t: "alinhado", passo: Lockstep.numeroPasso, h: Lockstep.hash(mundo || p.mundo) });
+      const r = Lockstep.hashEPartes(mundo || p.mundo);
+      mandar({ t: "alinhado", passo: Lockstep.numeroPasso, h: r.h, partes: r.partes });
     }
     let ultimoTurnoServidor = -1;
     function pedirFaltantes() {
       const p = info.partida;
       if (p && ultimoTurnoServidor > p.turnoRecebido && !p.pedindoFalta) {
-        p.pedindoFalta = mandar({ t: "turnos", desde: p.turnoRecebido + 1 });
+        p.pedindoFalta = mandar({ t: "turnos", desde: Math.max(p.turnoRecebido, info.baseAPegar ?? -1) + 1 });
       }
     }
     function receberTurno(n, ordens) {
@@ -65,6 +69,40 @@ const Rede = (() => {
       busca.set("eu", String(m.voce ?? info.voce));
       if ("?" + busca.toString() === location.search) location.reload();
       else location.replace("?" + busca.toString());
+    }
+    // V193: último recurso quando os dois não se alinham nem refazendo a partida — este aparelho
+    // (jogador 1) manda uma cópia do estado; os dois recarregam e adotam a MESMA cópia.
+    async function enviarFoto(m) {
+      const p = info.partida, v = mundo || p?.mundo;
+      if (!p || !v || Lockstep.numeroPasso !== m.passo) return mandar({ t: "foto-falhou", motivo: "passo" });
+      try {
+        let corpo = JSON.stringify(Lockstep.foto(v)), tipo = "application/json";
+        if (typeof CompressionStream === "function" && typeof Response === "function") {
+          corpo = await new Response(new Blob([corpo]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer(); tipo = "application/gzip";
+        }
+        const r = await fetch(urlHttp("foto") + "?codigo=" + encodeURIComponent(info.codigo) + "&chave=" + encodeURIComponent(info.chave) + "&passo=" + m.passo, { method: "POST", headers: { "content-type": tipo }, body: corpo });
+        if (!r.ok) throw new Error("HTTP " + r.status);
+      } catch (e) { console.warn("cópia do estado não enviada", e); mandar({ t: "foto-falhou", motivo: String(e && e.message || e).slice(0, 80) }); }
+    }
+    // V193: a sala passou a valer a partir de uma cópia (turno base): baixa, adota e segue dali
+    async function adotarBase(base) {
+      const p = info.partida, v = mundo || p?.mundo;
+      if (!p || !v || info.adotando || info.baseAdotada === base.passo) { if (p && info.baseAdotada === base.passo) p.espera = false; return; }
+      info.adotando = true; p.espera = true; emitir("adotando", base);
+      try {
+        const r = await fetch(urlHttp("foto") + "?codigo=" + encodeURIComponent(info.codigo) + "&chave=" + encodeURIComponent(info.chave), { cache: "no-store" });
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        const f = await r.json();
+        if (f.passo !== (base.turno + 1) * Lockstep.PASSOS_POR_TURNO) throw new Error("cópia de outro passo");
+        if (!Lockstep.adotar(v, f)) throw new Error("cópia de outra partida");
+        if (!p.base(base.turno)) throw new Error("turno " + p.turnoRecebido + " já passou da cópia " + base.turno);
+        info.adotando = false; info.baseAdotada = base.passo; info.baseAPegar = null; p.espera = false; emitir("adotou", base);
+        verificarAlinhamento(); pedirFaltantes();
+      } catch (e) {
+        info.adotando = false;
+        const fim = { t: "fim", motivo: "dessincronia", mensagem: "Não foi possível copiar o estado da partida (" + String(e && e.message || e).slice(0, 60) + "). Volte ao menu." };
+        encerrar(fim); emitir("fim", fim);
+      }
     }
     function pedirVolta(socket) {
       if (!voltarPedido || socket?.readyState !== 1) return;
@@ -128,6 +166,7 @@ const Rede = (() => {
             try { localStorage.setItem(CHAVE_LOCAL, JSON.stringify({ codigo: m.codigo, chave: m.chave })); } catch (e) { /* sem armazenamento */ }
             break;
           case "jogadores": case "caiu": case "voltou": info.jogadores = m.jogadores || info.jogadores;
+            if (m.copiando) info.copiando = true;
             if (m.t === "caiu") { info.caiuEm = Date.now(); info.esperaMs = m.esperaMs; info.motivoDesconexao = m.motivo || null; info.versaoEsperada = m.versaoEsperada || null; }
             else if (m.t === "voltou") { info.caiuEm = null; info.motivoDesconexao = null; info.versaoEsperada = null; } break;
           case "pong":
@@ -142,7 +181,10 @@ const Rede = (() => {
             Object.assign(info, { codigo: m.codigo, voce: m.voce, semente: m.semente, jogadores: m.jogadores });
             info.motivoDesconexao = null; info.versaoEsperada = null;
             tentativas = 0;
+            // V193: com cópia a adotar, nada anda (nem os turnos de antes dela) até adotar
+            if (m.base && info.baseAdotada !== m.base.passo && info.partida) { info.partida.espera = true; info.baseAPegar = m.base.turno; }
             receberHistorico(m);
+            if (m.base) { info.copiando = true; adotarBase(m.base); }
             break;
           }
           case "faltantes": receberHistorico(m); break;
@@ -153,12 +195,13 @@ const Rede = (() => {
               const fim = { t: "fim", motivo: "dessincronia", mensagem: "A sincronização não foi confirmada. Volte ao menu para iniciar outra partida." };
               encerrar(fim); emitir("fim", fim); return;
             }
-            info.jogadores = m.jogadores || info.jogadores; info.alinharAte = null; info.esperandoSeguir = false; info.progressoOutro = null;
+            info.jogadores = m.jogadores || info.jogadores; info.alinharAte = null; info.esperandoSeguir = false; info.progressoOutro = null; info.copiando = false;
             if (typeof Multijogador !== "undefined") Multijogador.dessinc = false;
             break;
           case "fim": encerrar(m); break;
           case "progresso": info.progressoOutro = m.fracao; break;
           case "refazer": reconstruir(m); break;
+          case "foto": info.copiando = true; enviarFoto(m); break;
           case "erro":
             if (voltarPedido) {
               const fim = { t: "fim", motivo: "sala", mensagem: m.motivo || "O servidor não conseguiu retomar esta partida. Volte ao menu e crie outra sala." };
@@ -211,8 +254,10 @@ const Rede = (() => {
       jogar(v) {
         if (typeof Multijogador !== "undefined" && Multijogador.mundo) v = Multijogador.mundo;
         mundo = v;
-        info.partida = Lockstep.partida(v, { enviarHash: (p, h) => mandar({ t: "hash", passo: p, h }), aoAvancar: () => verificarAlinhamento() });
-        info.partida.mundo = v; Lockstep.partidaAtual = info.partida; return info.partida;
+        info.partida = Lockstep.partida(v, { enviarHash: (p, h, partes) => mandar({ t: "hash", passo: p, h, partes }), aoAvancar: () => verificarAlinhamento() });
+        info.partida.mundo = v; Lockstep.partidaAtual = info.partida;
+        let avisados = 0; Lockstep.aoErro = (passo, msg) => { if (avisados++ < 5) mandar({ t: "erro-sim", passo, msg: String(msg).slice(0, 160) }); }; // V193: vai para o diário da sala
+        return info.partida;
       },
       fechar: () => { fechadoDePropósito = true; pararRecuperacao(); try { ws?.close(); } catch (e) { /* ok */ } },
       get aberta() { return Boolean(ws && ws.readyState === 1); }

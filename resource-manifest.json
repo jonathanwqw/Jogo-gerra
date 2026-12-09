@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "35a2297a5e1c17f3",
+    "version": "075971e193289a12",
     "dependencies": []
   },
   {
@@ -236,7 +236,7 @@
     "path": "combate.js",
     "type": "other",
     "group": "engine",
-    "version": "876dcb0d69802bb0",
+    "version": "4b56a560fa414671",
     "dependencies": []
   },
   {
@@ -625,7 +625,7 @@
     "path": "index-dev.html",
     "type": "other",
     "group": "engine",
-    "version": "e7a409016df5f9c3",
+    "version": "96191dc7babe5f47",
     "dependencies": [
       "file:manifest.webmanifest",
       "file:icones/icone.svg",
@@ -775,7 +775,7 @@
     "path": "index.html",
     "type": "other",
     "group": "engine",
-    "version": "0de5b4401d7ca2ac",
+    "version": "974134e9706a9e18",
     "dependencies": [
       "file:manifest.webmanifest",
       "file:icones/icone.svg",
@@ -874,7 +874,7 @@
     "path": "lockstep.js",
     "type": "other",
     "group": "engine",
-    "version": "a090e2188dabd359",
+    "version": "e93f5d7a0788d4f4",
     "dependencies": []
   },
   {
@@ -951,7 +951,7 @@
     "path": "multijogador.js",
     "type": "other",
     "group": "engine",
-    "version": "b9ad6957667bc7e2",
+    "version": "cbb8a9f413dfba94",
     "dependencies": []
   },
   {
@@ -1071,7 +1071,7 @@
     "path": "pocao-areia.js",
     "type": "other",
     "group": "engine",
-    "version": "504aaebad9e0126c",
+    "version": "4947e609f9aac0ed",
     "dependencies": []
   },
   {
@@ -1111,7 +1111,7 @@
     "path": "pocoes.js",
     "type": "other",
     "group": "engine",
-    "version": "b3c54eaeff18fc8f",
+    "version": "2f3bba83b41efd71",
     "dependencies": []
   },
   {
@@ -1303,7 +1303,7 @@
     "path": "rede.js",
     "type": "other",
     "group": "engine",
-    "version": "3791876f4408eb5a",
+    "version": "129d5db9c81f9b3f",
     "dependencies": []
   },
   {
@@ -1327,7 +1327,7 @@
     "path": "salvar.js",
     "type": "other",
     "group": "engine",
-    "version": "2edf2396b17f9dfa",
+    "version": "9b6cf0dae2e4a022",
     "dependencies": []
   },
   {
@@ -4847,7 +4847,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "dec8b87ab1c76f4f",
+    "version": "7fa5246626717c05",
     "dependencies": []
   },
   {
@@ -4953,7 +4953,7 @@
     "path": "vila-gnoma.js",
     "type": "other",
     "group": "engine",
-    "version": "e227383f82475a0e",
+    "version": "c10fe60288b9d458",
     "dependencies": []
   },
   {

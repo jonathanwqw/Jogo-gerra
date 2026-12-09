@@ -340,6 +340,10 @@ const Multijogador = (() => {
   // V183: o que a tela de espera mostra quando não é você que está carregando
   function telaDeEspera(p) {
     const on = conexoes(), info = globalThis.salaAtual?.info || {};
+    if (info.adotando || (info.copiando && info.esperandoSeguir)) { // V193: 3º nível da sincronia
+      mostrarCarga(.99, "As duas partidas tinham ficado diferentes. Copiando o estado do jogador 1 para as duas voltarem iguais…", "Corrigindo a partida…");
+      return true;
+    }
     if (!on.eu) {
       if (globalThis.salaAtual?.aberta) mostrarCarga(.1, "Aguardando confirmação do servidor…", "Entrando na sala…");
       else if (info.jaConectou) mostrarCarga(.99, "A conexão com a sala está sendo restabelecida.", "Reconectando…");

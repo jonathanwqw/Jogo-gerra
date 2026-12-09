@@ -159,7 +159,7 @@ const VilaGnoma=(()=>{
   for(let r=6;r<14&&casas<4;r+=2)for(let k=0;k<12&&casas<4;k++){
    const a=k*Math.PI/6+r,x=Math.round(p[0]+1+Math.cos(a)*r),y=Math.round(p[1]+1+Math.sin(a)*r);
    if(world.placementProblem(x,y,2)||world.water?.wet?.[indexOfTile(x,y)])continue;
-   const b={id:g.nextBuildingId++,kind:"casa",x,y,size:2,paidCost:{},hp:HOUSE.hp,maxHp:HOUSE.hp,progress:1,done:true,started:true,queue:[],training:0,team:time,owner:g};
+   const b={id:g.nextBuildingId++,kind:"casa",x,y,size:2,paidCost:{},hp:HOUSE.hp,maxHp:HOUSE.hp,progress:1,done:true,started:true,queue:[],training:0,team:time,owner:g,isBuilding:true}; // V193: sem isBuilding, atacar a casinha travava o passo
    g.buildings.push(b);world.occupy(b);casas++;
   }
   return g;
@@ -237,6 +237,9 @@ const MercadoGnomo=(()=>{
  });
 
  let saved=null;try{saved=localStorage.getItem("aldeia-gnomos-relacao");}catch(_){}
- if(!village.jornada&&["aliados","hostil"].includes(saved))VilaGnoma.ensure(village,null,saved);
+ // V193: na partida online o mundo nasce só da semente da sala. A relação guardada do jogo solo
+ // (aliados/hostil) criava a vila do Comandante antes da partida e cada celular nascia diferente.
+ const online=typeof Lockstep!=="undefined"&&Lockstep.ativo;
+ if(!online&&!village.jornada&&["aliados","hostil"].includes(saved))VilaGnoma.ensure(village,null,saved);
  return {open,refresh};
 })();

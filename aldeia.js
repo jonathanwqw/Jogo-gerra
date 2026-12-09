@@ -445,13 +445,23 @@ const Lockstep = (() => {
       if (v.navigationQueue) v.navigationQueue().beginFrame();
       if (v.ai && v.ai.beginFrame) v.ai.beginFrame();
       for (const o of ordens) aplicar(v, o);
-      v.update(PASSO);
-      if (Lockstep.aoPasso) Lockstep.aoPasso(v); // regras que andam junto com a simulação (ex.: missões do PvP)
+      // V193: um erro de programação no meio do passo não pode congelar a partida (o mesmo passo
+      // repetido para sempre) nem separar os aparelhos (cada um repetiria um número diferente de vezes).
+      // O erro acontece igual nos dois (mesmo estado, mesmo código): o passo termina e a partida segue.
+      try { v.update(PASSO); } catch (e) { erroNoPasso("update", e); }
+      try { if (Lockstep.aoPasso) Lockstep.aoPasso(v); } catch (e) { erroNoPasso("regras", e); } // regras que andam junto com a simulação (ex.: missões do PvP)
       if (typeof LOCKSTEP_DEPURAR !== "undefined" && LOCKSTEP_DEPURAR && estado.passo < 400) (globalThis.__trilha || (globalThis.__trilha = [])).push(estado.sorte.estado() + ":" + v.units.filter(u => u.team === "fera").map(u => u.x.toFixed(4) + "," + u.y.toFixed(4)).join(";"));
       estado.passo++;
     });
   }
 
+  const errosSim = { total: 0, vistos: new Map() };
+  function erroNoPasso(onde, e) {
+    errosSim.total++;
+    const msg = onde + ": " + String(e && e.message || e).slice(0, 120), n = (errosSim.vistos.get(msg) || 0) + 1;
+    errosSim.vistos.set(msg, n);
+    if (n === 1) { if (typeof console !== "undefined") console.error("Erro na simulação (passo " + estado.passo + ", a partida segue):", e); try { if (Lockstep.aoErro) Lockstep.aoErro(estado.passo, msg); } catch (x) { /* ok */ } }
+  }
   // ---------------------------------------------------------------- resumo do estado
   function fnv(texto) {
     let h = 0x811c9dc5;
@@ -495,7 +505,9 @@ const Lockstep = (() => {
     }
     return out;
   }
-  function resumo(v) {
+  // V193: parte = nome de uma parte (diagnóstico); sem parte, o resumo inteiro (o que vai para o hash).
+  const NOMES_PARTES = ['esquema','semente','passo','sorteio','vilas','tropas','grupos','ovelhas','rebanhos','barcos','cardumes','recursos','revisaoRecursos','caminhos','efeitos'];
+  function resumo(v, parte) {
     const refs = new Map(), lados = [[v,'J'],[v.rival,'R'],[v.gnomes,'G'],[v.gnomes2,'G2']];
     const registrar = (o,nome) => { if (o && typeof o === 'object' && !refs.has(o)) refs.set(o,nome); };
     const lista = (xs,nome) => { let i=0; for (const x of xs || []) registrar(x,nome+':'+(x.id ?? i)+':'+i++); };
@@ -530,7 +542,7 @@ const Lockstep = (() => {
       v.nodes?.revision ?? null,navegacao,
       LISTAS_EFEITO.map(k=>[k,Array.from(v[k] || [],e=>campos(e,CAMPOS_EFEITO))])];
     // Codificação estável com referências e ciclos. Não chama getters nem percorre funções/DOM/canvas.
-    const vistos = new Map();
+    let vistos = new Map();
     function codificar(x) {
       if (x === null) return null;
       if (typeof x === 'undefined') return ['$undefined'];
@@ -551,12 +563,60 @@ const Lockstep = (() => {
         return d && 'value' in d && typeof d.value !== 'function' && !['eventos','face','step','renderSprite','_hpShown'].includes(k) ? [[k,codificar(d.value)]] : [];
       })];
     }
+    if (parte === '*') { const out = {}; NOMES_PARTES.forEach((n,i) => { vistos = new Map(); out[n] = JSON.stringify(codificar(dados[i])); }); return out; }
+    if (parte !== undefined) { const i = NOMES_PARTES.indexOf(parte); return i < 0 ? '' : JSON.stringify(codificar(dados[i])); }
     return JSON.stringify(codificar(dados));
   }
-  function hash(v) {
-    const texto=resumo(v), imul=Math.imul;let a=0x811c9dc5,b=0x9e3779b9;
+  // V193: cópia do estado (último recurso quando dois aparelhos não se alinham nem refazendo a partida).
+  // Os DOIS adotam a mesma cópia: o que não cabe numa cópia (buscas de caminho pela metade, caches)
+  // se perde igual nos dois, e a partida segue idêntica dali em diante.
+  function foto(v) {
+    if (typeof Salvar === "undefined") throw new Error("sem Salvar");
+    const nav = v.navigation;
+    return { esquema: HASH_SCHEMA, semente: estado.semente, passo: estado.passo, sorte: estado.sorte ? estado.sorte.estado() : 0,
+      nav: nav ? { clock: nav.clock, serial: nav.serial } : null, nos: executar(() => Salvar.serializar(v)) };
+  }
+  function adotar(v, f) {
+    if (!f || f.esquema !== HASH_SCHEMA || f.semente !== estado.semente || !Array.isArray(f.nos)) return false;
+    executar(() => {
+      Salvar.restaurar(f.nos, v);
+      // fila de caminhos nova, com o mesmo relógio: buscas pela metade recomeçam iguais nos dois
+      v.combatSectors = null; // grade de combate refeita do zero nos dois (o contador dela não vai na cópia)
+      for (const w of [v, v.rival, v.gnomes, v.gnomes2]) for (const e of [...((w && w.workers) || []), ...(w === v ? v.units || [] : [])]) delete e._sectorStamp;
+      v.navigation = null; const q = v.navigationQueue ? v.navigationQueue() : null;
+      if (q && f.nav) { q.clock = f.nav.clock; q.serial = f.nav.serial; }
+      for (const w of [v, v.rival, v.gnomes, v.gnomes2]) for (const e of (w && w.workers) || []) reabrir(w, e);
+      for (const u of v.units || []) if (u._navigationPending) { u._navigationPending = false; u._navigationFailed = false; }
+    });
+    estado.passo = f.passo; if (estado.sorte) estado.sorte.restaurar(f.sorte);
+    return true;
+  }
+  function reabrir(dono, e) { // quem esperava um caminho pede de novo (como ao carregar um save)
+    if (!e._navigationPending) return;
+    e._navigationPending = false; if (e.goal && !(e.route && e.route.length)) e._navigationFailed = false;
+    if (e.route && e.route.length) return;
+    const t = e.target;
+    try {
+      if (e.task === "coletar" && t && t.amount > 0 && dono.gather(e, t)) return;
+      if (e.task === "construir" && t && !t.dead && dono.sendToBuild(e, t)) return;
+    } catch (err) { /* segue ocioso */ }
+    if (e.state === "andando") e.state = "ocioso";
+  }
+  // Diagnóstico: hash curto de cada parte do estado. Quando dois aparelhos divergem, mostra ONDE.
+  function partes(v) { const t = resumo(v, '*'), out = {}; for (const k of Object.keys(t)) out[k] = fnv(t[k]); return out; }
+  function parteTexto(v, nome) { return resumo(v, nome); }
+  function hashTexto(texto) {
+    const imul=Math.imul;let a=0x811c9dc5,b=0x9e3779b9;
     for(let i=0;i<texto.length;i++){const c=texto.charCodeAt(i);a=imul(a^c,0x01000193);b=imul(b^c,0x85ebca6b);}
     return 'ls2:'+(a>>>0).toString(16).padStart(8,'0')+(b>>>0).toString(16).padStart(8,'0');
+  }
+  function hash(v) { return hashTexto(resumo(v)); }
+  // V193: o mesmo trabalho de um hash, mas guardando o hash de cada parte (vai junto para o servidor:
+  // se os aparelhos divergirem, o servidor e o diagnóstico dizem QUAL parte separou).
+  function hashEPartes(v) {
+    const t = resumo(v, '*'), partes = {}; let junto = '';
+    for (const k of NOMES_PARTES) { partes[k] = fnv(t[k]); junto += k + '=' + t[k] + '\n'; }
+    return { h: hashTexto(junto), partes };
   }
 
   // ---------------------------------------------------------------- partida em rede
@@ -569,13 +629,17 @@ const Lockstep = (() => {
     const p = {
       // V183: só conta como recebido até o último turno CONTÍNUO (um turno que falta nunca vira "turno vazio")
       receber(n, ordens) { if (interrompida || n <= ultimo || turnos.has(n)) return; turnos.set(n, ordens || []); while (turnos.has(ultimo + 1)) ultimo++; },
-      get passosDisponiveis() { return (ultimo + 1) * PASSOS_POR_TURNO - estado.passo; },
+      get passosDisponiveis() { return p.espera ? 0 : (ultimo + 1) * PASSOS_POR_TURNO - estado.passo; },
       get turnoRecebido() { return ultimo; },
       interromper() { interrompida = true; },
+      // V193: a partida passou a valer a partir de uma cópia do estado (turno n já está dentro dela)
+      // (turnos depois da cópia que já chegaram continuam guardados; os de antes ficam dentro dela)
+      base(n) { if (!Number.isSafeInteger(n) || n < -1) return false; for (const k of [...turnos.keys()]) if (k <= n) turnos.delete(k); ultimo = n; while (turnos.has(ultimo + 1)) ultimo++; return true; },
+      espera: false, // V193: enquanto adota uma cópia do estado, não anda
       get interrompida() { return interrompida; },
       // anda no máximo `limite` passos (atrasado, alcança aos poucos sem travar a tela)
       avancar(limite = 6) {
-        if (interrompida) return 0;
+        if (interrompida || p.espera) return 0;
         let feitos = 0;
         while (feitos < limite && estado.passo < (ultimo + 1) * PASSOS_POR_TURNO) {
           const n = Math.floor(estado.passo / PASSOS_POR_TURNO), primeiro = estado.passo % PASSOS_POR_TURNO === 0;
@@ -584,7 +648,7 @@ const Lockstep = (() => {
           passo(v, ordens); feitos++;
           if (estado.passo % HASH_A_CADA === 0) {
             if (typeof LOCKSTEP_DEPURAR !== "undefined" && LOCKSTEP_DEPURAR) (globalThis.__resumos || (globalThis.__resumos = {}))[estado.passo] = resumo(v);
-            if (enviarHash) enviarHash(estado.passo, hash(v));
+            if (enviarHash) { const r = hashEPartes(v); enviarHash(estado.passo, r.h, r.partes); }
           }
         }
         if (feitos && aoAvancar) aoAvancar(feitos);
@@ -599,9 +663,9 @@ const Lockstep = (() => {
 
   return {
     partidaAtual: null,
-    PASSO, PASSOS_POR_TURNO, HASH_A_CADA, HASH_SCHEMA, gerador, partida, ativar, executar, mundo, passo, aplicar, hash, resumo, ORDENS,
+    PASSO, PASSOS_POR_TURNO, HASH_A_CADA, HASH_SCHEMA, gerador, partida, ativar, executar, mundo, passo, aplicar, hash, resumo, partes, parteTexto, hashEPartes, NOMES_PARTES, foto, adotar, ORDENS,
     get ativo() { return estado.ativo; }, get dentro() { return estado.dentro; }, get semente() { return estado.semente; }, get numeroPasso() { return estado.passo; },
-    sorteEstado: () => estado.sorte && estado.sorte.estado()
+    sorteEstado: () => estado.sorte && estado.sorte.estado(), errosSim, aoErro: null
   };
 })();
 
@@ -618,10 +682,13 @@ const Rede = (() => {
     return (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws";
   }
   const PULSO_MS = 5_000, SEM_RESPOSTA_MS = 15_000, PRAZO_VOLTA_MS = 90_000;
+  let urlBase = null; // http(s)://host do servidor de salas (mesmo host do WebSocket)
+  const urlHttp = rota => (urlBase || "") + "/" + rota;
   const versaoLocal = () => (typeof VERSAO_JOGO !== "undefined" ? VERSAO_JOGO : null);
   function conectar(url = urlPadrao(), eventos = {}) {
     const Ws = typeof WebSocket !== "undefined" ? WebSocket : null;
     if (!Ws || !url) throw new Error("Sem WebSocket neste ambiente.");
+    try { const u = new URL(url); urlBase = (u.protocol === "wss:" ? "https://" : "http://") + u.host; } catch (e) { urlBase = ""; }
     const fila = [], info = { codigo: null, voce: null, semente: null, chave: null, jogadores: [], partida: null, alinharAte: null, alinhadoEnviado: false, esperandoSeguir: false, progressoOutro: null };
     let ws = null, fechadoDePropósito = false, tentativas = 0, voltarPedido = null, mundo = null, ultimoProgresso = 0;
     let proximaTentativa = null, pulso = null, desconectouEm = null, ultimaResposta = 0;
@@ -637,17 +704,18 @@ const Rede = (() => {
     }
     // peneira: só avisa "alinhado" quando chegou exatamente ao último turno pedido
     function verificarAlinhamento() {
-      const p = info.partida; if (info.encerrada || info.reconstruindo || !p || info.alinharAte === null || info.alinhadoEnviado) return;
+      const p = info.partida; if (info.encerrada || info.reconstruindo || info.adotando || !p || info.alinharAte === null || info.alinhadoEnviado) return;
       if (p.turnoRecebido < info.alinharAte) return;
       if (Lockstep.numeroPasso !== (info.alinharAte + 1) * Lockstep.PASSOS_POR_TURNO) return;
       info.alinhadoEnviado = true;
-      mandar({ t: "alinhado", passo: Lockstep.numeroPasso, h: Lockstep.hash(mundo || p.mundo) });
+      const r = Lockstep.hashEPartes(mundo || p.mundo);
+      mandar({ t: "alinhado", passo: Lockstep.numeroPasso, h: r.h, partes: r.partes });
     }
     let ultimoTurnoServidor = -1;
     function pedirFaltantes() {
       const p = info.partida;
       if (p && ultimoTurnoServidor > p.turnoRecebido && !p.pedindoFalta) {
-        p.pedindoFalta = mandar({ t: "turnos", desde: p.turnoRecebido + 1 });
+        p.pedindoFalta = mandar({ t: "turnos", desde: Math.max(p.turnoRecebido, info.baseAPegar ?? -1) + 1 });
       }
     }
     function receberTurno(n, ordens) {
@@ -673,6 +741,40 @@ const Rede = (() => {
       busca.set("eu", String(m.voce ?? info.voce));
       if ("?" + busca.toString() === location.search) location.reload();
       else location.replace("?" + busca.toString());
+    }
+    // V193: último recurso quando os dois não se alinham nem refazendo a partida — este aparelho
+    // (jogador 1) manda uma cópia do estado; os dois recarregam e adotam a MESMA cópia.
+    async function enviarFoto(m) {
+      const p = info.partida, v = mundo || p?.mundo;
+      if (!p || !v || Lockstep.numeroPasso !== m.passo) return mandar({ t: "foto-falhou", motivo: "passo" });
+      try {
+        let corpo = JSON.stringify(Lockstep.foto(v)), tipo = "application/json";
+        if (typeof CompressionStream === "function" && typeof Response === "function") {
+          corpo = await new Response(new Blob([corpo]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer(); tipo = "application/gzip";
+        }
+        const r = await fetch(urlHttp("foto") + "?codigo=" + encodeURIComponent(info.codigo) + "&chave=" + encodeURIComponent(info.chave) + "&passo=" + m.passo, { method: "POST", headers: { "content-type": tipo }, body: corpo });
+        if (!r.ok) throw new Error("HTTP " + r.status);
+      } catch (e) { console.warn("cópia do estado não enviada", e); mandar({ t: "foto-falhou", motivo: String(e && e.message || e).slice(0, 80) }); }
+    }
+    // V193: a sala passou a valer a partir de uma cópia (turno base): baixa, adota e segue dali
+    async function adotarBase(base) {
+      const p = info.partida, v = mundo || p?.mundo;
+      if (!p || !v || info.adotando || info.baseAdotada === base.passo) { if (p && info.baseAdotada === base.passo) p.espera = false; return; }
+      info.adotando = true; p.espera = true; emitir("adotando", base);
+      try {
+        const r = await fetch(urlHttp("foto") + "?codigo=" + encodeURIComponent(info.codigo) + "&chave=" + encodeURIComponent(info.chave), { cache: "no-store" });
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        const f = await r.json();
+        if (f.passo !== (base.turno + 1) * Lockstep.PASSOS_POR_TURNO) throw new Error("cópia de outro passo");
+        if (!Lockstep.adotar(v, f)) throw new Error("cópia de outra partida");
+        if (!p.base(base.turno)) throw new Error("turno " + p.turnoRecebido + " já passou da cópia " + base.turno);
+        info.adotando = false; info.baseAdotada = base.passo; info.baseAPegar = null; p.espera = false; emitir("adotou", base);
+        verificarAlinhamento(); pedirFaltantes();
+      } catch (e) {
+        info.adotando = false;
+        const fim = { t: "fim", motivo: "dessincronia", mensagem: "Não foi possível copiar o estado da partida (" + String(e && e.message || e).slice(0, 60) + "). Volte ao menu." };
+        encerrar(fim); emitir("fim", fim);
+      }
     }
     function pedirVolta(socket) {
       if (!voltarPedido || socket?.readyState !== 1) return;
@@ -736,6 +838,7 @@ const Rede = (() => {
             try { localStorage.setItem(CHAVE_LOCAL, JSON.stringify({ codigo: m.codigo, chave: m.chave })); } catch (e) { /* sem armazenamento */ }
             break;
           case "jogadores": case "caiu": case "voltou": info.jogadores = m.jogadores || info.jogadores;
+            if (m.copiando) info.copiando = true;
             if (m.t === "caiu") { info.caiuEm = Date.now(); info.esperaMs = m.esperaMs; info.motivoDesconexao = m.motivo || null; info.versaoEsperada = m.versaoEsperada || null; }
             else if (m.t === "voltou") { info.caiuEm = null; info.motivoDesconexao = null; info.versaoEsperada = null; } break;
           case "pong":
@@ -750,7 +853,10 @@ const Rede = (() => {
             Object.assign(info, { codigo: m.codigo, voce: m.voce, semente: m.semente, jogadores: m.jogadores });
             info.motivoDesconexao = null; info.versaoEsperada = null;
             tentativas = 0;
+            // V193: com cópia a adotar, nada anda (nem os turnos de antes dela) até adotar
+            if (m.base && info.baseAdotada !== m.base.passo && info.partida) { info.partida.espera = true; info.baseAPegar = m.base.turno; }
             receberHistorico(m);
+            if (m.base) { info.copiando = true; adotarBase(m.base); }
             break;
           }
           case "faltantes": receberHistorico(m); break;
@@ -761,12 +867,13 @@ const Rede = (() => {
               const fim = { t: "fim", motivo: "dessincronia", mensagem: "A sincronização não foi confirmada. Volte ao menu para iniciar outra partida." };
               encerrar(fim); emitir("fim", fim); return;
             }
-            info.jogadores = m.jogadores || info.jogadores; info.alinharAte = null; info.esperandoSeguir = false; info.progressoOutro = null;
+            info.jogadores = m.jogadores || info.jogadores; info.alinharAte = null; info.esperandoSeguir = false; info.progressoOutro = null; info.copiando = false;
             if (typeof Multijogador !== "undefined") Multijogador.dessinc = false;
             break;
           case "fim": encerrar(m); break;
           case "progresso": info.progressoOutro = m.fracao; break;
           case "refazer": reconstruir(m); break;
+          case "foto": info.copiando = true; enviarFoto(m); break;
           case "erro":
             if (voltarPedido) {
               const fim = { t: "fim", motivo: "sala", mensagem: m.motivo || "O servidor não conseguiu retomar esta partida. Volte ao menu e crie outra sala." };
@@ -819,8 +926,10 @@ const Rede = (() => {
       jogar(v) {
         if (typeof Multijogador !== "undefined" && Multijogador.mundo) v = Multijogador.mundo;
         mundo = v;
-        info.partida = Lockstep.partida(v, { enviarHash: (p, h) => mandar({ t: "hash", passo: p, h }), aoAvancar: () => verificarAlinhamento() });
-        info.partida.mundo = v; Lockstep.partidaAtual = info.partida; return info.partida;
+        info.partida = Lockstep.partida(v, { enviarHash: (p, h, partes) => mandar({ t: "hash", passo: p, h, partes }), aoAvancar: () => verificarAlinhamento() });
+        info.partida.mundo = v; Lockstep.partidaAtual = info.partida;
+        let avisados = 0; Lockstep.aoErro = (passo, msg) => { if (avisados++ < 5) mandar({ t: "erro-sim", passo, msg: String(msg).slice(0, 160) }); }; // V193: vai para o diário da sala
+        return info.partida;
       },
       fechar: () => { fechadoDePropósito = true; pararRecuperacao(); try { ws?.close(); } catch (e) { /* ok */ } },
       get aberta() { return Boolean(ws && ws.readyState === 1); }
@@ -2784,7 +2893,7 @@ Object.assign(Village.prototype, {
       const t = unit.target;
       if (this.isAlive(t) && this.targetDistanceSq(unit.x, unit.y, t) < (spec.range + .7) ** 2) {
         // Metal contra metal entre soldados; golpe abafado em feras e aldeões.
-        const armored = !t.isWorker && !t.isBuilding && !UNIT_TYPES[t.type].beast;
+        const armored = !t.isWorker && !t.isBuilding && !UNIT_TYPES[t.type]?.beast; // V193: alvo sem ficha (ex.: aldeão do Comandante) não derruba o passo
         this.sound(["espadachim","bandido","cavaleiro","saqueador"].includes(unit.type)?"swordHit":spec.beast ? "flesh" : armored && Math.random() < .7 ? "clash" : "flesh", t.x, t.y,"u"+unit.id);
         if (unit.type === "lanceiro") this.fx.push({ kind: "stab", x: t.x, y: t.y, ux: unit.x, uy: unit.y, angle: Math.atan2(t.y - unit.y, t.x - unit.x), building: Boolean(t.isBuilding) }); // V145
         this.damage(t, this.meleeHitDamage(unit, t), unit, Math.atan2(t.y - unit.y, t.x - unit.x));
@@ -21390,7 +21499,7 @@ const pocaoURL = kind => { const c = pocaoSprite(kind); return c ? c.toDataURL()
     if (unit._shock > agora) speed *= .35;                                                     // V146: eletrizado pelo raio
     if (unit._haste > world(this).time) {
       speed *= POCOES.celeridade;
-      if (unit.formation) { const f = unit.formation.speed; unit.formation.speed = f * POCOES.celeridade; try { return move.call(this, unit, dt, speed, stopAt); } finally { unit.formation.speed = f; } }
+      if (unit.formation) { const F = unit.formation, f = F.speed; F.speed = f * POCOES.celeridade; try { return move.call(this, unit, dt, speed, stopAt); } finally { F.speed = f; } } // V193: a tropa pode sair da formação no meio do passo
     }
     return move.call(this, unit, dt, speed, stopAt);
   };
@@ -25403,7 +25512,7 @@ const VilaGnoma=(()=>{
   for(let r=6;r<14&&casas<4;r+=2)for(let k=0;k<12&&casas<4;k++){
    const a=k*Math.PI/6+r,x=Math.round(p[0]+1+Math.cos(a)*r),y=Math.round(p[1]+1+Math.sin(a)*r);
    if(world.placementProblem(x,y,2)||world.water?.wet?.[indexOfTile(x,y)])continue;
-   const b={id:g.nextBuildingId++,kind:"casa",x,y,size:2,paidCost:{},hp:HOUSE.hp,maxHp:HOUSE.hp,progress:1,done:true,started:true,queue:[],training:0,team:time,owner:g};
+   const b={id:g.nextBuildingId++,kind:"casa",x,y,size:2,paidCost:{},hp:HOUSE.hp,maxHp:HOUSE.hp,progress:1,done:true,started:true,queue:[],training:0,team:time,owner:g,isBuilding:true}; // V193: sem isBuilding, atacar a casinha travava o passo
    g.buildings.push(b);world.occupy(b);casas++;
   }
   return g;
@@ -25481,7 +25590,10 @@ const MercadoGnomo=(()=>{
  });
 
  let saved=null;try{saved=localStorage.getItem("aldeia-gnomos-relacao");}catch(_){}
- if(!village.jornada&&["aliados","hostil"].includes(saved))VilaGnoma.ensure(village,null,saved);
+ // V193: na partida online o mundo nasce só da semente da sala. A relação guardada do jogo solo
+ // (aliados/hostil) criava a vila do Comandante antes da partida e cada celular nascia diferente.
+ const online=typeof Lockstep!=="undefined"&&Lockstep.ativo;
+ if(!online&&!village.jornada&&["aliados","hostil"].includes(saved))VilaGnoma.ensure(village,null,saved);
  return {open,refresh};
 })();
 
@@ -26970,6 +27082,7 @@ const AreiaVisual = (() => {
     const a = rnd(0, TAU), v = rnd(.4, 1.6) * forca;
     st.respingos.push({ x, y, z: frasco ? 6 : 1, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rnd(40, 110) * forca, vida: 0, dur: rnd(.5, 1.1), tam: rnd(1.5, 3), cor: frasco && Math.random() < .25 ? "#8fd0c8" : AREIAS[(Math.random() * 4) | 0] });
   }
+  const respingados = new WeakSet();
   function simular(dt) {
     for (const st of estados.values()) {
       const z = st.z, idade = cena.time - z.t0, R = AreiaMovedica.raio(z, cena.time);
@@ -26979,7 +27092,9 @@ const AreiaVisual = (() => {
       for (const b of st.bolhas) b.vida += dt; st.bolhas = st.bolhas.filter(b => b.vida < b.dur);
       for (const p of st.respingos) { p.vida += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vz -= 260 * dt; p.z = Math.max(0, p.z + p.vz * dt); if (p.z === 0) { p.vx *= .8; p.vy *= .8; p.vz = 0; } }
       st.respingos = st.respingos.filter(p => p.vida < p.dur);
-      for (const e of z.engolidos) if (!e.visto) { e.visto = true; for (let i = 0; i < 12; i++) respingo(st, e.x, e.y, .8); }
+      // V193: a marca "já respingou" fica na tela (WeakSet), não no objeto da simulação — senão só o
+      // celular que desenha muda o estado e o PvP acusa dessincronia.
+      for (const e of z.engolidos) if (!respingados.has(e)) { respingados.add(e); for (let i = 0; i < 12; i++) respingo(st, e.x, e.y, .8); }
       // borda: grãos que a areia joga para fora enquanto cresce
       if (idade < AREIA.formar && Math.random() < dt * 30) { const a = rnd(0, TAU); respingo(st, z.x + Math.cos(a) * R, z.y + Math.sin(a) * R, .35); }
     }
@@ -30404,7 +30519,7 @@ if (typeof village !== "undefined" && village && !village.world) { if (!(typeof 
 //             o save é COPIADO por cima dela, objeto por objeto, mantendo as funções da partida
 //             nova. Objetos que só existem no save nascem com a classe certa.
 // =========================================================
-const VERSAO_JOGO = "V192";
+const VERSAO_JOGO = "V193";
 const VERSAO_SAVE = "V187"; // V191 mantém o formato e lê partidas locais da V187.
 const SAVE = { banco: "aldeia-cc", loja: "saves", chave: "continuar", autosave: 120, manter: new Set(["decos", "listeners"]),
   // classes que são só "máquina" (filas de caminho, áreas de trabalho): ficam as da partida nova, vazias
@@ -31764,6 +31879,10 @@ const Multijogador = (() => {
   // V183: o que a tela de espera mostra quando não é você que está carregando
   function telaDeEspera(p) {
     const on = conexoes(), info = globalThis.salaAtual?.info || {};
+    if (info.adotando || (info.copiando && info.esperandoSeguir)) { // V193: 3º nível da sincronia
+      mostrarCarga(.99, "As duas partidas tinham ficado diferentes. Copiando o estado do jogador 1 para as duas voltarem iguais…", "Corrigindo a partida…");
+      return true;
+    }
     if (!on.eu) {
       if (globalThis.salaAtual?.aberta) mostrarCarga(.1, "Aguardando confirmação do servidor…", "Entrando na sala…");
       else if (info.jaConectou) mostrarCarga(.99, "A conexão com a sala está sendo restabelecida.", "Reconectando…");

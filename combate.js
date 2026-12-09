@@ -406,7 +406,7 @@ Object.assign(Village.prototype, {
       const t = unit.target;
       if (this.isAlive(t) && this.targetDistanceSq(unit.x, unit.y, t) < (spec.range + .7) ** 2) {
         // Metal contra metal entre soldados; golpe abafado em feras e aldeões.
-        const armored = !t.isWorker && !t.isBuilding && !UNIT_TYPES[t.type].beast;
+        const armored = !t.isWorker && !t.isBuilding && !UNIT_TYPES[t.type]?.beast; // V193: alvo sem ficha (ex.: aldeão do Comandante) não derruba o passo
         this.sound(["espadachim","bandido","cavaleiro","saqueador"].includes(unit.type)?"swordHit":spec.beast ? "flesh" : armored && Math.random() < .7 ? "clash" : "flesh", t.x, t.y,"u"+unit.id);
         if (unit.type === "lanceiro") this.fx.push({ kind: "stab", x: t.x, y: t.y, ux: unit.x, uy: unit.y, angle: Math.atan2(t.y - unit.y, t.x - unit.x), building: Boolean(t.isBuilding) }); // V145
         this.damage(t, this.meleeHitDamage(unit, t), unit, Math.atan2(t.y - unit.y, t.x - unit.x));

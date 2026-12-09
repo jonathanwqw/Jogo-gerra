@@ -169,6 +169,7 @@ const AreiaVisual = (() => {
     const a = rnd(0, TAU), v = rnd(.4, 1.6) * forca;
     st.respingos.push({ x, y, z: frasco ? 6 : 1, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rnd(40, 110) * forca, vida: 0, dur: rnd(.5, 1.1), tam: rnd(1.5, 3), cor: frasco && Math.random() < .25 ? "#8fd0c8" : AREIAS[(Math.random() * 4) | 0] });
   }
+  const respingados = new WeakSet();
   function simular(dt) {
     for (const st of estados.values()) {
       const z = st.z, idade = cena.time - z.t0, R = AreiaMovedica.raio(z, cena.time);
@@ -178,7 +179,9 @@ const AreiaVisual = (() => {
       for (const b of st.bolhas) b.vida += dt; st.bolhas = st.bolhas.filter(b => b.vida < b.dur);
       for (const p of st.respingos) { p.vida += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vz -= 260 * dt; p.z = Math.max(0, p.z + p.vz * dt); if (p.z === 0) { p.vx *= .8; p.vy *= .8; p.vz = 0; } }
       st.respingos = st.respingos.filter(p => p.vida < p.dur);
-      for (const e of z.engolidos) if (!e.visto) { e.visto = true; for (let i = 0; i < 12; i++) respingo(st, e.x, e.y, .8); }
+      // V193: a marca "já respingou" fica na tela (WeakSet), não no objeto da simulação — senão só o
+      // celular que desenha muda o estado e o PvP acusa dessincronia.
+      for (const e of z.engolidos) if (!respingados.has(e)) { respingados.add(e); for (let i = 0; i < 12; i++) respingo(st, e.x, e.y, .8); }
       // borda: grãos que a areia joga para fora enquanto cresce
       if (idade < AREIA.formar && Math.random() < dt * 30) { const a = rnd(0, TAU); respingo(st, z.x + Math.cos(a) * R, z.y + Math.sin(a) * R, .35); }
     }

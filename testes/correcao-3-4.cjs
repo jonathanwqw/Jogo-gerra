@@ -101,13 +101,16 @@ test('alinhamento: hashes iguais liberam, incorretos não avançam e recuperaç�
   f.tick();assert.equal(f.room.turno,1);
  }finally{await f.close();}
 });
-test('alinhamento: após duas reconstruções diferentes, termina sem seguir falso nem turnos posteriores',async()=>{
+test('alinhamento: após duas reconstruções diferentes e a cópia do estado recusada (V193), termina sem seguir falso nem turnos posteriores',async()=>{
  const f=serverFixture();try{
   f.reconnect(1);
   for(let i=0;i<3;i++){
    f.reconnect();if(i===2)f.reconnect(1);f.send(f.one,{t:'alinhado',passo:0,h:'A'});f.send(f.two,{t:'alinhado',passo:0,h:'B'});f.tick();assert.equal(f.room.turno,0);
    if(i<2)assert.equal(f.two.messages.at(-1).t,'refazer');
   }
+  // V193: 3º nível — pede a cópia do estado ao jogador 1; sem cópia, encerra
+  assert(f.one.messages.some(m=>m.t==='foto'),'pediu a cópia ao jogador 1');assert.equal(f.two.messages.some(m=>m.t==='foto'),false,'só o jogador 1 manda a cópia');assert.equal(f.room.estado,'jogando');assert.equal(f.room.turno,0);
+  f.send(f.one,{t:'foto-falhou',motivo:'teste'});
   assert.equal(f.room.estado,'fim');assert.equal(f.two.messages.at(-1).motivo,'dessincronia');
   assert.equal(f.one.messages.some(m=>m.t==='seguir'),false);
   const count=f.one.messages.filter(m=>m.t==='turno').length;
@@ -320,7 +323,7 @@ function socketLibrary(){
  if(process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES){const b=require(path.join(process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES,'playwright-core/lib/utilsBundle.js'));return {WebSocketServer:b.wsServer,WebSocket:b.ws};}
  return null;
 }
-test('WebSocket real: reconexões esgotam duas tentativas e recebem fim nos dois clientes',{skip:!socketLibrary()&&'Execute npm ci em servidor/.'},async()=>{
+test('WebSocket real: reconexões esgotam duas tentativas, a cópia falha (V193) e os dois recebem fim',{skip:!socketLibrary()&&'Execute npm ci em servidor/.'},async()=>{
  const lib=socketLibrary(),mod={exports:{}},nativeRequire=require('node:module').createRequire(path.join(root,'servidor/servidor.js'));
  const ctx=vm.createContext({console,process,Buffer,__dirname:path.join(root,'servidor'),module:mod,require:n=>n==='ws'?lib:nativeRequire(n),setInterval,clearInterval,setTimeout,clearTimeout});
  vm.runInContext(source('servidor/servidor.js'),ctx);
@@ -336,6 +339,7 @@ test('WebSocket real: reconexões esgotam duas tentativas e recebem fim nos dois
    if(attempt===0)await one.wait('alinhar');
    if(attempt===2){one=await connect();one.send({t:'voltar',codigo:a.codigo,chave:a.chave,versao:'V187'});await one.wait('alinhar');}
    one.send({t:'alinhado',passo:0,h:'estado-A'});two.send({t:'alinhado',passo:0,h:'estado-B'});
+   if(attempt===2){await one.wait('foto');one.send({t:'foto-falhou',motivo:'teste'});}
    await two.wait(attempt<2?'refazer':'fim');
    if(attempt===1)assert.equal((await one.wait('refazer')).voce,1);
   }

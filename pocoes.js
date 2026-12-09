@@ -147,7 +147,7 @@ const pocaoURL = kind => { const c = pocaoSprite(kind); return c ? c.toDataURL()
     if (unit._shock > agora) speed *= .35;                                                     // V146: eletrizado pelo raio
     if (unit._haste > world(this).time) {
       speed *= POCOES.celeridade;
-      if (unit.formation) { const f = unit.formation.speed; unit.formation.speed = f * POCOES.celeridade; try { return move.call(this, unit, dt, speed, stopAt); } finally { unit.formation.speed = f; } }
+      if (unit.formation) { const F = unit.formation, f = F.speed; F.speed = f * POCOES.celeridade; try { return move.call(this, unit, dt, speed, stopAt); } finally { F.speed = f; } } // V193: a tropa pode sair da formação no meio do passo
     }
     return move.call(this, unit, dt, speed, stopAt);
   };

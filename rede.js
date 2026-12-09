@@ -33,6 +33,17 @@ const Rede = (() => {
       info.alinhadoEnviado = true;
       mandar({ t: "alinhado", passo: Lockstep.numeroPasso, h: Lockstep.hash(mundo || p.mundo) });
     }
+    function reconstruir(m) {
+      if (info.reconstruindo) return;
+      info.reconstruindo = true; info.esperandoSeguir = true;
+      info.partida?.interromper();
+      fechadoDePropósito = true;
+      const busca = new URLSearchParams(location.search);
+      busca.set("semente", String(m.semente ?? info.semente));
+      busca.set("eu", String(m.voce ?? info.voce));
+      if ("?" + busca.toString() === location.search) location.reload();
+      else location.replace("?" + busca.toString());
+    }
     function receberTurno(n, ordens) {
       const p = info.partida; if (!p) return;
       if (n > p.turnoRecebido + 1 && !p.pedindoFalta) { p.pedindoFalta = true; mandar({ t: "turnos", desde: p.turnoRecebido + 1 }); } // peneira: buraco na sequência
@@ -63,10 +74,16 @@ const Rede = (() => {
             break;
           case "jogadores": case "caiu": case "voltou": info.jogadores = m.jogadores || info.jogadores;
             if (m.t === "caiu") { info.caiuEm = Date.now(); info.esperaMs = m.esperaMs; } else if (m.t === "voltou") info.caiuEm = null; break;
-          case "retomar":
+          case "retomar": {
+            const sala = salaDaURL();
+            if (sala && (sala.semente !== m.semente || sala.eu !== m.voce)) {
+              reconstruir(m);
+              return;
+            }
             Object.assign(info, { codigo: m.codigo, voce: m.voce, semente: m.semente, jogadores: m.jogadores });
             if (info.partida) for (const t of m.turnos) receberTurno(t.n, t.ordens);
             break;
+          }
           case "faltantes": if (info.partida) { info.partida.pedindoFalta = false; for (const t of m.turnos) info.partida.receber(t.n, t.ordens); } break;
           case "turno": receberTurno(m.n, m.ordens); break;
           case "alinhar": info.jogadores = m.jogadores || info.jogadores; info.alinharAte = m.ate; info.alinhadoEnviado = false; info.esperandoSeguir = true; info.progressoOutro = null; verificarAlinhamento(); break;
@@ -80,19 +97,7 @@ const Rede = (() => {
             break;
           case "fim": encerrar(m); break;
           case "progresso": info.progressoOutro = m.fracao; break;
-          case "refazer": {
-            if (info.reconstruindo) return;
-            info.reconstruindo = true; info.esperandoSeguir = true;
-            info.partida?.interromper();
-            fechadoDePropósito = true;
-            // Recria do turno zero com a semente e o lado confirmados pelo servidor.
-            const busca = new URLSearchParams(location.search);
-            busca.set("semente", String(m.semente ?? info.semente));
-            busca.set("eu", String(m.voce ?? info.voce));
-            if ("?" + busca.toString() === location.search) location.reload();
-            else location.replace("?" + busca.toString());
-            break;
-          }
+          case "refazer": reconstruir(m); break;
           case "versao": // peneira: versão diferente sempre desencontra — atualiza e volta
             atualizarVersao(m.atual); break;
         }

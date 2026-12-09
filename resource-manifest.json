@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "ed32637c83d9c4fe",
+    "version": "e458fc74c98f622a",
     "dependencies": []
   },
   {
@@ -625,7 +625,7 @@
     "path": "index-dev.html",
     "type": "other",
     "group": "engine",
-    "version": "fc0936a961c9dbde",
+    "version": "44bc3cb90fb357f6",
     "dependencies": [
       "file:manifest.webmanifest",
       "file:icones/icone.svg",
@@ -775,7 +775,7 @@
     "path": "index.html",
     "type": "other",
     "group": "engine",
-    "version": "bd47c2e5e8e1c505",
+    "version": "31677d167f54dc3a",
     "dependencies": [
       "file:manifest.webmanifest",
       "file:icones/icone.svg",
@@ -1303,7 +1303,7 @@
     "path": "rede.js",
     "type": "other",
     "group": "engine",
-    "version": "640dd785150e4ff8",
+    "version": "d59a64576713d8ae",
     "dependencies": []
   },
   {
@@ -1327,7 +1327,7 @@
     "path": "salvar.js",
     "type": "other",
     "group": "engine",
-    "version": "99c7cd90c57df511",
+    "version": "908591df94077cd5",
     "dependencies": []
   },
   {
@@ -4847,7 +4847,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "b444c2bbc6bb5d8f",
+    "version": "95e97bd79933df62",
     "dependencies": []
   },
   {

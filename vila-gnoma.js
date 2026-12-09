@@ -104,6 +104,10 @@ class GnomeVillage extends Village {
   if(this.world.time>=this.sourceAfter){this.sourceAfter=this.world.time+10;this.refreshSources();}
   // V181 (PvP): vila simples — só os aldeões que nasceram com ela, coletando; não cresce, não constrói, sem IA
   if(this.simples){
+   // V187: aldeão que morre renasce no Centro dele, 1 a cada 3 minutos, até voltar aos 6
+   const vivos=this.workers.filter(w=>!w.dead).length;
+   if(vivos<6){if(this.renasceEm==null)this.renasceEm=this.world.time+180;else if(this.world.time>=this.renasceEm){const lugar=this.around(this.hall.x,this.hall.y,HALL_SIZE)[0];if(lugar)this.spawn([lugar[0]+.5,lugar[1]+.5]);this.renasceEm=vivos+1<6?this.world.time+180:null;}}
+   else this.renasceEm=null;
    if(this.world.time>=this.thinkAfter){this.thinkAfter=this.world.time+3;
     const papeis=["madeira","comida","ouro","pedra","madeira","ouro"];
     this.workers.forEach((w,i)=>{if(w.dead||w.task)return;const n=this.nearestResource(papeis[i%papeis.length],this.hall.x+2,this.hall.y+2,45)||this.nearestResource(papeis[(i+1)%papeis.length],this.hall.x+2,this.hall.y+2,45);if(n)this.gather(w,n);});}

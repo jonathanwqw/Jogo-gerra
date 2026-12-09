@@ -178,3 +178,22 @@ body.tela-limpa { --atalhos-largura:44px; }
 @keyframes fundo-in { from{opacity:0} }
 @keyframes caixa-in { from{opacity:0;transform:translate(-50%,-46%)} }
 @media(prefers-reduced-motion:reduce) { .tela-limpa .sidebar,.tela-limpa .sidebar-fundo { animation:none!important; } }
+
+/* V187 — nada dentro das caixas se sobrepõe: a coluna do texto nunca invade os botões;
+   nome que não cabe vira letreiro (passa sozinho) */
+.profession-row { grid-template-columns:minmax(0,1fr) auto auto auto; }
+.profession-label { min-width:0; overflow:hidden; }
+.profession-label>div { min-width:0; overflow:hidden; }
+.profession-label strong { white-space:nowrap; overflow:hidden; }
+.profession-label small { overflow-wrap:anywhere; }
+@media (max-width:420px) {
+  .profession-row { gap:4px; }
+  .profession-row button { width:36px; height:36px; font-size:20px; }
+  .profession-count { min-width:22px; font-size:17px; }
+  .profession-label { gap:6px; }
+  .profession-label>span, .profession-label svg, .profession-row .panel-png { width:22px; height:22px; }
+}
+.letreiro-on { overflow:hidden !important; white-space:nowrap !important; text-overflow:clip !important; }
+.letreiro-txt { display:inline-block; padding-right:1.5em; animation:letreiro var(--letreiro-tempo,6s) linear infinite alternate; }
+@keyframes letreiro { 0%,15% { transform:translateX(0); } 85%,100% { transform:translateX(var(--letreiro-dist,0)); } }
+@media (prefers-reduced-motion:reduce) { .letreiro-txt { animation:none; } .letreiro-on { text-overflow:ellipsis !important; } }

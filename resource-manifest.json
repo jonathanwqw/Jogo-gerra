@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "3b0d87876e0c1876",
+    "version": "11704701f2f51438",
     "dependencies": []
   },
   {
@@ -625,7 +625,7 @@
     "path": "index-dev.html",
     "type": "other",
     "group": "engine",
-    "version": "1238013ce7ca8ae7",
+    "version": "94f3abea32a1a092",
     "dependencies": [
       "file:manifest.webmanifest",
       "file:icones/icone.svg",
@@ -765,7 +765,8 @@
       "file:bloqueios.js",
       "file:bandeiras.js",
       "file:fila.js",
-      "file:multijogador.js"
+      "file:multijogador.js",
+      "file:letreiro.js"
     ]
   },
   {
@@ -773,7 +774,7 @@
     "path": "index.html",
     "type": "other",
     "group": "engine",
-    "version": "9e9bfe8c8b634d66",
+    "version": "b5a5bc59a5e532c2",
     "dependencies": [
       "file:manifest.webmanifest",
       "file:icones/icone.svg",
@@ -844,11 +845,19 @@
     "dependencies": []
   },
   {
+    "id": "file:letreiro.js",
+    "path": "letreiro.js",
+    "type": "other",
+    "group": "engine",
+    "version": "f928d7bf897392f4",
+    "dependencies": []
+  },
+  {
     "id": "file:limpa-tela.css",
     "path": "limpa-tela.css",
     "type": "other",
     "group": "engine",
-    "version": "6cb50dfb2d97c2af",
+    "version": "1f6fa825bcd22f45",
     "dependencies": []
   },
   {
@@ -1317,7 +1326,7 @@
     "path": "salvar.js",
     "type": "other",
     "group": "engine",
-    "version": "2e51bdb2f86de75f",
+    "version": "dd8fa3649c40de9c",
     "dependencies": []
   },
   {
@@ -1334,6 +1343,14 @@
     "type": "other",
     "group": "engine",
     "version": "3182f6141756c0e1",
+    "dependencies": []
+  },
+  {
+    "id": "file:sob-cel360-trabalhadores.png",
+    "path": "sob-cel360-trabalhadores.png",
+    "type": "image",
+    "group": "engine",
+    "version": "b4ed9c06e8cf75b9",
     "dependencies": []
   },
   {
@@ -4829,7 +4846,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "f69b09242e96b887",
+    "version": "e33bb5d1f5aaceb9",
     "dependencies": []
   },
   {
@@ -4838,6 +4855,30 @@
     "type": "other",
     "group": "engine",
     "version": "4aad031a70202f18",
+    "dependencies": []
+  },
+  {
+    "id": "file:trab-cel.png",
+    "path": "trab-cel.png",
+    "type": "image",
+    "group": "engine",
+    "version": "fca8241147926762",
+    "dependencies": []
+  },
+  {
+    "id": "file:trab-cel412.png",
+    "path": "trab-cel412.png",
+    "type": "image",
+    "group": "engine",
+    "version": "5d4bfd629a1566b6",
+    "dependencies": []
+  },
+  {
+    "id": "file:trab-pc.png",
+    "path": "trab-pc.png",
+    "type": "image",
+    "group": "engine",
+    "version": "e7cbfd2d4bdef22d",
     "dependencies": []
   },
   {
@@ -4911,7 +4952,7 @@
     "path": "vila-gnoma.js",
     "type": "other",
     "group": "engine",
-    "version": "ed4475aa865ba400",
+    "version": "f719a7a3ad4a6cec",
     "dependencies": []
   }
 ]

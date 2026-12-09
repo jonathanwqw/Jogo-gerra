@@ -24966,6 +24966,10 @@ class GnomeVillage extends Village {
   if(this.world.time>=this.sourceAfter){this.sourceAfter=this.world.time+10;this.refreshSources();}
   // V181 (PvP): vila simples — só os aldeões que nasceram com ela, coletando; não cresce, não constrói, sem IA
   if(this.simples){
+   // V187: aldeão que morre renasce no Centro dele, 1 a cada 3 minutos, até voltar aos 6
+   const vivos=this.workers.filter(w=>!w.dead).length;
+   if(vivos<6){if(this.renasceEm==null)this.renasceEm=this.world.time+180;else if(this.world.time>=this.renasceEm){const lugar=this.around(this.hall.x,this.hall.y,HALL_SIZE)[0];if(lugar)this.spawn([lugar[0]+.5,lugar[1]+.5]);this.renasceEm=vivos+1<6?this.world.time+180:null;}}
+   else this.renasceEm=null;
    if(this.world.time>=this.thinkAfter){this.thinkAfter=this.world.time+3;
     const papeis=["madeira","comida","ouro","pedra","madeira","ouro"];
     this.workers.forEach((w,i)=>{if(w.dead||w.task)return;const n=this.nearestResource(papeis[i%papeis.length],this.hall.x+2,this.hall.y+2,45)||this.nearestResource(papeis[(i+1)%papeis.length],this.hall.x+2,this.hall.y+2,45);if(n)this.gather(w,n);});}
@@ -29980,7 +29984,7 @@ if (typeof village !== "undefined" && village && !village.world) { if (!(typeof 
 //             o save é COPIADO por cima dela, objeto por objeto, mantendo as funções da partida
 //             nova. Objetos que só existem no save nascem com a classe certa.
 // =========================================================
-const VERSAO_JOGO = "V186";
+const VERSAO_JOGO = "V187";
 const SAVE = { banco: "aldeia-cc", loja: "saves", chave: "continuar", autosave: 120, manter: new Set(["decos", "listeners"]),
   // classes que são só "máquina" (filas de caminho, áreas de trabalho): ficam as da partida nova, vazias
   classesNovas: new Set(["NavigationQueue", "RouteWorkspace", "SeparationGrid", "CombatSectors", "AIProximity"]) };
@@ -31341,4 +31345,33 @@ const Multijogador = (() => {
   if (typeof document !== "undefined" && typeof innerWidth === "number") { if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", procurarPartidaGuardada); else setTimeout(procurarPartidaGuardada, 0); }
 
   return { acao, ref, desref, METODOS, preparar, minhaVila, get mundo() { return MUNDO; }, get eu() { return EU; }, dessinc: false };
+})();
+
+// ===== letreiro.js =====
+"use strict";
+// V187: nome que não cabe na sua caixa vira letreiro (passa devagar e volta), em vez de passar por cima de outra coisa.
+const Letreiro = (() => {
+  const ALVOS = ".profession-label strong, .cmd-name, .sidebar .subject h2, .action>span:not(.right):not([data-icon]), .info-tile small, .mp-lista li, .troop-row strong, .gnome-buy>span:not(.right):not([data-icon])";
+  function aplicar(el) {
+    const ja = el.firstElementChild && el.firstElementChild.classList.contains("letreiro-txt") ? el.firstElementChild : null;
+    if (ja) { // já é letreiro: confere se ainda precisa
+      const sobra = ja.scrollWidth - el.clientWidth;
+      if (sobra <= 2) { el.classList.remove("letreiro-on"); el.textContent = ja.textContent; }
+      else ja.style.setProperty("--letreiro-dist", -sobra + "px");
+      return;
+    }
+    if (el.children.length) return; // só textos simples
+    const cs = getComputedStyle(el); if (cs.whiteSpace !== "nowrap" && !el.classList.contains("letreiro-on")) {
+      // texto que quebraria linha: só vira letreiro se estiver vazando de lado
+      if (el.scrollWidth <= el.clientWidth + 2) return;
+    }
+    if (el.scrollWidth <= el.clientWidth + 2) return;
+    const texto = el.textContent; el.classList.add("letreiro-on");
+    const s = document.createElement("span"); s.className = "letreiro-txt"; s.textContent = texto; el.textContent = ""; el.appendChild(s);
+    const sobra = s.scrollWidth - el.clientWidth;
+    s.style.setProperty("--letreiro-dist", -Math.max(0, sobra) + "px"); s.style.setProperty("--letreiro-tempo", Math.max(4, Math.min(12, sobra / 12 + 3)) + "s");
+  }
+  function varrer() { if (typeof document === "undefined") return; for (const el of document.querySelectorAll(ALVOS)) { if (el.offsetParent !== null) try { aplicar(el); } catch (e) { /* enfeite */ } } }
+  if (typeof document !== "undefined" && typeof innerWidth === "number") setInterval(varrer, 700);
+  return { varrer, aplicar };
 })();

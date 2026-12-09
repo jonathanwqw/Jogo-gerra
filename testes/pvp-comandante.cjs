@@ -33,4 +33,11 @@ const fim=A.run(`(()=>{const W=Multijogador.mundo,R=W.rival;const u=W.units.find
 assert(fim.ing>=1&&fim.ouro<fa.ouro,'comprou no Comandante dele: '+JSON.stringify(fim));
 assert.equal(fim.cura,0);assert.equal(fim.gelo,0);assert(fim.zonasMundo>=1&&fim.zonasLa===0,'o efeito roda no mundo');assert(/rival/.test(fim.times),'efeito marcado com o time de quem jogou: '+fim.times);
 assert(fim.hpU>10,'a cura do jogador 2 curou a tropa dele: '+fim.hpU);assert(fim.frio,'o gelo do jogador 2 congelou o inimigo dele');
-console.log('PVP-COMANDANTE: um Comandante para cada (6 aldeões, '+ini.c1+'/'+ini.c2+' casinhas, sem IA, aliado do dono), ingredientes '+meio.ing+', compra do jogador 2, cura e gelo do time certo, missões '+fim.mJ+'/'+fim.mR+', hash '+ha+' igual nos dois');
+// V187: aldeão do Comandante que morre renasce, 1 a cada 3 minutos, até voltar aos 6
+const matar=`Lockstep.executar(()=>{const g=Multijogador.mundo.gnomes2;for(const w of g.workers.filter(w=>!w.dead).slice(0,2))Multijogador.mundo.kill(w);return g.workers.filter(w=>!w.dead).length;})`;
+const vivosA0=A.run(matar);B.run(matar);assert.equal(vivosA0,4,'dois aldeões do Comandante morreram');
+const vivos=app=>app.run('Multijogador.mundo.gnomes2.workers.filter(w=>!w.dead).length');
+ha=rodar(A,{},3800,3800+3500);hb=rodar(B,{},3800,3800+3500);assert.equal(ha,hb);assert.equal(vivos(A),4,'antes de 3 min ainda 4');
+ha=rodar(A,{},7300,3800+3700);hb=rodar(B,{},7300,3800+3700);assert.equal(ha,hb);assert.equal(vivos(A),5,'com 3 min renasceu 1');
+ha=rodar(A,{},7500,3800+7300);hb=rodar(B,{},7500,3800+7300);assert.equal(ha,hb,'sincronizado com os renascimentos');assert.equal(vivos(A),6,'com 6 min voltou aos 6');
+console.log('PVP-COMANDANTE: um Comandante para cada (6 aldeões, '+ini.c1+'/'+ini.c2+' casinhas, sem IA, aliado do dono), ingredientes '+meio.ing+', compra do jogador 2, cura e gelo do time certo, missões '+fim.mJ+'/'+fim.mR+', aldeões renascem 1 a cada 3 min, hash '+ha+' igual nos dois');

@@ -1,9 +1,0 @@
-ALDEIA CC V64 — BASE DOS ARQUEIROS
-Arte escolhida: segunda prancha de quatro modelos, recortados e preparados em PNG transparente (192 px de largura, altura proporcional).
-N1 campo rústico; N2 abrigo com torre; N3 campo reforçado; N4 fortificação com pedra e madeira.
-Quatro variantes de cor do rival mantêm a mesma geometria.
-Integração: estrutura existente torre/Atalaia, 2x2, estágio do centro do proprietário, inclusive prévia de colocação. Desenho antigo mantido para construção em andamento e falha de imagem.
-Um arqueiro animado no pátio. Altura visual de lançamento da flecha adaptada; regras de alcance, dano, custo e treino não mudaram. Não é novo prédio de recrutamento.
-Filtro global de pixelização preservado. Em zoom normal, detalhes finos ficam reduzidos pelo filtro e pelo tamanho da estrutura.
-Outras construções, casas e sistemas de auditoria preservados.
-Validação: catálogo, teste arqueiros-v64, regras-v62, casas-v60, batalha-render e captura de cenário em Chromium offline com PNGs incorporados. Não representa teste prolongado de gameplay ou de service worker em HTTP.

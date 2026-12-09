@@ -1,4 +1,0 @@
-V48 — Gerenciamento de recursos
-Áudio: mantida a fila original de duas decodificações; gerenciador por motor, com recursos compartilhados durante a vida do motor. Falhas permanecem registradas e o fallback original continua ativo. Imagens: API de aquisição disponível; não havia carregadores new Image no jogo para migrar. Recursos de canvas não foram alterados.
-Testes: sons.cjs antes e depois: 27 decodificações, limite de 2 simultâneas, mesmos eventos. recursos-v48.cjs: 20 ciclos simulados, deduplicação, liberação, falhas e proteção de usuários. renderizacao.cjs passou após a alteração.
-Não houve perfil de alocações por função em navegador real. Nenhum laço de simulação foi alterado sem essa evidência. O teste de ciclos é unitário, não uma partida real. Não há ganho de FPS comprovado.

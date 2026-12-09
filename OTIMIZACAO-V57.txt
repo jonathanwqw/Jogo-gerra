@@ -1,6 +1,0 @@
-V57 — etapas 10–12, base V56.
-Aldeões: antecipação do próximo quadro em Worker, cache original e fallback síncrono.
-Militares: antecipação de uma pose; desenho vetorial na thread principal, pixelização em Worker. Não altera combate nem unidades de cerco.
-Pixels: algoritmo compartilhado entre Worker e fallback; aplicado aos quadros militares antecipados. Texturas estáticas continuam síncronas.
-Uma tarefa de sprites por vez, 16 resultados, timeout e descarte. Cache offline atualizado.
-Testes: batalha simulada, catálogo e Worker simulado. Chromium bloqueou navegação local; FPS e equivalência visual real não verificados.

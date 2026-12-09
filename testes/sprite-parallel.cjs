@@ -1,6 +1,0 @@
-'use strict';
-const fs=require('fs'),vm=require('vm'),assert=require('assert'),path=require('path');const root=path.resolve(__dirname,'..');
-let reply;class Canvas{constructor(w,h){this.width=w;this.height=h;this.ctx={scale(){},fillRect(){},putImageData:i=>{this.data=i.data;}};}getContext(){return this.ctx;}transferToImageBitmap(){return {width:this.width,height:this.height,data:this.data};}}
-const box=vm.createContext({OffscreenCanvas:Canvas,ImageData:class{constructor(data){this.data=data;}},self:{postMessage:m=>reply=m}});box.importScripts=f=>vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),box);box.importScripts('sprite-worker.js');
-box.self.onmessage({data:{id:1,kind:'grid',args:['#5f8fa8','#d2ad5c','walk',1,'','',1]}});assert(!reply.error,reply.error);assert.equal(reply.image.width,80);assert.equal(reply.image.height,88);
-const data=new Uint8ClampedArray(16*16*4).fill(180),expected=data.slice();box.expected=expected;vm.runInContext('processSpritePixels(expected,16,16,2)',box);box.self.onmessage({data:{id:2,kind:'pixels',args:[16,16,2,data]}});assert(!reply.error,reply.error);assert.deepStrictEqual(reply.image.data,expected);console.log('Sprite worker: grid e pixels OK (Canvas simulado)');

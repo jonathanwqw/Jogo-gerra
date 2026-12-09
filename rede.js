@@ -65,9 +65,11 @@ const Rede = (() => {
             try { localStorage.setItem(CHAVE_LOCAL, JSON.stringify({ codigo: m.codigo, chave: m.chave })); } catch (e) { /* sem armazenamento */ }
             break;
           case "jogadores": case "caiu": case "voltou": info.jogadores = m.jogadores || info.jogadores;
-            if (m.t === "caiu") { info.caiuEm = Date.now(); info.esperaMs = m.esperaMs; } else if (m.t === "voltou") info.caiuEm = null; break;
+            if (m.t === "caiu") { info.caiuEm = Date.now(); info.esperaMs = m.esperaMs; info.motivoDesconexao = m.motivo || null; info.versaoEsperada = m.versaoEsperada || null; }
+            else if (m.t === "voltou") { info.caiuEm = null; info.motivoDesconexao = null; info.versaoEsperada = null; } break;
           case "retomar":
             Object.assign(info, { codigo: m.codigo, voce: m.voce, semente: m.semente, jogadores: m.jogadores });
+            info.motivoDesconexao = null; info.versaoEsperada = null;
             tentativas = 0;
             if (info.partida) for (const t of m.turnos) receberTurno(t.n, t.ordens);
             break;

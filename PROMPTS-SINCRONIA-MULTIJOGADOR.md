@@ -2,9 +2,9 @@
 
 ## Resultado da verificação inicial
 
-A versão corrigida é V190. O cliente agora informa quando a versão permanece incompatível após uma atualização, quando o servidor rejeita a sala e quando as oito tentativas de reconexão se esgotam. A barreira que exige hashes iguais continua ativa. Foram acrescentados testes para estes casos e para o arranque inicial até ao turno 0.
+A versão corrigida é V191. O servidor agora confirma se o socket está realmente aberto e, ao recusar uma versão antiga durante o retorno, limpa a presença anterior e avisa os dois jogadores. O ecrã diferencia adversário desligado, estado ainda não recebido, sincronização em curso e versão incompatível. A barreira que exige hashes iguais continua ativa.
 
-Na verificação inicial, os testes de lockstep e WebSocket passaram e uma sala nova chegou ao turno 0 com dois clientes. A correção trata falhas específicas que antes podiam deixar o carregamento sem saída; se a partida continuar presa no ambiente publicado, usa os prompts abaixo para capturar a causa e os logs necessários.
+Na verificação inicial, os testes de lockstep e WebSocket passaram e uma sala nova chegou ao turno 0 com dois clientes. A análise do novo sintoma encontrou duas causas que podem produzir estados contraditórios: o servidor tratava qualquer referência a um socket como ligado, mesmo fechado; e uma rejeição de versão no retorno não atualizava a presença mostrada ao outro jogador.
 
 ## Prompt principal — auditar e corrigir sem permitir partidas divergentes
 

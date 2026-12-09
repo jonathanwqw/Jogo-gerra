@@ -673,9 +673,11 @@ const Rede = (() => {
             try { localStorage.setItem(CHAVE_LOCAL, JSON.stringify({ codigo: m.codigo, chave: m.chave })); } catch (e) { /* sem armazenamento */ }
             break;
           case "jogadores": case "caiu": case "voltou": info.jogadores = m.jogadores || info.jogadores;
-            if (m.t === "caiu") { info.caiuEm = Date.now(); info.esperaMs = m.esperaMs; } else if (m.t === "voltou") info.caiuEm = null; break;
+            if (m.t === "caiu") { info.caiuEm = Date.now(); info.esperaMs = m.esperaMs; info.motivoDesconexao = m.motivo || null; info.versaoEsperada = m.versaoEsperada || null; }
+            else if (m.t === "voltou") { info.caiuEm = null; info.motivoDesconexao = null; info.versaoEsperada = null; } break;
           case "retomar":
             Object.assign(info, { codigo: m.codigo, voce: m.voce, semente: m.semente, jogadores: m.jogadores });
+            info.motivoDesconexao = null; info.versaoEsperada = null;
             tentativas = 0;
             if (info.partida) for (const t of m.turnos) receberTurno(t.n, t.ordens);
             break;
@@ -30328,8 +30330,8 @@ if (typeof village !== "undefined" && village && !village.world) { if (!(typeof 
 //             o save é COPIADO por cima dela, objeto por objeto, mantendo as funções da partida
 //             nova. Objetos que só existem no save nascem com a classe certa.
 // =========================================================
-const VERSAO_JOGO = "V190";
-const VERSAO_SAVE = "V187"; // V190 mantém o formato e lê partidas locais da V187.
+const VERSAO_JOGO = "V191";
+const VERSAO_SAVE = "V187"; // V191 mantém o formato e lê partidas locais da V187.
 const SAVE = { banco: "aldeia-cc", loja: "saves", chave: "continuar", autosave: 120, manter: new Set(["decos", "listeners"]),
   // classes que são só "máquina" (filas de caminho, áreas de trabalho): ficam as da partida nova, vazias
   classesNovas: new Set(["NavigationQueue", "RouteWorkspace", "SeparationGrid", "CombatSectors", "AIProximity"]) };
@@ -31659,7 +31661,7 @@ const Multijogador = (() => {
   // V183: a mesma tela mostra quem está conectado; parada nos 99% enquanto o adversário não está online
   function conexoes() {
     const r = globalThis.salaAtual, js = r?.info?.jogadores || [], outro = js.find(j => j.numero !== EU);
-    return { eu: Boolean(r?.aberta), outro: Boolean(outro?.conectado), caiuEm: r?.info?.caiuEm, esperaMs: r?.info?.esperaMs };
+    return { eu: Boolean(r?.aberta), outro: Boolean(outro?.conectado), outroConhecido: Boolean(outro), outroAlinhado: Boolean(outro?.alinhado), versaoIncompativel: Boolean(outro?.versaoIncompativel), caiuEm: r?.info?.caiuEm, esperaMs: r?.info?.esperaMs };
   }
   function mostrarCarga(fracao, nota, titulo = "Carregando a partida…") {
     if (typeof document === "undefined") return;
@@ -31668,7 +31670,8 @@ const Multijogador = (() => {
     el.querySelector(".mp-carga-titulo").textContent = titulo;
     el.querySelector(".mp-carga-nota").textContent = nota;
     const on = conexoes(), linha = (nome, ok, txt) => '<li class="' + (ok ? "on" : "off") + '"><i></i>' + nome + ' <b>' + txt + '</b></li>';
-    const html = linha("Você", on.eu, on.eu ? "conectado" : "sem conexão") + linha("Adversário", on.outro, on.outro ? "conectado" : "fora da partida");
+    const estadoOutro = on.versaoIncompativel ? "versão incompatível" : !on.outroConhecido ? "estado não recebido" : !on.outro ? "desconectado" : on.outroAlinhado ? "sincronizado" : "ligado · a sincronizar";
+    const html = linha("Você", on.eu, on.eu ? "conectado" : "sem conexão") + linha("Adversário", on.outro, estadoOutro);
     const st = el.querySelector(".mp-carga-status"); if (st.innerHTML !== html) st.innerHTML = html;
   }
   let recentrar = true; // depois que VOCÊ carregar (entrada ou volta), a câmera vai para a sua vila
@@ -31684,6 +31687,12 @@ const Multijogador = (() => {
     const on = conexoes(), info = globalThis.salaAtual?.info || {};
     if (!on.eu) { if (info.jaConectou) mostrarCarga(.99, "A sua internet caiu. Reconectando sozinho…", "Reconectando…"); else mostrarCarga(.05, "Conectando à sala…", "Carregando a partida…"); return true; }
     if (!on.outro) {
+      if (on.versaoIncompativel || info.motivoDesconexao === "versao") {
+        const esperada = info.versaoEsperada || (typeof VERSAO_JOGO !== "undefined" ? VERSAO_JOGO : "mais recente");
+        mostrarCarga(.99, "O adversário precisa atualizar para a versão " + esperada + ". A partida só começa quando os dois usam a mesma versão.", "Atualização necessária");
+        return true;
+      }
+      if (!on.outroConhecido) { mostrarCarga(.99, "A sala ainda não confirmou o estado do adversário. A aguardar resposta do servidor…", "A confirmar a ligação…"); return true; }
       const resta = on.caiuEm && on.esperaMs ? Math.max(0, Math.ceil((on.caiuEm + on.esperaMs - Date.now()) / 1000)) : null;
       mostrarCarga(.99, resta !== null ? "Se ele não voltar em " + resta + " s, você vence por abandono." : "A partida começa assim que ele entrar.", "Esperando o adversário ficar online…");
       return true;

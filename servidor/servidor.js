@@ -52,7 +52,7 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
   }
   function enviar(ws, msg) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(msg)); }
   function paraTodos(sala, msg) { for (const j of sala.jogadores) enviar(j.ws, msg); }
-  function resumoSala(sala) { return sala.jogadores.map(j => ({ numero: j.numero, nome: j.nome, pronto: j.pronto, conectado: Boolean(j.ws), alinhado: Boolean(j.alinhado) })); }
+  function resumoSala(sala) { return sala.jogadores.map(j => ({ numero: j.numero, nome: j.nome, pronto: j.pronto, conectado: Boolean(j.ws && j.ws.readyState === 1), alinhado: Boolean(j.alinhado), versaoIncompativel: Boolean(j.versaoIncompativel) })); }
 
   function criarSala(ws, nome) {
     const sala = { codigo: novoCodigo(), semente: crypto.randomInt(1, 2 ** 31), jogadores: [], estado: "esperando", turno: 0, pendentes: [], historico: [],
@@ -66,7 +66,7 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
     if (sala.jogadores.length >= MAX_JOGADORES) return enviar(ws, { t: "erro", motivo: "Sala cheia." });
     if (sala.estado !== "esperando") return enviar(ws, { t: "erro", motivo: "A partida já começou." });
     const usados = new Set(sala.jogadores.map(j => j.numero));
-    const jogador = { numero: [1, 2].find(n => !usados.has(n)), nome: String(nome || "Jogador").slice(0, 20), ws, pronto: false, chave: crypto.randomBytes(12).toString("hex"), saiuEm: null, ordens: [] };
+    const jogador = { numero: [1, 2].find(n => !usados.has(n)), nome: String(nome || "Jogador").slice(0, 20), ws, pronto: false, chave: crypto.randomBytes(12).toString("hex"), saiuEm: null, ordens: [], versao: ws.versao || null, versaoIncompativel: false };
     sala.jogadores.push(jogador); sala.vaziaDesde = null;
     ws.sala = sala; ws.jogador = jogador;
     enviar(ws, { t: "sala", codigo: sala.codigo, semente: sala.semente, voce: jogador.numero, chave: jogador.chave, jogadores: resumoSala(sala), turnoMs: TURNO_MS });
@@ -83,7 +83,7 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
 
   function fecharTurno(sala) {
     if (sala.estado !== "jogando") return;
-    if (sala.jogadores.some(j => !j.ws)) return; // alguém caiu: a partida espera (os dois param juntos)
+    if (sala.jogadores.some(j => !j.ws || j.ws.readyState !== 1)) return; // alguém caiu: a partida espera (os dois param juntos)
     if (sala.jogadores.some(j => !j.alinhado)) return; // V183: alguém está carregando — ninguém anda até os dois estarem no mesmo ponto
     const turno = { n: sala.turno++, ordens: sala.pendentes };
     sala.pendentes = [];
@@ -164,13 +164,25 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
     paraTodos(sala, { t: "seguir", conferido: true, jogadores: resumoSala(sala) });
   }
   function voltar(ws, codigo, chave, desde = 0, versaoCliente = null) {
-    if (versao && versaoCliente && versaoCliente !== versao) return enviar(ws, { t: "versao", atual: versao });
     const sala = salas.get(String(codigo || "").toUpperCase());
     const jogador = sala && sala.jogadores.find(j => j.chave === chave);
     if (!jogador) return enviar(ws, { t: "erro", motivo: "Não foi possível voltar para essa partida." });
     if (sala.estado === "fim") return enviar(ws, { t: "fim", motivo: "encerrada", mensagem: "Esta partida foi encerrada. Volte ao menu para iniciar outra." });
+    if (versao && versaoCliente && versaoCliente !== versao) {
+      jogador.versaoIncompativel = true;
+      if (sala.estado === "jogando") {
+        const anterior = jogador.ws;
+        jogador.ws = null; jogador.saiuEm = Date.now();
+        if (anterior && anterior !== ws) { try { anterior.close(); } catch (e) { /* socket antigo */ } }
+        enviar(ws, { t: "versao", atual: versao });
+        paraTodos(sala, { t: "caiu", numero: jogador.numero, motivo: "versao", versaoEsperada: versao, jogadores: resumoSala(sala), esperaMs: ESPERA_VOLTA_MS });
+        if (!sala.jogadores.some(j => j.ws)) sala.vaziaDesde = Date.now();
+        return;
+      }
+      return enviar(ws, { t: "versao", atual: versao });
+    }
     if (jogador.ws && jogador.ws !== ws) { try { jogador.ws.close(); } catch (e) { /* ok */ } }
-    jogador.ws = ws; jogador.saiuEm = null; ws.sala = sala; ws.jogador = jogador; sala.vaziaDesde = null;
+    jogador.ws = ws; jogador.saiuEm = null; jogador.versao = versaoCliente || jogador.versao; jogador.versaoIncompativel = false; ws.sala = sala; ws.jogador = jogador; sala.vaziaDesde = null;
     // quem volta recebe os turnos que não tem (a partida inteira, se recarregou) e refaz até o turno atual
     // Só uma volta do início libera um cliente convocado para reconstrução.
     if (desde === 0) sala.reconstruindo?.delete(jogador.numero);
@@ -241,7 +253,7 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
       const sala = ws.sala, jogador = ws.jogador;
       if (jogador && jogador.ws !== ws) return; // conexão substituída não pode mais emitir ordens
       switch (m && m.t) {
-        case "ola": if (!sala) { if (versao && m.versao && m.versao !== versao) { enviar(ws, { t: "versao", atual: versao }); break; } entrarNoSaguao(ws, m.nome); } break;
+        case "ola": if (!sala) { if (versao && m.versao && m.versao !== versao) { enviar(ws, { t: "versao", atual: versao }); break; } ws.versao = m.versao || null; entrarNoSaguao(ws, m.nome); } break;
         case "convidar": convidar(ws, String(m.para || "")); break;
         case "responder": responder(ws, String(m.cid || ""), m.aceito === true); break;
         case "criar": if (!sala) { criarSala(ws, m.nome); avisarSaguao(); } break;

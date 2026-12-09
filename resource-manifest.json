@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "dc0ad68e4bf9341e",
+    "version": "776c453e7f012b73",
     "dependencies": []
   },
   {
@@ -625,7 +625,7 @@
     "path": "index-dev.html",
     "type": "other",
     "group": "engine",
-    "version": "44bc3cb90fb357f6",
+    "version": "0f637fd442fd45c7",
     "dependencies": [
       "file:manifest.webmanifest",
       "file:icones/icone.svg",
@@ -951,7 +951,7 @@
     "path": "multijogador.js",
     "type": "other",
     "group": "engine",
-    "version": "dcf72a87aa6190ab",
+    "version": "ab7678e8706faebb",
     "dependencies": []
   },
   {
@@ -1303,7 +1303,7 @@
     "path": "rede.js",
     "type": "other",
     "group": "engine",
-    "version": "d2311018d090b27a",
+    "version": "14b838798d04d61a",
     "dependencies": []
   },
   {
@@ -1327,7 +1327,7 @@
     "path": "salvar.js",
     "type": "other",
     "group": "engine",
-    "version": "908591df94077cd5",
+    "version": "fe65313c1275863b",
     "dependencies": []
   },
   {

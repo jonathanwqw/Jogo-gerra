@@ -88,7 +88,7 @@ function serverFixture(){
  let one=socket();send(one,{t:'criar',nome:'Um'});const room=one.sala;
  let two=socket();send(two,{t:'entrar',codigo:room.codigo,nome:'Dois'});send(one,{t:'pronto'});send(two,{t:'pronto'});
  const key1=room.jogadores[0].chave,key2=room.jogadores[1].chave;
- function reconnect(number=2){const ws=socket();send(ws,{t:'voltar',codigo:room.codigo,chave:number===1?key1:key2,versao:'V187'});if(number===2)two=ws;else one=ws;return ws;}
+ function reconnect(number=2,version='V187'){const ws=socket();send(ws,{t:'voltar',codigo:room.codigo,chave:number===1?key1:key2,versao:version});if(number===2)two=ws;else one=ws;return ws;}
  return {server,get one(){return one;},get two(){return two;},room,send,reconnect,tick:()=>{for(const t of [...timers.values()])if(t.ms===100)t.fn();},close:()=>server.fechar()};
 }
 test('alinhamento: hashes iguais liberam, incorretos não avançam e recuperação zera tentativas',async()=>{
@@ -151,6 +151,30 @@ test('arranque inicial: os dois jogadores confirmam o mesmo passo antes do turno
   f.tick();assert.equal(f.room.turno,1);assert.equal(f.one.messages.at(-1).t,'turno');assert.equal(f.one.messages.at(-1).n,0);
  }finally{await f.close();}
 });
+test('presença: resumo não conta um socket fechado como jogador conectado',async()=>{
+ const f=serverFixture();try{
+  f.room.jogadores[1].ws.readyState=3;
+  const voltou=f.reconnect(1).messages.find(m=>m.t==='retomar');
+  assert.ok(voltou);assert.equal(voltou.jogadores[1].conectado,false);
+ }finally{await f.close();}
+});
+test('presença: servidor não fecha turno com um socket já fechado',async()=>{
+ const f=serverFixture();try{
+  f.reconnect(1);f.reconnect(2);
+  f.send(f.one,{t:'alinhado',passo:0,h:'igual'});f.send(f.two,{t:'alinhado',passo:0,h:'igual'});
+  f.room.jogadores[1].ws.readyState=3;f.tick();assert.equal(f.room.turno,0);
+ }finally{await f.close();}
+});
+test('versão incompatível ao retomar: servidor avisa os dois lados e limpa a presença antiga',async()=>{
+ const f=serverFixture();try{
+  const anterior=f.two, recusado=f.reconnect(2,'V186');
+  assert.equal(recusado.messages.at(-1).t,'versao');assert.equal(recusado.messages.at(-1).atual,'V187');
+  assert.equal(anterior.readyState,3);assert.equal(f.room.jogadores[1].ws,null);
+  const aviso=f.one.messages.at(-1);assert.equal(aviso.t,'caiu');assert.equal(aviso.motivo,'versao');assert.equal(aviso.versaoEsperada,'V187');
+  assert.equal(aviso.jogadores[1].conectado,false);assert.equal(aviso.jogadores[1].versaoIncompativel,true);
+  const recuperado=f.reconnect(2,'V187');assert.equal(f.room.jogadores[1].ws,recuperado);assert.equal(f.room.jogadores[1].versaoIncompativel,false);
+ }finally{await f.close();}
+});
 function clientFixture(){
  const sockets=[];
  class WS{constructor(){this.readyState=1;this.sent=[];sockets.push(this);}send(s){this.sent.push(JSON.parse(s));}close(){this.readyState=3;this.onclose?.();}}
@@ -186,6 +210,10 @@ test('cliente informa incompatibilidade de versão após uma atualização já t
 test('cliente tenta atualizar a versão uma vez antes de mostrar erro',async()=>{
  const f=clientFixture();f.send({t:'versao',atual:'V190'});await new Promise(resolve=>setImmediate(resolve));
  vm.runInContext('check.equal(location.reloadCount,1);check.equal(Boolean(connection.info.encerrada),false)',f.ctx);
+});
+test('cliente regista a versão incompatível do adversário para explicar a espera',()=>{
+ const f=clientFixture();f.send({t:'caiu',motivo:'versao',versaoEsperada:'V191',jogadores:[{numero:1,conectado:true},{numero:2,conectado:false,versaoIncompativel:true}]});
+ vm.runInContext('check.equal(connection.info.motivoDesconexao,"versao");check.equal(connection.info.versaoEsperada,"V191");check.equal(connection.info.jogadores[1].versaoIncompativel,true)',f.ctx);
 });
 test('cliente encerra com mensagem clara se o servidor não consegue retomar a sala',()=>{
  const f=clientFixture();vm.runInContext('connection.voltar("ABCD","chave-teste")',f.ctx);

@@ -35,7 +35,7 @@ const Rede = (() => {
     function abrir() {
       ws = new Ws(url);
       ws.onopen = () => {
-        tentativas = 0;
+        tentativas = 0; info.jaConectou = true;
         if (voltarPedido) { const p = info.partida; ws.send(JSON.stringify({ t: "voltar", codigo: voltarPedido.codigo, chave: voltarPedido.chave, versao: versaoLocal(), desde: p ? p.turnoRecebido + 1 : 0 })); }
         while (fila.length) ws.send(fila.shift());
         emitir("aberta");

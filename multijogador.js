@@ -272,7 +272,7 @@ const Multijogador = (() => {
   // V183: o que a tela de espera mostra quando não é você que está carregando
   function telaDeEspera(p) {
     const on = conexoes(), info = globalThis.salaAtual?.info || {};
-    if (!on.eu) { mostrarCarga(.99, "A sua internet caiu. Reconectando sozinho…", "Reconectando…"); return true; }
+    if (!on.eu) { if (info.jaConectou) mostrarCarga(.99, "A sua internet caiu. Reconectando sozinho…", "Reconectando…"); else mostrarCarga(.05, "Conectando à sala…", "Carregando a partida…"); return true; }
     if (!on.outro) {
       const resta = on.caiuEm && on.esperaMs ? Math.max(0, Math.ceil((on.caiuEm + on.esperaMs - Date.now()) / 1000)) : null;
       mostrarCarga(.99, resta !== null ? "Se ele não voltar em " + resta + " s, você vence por abandono." : "A partida começa assim que ele entrar.", "Esperando o adversário ficar online…");

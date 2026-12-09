@@ -367,7 +367,7 @@ const Rede = (() => {
     function abrir() {
       ws = new Ws(url);
       ws.onopen = () => {
-        tentativas = 0;
+        tentativas = 0; info.jaConectou = true;
         if (voltarPedido) { const p = info.partida; ws.send(JSON.stringify({ t: "voltar", codigo: voltarPedido.codigo, chave: voltarPedido.chave, versao: versaoLocal(), desde: p ? p.turnoRecebido + 1 : 0 })); }
         while (fila.length) ws.send(fila.shift());
         emitir("aberta");
@@ -29953,7 +29953,7 @@ if (typeof village !== "undefined" && village && !village.world) { if (!(typeof 
 //             o save é COPIADO por cima dela, objeto por objeto, mantendo as funções da partida
 //             nova. Objetos que só existem no save nascem com a classe certa.
 // =========================================================
-const VERSAO_JOGO = "V183";
+const VERSAO_JOGO = "V184";
 const SAVE = { banco: "aldeia-cc", loja: "saves", chave: "continuar", autosave: 120, manter: new Set(["decos", "listeners"]),
   // classes que são só "máquina" (filas de caminho, áreas de trabalho): ficam as da partida nova, vazias
   classesNovas: new Set(["NavigationQueue", "RouteWorkspace", "SeparationGrid", "CombatSectors", "AIProximity"]) };
@@ -31205,7 +31205,7 @@ const Multijogador = (() => {
   // V183: o que a tela de espera mostra quando não é você que está carregando
   function telaDeEspera(p) {
     const on = conexoes(), info = globalThis.salaAtual?.info || {};
-    if (!on.eu) { mostrarCarga(.99, "A sua internet caiu. Reconectando sozinho…", "Reconectando…"); return true; }
+    if (!on.eu) { if (info.jaConectou) mostrarCarga(.99, "A sua internet caiu. Reconectando sozinho…", "Reconectando…"); else mostrarCarga(.05, "Conectando à sala…", "Carregando a partida…"); return true; }
     if (!on.outro) {
       const resta = on.caiuEm && on.esperaMs ? Math.max(0, Math.ceil((on.caiuEm + on.esperaMs - Date.now()) / 1000)) : null;
       mostrarCarga(.99, resta !== null ? "Se ele não voltar em " + resta + " s, você vence por abandono." : "A partida começa assim que ele entrar.", "Esperando o adversário ficar online…");

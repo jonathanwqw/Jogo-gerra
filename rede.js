@@ -33,17 +33,6 @@ const Rede = (() => {
       info.alinhadoEnviado = true;
       mandar({ t: "alinhado", passo: Lockstep.numeroPasso, h: Lockstep.hash(mundo || p.mundo) });
     }
-    function reconstruir(m) {
-      if (info.reconstruindo) return;
-      info.reconstruindo = true; info.esperandoSeguir = true;
-      info.partida?.interromper();
-      fechadoDePropósito = true;
-      const busca = new URLSearchParams(location.search);
-      busca.set("semente", String(m.semente ?? info.semente));
-      busca.set("eu", String(m.voce ?? info.voce));
-      if ("?" + busca.toString() === location.search) location.reload();
-      else location.replace("?" + busca.toString());
-    }
     function receberTurno(n, ordens) {
       const p = info.partida; if (!p) return;
       if (n > p.turnoRecebido + 1 && !p.pedindoFalta) { p.pedindoFalta = true; mandar({ t: "turnos", desde: p.turnoRecebido + 1 }); } // peneira: buraco na sequência
@@ -53,7 +42,7 @@ const Rede = (() => {
       if (fechadoDePropósito || info.encerrada) return;
       ws = new Ws(url);
       ws.onopen = () => {
-        tentativas = 0; info.jaConectou = true;
+        info.jaConectou = true;
         if (voltarPedido) { const p = info.partida; ws.send(JSON.stringify({ t: "voltar", codigo: voltarPedido.codigo, chave: voltarPedido.chave, versao: versaoLocal(), desde: p ? p.turnoRecebido + 1 : 0 })); }
         while (fila.length) ws.send(fila.shift());
         emitir("aberta");
@@ -62,9 +51,12 @@ const Rede = (() => {
       ws.onclose = () => {
         emitir("fechada");
         // peneira: a internet piscou — reconecta sozinho e pega só os turnos que faltaram (sem recarregar)
-        if (!fechadoDePropósito && voltarPedido && tentativas < 8) { const espera = Math.min(8000, 800 * 2 ** tentativas++); setTimeout(abrir, espera); emitir("reconectando", { espera }); }
+        if (!fechadoDePropósito && voltarPedido) {
+          if (tentativas < 8) { const espera = Math.min(8000, 800 * 2 ** tentativas++); setTimeout(abrir, espera); emitir("reconectando", { espera, tentativa: tentativas }); }
+          else { const fim = { t: "fim", motivo: "conexao", mensagem: "Não foi possível voltar à partida após 8 tentativas. Volte ao menu e tente novamente." }; encerrar(fim); emitir("fim", fim); }
+        }
       };
-      ws.onmessage = ev => {
+      ws.onmessage = async ev => {
         let m; try { m = JSON.parse(typeof ev.data === "string" ? ev.data : String(ev.data)); } catch (e) { return; }
         if (info.encerrada) return;
         switch (m.t) {
@@ -74,16 +66,11 @@ const Rede = (() => {
             break;
           case "jogadores": case "caiu": case "voltou": info.jogadores = m.jogadores || info.jogadores;
             if (m.t === "caiu") { info.caiuEm = Date.now(); info.esperaMs = m.esperaMs; } else if (m.t === "voltou") info.caiuEm = null; break;
-          case "retomar": {
-            const sala = salaDaURL();
-            if (sala && (sala.semente !== m.semente || sala.eu !== m.voce)) {
-              reconstruir(m);
-              return;
-            }
+          case "retomar":
             Object.assign(info, { codigo: m.codigo, voce: m.voce, semente: m.semente, jogadores: m.jogadores });
+            tentativas = 0;
             if (info.partida) for (const t of m.turnos) receberTurno(t.n, t.ordens);
             break;
-          }
           case "faltantes": if (info.partida) { info.partida.pedindoFalta = false; for (const t of m.turnos) info.partida.receber(t.n, t.ordens); } break;
           case "turno": receberTurno(m.n, m.ordens); break;
           case "alinhar": info.jogadores = m.jogadores || info.jogadores; info.alinharAte = m.ate; info.alinhadoEnviado = false; info.esperandoSeguir = true; info.progressoOutro = null; verificarAlinhamento(); break;
@@ -97,9 +84,34 @@ const Rede = (() => {
             break;
           case "fim": encerrar(m); break;
           case "progresso": info.progressoOutro = m.fracao; break;
-          case "refazer": reconstruir(m); break;
-          case "versao": // peneira: versão diferente sempre desencontra — atualiza e volta
-            atualizarVersao(m.atual); break;
+          case "refazer": {
+            if (info.reconstruindo) return;
+            info.reconstruindo = true; info.esperandoSeguir = true;
+            info.partida?.interromper();
+            fechadoDePropósito = true;
+            // Recria do turno zero com a semente e o lado confirmados pelo servidor.
+            const busca = new URLSearchParams(location.search);
+            busca.set("semente", String(m.semente ?? info.semente));
+            busca.set("eu", String(m.voce ?? info.voce));
+            if ("?" + busca.toString() === location.search) location.reload();
+            else location.replace("?" + busca.toString());
+            break;
+          }
+          case "erro":
+            if (voltarPedido) {
+              const fim = { t: "fim", motivo: "sala", mensagem: m.motivo || "O servidor não conseguiu retomar esta partida. Volte ao menu e crie outra sala." };
+              encerrar(fim); emitir("fim", fim); return;
+            }
+            break;
+          case "versao": { // atualiza uma vez; se continuar incompatível, explica em vez de prender o carregamento
+            const atualizou = await atualizarVersao(m.atual);
+            if (!atualizou) {
+              const local = versaoLocal() || "desconhecida";
+              const fim = { t: "fim", motivo: "versao", mensagem: `O jogo carregado (${local}) não corresponde à versão do servidor (${m.atual || "desconhecida"}). Atualize a página ou limpe o cache do jogo e volte ao menu.` };
+              encerrar(fim); emitir("fim", fim); return;
+            }
+            return;
+          }
         }
         emitir(m.t, m);
       };
@@ -131,13 +143,15 @@ const Rede = (() => {
   }
   // tira a versão guardada pelo navegador e abre a nova (uma vez por versão, para não ficar em laço)
   async function atualizarVersao(atual) {
-    try { const k = "aldeia-atualizou-" + atual; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, "1"); } catch (e) { /* ok */ }
+    try { const k = "aldeia-atualizou-" + atual; if (sessionStorage.getItem(k)) return false; sessionStorage.setItem(k, "1"); }
+    catch (e) { return false; } // sem marcador seguro, não faz reload que possa entrar em ciclo
     // A versão anterior pode ainda controlar a navegação. Mantém seu cache até a troca.
     try {
       const registro = await navigator.serviceWorker?.getRegistration();
       if (registro) await registro.unregister();
     } catch (e) { /* recarrega mesmo sem acesso ao registro */ }
     location.reload();
+    return true;
   }
   // URL para (re)carregar a página já dentro da partida
   const urlDaPartida = (semente, codigo, chave) => "?semente=" + semente + "&sala=" + encodeURIComponent(codigo) + "&chave=" + encodeURIComponent(chave);

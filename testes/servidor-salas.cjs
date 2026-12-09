@@ -38,6 +38,23 @@ function jogo(url,semente,codigo,chave,rotulo){
   await x.esperar('comecar');await y.esperar('comecar');await espera(300);
   const lz=z.msgs.filter(m=>m.t==='online').pop();assert(lz&&lz.jogadores.length===0,'quem entrou em partida sai da lista');
   x.ws.close();y.ws.close();z.ws.close();await espera(100);}
+ // V183: peneiras do servidor
+ {// versão diferente é mandada atualizar (saguão e volta)
+  const x=cliente(url);await x.aberta;x.mandar({t:'ola',nome:'Velho',versao:'V000'});assert.equal((await x.esperar('versao')).atual,srv.versao,'saguão pede atualizar');x.ws.close();
+  // alinhamento: ninguém anda até os dois avisarem; resumos diferentes → o jogador 2 refaz; iguais → seguir
+  const a=cliente(url),b=cliente(url);await Promise.all([a.aberta,b.aberta]);
+  a.mandar({t:'criar',nome:'A'});const sa=await a.esperar('sala');b.mandar({t:'entrar',codigo:sa.codigo,nome:'B'});const sb=await b.esperar('sala');
+  a.mandar({t:'pronto'});b.mandar({t:'pronto'});await a.esperar('comecar');await b.esperar('comecar');a.ws.close();b.ws.close();await espera(100);
+  const a2=cliente(url),b2=cliente(url);await Promise.all([a2.aberta,b2.aberta]);
+  b2.mandar({t:'voltar',codigo:sa.codigo,chave:sb.chave,versao:'V000'});assert.equal((await b2.esperar('versao')).atual,srv.versao,'volta com versão velha pede atualizar');
+  a2.mandar({t:'voltar',codigo:sa.codigo,chave:sa.chave,versao:srv.versao});b2.mandar({t:'voltar',codigo:sa.codigo,chave:sb.chave,versao:srv.versao});
+  const al=await a2.esperar('alinhar');await b2.esperar('alinhar');assert.equal(al.ate,-1);
+  const salaS=srv.salas.get(sa.codigo);await espera(400);assert.equal(salaS.turno,0,'sem alinhar, nenhum turno');
+  a2.mandar({t:'alinhado',passo:0,h:'aaaa'});b2.mandar({t:'alinhado',passo:0,h:'bbbb'});await b2.esperar('refazer');assert.equal(a2.msgs.some(m=>m.t==='seguir'),false,'diferente não segue');
+  b2.mandar({t:'alinhado',passo:0,h:'aaaa'});const sg=await a2.esperar('seguir');assert.equal(sg.conferido,true);await espera(450);assert(salaS.turno>=2,'depois de alinhar, os turnos andam');
+  // turnos que faltam são reenviados
+  b2.mandar({t:'turnos',desde:0});const ft=await b2.esperar('faltantes');assert(ft.turnos.length>=2&&ft.turnos[0].n===0,'reenviou os turnos');
+  a2.ws.close();b2.ws.close();await espera(100);}
  // salas
  const a=cliente(url),b=cliente(url),c=cliente(url);await Promise.all([a.aberta,b.aberta,c.aberta]);
  c.mandar({t:'entrar',codigo:'ZZZZ'});assert.match((await c.esperar('erro')).motivo,/não encontrada/);
@@ -72,7 +89,7 @@ function jogo(url,semente,codigo,chave,rotulo){
  const conf=A.ler('__ev.conferido'),des=A.ler('__ev.dessincronia.length')+B2.ler('__ev.dessincronia.length');
  assert(conf>=3,'o servidor conferiu os hashes: '+conf);assert.equal(des,0,'sem dessincronia');
  assert(A.ler('village.workers.length+village.hall.queue')>=4,'a ordem de treinar chegou');assert(A.ler('village.workers.some(w=>w.task==="coletar"||w.state==="coletando")'),'a ordem de coletar chegou');
- console.log('SERVIDOR-SALAS: HTTP ok, saguão (online/desafiar/recusar/aceitar) ok, salas ok (código '+sa.codigo+'), '+fimA+' passos em rede, '+conf+' conferências sem dessincronia, queda e volta ok, hash '+hashA);
+ console.log('SERVIDOR-SALAS: HTTP ok, peneiras (versão, alinhamento, refazer, turnos faltantes) ok, saguão (online/desafiar/recusar/aceitar) ok, salas ok (código '+sa.codigo+'), '+fimA+' passos em rede, '+conf+' conferências sem dessincronia, queda e volta ok, hash '+hashA);
  }finally{await srv.fechar();}
  process.exit(0);
 })().catch(e=>{console.error(e);process.exit(1);});

@@ -294,7 +294,8 @@ const Lockstep = (() => {
   function partida(v, { enviarHash = null, aoAvancar = null } = {}) {
     const turnos = new Map(); let ultimo = -1;
     const p = {
-      receber(n, ordens) { turnos.set(n, ordens || []); if (n > ultimo) ultimo = n; },
+      // V183: só conta como recebido até o último turno CONTÍNUO (um turno que falta nunca vira "turno vazio")
+      receber(n, ordens) { if (n <= ultimo || turnos.has(n)) return; turnos.set(n, ordens || []); while (turnos.has(ultimo + 1)) ultimo++; },
       get passosDisponiveis() { return (ultimo + 1) * PASSOS_POR_TURNO - estado.passo; },
       get turnoRecebido() { return ultimo; },
       // anda no máximo `limite` passos (atrasado, alcança aos poucos sem travar a tela)
@@ -340,47 +341,101 @@ const Rede = (() => {
     if (typeof location === "undefined" || !location.host) return null;
     return (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws";
   }
+  // V183: peneiras — versão igual, nenhum turno pulado, reconexão sozinha (só pega o que faltou),
+  // alinhamento conferido pelo servidor antes de a partida seguir.
+  const versaoLocal = () => (typeof VERSAO_JOGO !== "undefined" ? VERSAO_JOGO : null);
   function conectar(url = urlPadrao(), eventos = {}) {
     const Ws = typeof WebSocket !== "undefined" ? WebSocket : null;
     if (!Ws || !url) throw new Error("Sem WebSocket neste ambiente.");
-    const ws = new Ws(url), fila = [], info = { codigo: null, voce: null, semente: null, chave: null, jogadores: [], partida: null };
+    const fila = [], info = { codigo: null, voce: null, semente: null, chave: null, jogadores: [], partida: null, alinharAte: null, alinhadoEnviado: false, esperandoSeguir: false, progressoOutro: null };
+    let ws = null, fechadoDePropósito = false, tentativas = 0, voltarPedido = null, mundo = null, ultimoProgresso = 0;
     const emitir = (nome, dado) => { try { eventos[nome] && eventos[nome](dado, info); } catch (e) { console.warn("evento", nome, e); } };
-    const mandar = m => { const t = JSON.stringify(m); if (ws.readyState === 1) ws.send(t); else fila.push(t); };
-    ws.onopen = () => { while (fila.length) ws.send(fila.shift()); emitir("aberta"); };
-    ws.onclose = () => emitir("fechada");
-    ws.onerror = () => emitir("falha");
-    ws.onmessage = ev => {
-      let m; try { m = JSON.parse(typeof ev.data === "string" ? ev.data : String(ev.data)); } catch (e) { return; }
-      switch (m.t) {
-        case "sala":
-          Object.assign(info, { codigo: m.codigo, voce: m.voce, semente: m.semente, chave: m.chave, jogadores: m.jogadores });
-          try { localStorage.setItem(CHAVE_LOCAL, JSON.stringify({ codigo: m.codigo, chave: m.chave })); } catch (e) { /* sem armazenamento */ }
-          break;
-        case "jogadores": case "caiu": case "voltou": info.jogadores = m.jogadores || info.jogadores; break;
-        case "retomar":
-          Object.assign(info, { codigo: m.codigo, voce: m.voce, semente: m.semente, jogadores: m.jogadores });
-          if (info.partida) for (const t of m.turnos) info.partida.receber(t.n, t.ordens);
-          break;
-        case "turno": if (info.partida) info.partida.receber(m.n, m.ordens); break;
-      }
-      emitir(m.t, m);
-    };
+    const mandar = m => { const t = JSON.stringify(m); if (ws && ws.readyState === 1) ws.send(t); else fila.push(t); };
+    // peneira: só avisa "alinhado" quando chegou exatamente ao último turno pedido
+    function verificarAlinhamento() {
+      const p = info.partida; if (!p || info.alinharAte === null || info.alinhadoEnviado) return;
+      if (p.turnoRecebido < info.alinharAte) return;
+      if (Lockstep.numeroPasso !== (info.alinharAte + 1) * Lockstep.PASSOS_POR_TURNO) return;
+      info.alinhadoEnviado = true;
+      mandar({ t: "alinhado", passo: Lockstep.numeroPasso, h: Lockstep.hash(mundo || p.mundo) });
+    }
+    function receberTurno(n, ordens) {
+      const p = info.partida; if (!p) return;
+      if (n > p.turnoRecebido + 1 && !p.pedindoFalta) { p.pedindoFalta = true; mandar({ t: "turnos", desde: p.turnoRecebido + 1 }); } // peneira: buraco na sequência
+      p.receber(n, ordens);
+    }
+    function abrir() {
+      ws = new Ws(url);
+      ws.onopen = () => {
+        tentativas = 0;
+        if (voltarPedido) { const p = info.partida; ws.send(JSON.stringify({ t: "voltar", codigo: voltarPedido.codigo, chave: voltarPedido.chave, versao: versaoLocal(), desde: p ? p.turnoRecebido + 1 : 0 })); }
+        while (fila.length) ws.send(fila.shift());
+        emitir("aberta");
+      };
+      ws.onerror = () => emitir("falha");
+      ws.onclose = () => {
+        emitir("fechada");
+        // peneira: a internet piscou — reconecta sozinho e pega só os turnos que faltaram (sem recarregar)
+        if (!fechadoDePropósito && voltarPedido && tentativas < 8) { const espera = Math.min(8000, 800 * 2 ** tentativas++); setTimeout(abrir, espera); emitir("reconectando", { espera }); }
+      };
+      ws.onmessage = ev => {
+        let m; try { m = JSON.parse(typeof ev.data === "string" ? ev.data : String(ev.data)); } catch (e) { return; }
+        switch (m.t) {
+          case "sala":
+            Object.assign(info, { codigo: m.codigo, voce: m.voce, semente: m.semente, chave: m.chave, jogadores: m.jogadores });
+            try { localStorage.setItem(CHAVE_LOCAL, JSON.stringify({ codigo: m.codigo, chave: m.chave })); } catch (e) { /* sem armazenamento */ }
+            break;
+          case "jogadores": case "caiu": case "voltou": info.jogadores = m.jogadores || info.jogadores;
+            if (m.t === "caiu") { info.caiuEm = Date.now(); info.esperaMs = m.esperaMs; } else if (m.t === "voltou") info.caiuEm = null; break;
+          case "retomar":
+            Object.assign(info, { codigo: m.codigo, voce: m.voce, semente: m.semente, jogadores: m.jogadores });
+            if (info.partida) for (const t of m.turnos) receberTurno(t.n, t.ordens);
+            break;
+          case "faltantes": if (info.partida) { info.partida.pedindoFalta = false; for (const t of m.turnos) info.partida.receber(t.n, t.ordens); } break;
+          case "turno": receberTurno(m.n, m.ordens); break;
+          case "alinhar": info.jogadores = m.jogadores || info.jogadores; info.alinharAte = m.ate; info.alinhadoEnviado = false; info.esperandoSeguir = true; info.progressoOutro = null; verificarAlinhamento(); break;
+          case "seguir": info.jogadores = m.jogadores || info.jogadores; info.alinharAte = null; info.esperandoSeguir = false; info.progressoOutro = null; break;
+          case "progresso": info.progressoOutro = m.fracao; break;
+          case "refazer": // peneira: o resumo não bateu — refaz a partida inteira pelo registro do servidor
+            try { const k = "aldeia-refazer-" + info.codigo, n = +(sessionStorage.getItem(k) || 0); if (n < 3) { sessionStorage.setItem(k, n + 1); location.reload(); } } catch (e) { location.reload(); }
+            break;
+          case "versao": // peneira: versão diferente sempre desencontra — atualiza e volta
+            atualizarVersao(m.atual); break;
+        }
+        emitir(m.t, m);
+      };
+    }
+    abrir();
     return {
       info,
-      ola: nome => mandar({ t: "ola", nome }),
+      ola: nome => mandar({ t: "ola", nome, versao: versaoLocal() }),
       convidar: id => mandar({ t: "convidar", para: id }),
       responder: (cid, aceito) => mandar({ t: "responder", cid, aceito }),
       criar: nome => mandar({ t: "criar", nome }),
       entrar: (codigo, nome) => mandar({ t: "entrar", codigo, nome }),
       pronto: (sim = true) => mandar({ t: "pronto", pronto: sim }),
-      voltar: (codigo, chave) => { info.chave = chave; mandar({ t: "voltar", codigo, chave }); },
+      voltar: (codigo, chave) => { info.chave = chave; voltarPedido = { codigo, chave }; if (ws.readyState === 1) ws.send(JSON.stringify({ t: "voltar", codigo, chave, versao: versaoLocal(), desde: info.partida ? info.partida.turnoRecebido + 1 : 0 })); },
       ordem: ordem => mandar({ t: "ordem", ordem }),
       hash: (passo, h) => mandar({ t: "hash", passo, h }),
+      progresso: fracao => { const agora = Date.now(); if (agora - ultimoProgresso > 300) { ultimoProgresso = agora; mandar({ t: "progresso", fracao }); } },
+      verificarAlinhamento,
       // liga a simulação local aos turnos da sala
-      jogar(v) { if (typeof Multijogador !== "undefined" && Multijogador.mundo) v = Multijogador.mundo; info.partida = Lockstep.partida(v, { enviarHash: (p, h) => mandar({ t: "hash", passo: p, h }) }); Lockstep.partidaAtual = info.partida; return info.partida; },
-      fechar: () => { try { ws.close(); } catch (e) { /* ok */ } },
-      get aberta() { return ws.readyState === 1; }
+      jogar(v) {
+        if (typeof Multijogador !== "undefined" && Multijogador.mundo) v = Multijogador.mundo;
+        mundo = v;
+        info.partida = Lockstep.partida(v, { enviarHash: (p, h) => mandar({ t: "hash", passo: p, h }), aoAvancar: () => verificarAlinhamento() });
+        info.partida.mundo = v; Lockstep.partidaAtual = info.partida; return info.partida;
+      },
+      fechar: () => { fechadoDePropósito = true; try { ws.close(); } catch (e) { /* ok */ } },
+      get aberta() { return Boolean(ws && ws.readyState === 1); }
     };
+  }
+  // tira a versão guardada pelo navegador e abre a nova (uma vez por versão, para não ficar em laço)
+  async function atualizarVersao(atual) {
+    try { const k = "aldeia-atualizou-" + atual; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, "1"); } catch (e) { /* ok */ }
+    try { if (typeof caches !== "undefined") for (const n of await caches.keys()) await caches.delete(n); } catch (e) { /* ok */ }
+    try { if (navigator.serviceWorker) for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); } catch (e) { /* ok */ }
+    location.reload();
   }
   // URL para (re)carregar a página já dentro da partida
   const urlDaPartida = (semente, codigo, chave) => "?semente=" + semente + "&sala=" + encodeURIComponent(codigo) + "&chave=" + encodeURIComponent(chave);
@@ -29898,7 +29953,7 @@ if (typeof village !== "undefined" && village && !village.world) { if (!(typeof 
 //             o save é COPIADO por cima dela, objeto por objeto, mantendo as funções da partida
 //             nova. Objetos que só existem no save nascem com a classe certa.
 // =========================================================
-const VERSAO_JOGO = "V182";
+const VERSAO_JOGO = "V183";
 const SAVE = { banco: "aldeia-cc", loja: "saves", chave: "continuar", autosave: 120, manter: new Set(["decos", "listeners"]),
   // classes que são só "máquina" (filas de caminho, áreas de trabalho): ficam as da partida nova, vazias
   classesNovas: new Set(["NavigationQueue", "RouteWorkspace", "SeparationGrid", "CombatSectors", "AIProximity"]) };
@@ -31119,36 +31174,67 @@ const Multijogador = (() => {
     let el = document.getElementById("mp-carga");
     if (!el) {
       el = document.createElement("div"); el.id = "mp-carga"; el.className = "mp-carga";
-      el.innerHTML = '<div class="mp-carga-caixa"><p class="mp-carga-titulo">Carregando a partida…</p><div class="mp-carga-barra"><i></i></div><p class="mp-carga-nota"></p></div>';
+      el.innerHTML = '<div class="mp-carga-caixa"><p class="mp-carga-titulo">Carregando a partida…</p><div class="mp-carga-barra"><i></i></div><p class="mp-carga-nota"></p><ul class="mp-carga-status"></ul></div>';
       document.body.appendChild(el);
     }
     return el;
   }
-  function mostrarCarga(fracao, nota) {
-    if (typeof document === "undefined") return;
-    const el = telaCarga(); el.hidden = false;
-    el.querySelector("i").style.width = Math.round(Math.max(0, Math.min(1, fracao)) * 100) + "%";
-    el.querySelector(".mp-carga-nota").textContent = nota;
+  // V183: a mesma tela mostra quem está conectado; parada nos 99% enquanto o adversário não está online
+  function conexoes() {
+    const r = globalThis.salaAtual, js = r?.info?.jogadores || [], outro = js.find(j => j.numero !== EU);
+    return { eu: Boolean(r?.aberta), outro: Boolean(outro?.conectado), caiuEm: r?.info?.caiuEm, esperaMs: r?.info?.esperaMs };
   }
+  function mostrarCarga(fracao, nota, titulo = "Carregando a partida…") {
+    if (typeof document === "undefined") return;
+    const el = telaCarga(); el.hidden = false; el.dataset.motivo = titulo === "Esperando o adversário ficar online…" ? "espera" : "carga";
+    el.querySelector("i").style.width = Math.round(Math.max(0, Math.min(1, fracao)) * 100) + "%";
+    el.querySelector(".mp-carga-titulo").textContent = titulo;
+    el.querySelector(".mp-carga-nota").textContent = nota;
+    const on = conexoes(), linha = (nome, ok, txt) => '<li class="' + (ok ? "on" : "off") + '"><i></i>' + nome + ' <b>' + txt + '</b></li>';
+    const html = linha("Você", on.eu, on.eu ? "conectado" : "sem conexão") + linha("Adversário", on.outro, on.outro ? "conectado" : "fora da partida");
+    const st = el.querySelector(".mp-carga-status"); if (st.innerHTML !== html) st.innerHTML = html;
+  }
+  let recentrar = true; // depois que VOCÊ carregar (entrada ou volta), a câmera vai para a sua vila
   function esconderCarga() {
     const el = typeof document !== "undefined" && document.getElementById("mp-carga"); if (!el || el.hidden) return;
     el.hidden = true;
-    // controle de volta: câmera na sua vila, nada selecionado, painel atualizado
+    if (!recentrar) return; // o adversário só voltou: a sua câmera e a sua seleção ficam como estavam
+    recentrar = false;
     try { setSelection({ kind: "none" }); const h = village.hall; view.centerOn(h.x + 2, h.y + 2); updateInterface(); } catch (e) { /* ok */ }
   }
-  // devolve true enquanto estiver carregando (o mapa não é desenhado)
-  function avancarNaTela(p) {
-    if (p.turnoRecebido < 0) { mostrarCarga(0, "Conectando à sala…"); return true; }
-    const falta = p.passosDisponiveis;
-    if (!carga && falta > ATRASO_CARREGAR) carga = { total: falta, feitos: 0 };
-    if (carga) {
-      const fim = performance.now() + ORCAMENTO_MS;
-      while (p.passosDisponiveis > 2 && performance.now() < fim) carga.feitos += p.avancar(8);
-      carga.total = Math.max(carga.total, carga.feitos + p.passosDisponiveis);
-      if (p.passosDisponiveis <= 2) { carga = null; esconderCarga(); return false; }
-      mostrarCarga(carga.feitos / carga.total, "Alcançando o que aconteceu: " + Math.round(Lockstep.numeroPasso * Lockstep.PASSO) + " s de jogo");
+  // V183: o que a tela de espera mostra quando não é você que está carregando
+  function telaDeEspera(p) {
+    const on = conexoes(), info = globalThis.salaAtual?.info || {};
+    if (!on.eu) { mostrarCarga(.99, "A sua internet caiu. Reconectando sozinho…", "Reconectando…"); return true; }
+    if (!on.outro) {
+      const resta = on.caiuEm && on.esperaMs ? Math.max(0, Math.ceil((on.caiuEm + on.esperaMs - Date.now()) / 1000)) : null;
+      mostrarCarga(.99, resta !== null ? "Se ele não voltar em " + resta + " s, você vence por abandono." : "A partida começa assim que ele entrar.", "Esperando o adversário ficar online…");
       return true;
     }
+    if (info.esperandoSeguir) {
+      const po = info.progressoOutro;
+      if (po !== null && po !== undefined && po < 1) mostrarCarga(.99, "Ele está em " + Math.round(po * 100) + "% — vocês voltam juntos, no mesmo ponto.", "Esperando o adversário terminar de carregar…");
+      else mostrarCarga(.99, "Conferindo se as duas partidas estão iguais…", "Conferindo a partida…");
+      return true;
+    }
+    if (p.turnoRecebido < 0) { mostrarCarga(.05, "Conectando à sala…", "Carregando a partida…"); return true; }
+    return false;
+  }
+  // devolve true enquanto a tela de carregamento estiver na frente (o mapa não é desenhado)
+  function avancarNaTela(p) {
+    const r = globalThis.salaAtual;
+    const falta = p.passosDisponiveis;
+    if (!carga && falta > ATRASO_CARREGAR) { carga = { total: falta, feitos: 0 }; recentrar = true; }
+    if (carga) {
+      const fim = performance.now() + ORCAMENTO_MS;
+      while (p.passosDisponiveis > 0 && performance.now() < fim) { const f = p.avancar(8); if (!f) break; carga.feitos += f; }
+      carga.total = Math.max(carga.total, carga.feitos + p.passosDisponiveis);
+      const fracao = carga.total ? carga.feitos / carga.total : 1;
+      r?.progresso?.(fracao); // o adversário vê a sua porcentagem
+      if (p.passosDisponiveis > 0) { mostrarCarga(fracao, "Alcançando o que aconteceu: " + Math.round(Lockstep.numeroPasso * Lockstep.PASSO) + " s de jogo"); return true; }
+      carga = null; r?.progresso?.(1); r?.verificarAlinhamento?.();
+    }
+    if (telaDeEspera(p)) { if (p.passosDisponiveis > 0) p.avancar(6); r?.verificarAlinhamento?.(); return true; }
     esconderCarga();
     p.avancar(6);
     return false;
@@ -31188,6 +31274,8 @@ const Multijogador = (() => {
 .mp-carga-titulo{margin:0 0 14px;font:700 20px/1.2 var(--font-display,serif);color:#f2d08a;text-shadow:2px 2px 0 #0c0704}
 .mp-carga-barra{height:14px;border:2px solid #0c0704;border-radius:7px;background:#1a120b;overflow:hidden}.mp-carga-barra i{display:block;height:100%;width:0;background:linear-gradient(90deg,#9ee07a,#e6f59a);transition:width .15s}
 .mp-carga-nota{margin:10px 0 0;font-size:13px;color:#c2ad86}
+.mp-carga-status{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:6px;text-align:left}.mp-carga-status li{display:flex;align-items:center;gap:8px;padding:6px 10px;border:2px solid #0c0704;border-radius:6px;background:#00000040;font-size:14px}.mp-carga-status li b{margin-left:auto;font-weight:700}
+.mp-carga-status li i{width:10px;height:10px;border-radius:50%;flex:none}.mp-carga-status li.on i{background:#7ee07a;box-shadow:0 0 6px #7ee07a}.mp-carga-status li.off i{background:#ff7a5a;box-shadow:0 0 6px #ff7a5a;animation:mp-pisca 1s ease-in-out infinite}.mp-carga-status li.on b{color:#b9e58c}.mp-carga-status li.off b{color:#ff9f88}
 .mp-selo{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:60;padding:5px 12px;border:2px solid #0c0704;border-radius:8px;background:#2a1d11e6;color:#f4e8c8;font:600 13px/1.2 system-ui,sans-serif;pointer-events:none;white-space:nowrap}.mp-selo b{color:#f2d08a;letter-spacing:.1em}.mp-erro{color:#ff9f88}`;
     document.head.appendChild(css);
   }

@@ -1,0 +1,61 @@
+'use strict';
+// V183: peneiras do PvP no navegador (celular simulado) — o adversário sai: tela de espera (99%) e ninguém anda;
+// ele volta: espera ele carregar e os dois seguem juntos no mesmo passo (sua seleção e câmera ficam);
+// a internet pisca: reconecta sozinho, sem recarregar; tudo sem dessincronia.
+const assert = require('assert');
+let chromium; try { ({ chromium } = require('playwright')); } catch (e) { console.log('PVP-ESPERA: sem Playwright neste computador — pulado'); process.exit(0); }
+const { criarServidor } = require('../servidor/servidor.js');
+const espera = ms => new Promise(r => setTimeout(r, ms));
+(async () => {
+  const srv = criarServidor({ porta: 0, registrar: () => {} }); const porta = await srv.ouvir(); const base = process.env.BASE || ('http://127.0.0.1:' + porta + '/');
+  const b1 = await chromium.launch(), b2 = await chromium.launch();
+  const c2 = await b2.newContext({ viewport: { width: 412, height: 860 }, isMobile: true, hasTouch: true });
+  const p1 = await b1.newPage({ viewport: { width: 412, height: 860 }, isMobile: true, hasTouch: true }), p2 = await c2.newPage();
+  const errs = []; for (const [n, p] of [['A', p1], ['B', p2]]) { p.on('pageerror', e => errs.push(n + ': ' + e.message)); p.on('console', m => { if (/Dessincronia/.test(m.text())) errs.push(n + ': ' + m.text()); }); }
+  try {
+  await p1.goto(base); await p2.goto(base); await espera(4000);
+  for (const [p, nome] of [[p1, 'Jonathan'], [p2, 'Visitante']]) { await p.click('[data-mi="mp"]'); await espera(300); await p.fill('#mp-nome', nome); await p.click('[data-mi="mp-entrar-saguao"]'); }
+  await espera(1500); await p1.click('[data-mi^="mp-convidar:"]'); await espera(800); await p2.click('[data-mi^="mp-aceitar:"]');
+  await p1.waitForURL(/sala=/, { timeout: 15000 }); await p2.waitForURL(/sala=/, { timeout: 15000 });
+  const st = p => p.evaluate(() => { const el = document.getElementById('mp-carga'); return { passo: Lockstep.numeroPasso, tela: !!el && !el.hidden, titulo: el && !el.hidden ? el.querySelector('.mp-carga-titulo').textContent : '', barra: el?.querySelector('.mp-carga-barra i')?.style.width, status: el && !el.hidden ? el.querySelector('.mp-carga-status').textContent : '', marca: window.__marca || null }; });
+  await espera(6000);
+  let a = await st(p1), b = await st(p2); console.log('jogando', JSON.stringify(a), JSON.stringify(b));
+  assert(!a.tela && !b.tela && a.passo > 40, 'os dois jogando, sem tela na frente');
+  // jogador 1 seleciona um aldeão e move a câmera
+  await p1.evaluate(() => { setSelection({ kind: 'workers', workers: [village.workers[0]] }); view.centerOn(40, 34); window.__cam = [view.camera.x, view.camera.y]; });
+  // 1) o adversário sai
+  const url2 = p2.url(); await p2.goto('about:blank'); await espera(3000);
+  a = await st(p1); console.log('B saiu   A', JSON.stringify(a));
+  assert(a.tela && /ficar online/.test(a.titulo) && a.barra === '99%' && /Adversário.*fora/.test(a.status), 'tela de espera nos 99% com o adversário fora');
+  const parado = a.passo; await espera(1500); assert.equal((await st(p1)).passo, parado, 'ninguém anda enquanto ele está fora');
+  // 2) ele volta: os dois seguem juntos
+  await p2.goto(url2);
+  let viuEspera = false;
+  for (let i = 0; i < 60; i++) { const x = await st(p1); if (/terminar de carregar|Conferindo/.test(x.titulo)) viuEspera = true; if (!x.tela) break; await espera(200); }
+  await espera(1500); a = await st(p1); b = await st(p2); console.log('B voltou A', JSON.stringify(a), '\n         B', JSON.stringify(b));
+  assert(!a.tela && !b.tela, 'os dois voltaram a jogar'); assert(a.passo > parado, 'a partida seguiu'); assert(Math.abs(a.passo - b.passo) <= 4, 'mesmo ponto');
+  const mantido = await p1.evaluate(() => ({ sel: selection.kind, cam: Math.hypot(view.camera.x - window.__cam[0], view.camera.y - window.__cam[1]) }));
+  assert.equal(mantido.sel, 'workers', 'a seleção do jogador 1 ficou'); assert(mantido.cam < 1, 'a câmera do jogador 1 ficou');
+  console.log('espera do adversário vista pelo jogador 1:', viuEspera);
+  // 3) a internet do jogador 2 pisca: reconecta sozinho, sem recarregar a página
+  await p2.evaluate(() => { window.__marca = 'mesma-pagina'; });
+  await c2.setOffline(true); await p2.evaluate(() => { try { globalThis.salaAtual && globalThis.salaAtual.info; } catch (e) {} }); await espera(2500);
+  await c2.setOffline(false); await espera(9000);
+  a = await st(p1); b = await st(p2); console.log('piscou   A', JSON.stringify(a), '\n         B', JSON.stringify(b));
+  assert.equal(b.marca, 'mesma-pagina', 'não recarregou a página'); assert(!a.tela && !b.tela, 'voltaram a jogar'); assert(Math.abs(a.passo - b.passo) <= 4, 'mesmo ponto depois de piscar');
+  // 4) queda de verdade: o servidor perde a conexão do jogador 2 — ele reconecta sozinho e pega só o que faltou
+  const sala = [...srv.salas.values()][0], j2 = sala.jogadores.find(j => j.numero === 2);
+  j2.ws.terminate(); await espera(500);
+  const durante = await st(p1); console.log('caiu     A', JSON.stringify(durante));
+  for (let i = 0; i < 40; i++) { const x = await st(p2); if (!x.tela && j2.ws) break; await espera(250); }
+  await espera(2500); a = await st(p1); b = await st(p2); console.log('reconect A', JSON.stringify(a), '\n         B', JSON.stringify(b));
+  assert(j2.ws, 'o jogador 2 voltou a se conectar sozinho'); assert.equal(b.marca, 'mesma-pagina', 'sem recarregar a página');
+  assert(!a.tela && !b.tela && Math.abs(a.passo - b.passo) <= 4 && a.passo > durante.passo, 'seguem juntos depois da queda');
+  // resumo final igual
+  await espera(1000);
+  const r1 = await p1.evaluate(() => globalThis.__resumos || {}), r2 = await p2.evaluate(() => globalThis.__resumos || {});
+  const erros = errs.filter(e => !/ServiceWorker/.test(e)); assert.deepStrictEqual(erros, [], 'sem erros nem dessincronia');
+  console.log('PVP-ESPERA: tela de espera 99% com o adversário fora (ninguém anda), volta juntos no mesmo ponto (seleção e câmera ficam), internet piscando e queda de conexão reconectam sozinhas sem recarregar, sem dessincronia OK');
+  } finally { await b1.close(); await b2.close(); await srv.fechar(); }
+  process.exit(0);
+})().catch(e => { console.error(e); process.exit(1); });

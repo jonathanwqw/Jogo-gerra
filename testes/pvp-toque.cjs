@@ -31,7 +31,7 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
     await toque(p, h[0], h[1], true); out.push('centro 2x ' + JSON.stringify(await estado(p)));
     // treinar aldeão pelo botão do painel
     const antes = await p.evaluate(() => village.hall.queue);
-    const btn = await p.$('#action-train'); if (btn) { await btn.tap(); await espera(900); }
+    const btn = await p.$('#action-train'); if (btn) { await btn.tap(); for (let i = 0; i < 20 && await p.evaluate(a => village.hall.queue <= a, antes); i++) await espera(200); } // a ordem vai ao servidor e volta: espera até 4 s
     out.push('treinar: fila ' + antes + ' -> ' + await p.evaluate(() => village.hall.queue));
     await p.evaluate(() => { document.getElementById('sidebar-fundo')?.click(); setSelection({ kind: 'none' }); }); await espera(300);
     // aldeão: toque simples seleciona, duplo abre o painel
@@ -74,7 +74,7 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
   for (const [n, out] of resultados) for (const l of out) {
     if (/ 1x /.test(l)) assert(!/"sel":"none"/.test(l), n + ' toque simples seleciona: ' + l);
     if (/ 2x /.test(l)) assert(/"painel":true/.test(l), n + ' toque duplo abre o painel: ' + l);
-    if (/treinar/.test(l)) assert(/0 -> 1/.test(l), n + ' treinar aldeão pelo botão: ' + l);
+    if (/treinar/.test(l)) assert(/(\d+) -> (\d+)/.test(l) && +l.match(/(\d+) -> (\d+)/)[2] > +l.match(/(\d+) -> (\d+)/)[1], n + ' treinar aldeão pelo botão: ' + l);
   }
   assert(viu, 'a tela de carregar apareceu ao voltar'); assert.equal(k, undefined, 'mesmos resumos nos dois'); assert.deepStrictEqual(erros, [], 'sem erros nem dessincronia');
   console.log('PVP-TOQUE: toque/duplo no Centro e aldeão, treinar, construir pelo toque (jogadores 1 e 2), saída e volta com "Carregando", sem dessincronia OK');

@@ -9,47 +9,101 @@ const Rede = (() => {
     if (typeof location === "undefined" || !location.host) return null;
     return (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws";
   }
+  // V183: peneiras — versão igual, nenhum turno pulado, reconexão sozinha (só pega o que faltou),
+  // alinhamento conferido pelo servidor antes de a partida seguir.
+  const versaoLocal = () => (typeof VERSAO_JOGO !== "undefined" ? VERSAO_JOGO : null);
   function conectar(url = urlPadrao(), eventos = {}) {
     const Ws = typeof WebSocket !== "undefined" ? WebSocket : null;
     if (!Ws || !url) throw new Error("Sem WebSocket neste ambiente.");
-    const ws = new Ws(url), fila = [], info = { codigo: null, voce: null, semente: null, chave: null, jogadores: [], partida: null };
+    const fila = [], info = { codigo: null, voce: null, semente: null, chave: null, jogadores: [], partida: null, alinharAte: null, alinhadoEnviado: false, esperandoSeguir: false, progressoOutro: null };
+    let ws = null, fechadoDePropósito = false, tentativas = 0, voltarPedido = null, mundo = null, ultimoProgresso = 0;
     const emitir = (nome, dado) => { try { eventos[nome] && eventos[nome](dado, info); } catch (e) { console.warn("evento", nome, e); } };
-    const mandar = m => { const t = JSON.stringify(m); if (ws.readyState === 1) ws.send(t); else fila.push(t); };
-    ws.onopen = () => { while (fila.length) ws.send(fila.shift()); emitir("aberta"); };
-    ws.onclose = () => emitir("fechada");
-    ws.onerror = () => emitir("falha");
-    ws.onmessage = ev => {
-      let m; try { m = JSON.parse(typeof ev.data === "string" ? ev.data : String(ev.data)); } catch (e) { return; }
-      switch (m.t) {
-        case "sala":
-          Object.assign(info, { codigo: m.codigo, voce: m.voce, semente: m.semente, chave: m.chave, jogadores: m.jogadores });
-          try { localStorage.setItem(CHAVE_LOCAL, JSON.stringify({ codigo: m.codigo, chave: m.chave })); } catch (e) { /* sem armazenamento */ }
-          break;
-        case "jogadores": case "caiu": case "voltou": info.jogadores = m.jogadores || info.jogadores; break;
-        case "retomar":
-          Object.assign(info, { codigo: m.codigo, voce: m.voce, semente: m.semente, jogadores: m.jogadores });
-          if (info.partida) for (const t of m.turnos) info.partida.receber(t.n, t.ordens);
-          break;
-        case "turno": if (info.partida) info.partida.receber(m.n, m.ordens); break;
-      }
-      emitir(m.t, m);
-    };
+    const mandar = m => { const t = JSON.stringify(m); if (ws && ws.readyState === 1) ws.send(t); else fila.push(t); };
+    // peneira: só avisa "alinhado" quando chegou exatamente ao último turno pedido
+    function verificarAlinhamento() {
+      const p = info.partida; if (!p || info.alinharAte === null || info.alinhadoEnviado) return;
+      if (p.turnoRecebido < info.alinharAte) return;
+      if (Lockstep.numeroPasso !== (info.alinharAte + 1) * Lockstep.PASSOS_POR_TURNO) return;
+      info.alinhadoEnviado = true;
+      mandar({ t: "alinhado", passo: Lockstep.numeroPasso, h: Lockstep.hash(mundo || p.mundo) });
+    }
+    function receberTurno(n, ordens) {
+      const p = info.partida; if (!p) return;
+      if (n > p.turnoRecebido + 1 && !p.pedindoFalta) { p.pedindoFalta = true; mandar({ t: "turnos", desde: p.turnoRecebido + 1 }); } // peneira: buraco na sequência
+      p.receber(n, ordens);
+    }
+    function abrir() {
+      ws = new Ws(url);
+      ws.onopen = () => {
+        tentativas = 0;
+        if (voltarPedido) { const p = info.partida; ws.send(JSON.stringify({ t: "voltar", codigo: voltarPedido.codigo, chave: voltarPedido.chave, versao: versaoLocal(), desde: p ? p.turnoRecebido + 1 : 0 })); }
+        while (fila.length) ws.send(fila.shift());
+        emitir("aberta");
+      };
+      ws.onerror = () => emitir("falha");
+      ws.onclose = () => {
+        emitir("fechada");
+        // peneira: a internet piscou — reconecta sozinho e pega só os turnos que faltaram (sem recarregar)
+        if (!fechadoDePropósito && voltarPedido && tentativas < 8) { const espera = Math.min(8000, 800 * 2 ** tentativas++); setTimeout(abrir, espera); emitir("reconectando", { espera }); }
+      };
+      ws.onmessage = ev => {
+        let m; try { m = JSON.parse(typeof ev.data === "string" ? ev.data : String(ev.data)); } catch (e) { return; }
+        switch (m.t) {
+          case "sala":
+            Object.assign(info, { codigo: m.codigo, voce: m.voce, semente: m.semente, chave: m.chave, jogadores: m.jogadores });
+            try { localStorage.setItem(CHAVE_LOCAL, JSON.stringify({ codigo: m.codigo, chave: m.chave })); } catch (e) { /* sem armazenamento */ }
+            break;
+          case "jogadores": case "caiu": case "voltou": info.jogadores = m.jogadores || info.jogadores;
+            if (m.t === "caiu") { info.caiuEm = Date.now(); info.esperaMs = m.esperaMs; } else if (m.t === "voltou") info.caiuEm = null; break;
+          case "retomar":
+            Object.assign(info, { codigo: m.codigo, voce: m.voce, semente: m.semente, jogadores: m.jogadores });
+            if (info.partida) for (const t of m.turnos) receberTurno(t.n, t.ordens);
+            break;
+          case "faltantes": if (info.partida) { info.partida.pedindoFalta = false; for (const t of m.turnos) info.partida.receber(t.n, t.ordens); } break;
+          case "turno": receberTurno(m.n, m.ordens); break;
+          case "alinhar": info.jogadores = m.jogadores || info.jogadores; info.alinharAte = m.ate; info.alinhadoEnviado = false; info.esperandoSeguir = true; info.progressoOutro = null; verificarAlinhamento(); break;
+          case "seguir": info.jogadores = m.jogadores || info.jogadores; info.alinharAte = null; info.esperandoSeguir = false; info.progressoOutro = null; break;
+          case "progresso": info.progressoOutro = m.fracao; break;
+          case "refazer": // peneira: o resumo não bateu — refaz a partida inteira pelo registro do servidor
+            try { const k = "aldeia-refazer-" + info.codigo, n = +(sessionStorage.getItem(k) || 0); if (n < 3) { sessionStorage.setItem(k, n + 1); location.reload(); } } catch (e) { location.reload(); }
+            break;
+          case "versao": // peneira: versão diferente sempre desencontra — atualiza e volta
+            atualizarVersao(m.atual); break;
+        }
+        emitir(m.t, m);
+      };
+    }
+    abrir();
     return {
       info,
-      ola: nome => mandar({ t: "ola", nome }),
+      ola: nome => mandar({ t: "ola", nome, versao: versaoLocal() }),
       convidar: id => mandar({ t: "convidar", para: id }),
       responder: (cid, aceito) => mandar({ t: "responder", cid, aceito }),
       criar: nome => mandar({ t: "criar", nome }),
       entrar: (codigo, nome) => mandar({ t: "entrar", codigo, nome }),
       pronto: (sim = true) => mandar({ t: "pronto", pronto: sim }),
-      voltar: (codigo, chave) => { info.chave = chave; mandar({ t: "voltar", codigo, chave }); },
+      voltar: (codigo, chave) => { info.chave = chave; voltarPedido = { codigo, chave }; if (ws.readyState === 1) ws.send(JSON.stringify({ t: "voltar", codigo, chave, versao: versaoLocal(), desde: info.partida ? info.partida.turnoRecebido + 1 : 0 })); },
       ordem: ordem => mandar({ t: "ordem", ordem }),
       hash: (passo, h) => mandar({ t: "hash", passo, h }),
+      progresso: fracao => { const agora = Date.now(); if (agora - ultimoProgresso > 300) { ultimoProgresso = agora; mandar({ t: "progresso", fracao }); } },
+      verificarAlinhamento,
       // liga a simulação local aos turnos da sala
-      jogar(v) { if (typeof Multijogador !== "undefined" && Multijogador.mundo) v = Multijogador.mundo; info.partida = Lockstep.partida(v, { enviarHash: (p, h) => mandar({ t: "hash", passo: p, h }) }); Lockstep.partidaAtual = info.partida; return info.partida; },
-      fechar: () => { try { ws.close(); } catch (e) { /* ok */ } },
-      get aberta() { return ws.readyState === 1; }
+      jogar(v) {
+        if (typeof Multijogador !== "undefined" && Multijogador.mundo) v = Multijogador.mundo;
+        mundo = v;
+        info.partida = Lockstep.partida(v, { enviarHash: (p, h) => mandar({ t: "hash", passo: p, h }), aoAvancar: () => verificarAlinhamento() });
+        info.partida.mundo = v; Lockstep.partidaAtual = info.partida; return info.partida;
+      },
+      fechar: () => { fechadoDePropósito = true; try { ws.close(); } catch (e) { /* ok */ } },
+      get aberta() { return Boolean(ws && ws.readyState === 1); }
     };
+  }
+  // tira a versão guardada pelo navegador e abre a nova (uma vez por versão, para não ficar em laço)
+  async function atualizarVersao(atual) {
+    try { const k = "aldeia-atualizou-" + atual; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, "1"); } catch (e) { /* ok */ }
+    try { if (typeof caches !== "undefined") for (const n of await caches.keys()) await caches.delete(n); } catch (e) { /* ok */ }
+    try { if (navigator.serviceWorker) for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); } catch (e) { /* ok */ }
+    location.reload();
   }
   // URL para (re)carregar a página já dentro da partida
   const urlDaPartida = (semente, codigo, chave) => "?semente=" + semente + "&sala=" + encodeURIComponent(codigo) + "&chave=" + encodeURIComponent(chave);

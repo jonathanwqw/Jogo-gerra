@@ -47,4 +47,6 @@ assert.equal(rb.hash,ra.hash,'mesmo estado final');assert.notEqual(rc.hash,ra.ha
 const fim=A.ler(`({t:village.time,obras:village.buildings.map(b=>b.kind+':'+(b.done?1:0)).join(','),ald:village.workers.length,rival:village.rival?village.rival.workers.length+village.rival.buildings.length:0,tropas:village.units.filter(u=>u.team==='jogador').length,inimigos:village.units.filter(u=>u.team!=='jogador').length,mortos:village.units.filter(u=>u.dead).length,sorte:Lockstep.sorteEstado()})`);
 assert(Math.abs(fim.t-PASSOS*0.05)<1e-6,'tempo exato: '+fim.t);
 assert(fim.obras.includes('casa:1')&&fim.obras.includes('quartel:1'),'construiu: '+fim.obras);assert(fim.ald>=5,'treinou aldeões');assert(fim.tropas>0,'treinou tropas');
+// V183: turno fora de ordem não vira turno vazio
+{const g=A.ler(`(()=>{const p=Lockstep.partida(village);p.receber(0,[]);p.receber(2,[]);const a=p.turnoRecebido;p.receber(1,[]);const b=p.turnoRecebido;p.receber(1,[]);return [a,b,p.turnoRecebido];})()`);assert.equal(JSON.stringify(g),'[0,2,2]','buraco segura a partida até o turno chegar');}
 console.log('LOCKSTEP: '+PASSOS+' passos ('+(PASSOS*0.05)+' s de jogo), '+ra.hashes.length+' pontos conferidos, hash '+ra.hash+' igual nos dois; outra semente '+rc.hash+' | obras '+fim.obras+' | aldeões '+fim.ald+' | rival '+fim.rival+' | tropas '+fim.tropas+' x '+fim.inimigos+' | '+ms+' ms');

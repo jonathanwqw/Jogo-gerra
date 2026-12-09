@@ -144,7 +144,8 @@ const Lockstep = (() => {
   function partida(v, { enviarHash = null, aoAvancar = null } = {}) {
     const turnos = new Map(); let ultimo = -1;
     const p = {
-      receber(n, ordens) { turnos.set(n, ordens || []); if (n > ultimo) ultimo = n; },
+      // V183: só conta como recebido até o último turno CONTÍNUO (um turno que falta nunca vira "turno vazio")
+      receber(n, ordens) { if (n <= ultimo || turnos.has(n)) return; turnos.set(n, ordens || []); while (turnos.has(ultimo + 1)) ultimo++; },
       get passosDisponiveis() { return (ultimo + 1) * PASSOS_POR_TURNO - estado.passo; },
       get turnoRecebido() { return ultimo; },
       // anda no máximo `limite` passos (atrasado, alcança aos poucos sem travar a tela)

@@ -291,7 +291,11 @@ test('cliente só encerra reconexão ao atingir o prazo da sala',()=>{
  const f=clientFixture();
  vm.runInContext('connection.voltar("ABCD","chave-teste"); const hora=Date.now(); Date.now=()=>hora;',f.ctx);
  f.ws.onclose();f.timers.shift().fn();
- vm.runInContext('Date.now=()=>hora+90001;',f.ctx);
+ vm.runInContext('Date.now=()=>hora+90_001;',f.ctx);
+ f.sockets.at(-1).onclose();
+ vm.runInContext('check.equal(Boolean(connection.info.encerrada),false);',f.ctx);
+ f.timers.shift().fn();
+ vm.runInContext('Date.now=()=>hora+300_001;',f.ctx);
  f.sockets.at(-1).onclose();
  vm.runInContext('check.equal(connection.info.encerrada,true);check.equal(game.avancar(5),0)',f.ctx);
 });

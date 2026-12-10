@@ -199,8 +199,6 @@ const Multijogador = (() => {
       mundo.rival.gnomes = mundo.gnomes2; // a vila de lá compra no Comandante dela
       if (mundo.gnomes) mundo.gnomes.dono = mundo; if (mundo.gnomes2) mundo.gnomes2.dono = mundo.rival; // avisos do Comandante vão para o dono
       mundo.alquimiaPvP = mundo.rival.alquimiaPvP = true; // poções e tropas mágicas liberadas desde o começo
-      // missões para os dois, sorteadas e premiadas dentro da simulação (iguais nos dois computadores)
-      if (typeof Missoes !== "undefined") { Missoes.iniciar(mundo); Missoes.iniciar(mundo.rival); Lockstep.aoPasso = W => { Missoes.passo(W); if (W.rival) Missoes.passo(W.rival); }; }
     });
     // começo igual para os dois: a vila de cá ganhou o bônus inicial do jogo solo; a de lá ganha o mesmo
     if (mundo.rival && !mundo.rival._bonusPvP) { mundo.rival._bonusPvP = true; for (const k of Object.keys(mundo.rival.stock)) mundo.rival.stock[k] = mundo.stock[k]; }

@@ -221,7 +221,6 @@ const Lockstep = (() => {
       // repetido para sempre) nem separar os aparelhos (cada um repetiria um número diferente de vezes).
       // O erro acontece igual nos dois (mesmo estado, mesmo código): o passo termina e a partida segue.
       try { v.update(PASSO); } catch (e) { erroNoPasso("update", e); }
-      try { if (Lockstep.aoPasso) Lockstep.aoPasso(v); } catch (e) { erroNoPasso("regras", e); } // regras que andam junto com a simulação (ex.: missões do PvP)
       if (typeof LOCKSTEP_DEPURAR !== "undefined" && LOCKSTEP_DEPURAR && estado.passo < 400) (globalThis.__trilha || (globalThis.__trilha = [])).push(estado.sorte.estado() + ":" + v.units.filter(u => u.team === "fera").map(u => u.x.toFixed(4) + "," + u.y.toFixed(4)).join(";"));
       estado.passo++;
     });
@@ -296,7 +295,6 @@ const Lockstep = (() => {
       // As consultas dos painéis criam esses estoques vazios. A presença do cache não é uma diferença.
       data.potions = w.potions || Object.fromEntries(Object.keys(typeof POCOES !== 'undefined' ? POCOES.tipos : {}).map(k=>[k,w.world || w.isGnomeFaction ? 0 : POCOES.inicialTeste || 0]));
       data.ingredients = estoque(w,'ingredients',typeof ALQUIMIA !== 'undefined' ? ALQUIMIA.materiais : {});
-      data.missoes = campos(w.missoes,['ativas','nivel','seq','feitas','trocadas','ultimoPasso','ultimoOlho']); // fila de comemoração pertence à tela
       return [nome,data,campos(w.hall,CAMPOS_ENTIDADE),projetar(w.workers),projetar(w.buildings),projetar(w.patrols)];
     };
     const nav = v.navigation;

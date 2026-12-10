@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "974f37eed20d7a86",
+    "version": "73ee7d5861bd39ae",
     "dependencies": []
   },
   {
@@ -875,7 +875,7 @@
     "path": "lockstep.js",
     "type": "other",
     "group": "engine",
-    "version": "97d2970d7ee724ad",
+    "version": "8c3e400843df94c8",
     "dependencies": []
   },
   {
@@ -936,7 +936,7 @@
     "path": "missoes.js",
     "type": "other",
     "group": "engine",
-    "version": "b8c75496ca6f3b61",
+    "version": "19834b5cb7f13595",
     "dependencies": []
   },
   {
@@ -952,7 +952,7 @@
     "path": "multijogador.js",
     "type": "other",
     "group": "engine",
-    "version": "cee6eca401e28873",
+    "version": "19fc568251aed894",
     "dependencies": []
   },
   {
@@ -1328,7 +1328,7 @@
     "path": "salvar.js",
     "type": "other",
     "group": "engine",
-    "version": "e6478fba7fc59237",
+    "version": "0805befc45f3de6e",
     "dependencies": []
   },
   {
@@ -4848,7 +4848,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "d924e09ca53c53a1",
+    "version": "7e3af1a4bc11ab2a",
     "dependencies": []
   },
   {

@@ -472,7 +472,6 @@ const Lockstep = (() => {
       // repetido para sempre) nem separar os aparelhos (cada um repetiria um número diferente de vezes).
       // O erro acontece igual nos dois (mesmo estado, mesmo código): o passo termina e a partida segue.
       try { v.update(PASSO); } catch (e) { erroNoPasso("update", e); }
-      try { if (Lockstep.aoPasso) Lockstep.aoPasso(v); } catch (e) { erroNoPasso("regras", e); } // regras que andam junto com a simulação (ex.: missões do PvP)
       if (typeof LOCKSTEP_DEPURAR !== "undefined" && LOCKSTEP_DEPURAR && estado.passo < 400) (globalThis.__trilha || (globalThis.__trilha = [])).push(estado.sorte.estado() + ":" + v.units.filter(u => u.team === "fera").map(u => u.x.toFixed(4) + "," + u.y.toFixed(4)).join(";"));
       estado.passo++;
     });
@@ -547,7 +546,6 @@ const Lockstep = (() => {
       // As consultas dos painéis criam esses estoques vazios. A presença do cache não é uma diferença.
       data.potions = w.potions || Object.fromEntries(Object.keys(typeof POCOES !== 'undefined' ? POCOES.tipos : {}).map(k=>[k,w.world || w.isGnomeFaction ? 0 : POCOES.inicialTeste || 0]));
       data.ingredients = estoque(w,'ingredients',typeof ALQUIMIA !== 'undefined' ? ALQUIMIA.materiais : {});
-      data.missoes = campos(w.missoes,['ativas','nivel','seq','feitas','trocadas','ultimoPasso','ultimoOlho']); // fila de comemoração pertence à tela
       return [nome,data,campos(w.hall,CAMPOS_ENTIDADE),projetar(w.workers),projetar(w.buildings),projetar(w.patrols)];
     };
     const nav = v.navigation;
@@ -30526,15 +30524,8 @@ const Missoes = (() => {
     if (!v.missoes) v.missoes = { ativas: [], nivel: {}, seq: 0, feitas: 0, trocadas: 0, fila: [], vistas: new Set() };
     return v.missoes;
   }
-  // V181: o inimigo de cada vila (no PvP a vila de lá também tem missões, contra a de cá)
-  const MP = () => typeof Lockstep !== "undefined" && Lockstep.ativo;
-  const avisosPvP = new WeakMap();
-  function avisoPvP(v, mensagem) {
-    if (typeof village !== "undefined" && v === village) avisosPvP.set(v, mensagem);
-  }
   const inimigo = v => v.opponent || v.rival;
   const timeInimigo = v => inimigo(v)?.team || "rival";
-  const nomeInimigo = () => MP() ? "do adversário" : "do Caldrogo";
   const rivalAtivo = v => Boolean(inimigo(v)?.hall && !inimigo(v).hall.dead);
   const temSantuario = v => typeof v.hasSanctuary === "function" && v.hasSanctuary();
   const liberada = v => typeof alquimiaLiberada === "function" && alquimiaLiberada(v);
@@ -30553,8 +30544,8 @@ const Missoes = (() => {
     const nivel = k => estado(v).nivel[k] || 0;
     const meta = (lista, k) => lista[Math.min(nivel(k), lista.length - 1)];
     if (rivalAtivo(v)) {
-      out.push({ tipo: "matar", chave: "matar", meta: meta(MISSOES.metas.matar, "matar"), icone: "sword", texto: n => "Abata " + n + " soldados " + nomeInimigo(), peso: 3 });
-      if (inimigo(v).buildings?.some(b => !b.dead && !b.isHall)) out.push({ tipo: "destruir", chave: "destruir", meta: meta(MISSOES.metas.destruir, "destruir"), icone: "hammer", texto: n => n === 1 ? "Derrube 1 construção " + nomeInimigo() : "Derrube " + n + " construções " + nomeInimigo(), peso: 1.5 });
+      out.push({ tipo: "matar", chave: "matar", meta: meta(MISSOES.metas.matar, "matar"), icone: "sword", texto: n => "Abata " + n + " soldados do Caldrogo", peso: 3 });
+      if (inimigo(v).buildings?.some(b => !b.dead && !b.isHall)) out.push({ tipo: "destruir", chave: "destruir", meta: meta(MISSOES.metas.destruir, "destruir"), icone: "hammer", texto: n => n === 1 ? "Derrube 1 construção do Caldrogo" : "Derrube " + n + " construções do Caldrogo", peso: 1.5 });
     }
     for (const r of Object.keys(MISSOES.metas.coletar)) {
       const k = "coletar:" + r;
@@ -30639,13 +30630,9 @@ const Missoes = (() => {
     }
   }
   function concluir(v, m) {
-    const E = estado(v); m.feita = true; m.feitaEm = v.time;
+    const E = estado(v); m.feita = true;
     E.nivel[m.chave] = (E.nivel[m.chave] || 0) + 1; E.feitas++;
     darPremio(v, m.premio);
-    if (MP()) {
-      avisoPvP(v, "Missão cumprida · " + m.titulo + " · prêmio creditado");
-      return;
-    }
     v.sound?.("complete");
     if (typeof document !== "undefined" && typeof village !== "undefined" && v === village) { E.fila.push(m); Tela.celebrar(v); }
   }
@@ -30660,14 +30647,12 @@ const Missoes = (() => {
     let trocou = false;
     for (let i = 0; i < E.ativas.length; i++) {
       const m = E.ativas[i];
-      // no PvP a troca não pode depender da tela de ninguém: a cumprida sai 6 s depois
-      if (m.feita && (MP() ? v.time - (m.feitaEm ?? v.time) >= 6 : (!E.fila.includes(m) && !Tela.mostrando(m)))) { const n = nova(v, [m.chave]); if (n) E.ativas[i] = n; else E.ativas.splice(i--, 1); trocou = true; continue; }
+      if (m.feita && !E.fila.includes(m) && !Tela.mostrando(m)) { const n = nova(v, [m.chave]); if (n) E.ativas[i] = n; else E.ativas.splice(i--, 1); trocou = true; continue; }
       if (!m.feita && v.time >= m.fim) {
         const n = nova(v, [m.chave]); E.trocadas++;
         if (n) E.ativas[i] = n; else E.ativas.splice(i--, 1);
         const aviso = "⌛ Missão expirada: " + m.titulo + ". Uma nova missão chegou.";
-        if (MP()) avisoPvP(v, aviso);
-        else if (typeof village === "undefined" || v === village) (typeof showToast === "function" ? showToast : (t => v.onMessage?.(t)))(aviso);
+        if (typeof village === "undefined" || v === village) (typeof showToast === "function" ? showToast : (t => v.onMessage?.(t)))(aviso);
         trocou = true;
       }
     }
@@ -30675,7 +30660,7 @@ const Missoes = (() => {
     const ok = new Set(candidatas(v).map(c => c.chave));
     for (let i = 0; i < E.ativas.length; i++) if (!E.ativas[i].feita && !ok.has(E.ativas[i].chave) && E.ativas[i].prog === 0) { E.ativas.splice(i--, 1); trocou = true; }
     completar(v);
-    if (trocou && !MP() && typeof document !== "undefined") Tela.render();
+    if (trocou && typeof document !== "undefined") Tela.render();
   }
 
   // ------------------------------------------------------------ ligações com o jogo
@@ -30692,7 +30677,7 @@ const Missoes = (() => {
     for (const b of inimigo(v)?.buildings || []) if (!b.dead && !b.isHall) O.predios.add(b);
     // treino
     for (const s of v.squads || []) {
-      if ((MP() && s.members?.[0]?.team !== v.team) || O.squads.has(s.id)) continue; O.squads.add(s.id);
+      if (O.squads.has(s.id)) continue; O.squads.add(s.id);
       const key = s.key; if (!SQUADS[key]) continue;
       if (MAGICAS.includes(key)) avancar(v, "magica", key, 1); else avancar(v, "treinar", key, SQUADS[key].count);
     }
@@ -30771,11 +30756,6 @@ const Missoes = (() => {
     function atualizar() {
       if (typeof village === "undefined" || !village.missoes) return;
       montar();
-      const conclusao = avisosPvP.get(village);
-      if (conclusao) {
-        avisosPvP.delete(village);
-        if (typeof showToast === "function") showToast(conclusao);
-      }
       const E = village.missoes, aviso = botao?.querySelector(".ms-aviso");
       if (aviso) { const perto = E.ativas.filter(m => !m.feita && m.prog / m.meta >= .75).length; aviso.hidden = !perto; aviso.textContent = perto ? "!" : ""; }
       if (!aberto) return;
@@ -30902,20 +30882,24 @@ const CSS = `
 @media (max-width:600px){.ms-painel{left:56px;right:8px;width:auto;top:60px}.ms-c-titulo{font-size:24px}}
 `;
 
-// liga ao jogo: começa as missões e atualiza a cada quadro da interface
-if (typeof globalThis.updateInterface === "function") {
-  Ganchos.camada(globalThis, "updateInterface", "missoes:painel", ui => function (...args) {
-    const out = ui(...args);
-    if (typeof Lockstep !== "undefined" && Lockstep.ativo) { if (typeof village !== "undefined" && village?.missoes) Missoes.Tela.atualizar(); } // PvP: as missões andam dentro da simulação; aqui só a tela
-    else if (typeof village !== "undefined" && village && !village.world) {
-      if (!village.missoes) Missoes.iniciar(village);
-      Missoes.passo(village);
-      Missoes.Tela.atualizar();
-    }
-    return out;
-  });
+// O módulo só é ligado à interface no modo solo.
+if (!(typeof Lockstep !== "undefined" && Lockstep.ativo)) {
+  if (typeof globalThis.updateInterface === "function") {
+    Ganchos.camada(globalThis, "updateInterface", "missoes:painel", ui => function (...args) {
+      const out = ui(...args);
+      if (typeof village !== "undefined" && village && !village.world) {
+        if (!village.missoes) Missoes.iniciar(village);
+        Missoes.passo(village);
+        Missoes.Tela.atualizar();
+      }
+      return out;
+    });
+  }
+  if (typeof village !== "undefined" && village && !village.world) {
+    Missoes.iniciar(village);
+    if (typeof document !== "undefined") Missoes.Tela.montar();
+  }
 }
-if (typeof village !== "undefined" && village && !village.world) { if (!(typeof Lockstep !== "undefined" && Lockstep.ativo)) Missoes.iniciar(village); if (typeof document !== "undefined") Missoes.Tela.montar(); } // PvP: começam dentro da simulação
 
 // ===== salvar.js =====
 "use strict";
@@ -30936,7 +30920,7 @@ if (typeof village !== "undefined" && village && !village.world) { if (!(typeof 
 //             nova. Objetos que só existem no save nascem com a classe certa.
 // =========================================================
 const VERSAO_JOGO = "V187";
-const VERSAO_REDE = "V187-missoes-1";
+const VERSAO_REDE = "V187-pvp-sem-missoes";
 const VERSAO_SAVE = "V187"; // V191 mantém o formato e lê partidas locais da V187.
 const SAVE = { banco: "aldeia-cc", loja: "saves", chave: "continuar", autosave: 120, manter: new Set(["decos", "listeners"]),
   // classes que são só "máquina" (filas de caminho, áreas de trabalho): ficam as da partida nova, vazias
@@ -32493,8 +32477,6 @@ const Multijogador = (() => {
       mundo.rival.gnomes = mundo.gnomes2; // a vila de lá compra no Comandante dela
       if (mundo.gnomes) mundo.gnomes.dono = mundo; if (mundo.gnomes2) mundo.gnomes2.dono = mundo.rival; // avisos do Comandante vão para o dono
       mundo.alquimiaPvP = mundo.rival.alquimiaPvP = true; // poções e tropas mágicas liberadas desde o começo
-      // missões para os dois, sorteadas e premiadas dentro da simulação (iguais nos dois computadores)
-      if (typeof Missoes !== "undefined") { Missoes.iniciar(mundo); Missoes.iniciar(mundo.rival); Lockstep.aoPasso = W => { Missoes.passo(W); if (W.rival) Missoes.passo(W.rival); }; }
     });
     // começo igual para os dois: a vila de cá ganhou o bônus inicial do jogo solo; a de lá ganha o mesmo
     if (mundo.rival && !mundo.rival._bonusPvP) { mundo.rival._bonusPvP = true; for (const k of Object.keys(mundo.rival.stock)) mundo.rival.stock[k] = mundo.stock[k]; }

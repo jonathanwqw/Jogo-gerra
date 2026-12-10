@@ -92,36 +92,13 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
   assert.equal(b.marca, 'mesma-pagina', 'retomada do servidor sem recarregar a página');
   assert(restaurada.diario.some(l => /alinhados no passo/.test(l)), 'os dois conferiram o estado salvo');
   console.log('PVP-REINÍCIO: os dois retomaram a mesma sala e avançaram em sincronia.');
-  const passoMissao = Math.max(a.passo, b.passo) + 60;
-  await Promise.all([p1, p2].map((pagina, variante) => pagina.evaluate(({ passoMissao, variante }) => {
-    // Cada aparelho usa uma ordenação diferente para comparadores de missão.
-    const sort = Array.prototype.sort;
-    Array.prototype.sort = function (comparar) {
-      if (variante && typeof comparar === "function" && /Math\.random/.test(String(comparar))) {
-        this.reverse();
-        return this;
-      }
-      return sort.call(this, comparar);
-    };
-    const regra = Lockstep.aoPasso;
-    Lockstep.aoPasso = mundo => {
-      if (Lockstep.numeroPasso === passoMissao) {
-        const missao = mundo.missoes.ativas.find(m => !m.feita);
-        window.__missaoTeste = { id: missao.id, feitasAntes: mundo.missoes.feitas };
-        Missoes.avancar(mundo, missao.tipo, missao.alvo, missao.meta);
-      }
-      regra(mundo);
-    };
-  }, { passoMissao, variante })));
   for (const pagina of [p1, p2]) {
-    await pagina.waitForFunction(() => {
-      const teste = window.__missaoTeste, missoes = Lockstep.partidaAtual?.mundo.missoes;
-      return teste && missoes?.feitas > teste.feitasAntes && !missoes.ativas.some(m => m.id === teste.id);
-    }, undefined, { timeout: 25000 });
+    assert.equal(await pagina.evaluate(() => {
+      const mundo = Lockstep.partidaAtual.mundo;
+      return [mundo, mundo.rival].some(vila => vila.missoes || vila._missoesColeta);
+    }), false, 'as duas vilas ficam sem missões e sem observador de coleta');
+    assert.equal(await pagina.locator('#missoes-toggle, #missoes-painel, #missoes-premio').count(), 0, 'a partida não monta a interface de missões');
   }
-  assert.equal(await p1.locator('#missoes-premio').isVisible(), false, 'missão PvP não bloqueia o mapa');
-  assert(!restaurada.diario.some(l => /dessincronia no passo/.test(l)), 'a conclusão e a troca da missão não causaram dessincronia');
-  console.log('PVP-MISSÕES: prêmio e troca conferidos nos dois navegadores, com aviso sem bloquear a partida.');
 
   const erros = errs.filter(e => !/ServiceWorker/.test(e)); assert.deepStrictEqual(erros, [], 'sem erros nem dessincronia');
   console.log('PVP-ESPERA: tela de espera 99% com o adversário fora (ninguém anda), volta juntos no mesmo ponto (seleção e câmera ficam), internet piscando e queda de conexão reconectam sozinhas sem recarregar, sem dessincronia OK');

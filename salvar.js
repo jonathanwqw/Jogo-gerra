@@ -15,8 +15,8 @@
 //             o save é COPIADO por cima dela, objeto por objeto, mantendo as funções da partida
 //             nova. Objetos que só existem no save nascem com a classe certa.
 // =========================================================
-const VERSAO_JOGO = "V186";
-const VERSAO_REDE = "V186-trofeus-1";
+const VERSAO_JOGO = "V187";
+const VERSAO_REDE = "V187-recuperacao-1";
 const VERSAO_SAVE = "V187"; // V191 mantém o formato e lê partidas locais da V187.
 const SAVE = { banco: "aldeia-cc", loja: "saves", chave: "continuar", autosave: 120, manter: new Set(["decos", "listeners"]),
   // classes que são só "máquina" (filas de caminho, áreas de trabalho): ficam as da partida nova, vazias

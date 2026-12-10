@@ -36,7 +36,7 @@ function jogo(url,semente,codigo,chave,rotulo){
   x.mandar({t:'convidar',para:by.id});const cv2=await y.esperar('convite');y.mandar({t:'responder',cid:cv2.cid,aceito:true});
   const s1=await x.esperar('sala'),s2=await y.esperar('sala');assert.equal(s1.voce,1);assert.equal(s2.voce,2);assert.equal(s1.codigo,s2.codigo);
   await x.esperar('comecar');await y.esperar('comecar');await espera(300);
-  const lz=z.msgs.filter(m=>m.t==='online').pop();assert(lz&&lz.jogadores.length===0,'quem entrou em partida sai da lista');
+  const lz=z.msgs.filter(m=>m.t==='online').pop();assert(lz&&lz.jogadores.length===2&&lz.jogadores.every(j=>j.jogando),'os dois permanecem na lista como jogando');
   x.ws.close();y.ws.close();z.ws.close();await espera(100);}
  // V183: peneiras do servidor
  {// versão diferente é mandada atualizar (saguão e volta)

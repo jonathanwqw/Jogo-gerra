@@ -217,7 +217,7 @@ const Multijogador = (() => {
 
   // ------------------------------------------------------------------ saguão no menu: quem está online, desafiar, aceitar
   let conexao = null, sala = null, aviso = "", estadoTela = "inicio", painel = null;
-  let tabelaRanking = null;
+  let tabelaRanking = null, prazoSaguao = null, repeticaoSaguao = null, tentativasSaguao = 0;
   let quemOnline = [], historicoPresenca = null, recebidos = [], enviados = new Map(), meuNome = "";
   try { meuNome = localStorage.getItem("aldeia-nome") || ""; } catch (e) { /* sem armazenamento */ }
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -316,7 +316,7 @@ const Multijogador = (() => {
       return;
     }
     if (estadoTela === "conectando") {
-      p.innerHTML = topoMP("Conectando", "Aguardando resposta do servidor.") +
+      p.innerHTML = topoMP(tentativasSaguao ? "Restabelecendo saguão" : "Conectando", "Aguardando resposta do servidor.") +
         `<div class="mp-conectando" role="status" aria-label="Conectando ao servidor"><i></i><i></i><i></i></div>` + btn("mp-cancelar", "Cancelar");
       return;
     }
@@ -350,12 +350,45 @@ const Multijogador = (() => {
   }
   globalThis.addEventListener?.("aldeia-ranking-vinculado", () => conexao?.atividade(Rede.temposDeJogo()));
   globalThis.addEventListener?.("bandeira-atualizada", () => conexao?.atividade(Rede.temposDeJogo()));
+  function fecharSaguao() {
+    clearTimeout(prazoSaguao); clearTimeout(repeticaoSaguao);
+    tentativasSaguao = 0;
+    const anterior = conexao;
+    conexao = null;
+    anterior?.fechar();
+  }
+  function recuperarSaguao(atual) {
+    if (conexao !== atual) return;
+    clearTimeout(prazoSaguao);
+    conexao = null;
+    atual.fechar();
+    if (!painel?.classList.contains("mp-painel")) return;
+    if (estadoTela === "sala") {
+      aviso = "A ligação caiu enquanto a sala aguardava. Entre pelo código novamente ou crie uma sala.";
+    }
+    sala = null; quemOnline = []; recebidos = []; enviados.clear();
+    if (tentativasSaguao === 0 && typeof fetch === "function") {
+      fetch("/saude", { cache: "no-store", signal: globalThis.AbortSignal?.timeout?.(12000) }).catch(() => {});
+    }
+    if (tentativasSaguao >= 4) {
+      aviso = "A sala não respondeu. Toque em Entrar no saguão para tentar de novo.";
+      tela("nome");
+      return;
+    }
+    const espera = 700 * 2 ** tentativasSaguao++;
+    tela("conectando");
+    repeticaoSaguao = setTimeout(() => conectar()?.ola(meuNome), espera);
+  }
   function conectar() {
     if (conexao) return conexao;
     tela("conectando");
     try {
-      conexao = Rede.conectar(undefined, {
-        "bem-vindo": m => { meuNome = m.nome; aviso = ""; conexao?.atividade(Rede.temposDeJogo()); tela("saguao"); },
+      const atual = Rede.conectar(undefined, {
+        "bem-vindo": m => {
+          if (conexao !== atual) return;
+          clearTimeout(prazoSaguao); tentativasSaguao = 0;
+          meuNome = m.nome; conexao.atividade(Rede.temposDeJogo()); tela("saguao"); aviso = "";
+        },
         ranking: m => {
           tabelaRanking = m;
           const bloco = estadoTela === "saguao" && painel?.querySelector("#mp-ranking");
@@ -378,10 +411,11 @@ const Multijogador = (() => {
         sala: (m, info) => { sala = { ...info }; tela("sala"); },
         jogadores: (m, info) => { if (sala) { sala.jogadores = info.jogadores; tela(); } },
         erro: m => { aviso = m.motivo; tela(); },
-        falha: () => { conexao = null; aviso = "Não deu para falar com o servidor. O multijogador funciona em aldeia-cc.onrender.com."; tela("nome"); },
-        fechada: () => { conexao = null; },
+        fechada: () => recuperarSaguao(atual),
         comecar: (m, info) => { location.href = location.pathname + Rede.urlDaPartida(info.semente, info.codigo, info.chave) + "&eu=" + info.voce + "&modo=classico"; }
       });
+      conexao = atual;
+      prazoSaguao = setTimeout(() => recuperarSaguao(atual), 12_000);
     } catch (e) { conexao = null; aviso = "Este endereço não tem servidor de salas. Abra o jogo em aldeia-cc.onrender.com."; tela("nome"); return null; }
     return conexao;
   }
@@ -393,13 +427,14 @@ const Multijogador = (() => {
       meuNome = (document.getElementById("mp-nome")?.value || "").trim().slice(0, 18);
       if (!meuNome) { aviso = "Escolha um nome para os outros te acharem."; return tela("nome"); }
       try { localStorage.setItem("aldeia-nome", meuNome); } catch (e) { /* ok */ }
+      fecharSaguao();
       const r = conectar(); r?.ola(meuNome); return;
     }
-    if (nome === "mp-cancelar") { conexao?.fechar(); conexao = null; sala = null; tabelaRanking = null; quemOnline = []; historicoPresenca = null; recebidos = []; enviados.clear(); aviso = ""; return tela("nome"); }
+    if (nome === "mp-cancelar") { fecharSaguao(); sala = null; tabelaRanking = null; quemOnline = []; historicoPresenca = null; recebidos = []; enviados.clear(); aviso = ""; return tela("nome"); }
     if (nome === "mp-convidar") { conexao?.convidar(arg); return; }
     if (nome === "mp-aceitar" || nome === "mp-recusar") { conexao?.responder(arg, nome === "mp-aceitar"); recebidos = recebidos.filter(c => c.cid !== arg); return tela(); }
     if (nome === "mp-pronto" || nome === "mp-pronto-nao") { conexao?.pronto(nome === "mp-pronto"); return; }
-    if (nome === "mp-voltar-saguao") { conexao?.fechar(); conexao = null; sala = null; const r = conectar(); r?.ola(meuNome); return; }
+    if (nome === "mp-voltar-saguao") { fecharSaguao(); sala = null; const r = conectar(); r?.ola(meuNome); return; }
     if (nome === "mp-criar" || nome === "mp-entrar") {
       const codigo = (document.getElementById("mp-codigo")?.value || "").trim().toUpperCase();
       if (nome === "mp-entrar" && codigo.length !== 4) { aviso = "Digite o código de 4 letras da sala."; return tela(); }

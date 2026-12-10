@@ -286,11 +286,17 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
     }
     if (req.method !== "POST") return responder(405, { erro: "método" });
     const E = sala.esperandoFoto;
+    if (!E && sala.base?.numero === jogador.numero && sala.base.passo === Number(q.get("passo"))) {
+      req.resume();
+      return responder(200, { ok: true });
+    }
     if (!E || E.numero !== jogador.numero || Number(q.get("passo")) !== E.passo) { req.resume(); return responder(409, { erro: "cópia não pedida" }); }
     const partes = []; let total = 0, cortado = false;
     req.on("data", c => { total += c.length; if (total > MAX_FOTO) { cortado = true; req.destroy(); } else partes.push(c); });
     req.on("end", () => {
-      if (cortado || sala.esperandoFoto !== E) return;
+      if (cortado) return;
+      if (sala.esperandoFoto !== E) return sala.base?.passo === E.passo && sala.base?.numero === jogador.numero
+        ? responder(200, { ok: true }) : responder(409, { erro: "cópia não pedida" });
       let dados = Buffer.concat(partes);
       try {
         const gz = /gzip/.test(req.headers["content-type"] || "");
@@ -300,7 +306,7 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
         if (!gz) dados = zlib.gzipSync(dados);
       } catch (e) { responder(400, { erro: "cópia inválida" }); return desistir(sala, "A cópia do estado veio com defeito."); }
       clearTimeout(sala.prazoFoto); sala.esperandoFoto = null;
-      sala.base = { turno: E.ate, passo: E.passo, dados };
+      sala.base = { turno: E.ate, passo: E.passo, numero: jogador.numero, dados };
       anotar(sala, "cópia recebida", dados.length, "bytes; os dois recarregam e adotam");
       registrar("cópia do estado", sala.codigo, dados.length);
       responder(200, { ok: true });
@@ -356,6 +362,7 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
     if (sala.alinhamento) {
       sala.alinhamento.hashes.delete(jogador.numero);
       enviar(ws, { t: "alinhar", ate: sala.alinhamento.ate, jogadores: resumoSala(sala) });
+      if (sala.esperandoFoto?.numero === jogador.numero) enviar(ws, { t: "foto", passo: sala.esperandoFoto.passo });
     } else if (sala.estado === "jogando" && sala.turno === 0 && sala.jogadores.every(naPartida) && !sala.jogadores.every(j => j.alinhado)) pedirAlinhamento(sala);
   }
 
@@ -540,7 +547,7 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
         case "atividade": registrarAtividade(ws, jogador, m); break;
         case "abandonar": if (sala) abandonar(sala, jogador); break;
         case "sair": ws.close(); break;
-        case "ping": enviar(ws, { t: "pong", hora: m.hora, jogadores: sala ? resumoSala(sala) : undefined }); break;
+        case "ping": enviar(ws, { t: "pong", hora: m.hora, ate: sala ? sala.turno - 1 : undefined, jogadores: sala ? resumoSala(sala) : undefined }); break;
         default: enviar(ws, { t: "erro", motivo: "Pedido desconhecido." });
       }
     });

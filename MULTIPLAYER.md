@@ -1,0 +1,13 @@
+# Multiplayer da V187
+
+A V187 mantém o formato dos saves V187 já gravados. Os clientes de multiplayer atualizam o pacote quando encontram uma versão antiga do protocolo.
+
+A recuperação começa pelo último turno recebido em sequência. Quando falta um lote, o cliente tenta buscá-lo até três vezes e, sem avanço, abre outro WebSocket para retomar na mesma página. Respostas ao ping carregam o último turno do servidor, inclusive para detectar quando o último pacote se perdeu e ainda não chegou um turno novo.
+
+Em caso de divergência de estado, a partida preserva o fluxo de alinhamento, reconstrução e adoção da mesma cópia pelos dois lados. O envio e o download da cópia repetem em falhas temporárias. O saguão também tenta voltar sozinho; o jogador decide se quer abrir ou entrar de novo numa sala que ainda estava aguardando convidados.
+
+## Verificação automática
+
+O workflow **Verificar multiplayer** roda em pushes, pull requests e por execução manual. Ele verifica reconexão, perda de turnos, alinhamento, troféus, saguão e cópia de estado no Chromium. Os navegadores de teste usam um servidor local e não reiniciam o serviço do Render.
+
+Com as dependências do servidor instaladas, rode `bash ferramentas/verificar-multiplayer.sh`. Use `--navegador` para incluir os cenários que exigem Playwright e Chromium.

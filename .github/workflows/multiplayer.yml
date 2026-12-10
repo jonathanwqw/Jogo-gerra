@@ -1,0 +1,30 @@
+name: Verificar multiplayer
+
+on:
+  pull_request:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  regressao:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --prefix servidor
+      - name: Preparar Chromium
+        run: |
+          playwright_dir="$RUNNER_TEMP/aldeia-playwright"
+          npm install --prefix "$playwright_dir" --no-save playwright@1.57.0
+          "$playwright_dir/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$playwright_dir/node_modules" >> "$GITHUB_ENV"
+      - name: Testar rede, simulação e recuperação no navegador
+        run: bash ferramentas/verificar-multiplayer.sh --navegador
+      - name: Conferir pacote publicado e hashes
+        run: git diff --exit-code -- aldeia.js resource-catalog.js resource-manifest.json

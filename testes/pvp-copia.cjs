@@ -5,14 +5,24 @@
 // divergiu), tentar realinhar, refazer (jogador 2, depois os dois), e no 3º nível copiar o estado do
 // jogador 1 para os dois. A partida tem de continuar sozinha, idêntica nos dois, sem "fim".
 const assert = require('assert');
-let chromium; try { ({ chromium } = require('playwright')); } catch (e) { console.log('PVP-COPIA: sem Playwright neste computador — pulado'); process.exit(0); }
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const opcoesBrowser = process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {};
 const { criarServidor } = require('../servidor/servidor.js');
 const espera = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
   const log = []; const srv = criarServidor({ porta: 0, registrar: (...a) => log.push(a.join(' ')) }); const porta = await srv.ouvir(); const base = 'http://127.0.0.1:' + porta + '/';
-  const b1 = await chromium.launch(), b2 = await chromium.launch();
-  const p1 = await b1.newPage({ viewport: { width: 1000, height: 700 } });
-  const c2 = await b2.newContext({ viewport: { width: 412, height: 860 }, isMobile: true, hasTouch: true }), p2 = await c2.newPage();
+  const b1 = await chromium.launch(opcoesBrowser), b2 = await chromium.launch(opcoesBrowser);
+  const p1 = await b1.newPage({ viewport: { width: 1000, height: 700 }, serviceWorkers: 'block' });
+  const c2 = await b2.newContext({ viewport: { width: 412, height: 860 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' }), p2 = await c2.newPage();
+  let falhasEnvio = 0, falhasDownload = 0;
+  await p1.route("**/foto?*", route => {
+    if (route.request().method() === "POST" && falhasEnvio++ === 0) return route.fulfill({ status: 503 });
+    return route.continue();
+  });
+  await p2.route("**/foto?*", route => {
+    if (route.request().method() === "GET" && falhasDownload++ === 0) return route.fulfill({ status: 503 });
+    return route.continue();
+  });
   // o "defeito" do aparelho B: no passo 120 a vila de lá ganha 7 de madeira só nele (persiste a recarregamentos)
   await p2.addInitScript(() => {
     const instalar = () => {
@@ -46,6 +56,7 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
     assert(a.baseAdotada !== null && a.baseAdotada === b.baseAdotada, 'os dois adotaram a mesma cópia');
     assert(diag.diario.some(l => /partes .*vilas/.test(l)), 'o servidor apontou a parte que divergiu (vilas)');
     assert(diag.diario.some(l => /cópia recebida/.test(l)), 'cópia do estado recebida pelo servidor');
+    assert(falhasEnvio >= 2 && falhasDownload >= 2, "envio e download repetiram após a falha temporária");
     assert(diag.base && diag.base.bytes > 1000, 'a sala guarda a cópia para quem recarregar');
     // seguem juntos e iguais: confere o hash num mesmo passo
     await p1.evaluate(() => { window.__h = {}; const p = Lockstep.partidaAtual, av = p.avancar.bind(p); p.avancar = n => { const f = av(n); if (Lockstep.numeroPasso % 40 === 0) window.__h[Lockstep.numeroPasso] = Lockstep.hash(Multijogador.mundo); return f; }; });

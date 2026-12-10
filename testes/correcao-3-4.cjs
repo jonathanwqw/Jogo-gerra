@@ -240,7 +240,9 @@ test('cliente recupera rápido e mantém a sessão pendente durante instabilidad
 });
 test('cliente sonda a conexão após suspensão antes de reconectar',()=>{
  const f=clientFixture();
- vm.runInContext('let hora=Date.now(); Date.now=()=>hora; connection.voltar("ABCD","chave-teste"); hora+=30_000;',f.ctx);
+ vm.runInContext('let hora=Date.now(); Date.now=()=>hora; connection.voltar("ABCD","chave-teste");',f.ctx);
+ f.send({t:'retomar',codigo:'ABCD',voce:1,turnos:[],jogadores:[]});
+ vm.runInContext('hora+=30_000;',f.ctx);
  f.intervalos[0]();
  assert.equal(f.ws.sent.at(-1).t,'ping');
  assert.equal(f.ws.readyState,1);
@@ -254,6 +256,36 @@ test('cliente sonda a conexão após suspensão antes de reconectar',()=>{
  vm.runInContext('hora+=10_000;',f.ctx);
  f.intervalos[0]();
  assert.equal(f.ws.readyState,3);
+});
+test('cliente repete lote pendente e troca apenas o socket após três pedidos sem avanço',()=>{
+ const f=clientFixture();
+ vm.runInContext('let hora=Date.now(); Date.now=()=>hora; connection.voltar("ABCD","chave-teste");',f.ctx);
+ f.send({t:'retomar',codigo:'ABCD',voce:1,turnos:[{n:0,ordens:[]}],jogadores:[]});
+ f.send({t:'pong',ate:3});
+ assert.deepEqual(f.ws.sent.at(-1),{t:'turnos',desde:1});
+ for (let i=0;i<3;i++) {
+  vm.runInContext('hora+=4_000;',f.ctx);
+  f.send({t:'pong',ate:3});
+ }
+ assert.equal(f.ws.sent.filter(m=>m.t==='turnos').length,3);
+ assert.equal(f.ws.readyState,3);
+ f.timers.shift().fn();
+ const novo=f.sockets.at(-1);
+ novo.onopen();
+ assert.equal(novo.sent[0].desde,1);
+ novo.onmessage({data:JSON.stringify({t:'retomar',codigo:'ABCD',voce:1,ate:3,turnos:[1,2,3].map(n=>({n,ordens:[]})),jogadores:[]})});
+ vm.runInContext('check.equal(game.turnoRecebido,3); check.equal(Boolean(connection.info.encerrada),false); check.equal(location.reloadCount,undefined);',f.ctx);
+});
+test('cliente troca o transporte se a retomada demora mesmo recebendo pongs',()=>{
+ const f=clientFixture();
+ vm.runInContext('let hora=Date.now(); Date.now=()=>hora; connection.voltar("ABCD","chave-teste");',f.ctx);
+ for(let i=0;i<3;i++){
+  vm.runInContext('hora+=5_000;',f.ctx);
+  f.send({t:'pong'});
+  f.intervalos[0]();
+ }
+ assert.equal(f.ws.readyState,3);
+ assert.equal(f.timers.length,1);
 });
 test('cliente só encerra reconexão ao atingir o prazo da sala',()=>{
  const f=clientFixture();

@@ -1,6 +1,6 @@
 # Login e cópia pessoal no Google Drive
 
-A V186 usa Google Identity Services na web. Cada conta guarda o progresso na pasta privada `appDataFolder` do jogo, com permissão `drive.appdata`. O aplicativo não recebe acesso aos outros arquivos do Drive.
+A V187 usa Google Identity Services na web. Cada conta guarda o progresso na pasta privada `appDataFolder` do jogo, com permissão `drive.appdata`. O aplicativo não recebe acesso aos outros arquivos do Drive.
 
 ## Ativação no Render
 

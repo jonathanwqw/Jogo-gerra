@@ -684,6 +684,7 @@ const Rede = (() => {
     return (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws";
   }
   const PULSO_MS = 5_000, SEM_RESPOSTA_MS = 15_000, PRAZO_SONDAGEM_MS = 8_000, PRAZO_VOLTA_MS = 90_000;
+  const PRAZO_LOTE_MS = 4_000, PRAZO_ENTRADA_MS = 15_000, MAX_PEDIDOS_LOTE = 3;
   let urlBase = null; // http(s)://host do servidor de salas (mesmo host do WebSocket)
   const urlHttp = rota => (urlBase || "") + "/" + rota;
   const versaoLocal = () => typeof VERSAO_REDE !== "undefined" ? VERSAO_REDE : (typeof VERSAO_JOGO !== "undefined" ? VERSAO_JOGO : null);
@@ -716,7 +717,7 @@ const Rede = (() => {
     const fila = [], info = { codigo: null, voce: null, semente: null, chave: null, jogadores: [], partida: null, alinharAte: null, alinhadoEnviado: false, esperandoSeguir: false, progressoOutro: null };
     let ws = null, fechadoDePropósito = false, tentativas = 0, voltarPedido = null, mundo = null, ultimoProgresso = 0;
     let resolverAbandono = null, resultado = null;
-    let proximaTentativa = null, pulso = null, desconectouEm = null, ultimaResposta = 0, sondagemEm = null;
+    let proximaTentativa = null, pulso = null, desconectouEm = null, ultimaResposta = 0, sondagemEm = null, entradaEm = null;
     const emitir = (nome, dado) => { try { eventos[nome] && eventos[nome](dado, info); } catch (e) { console.warn("evento", nome, e); } };
     const mandar = m => { if (info.encerrada || info.reconstruindo) return false; const t = JSON.stringify(m); if (ws?.readyState === 1 && (!voltarPedido || info.retomada)) { ws.send(t); return true; }
       if (!voltarPedido) fila.push(t);
@@ -735,11 +736,33 @@ const Rede = (() => {
       const r = Lockstep.hashEPartes(mundo || p.mundo);
       info.alinhadoEnviado = mandar({ t: "alinhado", passo: Lockstep.numeroPasso, h: r.h, partes: r.partes });
     }
-    let ultimoTurnoServidor = -1;
+    let ultimoTurnoServidor = -1, pedidoLote = null;
     function pedirFaltantes() {
       const p = info.partida;
-      if (p && ultimoTurnoServidor > p.turnoRecebido && !p.pedindoFalta) {
-        p.pedindoFalta = mandar({ t: "turnos", desde: Math.max(p.turnoRecebido, info.baseAPegar ?? -1) + 1 });
+      if (!p || !info.retomada || info.baseAPegar != null) return;
+      if (ultimoTurnoServidor <= p.turnoRecebido) {
+        pedidoLote = null; p.pedindoFalta = false;
+        return;
+      }
+      const desde = p.turnoRecebido + 1;
+      const agora = Date.now();
+      if (!pedidoLote || pedidoLote.desde !== desde) {
+        pedidoLote = { desde, tentativas: 0, comecouEm: agora, repetirEm: agora };
+      }
+      if (agora < pedidoLote.repetirEm) return;
+      if (agora - pedidoLote.comecouEm >= PRAZO_VOLTA_MS) {
+        const fim = { t: "fim", motivo: "conexao", mensagem: "A sala não conseguiu recuperar os turnos pendentes. Volte ao menu." };
+        encerrar(fim); emitir("fim", fim); ws?.close(); return;
+      }
+      if (pedidoLote.tentativas >= MAX_PEDIDOS_LOTE) {
+        pedidoLote.tentativas = 0;
+        reiniciarTransporte(ws, "turnos sem resposta");
+        return;
+      }
+      if (mandar({ t: "turnos", desde })) {
+        p.pedindoFalta = true;
+        pedidoLote.tentativas++;
+        pedidoLote.repetirEm = agora + PRAZO_LOTE_MS;
       }
     }
     function receberTurno(n, ordens) {
@@ -750,7 +773,6 @@ const Rede = (() => {
     }
     function receberHistorico(m) {
       const p = info.partida; if (!p) return;
-      p.pedindoFalta = false;
       if (Number.isSafeInteger(m.ate)) ultimoTurnoServidor = Math.max(ultimoTurnoServidor, m.ate);
       for (const t of m.turnos) p.receber(t.n, t.ordens);
       pedirFaltantes();
@@ -768,41 +790,78 @@ const Rede = (() => {
     }
     // V193: último recurso quando os dois não se alinham nem refazendo a partida — este aparelho
     // (jogador 1) manda uma cópia do estado; os dois recarregam e adotam a MESMA cópia.
+    async function transferirFoto(url, opcoes, ler, ausenteTemporario = false) {
+      for (const espera of [0, 400, 1200]) {
+        if (espera) await new Promise(resolve => setTimeout(resolve, espera));
+        if (fechadoDePropósito) throw new Error("partida fechada");
+        const controlador = new AbortController();
+        const prazo = setTimeout(() => controlador.abort(), 8000);
+        try {
+          const resposta = await fetch(url, { ...opcoes, signal: controlador.signal });
+          if (resposta.ok) return await ler(resposta);
+          const erro = new Error("HTTP " + resposta.status);
+          erro.definitivo = resposta.status < 500 && resposta.status !== 429 && !(ausenteTemporario && resposta.status === 404);
+          throw erro;
+        } catch (erro) {
+          if (erro.definitivo) throw erro;
+          if (espera === 1200) {
+            erro.transferenciaTemporaria = true;
+            throw erro;
+          }
+          emitir("recuperando-foto", { espera, motivo: erro.message });
+        } finally { clearTimeout(prazo); }
+      }
+    }
+    let enviandoFoto = false;
     async function enviarFoto(m) {
+      if (enviandoFoto) return;
       const p = info.partida, v = mundo || p?.mundo;
       if (!p || !v || Lockstep.numeroPasso !== m.passo) return mandar({ t: "foto-falhou", motivo: "passo" });
+      enviandoFoto = true;
       try {
         let corpo = JSON.stringify(Lockstep.foto(v)), tipo = "application/json";
         if (typeof CompressionStream === "function" && typeof Response === "function") {
           corpo = await new Response(new Blob([corpo]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer(); tipo = "application/gzip";
         }
-        const r = await fetch(urlHttp("foto") + "?codigo=" + encodeURIComponent(info.codigo) + "&chave=" + encodeURIComponent(info.chave) + "&passo=" + m.passo, { method: "POST", headers: { "content-type": tipo }, body: corpo });
-        if (!r.ok) throw new Error("HTTP " + r.status);
+        await transferirFoto(urlHttp("foto") + "?codigo=" + encodeURIComponent(info.codigo) + "&chave=" + encodeURIComponent(info.chave) + "&passo=" + m.passo,
+          { method: "POST", headers: { "content-type": tipo }, body: corpo }, () => true);
       } catch (e) { console.warn("cópia do estado não enviada", e); mandar({ t: "foto-falhou", motivo: String(e && e.message || e).slice(0, 80) }); }
+      finally { enviandoFoto = false; }
     }
     // V193: a sala passou a valer a partir de uma cópia (turno base): baixa, adota e segue dali
+    let baseComNovaConexao = null;
     async function adotarBase(base) {
       const p = info.partida, v = mundo || p?.mundo;
       if (!p || !v || info.adotando || info.baseAdotada === base.passo) { if (p && info.baseAdotada === base.passo) p.espera = false; return; }
       info.adotando = true; p.espera = true; emitir("adotando", base);
       try {
-        const r = await fetch(urlHttp("foto") + "?codigo=" + encodeURIComponent(info.codigo) + "&chave=" + encodeURIComponent(info.chave), { cache: "no-store" });
-        if (!r.ok) throw new Error("HTTP " + r.status);
-        const f = await r.json();
+        const f = await transferirFoto(urlHttp("foto") + "?codigo=" + encodeURIComponent(info.codigo) + "&chave=" + encodeURIComponent(info.chave),
+          { cache: "no-store" }, resposta => resposta.json(), true);
+        if (fechadoDePropósito) return;
         if (f.passo !== (base.turno + 1) * Lockstep.PASSOS_POR_TURNO) throw new Error("cópia de outro passo");
         if (!Lockstep.adotar(v, f)) throw new Error("cópia de outra partida");
         if (!p.base(base.turno)) throw new Error("turno " + p.turnoRecebido + " já passou da cópia " + base.turno);
-        info.adotando = false; info.baseAdotada = base.passo; info.baseAPegar = null; p.espera = false; emitir("adotou", base);
+        info.adotando = false; info.baseAdotada = base.passo; info.baseAPegar = null; p.espera = false;
+        if (!info.esperandoSeguir) info.copiando = false;
+        emitir("adotou", base);
         verificarAlinhamento(); pedirFaltantes();
       } catch (e) {
         info.adotando = false;
+        if (fechadoDePropósito) return;
+        if (e.transferenciaTemporaria && baseComNovaConexao !== base.passo && ws?.readyState === 1) {
+          baseComNovaConexao = base.passo;
+          reiniciarTransporte(ws, "cópia da partida sem resposta");
+          return;
+        }
         const fim = { t: "fim", motivo: "dessincronia", mensagem: "Não foi possível copiar o estado da partida (" + String(e && e.message || e).slice(0, 60) + "). Volte ao menu." };
         encerrar(fim); emitir("fim", fim);
+        ws?.close();
       }
     }
     function pedirVolta(socket) {
       if (!voltarPedido || socket?.readyState !== 1) return;
       const p = info.partida;
+      entradaEm = Date.now();
       socket.send(JSON.stringify({ t: "voltar", ...voltarPedido, ...perfilPresenca(), versao: versaoLocal(), desde: p ? p.turnoRecebido + 1 : 0 }));
     }
     function pararRecuperacao() {
@@ -823,9 +882,15 @@ const Rede = (() => {
         ws.send(JSON.stringify({ t: "ping" }));
       }
     }
+    function reiniciarTransporte(socket, motivo) {
+      if (!socket || socket !== ws) return;
+      emitir("recuperando-conexao", { motivo });
+      tratarQueda(socket);
+      try { socket.close(4002); } catch { /* a conexão já fechou */ }
+    }
     function tratarQueda(socket, evento) {
       if (socket !== ws) return;
-      ws = null; info.retomada = false; info.jogadores = [];
+      ws = null; entradaEm = null; info.retomada = false; info.jogadores = [];
       emitir("fechada");
       if (fechadoDePropósito || !voltarPedido) return;
       desconectouEm ??= Date.now();
@@ -876,11 +941,15 @@ const Rede = (() => {
             else if (m.t === "voltou") { info.caiuEm = null; info.motivoDesconexao = null; info.versaoEsperada = null; } break;
           case "pong":
             if (info.retomada && m.jogadores) info.jogadores = m.jogadores;
+            if (Number.isSafeInteger(m.ate)) {
+              ultimoTurnoServidor = Math.max(ultimoTurnoServidor, m.ate);
+              pedirFaltantes();
+            }
             break;
           case "retomar": {
             const sala = salaDaURL();
             if (sala && (sala.semente !== m.semente || sala.eu !== m.voce)) { reconstruir(m); return; }
-            info.retomada = true;
+            info.retomada = true; entradaEm = null;
             desconectouEm = null;
             if (!m.alinhamentoPendente) { info.alinharAte = null; info.esperandoSeguir = false; info.alinhadoEnviado = false; }
             Object.assign(info, { codigo: m.codigo, voce: m.voce, semente: m.semente, jogadores: m.jogadores });
@@ -891,7 +960,7 @@ const Rede = (() => {
             // V193: com cópia a adotar, nada anda (nem os turnos de antes dela) até adotar
             if (m.base && info.baseAdotada !== m.base.passo && info.partida) { info.partida.espera = true; info.baseAPegar = m.base.turno; }
             receberHistorico(m);
-            if (m.base) { info.copiando = true; adotarBase(m.base); }
+            if (m.base && info.baseAdotada !== m.base.passo) { info.copiando = true; adotarBase(m.base); }
             break;
           }
           case "faltantes": receberHistorico(m); break;
@@ -953,11 +1022,16 @@ const Rede = (() => {
           const socket = ws;
           if (!socket || globalThis.document?.visibilityState === "hidden") return;
           const agora = Date.now();
+          if (entradaEm !== null && agora - entradaEm >= PRAZO_ENTRADA_MS) {
+            reiniciarTransporte(socket, "retomada sem confirmação");
+            return;
+          }
+          pedirFaltantes();
+          if (socket !== ws || info.encerrada) return;
           if (agora - ultimaResposta >= SEM_RESPOSTA_MS) sondagemEm ??= agora;
           // Ao voltar de uma suspensão, dê ao socket uma sondagem nova antes de trocá-lo.
           if (sondagemEm !== null && agora - sondagemEm >= PRAZO_SONDAGEM_MS) {
-            tratarQueda(socket);
-            try { socket.close(); } catch (e) { /* transporte já caiu */ }
+            reiniciarTransporte(socket, "servidor sem resposta");
           } else if (socket.readyState === 1) socket.send(JSON.stringify({ t: "ping" }));
         }, PULSO_MS);
       },
@@ -30760,8 +30834,8 @@ if (typeof village !== "undefined" && village && !village.world) { if (!(typeof 
 //             o save é COPIADO por cima dela, objeto por objeto, mantendo as funções da partida
 //             nova. Objetos que só existem no save nascem com a classe certa.
 // =========================================================
-const VERSAO_JOGO = "V186";
-const VERSAO_REDE = "V186-trofeus-1";
+const VERSAO_JOGO = "V187";
+const VERSAO_REDE = "V187-recuperacao-1";
 const VERSAO_SAVE = "V187"; // V191 mantém o formato e lê partidas locais da V187.
 const SAVE = { banco: "aldeia-cc", loja: "saves", chave: "continuar", autosave: 120, manter: new Set(["decos", "listeners"]),
   // classes que são só "máquina" (filas de caminho, áreas de trabalho): ficam as da partida nova, vazias
@@ -32262,7 +32336,7 @@ const Multijogador = (() => {
 
   // ------------------------------------------------------------------ saguão no menu: quem está online, desafiar, aceitar
   let conexao = null, sala = null, aviso = "", estadoTela = "inicio", painel = null;
-  let tabelaRanking = null;
+  let tabelaRanking = null, prazoSaguao = null, repeticaoSaguao = null, tentativasSaguao = 0;
   let quemOnline = [], historicoPresenca = null, recebidos = [], enviados = new Map(), meuNome = "";
   try { meuNome = localStorage.getItem("aldeia-nome") || ""; } catch (e) { /* sem armazenamento */ }
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -32361,7 +32435,7 @@ const Multijogador = (() => {
       return;
     }
     if (estadoTela === "conectando") {
-      p.innerHTML = topoMP("Conectando", "Aguardando resposta do servidor.") +
+      p.innerHTML = topoMP(tentativasSaguao ? "Restabelecendo saguão" : "Conectando", "Aguardando resposta do servidor.") +
         `<div class="mp-conectando" role="status" aria-label="Conectando ao servidor"><i></i><i></i><i></i></div>` + btn("mp-cancelar", "Cancelar");
       return;
     }
@@ -32395,12 +32469,45 @@ const Multijogador = (() => {
   }
   globalThis.addEventListener?.("aldeia-ranking-vinculado", () => conexao?.atividade(Rede.temposDeJogo()));
   globalThis.addEventListener?.("bandeira-atualizada", () => conexao?.atividade(Rede.temposDeJogo()));
+  function fecharSaguao() {
+    clearTimeout(prazoSaguao); clearTimeout(repeticaoSaguao);
+    tentativasSaguao = 0;
+    const anterior = conexao;
+    conexao = null;
+    anterior?.fechar();
+  }
+  function recuperarSaguao(atual) {
+    if (conexao !== atual) return;
+    clearTimeout(prazoSaguao);
+    conexao = null;
+    atual.fechar();
+    if (!painel?.classList.contains("mp-painel")) return;
+    if (estadoTela === "sala") {
+      aviso = "A ligação caiu enquanto a sala aguardava. Entre pelo código novamente ou crie uma sala.";
+    }
+    sala = null; quemOnline = []; recebidos = []; enviados.clear();
+    if (tentativasSaguao === 0 && typeof fetch === "function") {
+      fetch("/saude", { cache: "no-store", signal: globalThis.AbortSignal?.timeout?.(12000) }).catch(() => {});
+    }
+    if (tentativasSaguao >= 4) {
+      aviso = "A sala não respondeu. Toque em Entrar no saguão para tentar de novo.";
+      tela("nome");
+      return;
+    }
+    const espera = 700 * 2 ** tentativasSaguao++;
+    tela("conectando");
+    repeticaoSaguao = setTimeout(() => conectar()?.ola(meuNome), espera);
+  }
   function conectar() {
     if (conexao) return conexao;
     tela("conectando");
     try {
-      conexao = Rede.conectar(undefined, {
-        "bem-vindo": m => { meuNome = m.nome; aviso = ""; conexao?.atividade(Rede.temposDeJogo()); tela("saguao"); },
+      const atual = Rede.conectar(undefined, {
+        "bem-vindo": m => {
+          if (conexao !== atual) return;
+          clearTimeout(prazoSaguao); tentativasSaguao = 0;
+          meuNome = m.nome; conexao.atividade(Rede.temposDeJogo()); tela("saguao"); aviso = "";
+        },
         ranking: m => {
           tabelaRanking = m;
           const bloco = estadoTela === "saguao" && painel?.querySelector("#mp-ranking");
@@ -32423,10 +32530,11 @@ const Multijogador = (() => {
         sala: (m, info) => { sala = { ...info }; tela("sala"); },
         jogadores: (m, info) => { if (sala) { sala.jogadores = info.jogadores; tela(); } },
         erro: m => { aviso = m.motivo; tela(); },
-        falha: () => { conexao = null; aviso = "Não deu para falar com o servidor. O multijogador funciona em aldeia-cc.onrender.com."; tela("nome"); },
-        fechada: () => { conexao = null; },
+        fechada: () => recuperarSaguao(atual),
         comecar: (m, info) => { location.href = location.pathname + Rede.urlDaPartida(info.semente, info.codigo, info.chave) + "&eu=" + info.voce + "&modo=classico"; }
       });
+      conexao = atual;
+      prazoSaguao = setTimeout(() => recuperarSaguao(atual), 12_000);
     } catch (e) { conexao = null; aviso = "Este endereço não tem servidor de salas. Abra o jogo em aldeia-cc.onrender.com."; tela("nome"); return null; }
     return conexao;
   }
@@ -32438,13 +32546,14 @@ const Multijogador = (() => {
       meuNome = (document.getElementById("mp-nome")?.value || "").trim().slice(0, 18);
       if (!meuNome) { aviso = "Escolha um nome para os outros te acharem."; return tela("nome"); }
       try { localStorage.setItem("aldeia-nome", meuNome); } catch (e) { /* ok */ }
+      fecharSaguao();
       const r = conectar(); r?.ola(meuNome); return;
     }
-    if (nome === "mp-cancelar") { conexao?.fechar(); conexao = null; sala = null; tabelaRanking = null; quemOnline = []; historicoPresenca = null; recebidos = []; enviados.clear(); aviso = ""; return tela("nome"); }
+    if (nome === "mp-cancelar") { fecharSaguao(); sala = null; tabelaRanking = null; quemOnline = []; historicoPresenca = null; recebidos = []; enviados.clear(); aviso = ""; return tela("nome"); }
     if (nome === "mp-convidar") { conexao?.convidar(arg); return; }
     if (nome === "mp-aceitar" || nome === "mp-recusar") { conexao?.responder(arg, nome === "mp-aceitar"); recebidos = recebidos.filter(c => c.cid !== arg); return tela(); }
     if (nome === "mp-pronto" || nome === "mp-pronto-nao") { conexao?.pronto(nome === "mp-pronto"); return; }
-    if (nome === "mp-voltar-saguao") { conexao?.fechar(); conexao = null; sala = null; const r = conectar(); r?.ola(meuNome); return; }
+    if (nome === "mp-voltar-saguao") { fecharSaguao(); sala = null; const r = conectar(); r?.ola(meuNome); return; }
     if (nome === "mp-criar" || nome === "mp-entrar") {
       const codigo = (document.getElementById("mp-codigo")?.value || "").trim().toUpperCase();
       if (nome === "mp-entrar" && codigo.length !== 4) { aviso = "Digite o código de 4 letras da sala."; return tela(); }

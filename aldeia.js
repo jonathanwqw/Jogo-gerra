@@ -684,7 +684,7 @@ const Rede = (() => {
   const PULSO_MS = 5_000, SEM_RESPOSTA_MS = 15_000, PRAZO_VOLTA_MS = 90_000;
   let urlBase = null; // http(s)://host do servidor de salas (mesmo host do WebSocket)
   const urlHttp = rota => (urlBase || "") + "/" + rota;
-  const versaoLocal = () => (typeof VERSAO_JOGO !== "undefined" ? VERSAO_JOGO : null);
+  const versaoLocal = () => typeof VERSAO_REDE !== "undefined" ? VERSAO_REDE : (typeof VERSAO_JOGO !== "undefined" ? VERSAO_JOGO : null);
   let perfilLocal;
   function perfilPresenca() {
     if (!perfilLocal) {
@@ -702,7 +702,8 @@ const Rede = (() => {
       try { bandeira = JSON.parse(localStorage.getItem("aldeia-bandeira")); } catch (e) { /* usa padrão */ }
       bandeira = Bandeiras.normalizar(bandeira || Bandeiras.sortear(7));
     }
-    return { perfil: perfilLocal, bandeira };
+    const drive = typeof DriveJogador !== "undefined" && DriveJogador.ativo ? DriveJogador : null;
+    return { perfil: perfilLocal, bandeira, backupDrive: Boolean(drive), recibo: drive?.recibo };
   }
   function conectar(url = urlPadrao(), eventos = {}) {
     const Ws = typeof WebSocket !== "undefined" ? WebSocket : null;
@@ -853,6 +854,7 @@ const Rede = (() => {
         let m; try { m = JSON.parse(typeof ev.data === "string" ? ev.data : String(ev.data)); } catch (e) { return; }
         if (info.encerrada) return;
         switch (m.t) {
+          case "copia-presenca": if (typeof DriveJogador !== "undefined") DriveJogador.receberRecibo(m.recibo); break;
           case "sala":
             Object.assign(info, { codigo: m.codigo, voce: m.voce, semente: m.semente, chave: m.chave, jogadores: m.jogadores });
             try { localStorage.setItem(CHAVE_LOCAL, JSON.stringify({ codigo: m.codigo, chave: m.chave })); } catch (e) { /* sem armazenamento */ }
@@ -1011,6 +1013,19 @@ const Rede = (() => {
     try { localStorage.setItem(chaveTempo, JSON.stringify(totais)); } catch (e) { /* memória da sessão */ }
     return { solo: Math.floor(totais.solo), online: Math.floor(totais.online) };
   }
+  function importarTempos(t) {
+    for (const k of ["solo", "online"]) {
+      if (Number.isFinite(t?.[k]) && t[k] >= 0) totais[k] = Math.max(totais[k], t[k]);
+    }
+    salvarTempos();
+  }
+  function perfilDoDrive(perfil) {
+    if (/^[a-f0-9]{32}$/.test(perfil || "")) {
+      perfilLocal = perfil;
+      try { localStorage.setItem("aldeia-perfil-presenca", perfil); } catch (e) { /* apenas sessão */ }
+    }
+    return perfilPresenca().perfil;
+  }
   function nomeSolo() {
     try {
       const nome = localStorage.getItem("aldeia-nome");
@@ -1054,7 +1069,7 @@ const Rede = (() => {
   globalThis.document?.addEventListener?.("visibilitychange", () => {
     if (document.visibilityState === "hidden") atividadeJogo(null, 0, 0);
   });
-  return { conectar, urlPadrao, urlDaPartida, salaDaURL, atividadeJogo, temposDeJogo };
+  return { conectar, urlPadrao, urlDaPartida, salaDaURL, atividadeJogo, temposDeJogo, importarTempos, perfilDoDrive };
 })();
 // Página aberta com ?semente=&sala=&chave=: entra direto na partida (começo ou reconexão).
 if (typeof document !== "undefined" && typeof innerWidth === "number" && typeof location !== "undefined") {
@@ -30625,7 +30640,8 @@ if (typeof village !== "undefined" && village && !village.world) { if (!(typeof 
 //             o save é COPIADO por cima dela, objeto por objeto, mantendo as funções da partida
 //             nova. Objetos que só existem no save nascem com a classe certa.
 // =========================================================
-const VERSAO_JOGO = "V195";
+const VERSAO_JOGO = "V186";
+const VERSAO_REDE = "V186-drive-1";
 const VERSAO_SAVE = "V187"; // V191 mantém o formato e lê partidas locais da V187.
 const SAVE = { banco: "aldeia-cc", loja: "saves", chave: "continuar", autosave: 120, manter: new Set(["decos", "listeners"]),
   // classes que são só "máquina" (filas de caminho, áreas de trabalho): ficam as da partida nova, vazias
@@ -30845,9 +30861,18 @@ const Salvar = (() => {
       await gravarSave({meta,nos},geracao !== geracaoSalva);
       geracaoSalva = geracao;
       ultimoAuto = village.time;
+      globalThis.dispatchEvent?.(new Event("save-local-atualizado"));
       return meta;
     } catch (e) { console.warn("Save falhou:", e); return false; }
     finally { salvando = false; }
+  }
+  const exportarNuvem = () => op("readonly", l => l.get(SAVE.chave));
+  async function importarNuvem(save) {
+    if (save?.meta?.versao !== VERSAO_SAVE || !Array.isArray(save.nos) || !Number.isFinite(save.meta.quando)) return false;
+    const atual = await exportarNuvem();
+    if (atual?.meta?.quando >= save.meta.quando) return false;
+    await gravarSave(save, true);
+    return true;
   }
   async function carregar() {
     const s = await op("readonly", l => l.get(SAVE.chave));
@@ -30898,13 +30923,203 @@ const Salvar = (() => {
     if (village.jornada?.dialogo) return;
     if (village.time - ultimoAuto >= SAVE.autosave) { ultimoAuto = village.time; salvar("auto").then(m => { if (m) Salvar.avisar?.("Jogo salvo"); }); }
   }
-  return { serializar, restaurar, salvar, carregar, apagar, info, novaPartida, disponivel, limparVersoesAntigas, passo, depoisDeCarregar, avisar: null };
+  return { exportarNuvem, importarNuvem, serializar, restaurar, salvar, carregar, apagar, info, novaPartida, disponivel, limparVersoesAntigas, passo, depoisDeCarregar, avisar: null };
 })();
 
 if (typeof globalThis.updateInterface === "function") {
   Ganchos.camada(globalThis, "updateInterface", "salvar:auto", ui => function (...args) { const out = ui(...args); Salvar.passo(); return out; });
 }
 if (typeof document !== "undefined" && typeof indexedDB !== "undefined") Salvar.limparVersoesAntigas();
+
+// ===== drive-jogador.js =====
+"use strict";
+
+const DriveJogador = (() => {
+  const sessao = "aldeia-drive-sessao", contaLocal = "aldeia-drive-conta", prefixo = "aldeia-cc-";
+  const api = "https://www.googleapis.com/drive/v3";
+  const upload = "https://www.googleapis.com/upload/drive/v3";
+  let idCliente = "", credencial = null, tokenClient, carregandoGoogle, fila, copias = [], recibo = null;
+  let estado = "", permitido = false;
+  function guardarSessao() {
+    try {
+      if (credencial) sessionStorage.setItem(sessao, JSON.stringify(credencial));
+      else sessionStorage.removeItem(sessao);
+    } catch (e) { /* o acesso fica nesta página */ }
+  }
+  function avisar(texto) {
+    estado = texto;
+    globalThis.dispatchEvent?.(new Event("aldeia-drive-status"));
+  }
+  function vinculo() {
+    try { return localStorage.getItem(contaLocal); } catch (e) { return null; }
+  }
+  function dispositivo() {
+    try {
+      let id = localStorage.getItem("aldeia-drive-dispositivo");
+      if (!/^[a-f0-9-]{36}$/.test(id || "")) {
+        id = crypto.randomUUID();
+        localStorage.setItem("aldeia-drive-dispositivo", id);
+      }
+      return id;
+    } catch (e) { throw Error("O navegador não liberou o armazenamento para este perfil."); }
+  }
+  async function requisitar(url, options = {}) {
+    if (!credencial || Date.now() >= credencial.expira) {
+      credencial = null; permitido = false; guardarSessao();
+      throw Error("O acesso ao Drive expirou. Entre com Google novamente.");
+    }
+    const res = await fetch(url, { signal: globalThis.AbortSignal?.timeout?.(15000), ...options, headers: { ...options.headers, Authorization: "Bearer " + credencial.token } });
+    if (res.status === 401) {
+      credencial = null; permitido = false; guardarSessao();
+      throw Error("O acesso ao Drive expirou. Entre com Google novamente.");
+    }
+    if (!res.ok) throw Error("O Drive retornou " + res.status + ".");
+    const texto = await res.text();
+    if (texto.length > 32 * 1024 * 1024) throw Error("A cópia do Drive é maior que o limite do jogo.");
+    return JSON.parse(texto, (k, v) => {
+      if (["__proto__", "constructor", "prototype"].includes(k)) throw Error("A cópia contém um campo inválido.");
+      if (k === "$k" && !/^(UNIT_TYPES|BUILDINGS|SQUADS|RESOURCE|ALQUIMIA|MISSOES|POCOES)(\.[\p{L}\p{N}_]+){0,2}$/u.test(v)) throw Error("Referência inválida no save.");
+      return v;
+    });
+  }
+  function transformarSave(save, decodificar) {
+    if (!Array.isArray(save?.nos)) return null;
+    const tipos = { Uint8Array, Uint8ClampedArray, Int8Array, Uint16Array, Int16Array, Uint32Array, Int32Array, Float32Array, Float64Array };
+    return { ...save, nos: save.nos.map(n => {
+      if (decodificar && n.c && !/^[\p{L}_$][\p{L}\p{N}_$]*$/u.test(n.c)) throw Error("Classe inválida no save.");
+      if (n.t !== "ta") return n;
+      if (!Object.hasOwn(tipos, n.c)) throw Error("Formato de save incompatível.");
+      return { ...n, v: decodificar ? tipos[n.c].from(n.v) : Array.from(n.v) };
+    }) };
+  }
+  async function baixarCopias() {
+    let pagina, lista = [];
+    do {
+      const query = new URLSearchParams({ spaces: "appDataFolder", q: "trashed = false and name contains 'aldeia-cc-'", fields: "nextPageToken,files(id,name,modifiedTime)", pageSize: "100", orderBy: "modifiedTime desc" });
+      if (pagina) query.set("pageToken", pagina);
+      const resultado = await requisitar(api + "/files?" + query);
+      lista = lista.concat(resultado.files || []);
+      pagina = resultado.nextPageToken;
+    } while (pagina);
+    copias = await Promise.all(lista.map(async f => ({ ...f, dados: await requisitar(api + "/files/" + encodeURIComponent(f.id) + "?alt=media") })));
+  }
+  async function restaurar() {
+    await baixarCopias();
+    const registros = copias.filter(f => f.dados?.formato === 1).map(f => f.dados);
+    const perfil = registros.find(r => r.perfil)?.perfil;
+    Rede.perfilDoDrive(perfil);
+    for (const r of registros) Rede.importarTempos(r.tempos);
+    const ultima = registros.filter(r => r.save?.meta?.versao === VERSAO_SAVE)
+      .sort((a, b) => b.save.meta.quando - a.save.meta.quando)[0];
+    if (ultima && await Salvar.importarNuvem(transformarSave(ultima.save, true))) globalThis.dispatchEvent(new Event("aldeia-drive-restaurado"));
+    const acesso = registros.filter(r => r.recibo?.dados)
+      .sort((a, b) => b.recibo.quando - a.recibo.quando)[0];
+    if (acesso) recibo = acesso.recibo;
+    const config = registros.find(r => r.bandeira);
+    if (config && !localStorage.getItem("aldeia-bandeira")) {
+      localStorage.setItem("aldeia-bandeira", JSON.stringify(config.bandeira));
+      if (typeof village !== "undefined" && typeof Bandeiras !== "undefined") village.bandeira = Bandeiras.normalizar(config.bandeira);
+    }
+  }
+  async function enviarCopia() {
+    const nome = prefixo + dispositivo() + ".json";
+    const existente = copias.find(f => f.name === nome);
+    const save = await Salvar.exportarNuvem().catch(() => null);
+    const dados = { formato: 1, perfil: Rede.perfilDoDrive(), tempos: Rede.temposDeJogo(),
+      save: transformarSave(save, false) || existente?.dados?.save || null, recibo, bandeira: JSON.parse(localStorage.getItem("aldeia-bandeira") || "null") };
+    if (existente && JSON.stringify(existente.dados) === JSON.stringify(dados)) return;
+    const boundary = "aldeia-" + crypto.randomUUID();
+    const metadata = existente ? {} : { name: nome, parents: ["appDataFolder"] };
+    const body = "--" + boundary + "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n" + JSON.stringify(metadata)
+      + "\r\n--" + boundary + "\r\nContent-Type: application/json\r\n\r\n" + JSON.stringify(dados) + "\r\n--" + boundary + "--";
+    const result = await requisitar(upload + "/files" + (existente ? "/" + encodeURIComponent(existente.id) : "") + "?uploadType=multipart&fields=id", {
+      method: existente ? "PATCH" : "POST", headers: { "Content-Type": "multipart/related; boundary=" + boundary }, body
+    });
+    if (existente) existente.dados = dados;
+    else copias.unshift({ id: result.id, name: nome, dados });
+  }
+  async function sincronizar() {
+    if (!permitido || !credencial) return false;
+    if (fila) return fila.then(() => sincronizar());
+    fila = (async () => {
+      try {
+        await enviarCopia();
+        avisar("Dados guardados no Google Drive.");
+        return true;
+      } catch (e) { avisar(e.message); return false; }
+      finally { fila = null; }
+    })();
+    return fila;
+  }
+  async function usarToken(t) {
+    permitido = false;
+    credencial = { token: t.access_token, expira: Date.now() + Number(t.expires_in) * 1000 - 30_000 };
+    try {
+      const conta = await requisitar("https://openidconnect.googleapis.com/v1/userinfo");
+      if (!conta.sub) throw Error("Não foi possível identificar a conta Google.");
+      if (vinculo() && vinculo() !== conta.sub) throw Error("Este perfil do navegador já está vinculado a outra conta. Use outro perfil do navegador.");
+      localStorage.setItem(contaLocal, conta.sub);
+      await restaurar();
+      permitido = true;
+      guardarSessao();
+      await sincronizar();
+    } catch (e) {
+      credencial = null; permitido = false; guardarSessao(); avisar(e.message);
+    }
+  }
+  function prepararGoogle() {
+    return carregandoGoogle ||= new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = "https://accounts.google.com/gsi/client";
+      script.onload = () => {
+        try {
+          tokenClient = google.accounts.oauth2.initTokenClient({ client_id: idCliente,
+            scope: "openid https://www.googleapis.com/auth/drive.appdata",
+            callback: t => {
+              if (t.error || !google.accounts.oauth2.hasGrantedAllScopes(t, "https://www.googleapis.com/auth/drive.appdata")) {
+                avisar("O acesso ao Drive não foi autorizado."); return;
+              }
+              usarToken(t);
+            },
+            error_callback: () => avisar("O login Google foi interrompido.")
+          });
+          resolve();
+        } catch (e) { reject(e); }
+      };
+      script.onerror = () => { carregandoGoogle = null; reject(Error("Não foi possível carregar o login Google.")); };
+      document.head.append(script);
+    });
+  }
+  async function iniciar() {
+    try {
+      const resposta = await fetch("/google-config", { cache: "no-store" });
+      if (!resposta.ok) return;
+      const dados = await resposta.json();
+      if (!/^[a-zA-Z0-9.-]+\.apps\.googleusercontent\.com$/.test(dados.clientId || "")) return;
+      idCliente = dados.clientId;
+      try { credencial = JSON.parse(sessionStorage.getItem(sessao)); } catch (e) { /* pede login */ }
+      if (credencial?.token && credencial.expira > Date.now()) {
+        await usarToken({ access_token: credencial.token, expires_in: (credencial.expira - Date.now() + 30_000) / 1000 });
+      } else {
+        credencial = null; guardarSessao();
+        await prepararGoogle();
+        avisar("Entre com Google para recuperar seus dados do Drive.");
+      }
+    } catch (e) { avisar(e.message); }
+  }
+  function entrar() {
+    if (tokenClient) { tokenClient.requestAccessToken({ prompt: vinculo() ? "" : "consent" }); return; }
+    prepararGoogle().then(() => avisar("Toque em Entrar com Google para continuar."), e => avisar(e.message));
+  }
+  if (typeof document !== "undefined") {
+    addEventListener("load", iniciar);
+    addEventListener("save-local-atualizado", sincronizar);
+    setInterval(sincronizar, 60_000);
+  }
+  return { entrar, sincronizar, get configurado() { return Boolean(idCliente); }, get ativo() { return permitido && Boolean(credencial); },
+    get status() { return estado; }, get recibo() { return recibo; },
+    receberRecibo(valor) { recibo = valor; } };
+})();
 
 // ===== menu.js =====
 "use strict";
@@ -30977,6 +31192,18 @@ const MenuInicial = (() => {
 
   // ------------------------------------------------------------ telas
   function botao(id, texto, extra = "") { return `<button type="button" class="mi-b" data-mi="${id}" ${extra}>${texto}</button>`; }
+  function driveMarkup() {
+    if (typeof DriveJogador === "undefined" || !DriveJogador.configurado) return "";
+    return (DriveJogador.ativo ? "" : botao("google-entrar", "Entrar com Google")) +
+      `<p class="mi-nota" role="status">${esc(DriveJogador.status)}</p>`;
+  }
+  globalThis.addEventListener?.("aldeia-drive-status", () => {
+    const caixa = $("#mi-drive");
+    if (caixa) caixa.innerHTML = driveMarkup();
+  });
+  globalThis.addEventListener?.("aldeia-drive-restaurado", () => {
+    if ($("#mi-drive") && !noJogo && tela === "principal") render();
+  });
   async function render() {
     const p = $("#mi-painel"); if (!p) return;
     if (tela === "principal") {
@@ -30986,7 +31213,7 @@ const MenuInicial = (() => {
       const resumo = compativel ? `<small class="mi-info">${esc(new Date(info.quando).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }))} · ${Math.floor(info.tempo / 60)} min de jogo${info.objetivo ? "<br>" + esc(info.objetivo) : ""}</small>` : "";
       const online = Boolean(globalThis.salaAtual);
       const tempos = typeof Multijogador !== "undefined" ? Multijogador.caixasTempo?.() || "" : "";
-      p.innerHTML = tempos + (noJogo
+      p.innerHTML = (!noJogo ? `<div id="mi-drive">${driveMarkup()}</div>` : "") + tempos + (noJogo
         ? botao("voltar-jogo", "Continuar jogando", "autofocus") + (online ? "" : botao("salvar", "Salvar agora")) + botao("config", "Configurações") + botao("salvar-sair", "Salvar e voltar ao menu")
         : avisoVersao + (compativel ? botao("continuar", "Continuar" + resumo, "autofocus") : "") + botao("novo", "Novo jogo", compativel ? "" : "autofocus") + (typeof Multijogador !== "undefined" ? botao("mp", "⚔️ Multijogador") : "") + botao("config", "Configurações") + botao("sair", "Sair") +
           ((typeof Salvar === "undefined" || !(await Salvar.disponivel())) ? '<p class="mi-aviso">Este navegador não deixa salvar a partida (aba anônima ou página incorporada). Dá para jogar, mas o progresso não fica guardado.</p>' : ""));
@@ -31018,6 +31245,7 @@ const MenuInicial = (() => {
     else if (orig.checked !== el.checked) { orig.checked = el.checked; orig.dispatchEvent(new Event("change", { bubbles: true })); orig.dispatchEvent(new Event("input", { bubbles: true })); }
   }
   async function acao(id) {
+    if (id === "google-entrar") return DriveJogador.entrar();
     if (id === "mp" || id.startsWith("mp-")) return Multijogador.acao(id, $("#mi-painel")); // V179: saguão PvP
     if (id.startsWith("config")) { tela = id === "config" ? "config:graficos" : id; return render(); }
     if (id === "principal") { tela = "principal"; return render(); }
@@ -31048,7 +31276,10 @@ const MenuInicial = (() => {
       }
       const p = $("#mi-painel"); if (p) p.innerHTML = '<p class="mi-texto">Salvando…</p>';
       const m = await Salvar.salvar("menu");
-      if (m) return location.reload();
+      if (m) {
+        if (typeof DriveJogador !== "undefined" && DriveJogador.ativo) await DriveJogador.sincronizar();
+        return location.reload();
+      }
       if (p) p.innerHTML = '<p class="mi-texto">Não foi possível salvar neste navegador.<br>Se voltar ao menu agora, a partida se perde.</p>' + botao("voltar-jogo", "Voltar ao jogo") + botao("sair-sem-salvar", "Voltar ao menu sem salvar");
       return;
     }

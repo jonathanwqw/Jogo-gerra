@@ -1,7 +1,7 @@
 "use strict";
 
 // Cache por versão, com instalação validada e ativação segura.
-const VERSAO = "aldeia-v195";
+const VERSAO = "aldeia-v186-drive-1";
 const ARQUIVOS = [
   "sprites/historia/personagens-v125.png",
   "ui-discreta.css", "sprites/ui/texturas-discretas-v124.png",

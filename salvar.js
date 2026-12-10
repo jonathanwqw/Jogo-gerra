@@ -15,7 +15,8 @@
 //             o save é COPIADO por cima dela, objeto por objeto, mantendo as funções da partida
 //             nova. Objetos que só existem no save nascem com a classe certa.
 // =========================================================
-const VERSAO_JOGO = "V195";
+const VERSAO_JOGO = "V186";
+const VERSAO_REDE = "V186-drive-1";
 const VERSAO_SAVE = "V187"; // V191 mantém o formato e lê partidas locais da V187.
 const SAVE = { banco: "aldeia-cc", loja: "saves", chave: "continuar", autosave: 120, manter: new Set(["decos", "listeners"]),
   // classes que são só "máquina" (filas de caminho, áreas de trabalho): ficam as da partida nova, vazias
@@ -235,9 +236,18 @@ const Salvar = (() => {
       await gravarSave({meta,nos},geracao !== geracaoSalva);
       geracaoSalva = geracao;
       ultimoAuto = village.time;
+      globalThis.dispatchEvent?.(new Event("save-local-atualizado"));
       return meta;
     } catch (e) { console.warn("Save falhou:", e); return false; }
     finally { salvando = false; }
+  }
+  const exportarNuvem = () => op("readonly", l => l.get(SAVE.chave));
+  async function importarNuvem(save) {
+    if (save?.meta?.versao !== VERSAO_SAVE || !Array.isArray(save.nos) || !Number.isFinite(save.meta.quando)) return false;
+    const atual = await exportarNuvem();
+    if (atual?.meta?.quando >= save.meta.quando) return false;
+    await gravarSave(save, true);
+    return true;
   }
   async function carregar() {
     const s = await op("readonly", l => l.get(SAVE.chave));
@@ -288,7 +298,7 @@ const Salvar = (() => {
     if (village.jornada?.dialogo) return;
     if (village.time - ultimoAuto >= SAVE.autosave) { ultimoAuto = village.time; salvar("auto").then(m => { if (m) Salvar.avisar?.("Jogo salvo"); }); }
   }
-  return { serializar, restaurar, salvar, carregar, apagar, info, novaPartida, disponivel, limparVersoesAntigas, passo, depoisDeCarregar, avisar: null };
+  return { exportarNuvem, importarNuvem, serializar, restaurar, salvar, carregar, apagar, info, novaPartida, disponivel, limparVersoesAntigas, passo, depoisDeCarregar, avisar: null };
 })();
 
 if (typeof globalThis.updateInterface === "function") {

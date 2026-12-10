@@ -20,7 +20,7 @@ const TIPOS = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; ch
 const PROIBIDO = /^(servidor|testes|entregas|node_modules)(\/|$)|(^|\/)\.(?!gitignore$)/; // .gitignore está no manifesto do service worker
 
 // V183: versão do jogo que este servidor entrega (lida do salvar.js). Quem chega com outra versão é mandado atualizar.
-function versaoDoJogo() { try { return (fs.readFileSync(path.join(RAIZ, "salvar.js"), "utf8").match(/VERSAO_JOGO\s*=\s*"([^"]+)"/) || [])[1] || null; } catch (e) { return null; } }
+function versaoDoJogo() { try { return (fs.readFileSync(path.join(RAIZ, "salvar.js"), "utf8").match(/VERSAO_REDE\s*=\s*"([^"]+)"/) || [])[1] || null; } catch (e) { return null; } }
 const MAX_REFAZER = 2, PING_MS = 5_000, LIMITE_SEM_PONG_MS = 15_000, LOTE_TURNOS = 250;
 // V193: cópia do estado (último recurso antes de encerrar por dessincronia)
 const MAX_FOTO = 24 * 1024 * 1024, PRAZO_FOTO_MS = 60_000, DIARIO = 80;
@@ -29,7 +29,7 @@ const partesDiferentes = (a, b) => partesValidas(a) && partesValidas(b) ? [...ne
 const tipoDe = arquivo => TIPOS[path.extname(arquivo)] || TIPOS[path.basename(arquivo)];
 
 function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = console.log, versao = versaoDoJogo(), arquivoPresenca = null } = {}) {
-  const presenca = criarPresenca(arquivoPresenca, registrar);
+  const presenca = criarPresenca(arquivoPresenca, registrar, Date.now, process.env.PRESENCA_BACKUP_SECRET || "");
   let ultimoFechamento = presenca.fechamento();
   const salas = new Map();
 
@@ -37,6 +37,11 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
   const servidorHttp = http.createServer((req, res) => {
     let caminho;
     try { caminho = decodeURIComponent(new URL(req.url, "http://x").pathname).replace(/^\/+/, ""); } catch (e) { res.writeHead(400); return res.end(); }
+    if (caminho === "google-config") {
+      const clientId = process.env.GOOGLE_OAUTH_CLIENT_ID || "";
+      res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+      return res.end(JSON.stringify({ clientId }));
+    }
     if (caminho === "sala-ativa") { // V185: o jogo pergunta se a partida guardada no celular ainda está valendo
       const q = new URL(req.url, "http://x").searchParams, sala = salas.get(String(q.get("codigo") || "").toUpperCase());
       const ativa = Boolean(sala && sala.estado === "jogando" && sala.jogadores.some(j => j.chave === q.get("chave")));
@@ -337,6 +342,11 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
       }
     }, 150);
   }
+  function entregarCopiaPresenca(ws) {
+    if (!ws.backupDrive || !aberto(ws)) return;
+    const recibo = presenca.copia(ws);
+    if (recibo) enviar(ws, { t: "copia-presenca", recibo });
+  }
   function registrarPerfil(ws, dados, nome, tempos) {
     const receita = dados.bandeira;
     const chave = v => typeof v === "string" && /^[a-zA-Z]{1,24}$/.test(v) && !Object.hasOwn(Object.prototype, v) ? v : undefined;
@@ -349,6 +359,11 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
           .map(s => ({ tipo: chave(s.tipo), x: numero(s.x) ?? .5, y: numero(s.y) ?? .5, escala: numero(s.escala) ?? .16 })) : [] };
     }
     presenca.registrarAcesso(ws, dados.perfil, nome, ws.bandeira, tempos);
+    if (dados.backupDrive === true && !ws.backupDrive) {
+      presenca.recuperar(ws, dados.recibo);
+      ws.backupDrive = true;
+      entregarCopiaPresenca(ws);
+    }
   }
   function registrarAtividade(ws, jogador, m) {
     const ler = n => Number.isSafeInteger(n) && n >= 0 ? n : 0;
@@ -478,6 +493,12 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
   const faxina = setInterval(() => {
     const agora = Date.now();
     presenca.salvar();
+    for (const ws of wss.clients) {
+      if (ws.backupDrive && agora - (ws.ultimaCopiaPresenca || 0) >= 60_000) {
+        ws.ultimaCopiaPresenca = agora;
+        entregarCopiaPresenca(ws);
+      }
+    }
     const fechamento = presenca.fechamento(agora);
     if (fechamento !== ultimoFechamento) { ultimoFechamento = fechamento; avisarSaguao(); }
     for (const [cid, c] of convites) if (agora - c.criado > 60_000) { convites.delete(cid); enviar(c.de, { t: "convite-cancelado", cid }); enviar(c.para, { t: "convite-cancelado", cid }); }

@@ -6,8 +6,9 @@ const crypto = require("node:crypto");
 const DIA = 24 * 60 * 60 * 1000;
 // Brasília está em UTC−3. O período fecha às 22h30 locais (01h30 UTC).
 const FECHAMENTO = 90 * 60 * 1000;
+const JANELA_RECUPERACAO = 20 * 60 * 60 * 1000;
 
-function criarPresenca(arquivo, registrar, agora = Date.now) {
+function criarPresenca(arquivo, registrar, agora = Date.now, segredo = "") {
   const perfis = new Map();
   let revisao = 0, alterado = false;
   if (arquivo && fs.existsSync(arquivo)) {
@@ -68,6 +69,35 @@ function criarPresenca(arquivo, registrar, agora = Date.now) {
       alterado = false;
     } catch (erro) { registrar("não foi possível gravar a presença", erro.message); }
   }
+  const assinar = dados => crypto.createHmac("sha256", segredo).update(dados).digest("hex");
+  function copia(ws) {
+    const p = perfis.get(ws.idPresenca);
+    if (!segredo || !p) return null;
+    const quando = agora();
+    const acessos = p.acessos.slice(-30);
+    if (p.entrada !== null) acessos.push([p.entrada, quando]);
+    const dados = Buffer.from(JSON.stringify({ id: p.id, acessos, quando })).toString("base64url");
+    return { dados, assinatura: assinar(dados), quando };
+  }
+  function recuperar(ws, recibo) {
+    if (!segredo || !ws.idPresenca || typeof recibo?.dados !== "string" ||
+        recibo.dados.length > 2400 || !/^[a-f0-9]{64}$/.test(recibo.assinatura || "")) return;
+    const assinatura = Buffer.from(recibo.assinatura, "hex");
+    if (!crypto.timingSafeEqual(assinatura, Buffer.from(assinar(recibo.dados), "hex"))) return;
+    const dados = JSON.parse(Buffer.from(recibo.dados, "base64url").toString());
+    if (dados.id !== ws.idPresenca || dados.quando > agora()) return;
+    const p = perfis.get(ws.idPresenca);
+    const corte = agora() - JANELA_RECUPERACAO;
+    const recentes = dados.acessos.filter(a => a[1] > corte).map(([inicio, fim]) => [Math.max(inicio, corte), fim]);
+    const acessos = [...p.acessos, ...recentes];
+    const unidos = [];
+    for (const [inicio, fim] of acessos.sort((a, b) => a[0] - b[0])) {
+      const ultimo = unidos.at(-1);
+      if (ultimo && inicio <= ultimo[1]) ultimo[1] = Math.max(ultimo[1], fim);
+      else unidos.push([inicio, fim]);
+    }
+    if (JSON.stringify(unidos) !== JSON.stringify(p.acessos)) { p.acessos = unidos; mudou(); }
+  }
   function fechamento(instante = agora()) {
     return Math.floor((instante - FECHAMENTO) / DIA) * DIA + FECHAMENTO;
   }
@@ -89,7 +119,7 @@ function criarPresenca(arquivo, registrar, agora = Date.now) {
     }
     return { atual: periodo(fimAnterior, instante), anterior: periodo(fimAnterior - DIA, fimAnterior) };
   }
-  return { registrarAcesso, pulso, fecharAcesso, salvar, relatorio, fechamento,
+  return { registrarAcesso, pulso, fecharAcesso, salvar, relatorio, fechamento, copia, recuperar,
     get revisao() { return revisao; } };
 }
 

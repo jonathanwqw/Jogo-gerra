@@ -34,3 +34,29 @@ test("presença soma acessos contínuos, fecha às 22h30 de Brasília e recarreg
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("cópia pessoal repõe só as últimas 20 horas e não duplica acessos", () => {
+  const hora = 60 * 60 * 1000;
+  let agora = Date.parse("2026-12-11T10:00:00Z") - 21 * hora;
+  const id = "a".repeat(32), cliente = {};
+  const criar = () => criarPresenca(null, () => {}, () => agora, "segredo local de teste");
+  const anterior = criar();
+  anterior.registrarAcesso(cliente, id, "Rei");
+  agora += 20000;
+  anterior.fecharAcesso(cliente);
+  agora += 20 * hora;
+  anterior.registrarAcesso(cliente, id, "Rei");
+  agora += 20000;
+  anterior.fecharAcesso(cliente);
+  const recibo = anterior.copia(cliente);
+  const novo = criar(), retorno = {}, outro = {};
+  novo.registrarAcesso(outro, "b".repeat(32), "Outro");
+  novo.recuperar(outro, recibo);
+  novo.registrarAcesso(retorno, id, "Rei");
+  novo.recuperar(retorno, { ...recibo, assinatura: "f".repeat(64) });
+  novo.recuperar(retorno, recibo);
+  novo.recuperar(retorno, recibo);
+  const { jogadores } = novo.relatorio().atual;
+  assert.equal(jogadores.find(j => j.nome === "Rei").tempo, 20);
+  assert.equal(jogadores.find(j => j.nome === "Outro").tempo, 0);
+});

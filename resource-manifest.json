@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "c04755d2a33a4319",
+    "version": "5fb4ab949f09dfa1",
     "dependencies": []
   },
   {
@@ -625,7 +625,7 @@
     "path": "index-dev.html",
     "type": "other",
     "group": "engine",
-    "version": "83335cb8e935f8a0",
+    "version": "f10aea752377f3b8",
     "dependencies": [
       "file:manifest.webmanifest",
       "file:icones/icone.svg",
@@ -767,7 +767,8 @@
       "file:fila.js",
       "file:multijogador.js",
       "file:letreiro.js",
-      "file:protocolo-rede.js"
+      "file:protocolo-rede.js",
+      "file:drive-jogador.js"
     ]
   },
   {
@@ -775,7 +776,7 @@
     "path": "index.html",
     "type": "other",
     "group": "engine",
-    "version": "fa1ffca5b741ce55",
+    "version": "9e9bfe8c8b634d66",
     "dependencies": [
       "file:manifest.webmanifest",
       "file:icones/icone.svg",
@@ -919,7 +920,7 @@
     "path": "menu.js",
     "type": "other",
     "group": "engine",
-    "version": "7f849cdc2f6b30ed",
+    "version": "848f96092e8dd62c",
     "dependencies": []
   },
   {
@@ -1303,7 +1304,7 @@
     "path": "rede.js",
     "type": "other",
     "group": "engine",
-    "version": "00bfda4f750ec6e4",
+    "version": "1a78bf36811ebaaf",
     "dependencies": []
   },
   {
@@ -1327,7 +1328,7 @@
     "path": "salvar.js",
     "type": "other",
     "group": "engine",
-    "version": "4ce70c614dac703a",
+    "version": "dbba08fcc29c85b6",
     "dependencies": []
   },
   {
@@ -4847,7 +4848,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "4059e954b88093ce",
+    "version": "ecf4194b64b3691b",
     "dependencies": []
   },
   {
@@ -4962,6 +4963,14 @@
     "type": "other",
     "group": "engine",
     "version": "6c31596da3c1b4de",
+    "dependencies": []
+  },
+  {
+    "id": "file:drive-jogador.js",
+    "path": "drive-jogador.js",
+    "type": "other",
+    "group": "engine",
+    "version": "e641db0e6e6088bf",
     "dependencies": []
   }
 ]

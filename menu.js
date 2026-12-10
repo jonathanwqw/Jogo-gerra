@@ -68,6 +68,18 @@ const MenuInicial = (() => {
 
   // ------------------------------------------------------------ telas
   function botao(id, texto, extra = "") { return `<button type="button" class="mi-b" data-mi="${id}" ${extra}>${texto}</button>`; }
+  function driveMarkup() {
+    if (typeof DriveJogador === "undefined" || !DriveJogador.configurado) return "";
+    return (DriveJogador.ativo ? "" : botao("google-entrar", "Entrar com Google")) +
+      `<p class="mi-nota" role="status">${esc(DriveJogador.status)}</p>`;
+  }
+  globalThis.addEventListener?.("aldeia-drive-status", () => {
+    const caixa = $("#mi-drive");
+    if (caixa) caixa.innerHTML = driveMarkup();
+  });
+  globalThis.addEventListener?.("aldeia-drive-restaurado", () => {
+    if ($("#mi-drive") && !noJogo && tela === "principal") render();
+  });
   async function render() {
     const p = $("#mi-painel"); if (!p) return;
     if (tela === "principal") {
@@ -77,7 +89,7 @@ const MenuInicial = (() => {
       const resumo = compativel ? `<small class="mi-info">${esc(new Date(info.quando).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }))} · ${Math.floor(info.tempo / 60)} min de jogo${info.objetivo ? "<br>" + esc(info.objetivo) : ""}</small>` : "";
       const online = Boolean(globalThis.salaAtual);
       const tempos = typeof Multijogador !== "undefined" ? Multijogador.caixasTempo?.() || "" : "";
-      p.innerHTML = tempos + (noJogo
+      p.innerHTML = (!noJogo ? `<div id="mi-drive">${driveMarkup()}</div>` : "") + tempos + (noJogo
         ? botao("voltar-jogo", "Continuar jogando", "autofocus") + (online ? "" : botao("salvar", "Salvar agora")) + botao("config", "Configurações") + botao("salvar-sair", "Salvar e voltar ao menu")
         : avisoVersao + (compativel ? botao("continuar", "Continuar" + resumo, "autofocus") : "") + botao("novo", "Novo jogo", compativel ? "" : "autofocus") + (typeof Multijogador !== "undefined" ? botao("mp", "⚔️ Multijogador") : "") + botao("config", "Configurações") + botao("sair", "Sair") +
           ((typeof Salvar === "undefined" || !(await Salvar.disponivel())) ? '<p class="mi-aviso">Este navegador não deixa salvar a partida (aba anônima ou página incorporada). Dá para jogar, mas o progresso não fica guardado.</p>' : ""));
@@ -109,6 +121,7 @@ const MenuInicial = (() => {
     else if (orig.checked !== el.checked) { orig.checked = el.checked; orig.dispatchEvent(new Event("change", { bubbles: true })); orig.dispatchEvent(new Event("input", { bubbles: true })); }
   }
   async function acao(id) {
+    if (id === "google-entrar") return DriveJogador.entrar();
     if (id === "mp" || id.startsWith("mp-")) return Multijogador.acao(id, $("#mi-painel")); // V179: saguão PvP
     if (id.startsWith("config")) { tela = id === "config" ? "config:graficos" : id; return render(); }
     if (id === "principal") { tela = "principal"; return render(); }
@@ -139,7 +152,10 @@ const MenuInicial = (() => {
       }
       const p = $("#mi-painel"); if (p) p.innerHTML = '<p class="mi-texto">Salvando…</p>';
       const m = await Salvar.salvar("menu");
-      if (m) return location.reload();
+      if (m) {
+        if (typeof DriveJogador !== "undefined" && DriveJogador.ativo) await DriveJogador.sincronizar();
+        return location.reload();
+      }
       if (p) p.innerHTML = '<p class="mi-texto">Não foi possível salvar neste navegador.<br>Se voltar ao menu agora, a partida se perde.</p>' + botao("voltar-jogo", "Voltar ao jogo") + botao("sair-sem-salvar", "Voltar ao menu sem salvar");
       return;
     }

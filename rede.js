@@ -12,7 +12,7 @@ const Rede = (() => {
   const PULSO_MS = 5_000, SEM_RESPOSTA_MS = 15_000, PRAZO_VOLTA_MS = 90_000;
   let urlBase = null; // http(s)://host do servidor de salas (mesmo host do WebSocket)
   const urlHttp = rota => (urlBase || "") + "/" + rota;
-  const versaoLocal = () => (typeof VERSAO_JOGO !== "undefined" ? VERSAO_JOGO : null);
+  const versaoLocal = () => typeof VERSAO_REDE !== "undefined" ? VERSAO_REDE : (typeof VERSAO_JOGO !== "undefined" ? VERSAO_JOGO : null);
   let perfilLocal;
   function perfilPresenca() {
     if (!perfilLocal) {
@@ -30,7 +30,8 @@ const Rede = (() => {
       try { bandeira = JSON.parse(localStorage.getItem("aldeia-bandeira")); } catch (e) { /* usa padrão */ }
       bandeira = Bandeiras.normalizar(bandeira || Bandeiras.sortear(7));
     }
-    return { perfil: perfilLocal, bandeira };
+    const drive = typeof DriveJogador !== "undefined" && DriveJogador.ativo ? DriveJogador : null;
+    return { perfil: perfilLocal, bandeira, backupDrive: Boolean(drive), recibo: drive?.recibo };
   }
   function conectar(url = urlPadrao(), eventos = {}) {
     const Ws = typeof WebSocket !== "undefined" ? WebSocket : null;
@@ -181,6 +182,7 @@ const Rede = (() => {
         let m; try { m = JSON.parse(typeof ev.data === "string" ? ev.data : String(ev.data)); } catch (e) { return; }
         if (info.encerrada) return;
         switch (m.t) {
+          case "copia-presenca": if (typeof DriveJogador !== "undefined") DriveJogador.receberRecibo(m.recibo); break;
           case "sala":
             Object.assign(info, { codigo: m.codigo, voce: m.voce, semente: m.semente, chave: m.chave, jogadores: m.jogadores });
             try { localStorage.setItem(CHAVE_LOCAL, JSON.stringify({ codigo: m.codigo, chave: m.chave })); } catch (e) { /* sem armazenamento */ }
@@ -339,6 +341,19 @@ const Rede = (() => {
     try { localStorage.setItem(chaveTempo, JSON.stringify(totais)); } catch (e) { /* memória da sessão */ }
     return { solo: Math.floor(totais.solo), online: Math.floor(totais.online) };
   }
+  function importarTempos(t) {
+    for (const k of ["solo", "online"]) {
+      if (Number.isFinite(t?.[k]) && t[k] >= 0) totais[k] = Math.max(totais[k], t[k]);
+    }
+    salvarTempos();
+  }
+  function perfilDoDrive(perfil) {
+    if (/^[a-f0-9]{32}$/.test(perfil || "")) {
+      perfilLocal = perfil;
+      try { localStorage.setItem("aldeia-perfil-presenca", perfil); } catch (e) { /* apenas sessão */ }
+    }
+    return perfilPresenca().perfil;
+  }
   function nomeSolo() {
     try {
       const nome = localStorage.getItem("aldeia-nome");
@@ -382,7 +397,7 @@ const Rede = (() => {
   globalThis.document?.addEventListener?.("visibilitychange", () => {
     if (document.visibilityState === "hidden") atividadeJogo(null, 0, 0);
   });
-  return { conectar, urlPadrao, urlDaPartida, salaDaURL, atividadeJogo, temposDeJogo };
+  return { conectar, urlPadrao, urlDaPartida, salaDaURL, atividadeJogo, temposDeJogo, importarTempos, perfilDoDrive };
 })();
 // Página aberta com ?semente=&sala=&chave=: entra direto na partida (começo ou reconexão).
 if (typeof document !== "undefined" && typeof innerWidth === "number" && typeof location !== "undefined") {

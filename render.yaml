@@ -9,6 +9,8 @@ services:
     startCommand: node servidor/servidor.js
     healthCheckPath: /saude
     envVars:
+      - key: PRESENCA_BACKUP_SECRET
+        generateValue: true
       - key: RAIZ_JOGO
         value: .
     autoDeploy: true

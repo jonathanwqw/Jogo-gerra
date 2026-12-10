@@ -40,7 +40,7 @@ function saveContext(db,extra={}){
 const run=(ctx,s)=>vm.runInContext(s,ctx);
 test('save antigo: sem limpeza, aviso de versão e carregamento recusado sem mudar o mundo',async()=>{
  const original=saved(),other=saved('V180');const db=database([['continuar',original],['legado',other]]),ctx=saveContext(db,{document:{}});
- await run(ctx,'Salvar.limparVersoesAntigas()');const info=await run(ctx,'Salvar.info()');assert.equal(info.versao,'V186');assert.equal(info.compativel,false);assert.equal(info.versaoAtual,'V195');
+ await run(ctx,'Salvar.limparVersoesAntigas()');const info=await run(ctx,'Salvar.info()');assert.equal(info.versao,'V186');assert.equal(info.compativel,false);assert.equal(info.versaoAtual,'V186');
  assert.equal(await run(ctx,'Salvar.carregar()'),false);assert.equal(run(ctx,'village.time'),0);
  assert.deepEqual(db.data.get('continuar'),original);assert.deepEqual(db.data.get('legado'),other);assert.equal(db.log.some(x=>['delete','put','add'].includes(x.operation)),false);
 });

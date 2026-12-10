@@ -50,9 +50,9 @@ function jogo(url,semente,codigo,chave,rotulo){
   a2.mandar({t:'voltar',codigo:sa.codigo,chave:sa.chave,versao:srv.versao});b2.mandar({t:'voltar',codigo:sa.codigo,chave:sb.chave,versao:srv.versao});
   const al=await a2.esperar('alinhar');await b2.esperar('alinhar');assert.equal(al.ate,-1);
   const salaS=srv.salas.get(sa.codigo);await espera(400);assert.equal(salaS.turno,0,'sem alinhar, nenhum turno');
-  a2.mandar({t:'alinhado',passo:0,h:'aaaa'});b2.mandar({t:'alinhado',passo:0,h:'bbbb'});await b2.esperar('refazer');assert.equal(a2.msgs.some(m=>m.t==='seguir'),false,'diferente não segue');
+  a2.mandar({t:'alinhado',alinhamento:al.alinhamento,passo:0,h:'aaaa'});b2.mandar({t:'alinhado',alinhamento:al.alinhamento,passo:0,h:'bbbb'});await b2.esperar('refazer');assert.equal(a2.msgs.some(m=>m.t==='seguir'),false,'diferente não segue');
   b2.ws.close();const b3=cliente(url);await b3.aberta;b3.mandar({t:'voltar',codigo:sa.codigo,chave:sb.chave,versao:srv.versao,desde:0});await b3.esperar('alinhar'); // V190+: quem refaz volta do zero
-  b3.mandar({t:'alinhado',passo:0,h:'aaaa'});const sg=await a2.esperar('seguir');assert.equal(sg.conferido,true);await espera(450);assert(salaS.turno>=2,'depois de alinhar, os turnos andam');
+  b3.mandar({t:'alinhado',alinhamento:al.alinhamento,passo:0,h:'aaaa'});const sg=await a2.esperar('seguir');assert.equal(sg.conferido,true);await espera(450);assert(salaS.turno>=2,'depois de alinhar, os turnos andam');
   // turnos que faltam são reenviados
   b3.mandar({t:'turnos',desde:0});const ft=await b3.esperar('faltantes');assert(ft.turnos.length>=2&&ft.turnos[0].n===0,'reenviou os turnos');
   a2.ws.close();b3.ws.close();await espera(100);}

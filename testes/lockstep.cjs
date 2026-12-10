@@ -22,6 +22,25 @@ const A=partida(777,1,0),B=partida(777,99991,7),C=partida(778,1,0);
 assert.equal(A.ler('Lockstep.ativo'),true,'lockstep ligado pela semente');
 assert.equal(A.ler('Lockstep.hash(village)'),B.ler('Lockstep.hash(village)'),'mesmo mapa na largada');
 assert.notEqual(A.ler('Lockstep.hash(village)'),C.ler('Lockstep.hash(village)'),'semente diferente, mapa diferente');
+A.ler(`(()=>{
+ const v=village, anterior=Lockstep.hashEPartes(v);
+ const celula=v.water.wet.findIndex((molhada,i)=>!molhada&&!v.occ.has(i));
+ assert(celula>=0,'célula de terra livre');
+ v.water.wet[celula]=1;
+ assert(v.water.waterAt(celula%SIZE,Math.floor(celula/SIZE)),'a mudança afeta o terreno de jogo');
+ const comAgua=Lockstep.hashEPartes(v);
+ assert.notEqual(comAgua.partes.terreno,anterior.partes.terreno);
+ assert.notEqual(comAgua.h,anterior.h);
+ v.water.wet[celula]=0;
+ const rotulo=v.aquatic.labels[celula];
+ v.aquatic.labels[celula]=rotulo+1;
+ assert.notEqual(Lockstep.hashEPartes(v).partes.terreno,anterior.partes.terreno);
+ v.aquatic.labels[celula]=rotulo;
+ v.occ.set(celula,v.hall);
+ assert.notEqual(Lockstep.hashEPartes(v).partes.terreno,anterior.partes.terreno);
+ v.occ.delete(celula);
+ assert.equal(Lockstep.hashEPartes(v).h,anterior.h,'o mapa original volta ao mesmo resumo');
+})()`);
 const plano=A.ler(`(()=>{const v=village,ws=v.workers.map(w=>w.id),h=v.hall;
  const arvore=[...v.nodes.values()].filter(n=>n.type==='madeira'&&n.amount>0).sort((a,b)=>Math.hypot(a.x-h.x,a.y-h.y)-Math.hypot(b.x-h.x,b.y-h.y))[0];
  const ouro=[...v.nodes.values()].filter(n=>n.type==='ouro'&&n.amount>0).sort((a,b)=>Math.hypot(a.x-h.x,a.y-h.y)-Math.hypot(b.x-h.x,b.y-h.y))[0];
@@ -49,4 +68,25 @@ assert(Math.abs(fim.t-PASSOS*0.05)<1e-6,'tempo exato: '+fim.t);
 assert(fim.obras.includes('casa:1')&&fim.obras.includes('quartel:1'),'construiu: '+fim.obras);assert(fim.ald>=5,'treinou aldeões');assert(fim.tropas>0,'treinou tropas');
 // V183: turno fora de ordem não vira turno vazio
 {const g=A.ler(`(()=>{const p=Lockstep.partida(village);p.receber(0,[]);p.receber(2,[]);const a=p.turnoRecebido;p.receber(1,[]);const b=p.turnoRecebido;p.receber(1,[]);return [a,b,p.turnoRecebido];})()`);assert.equal(JSON.stringify(g),'[0,2,2]','buraco segura a partida até o turno chegar');}
+C.ler(`(()=>{
+ const v=village, antes=Lockstep.hashEPartes(v).partes.terreno;
+ const copia=JSON.parse(JSON.stringify(Lockstep.foto(v)));
+ v.water.wet[0]^=1;
+ assert.notEqual(Lockstep.hashEPartes(v).partes.terreno,antes);
+ assert(Lockstep.adotar(v,copia));
+ assert(v.water.wet instanceof Uint8Array && v.aquatic.labels instanceof Uint16Array,'a cópia JSON preserva as grades como arrays tipados');
+ assert.equal(Lockstep.hashEPartes(v).partes.terreno,antes,'a cópia restaura o terreno do jogo');
+
+ const p=Lockstep.partida(v), inicio=Lockstep.numeroPasso, turno=inicio/Lockstep.PASSOS_POR_TURNO;
+ p.base(turno-1);
+ p.receber(turno,[]);
+ p.receber(turno+1,[]);
+ p.limiteAlinhamento=inicio+2;
+ assert.equal(p.passosDisponiveis,2);
+ assert.equal(p.avancar(6),2,'aguarda no passo combinado com o servidor');
+ assert.equal(p.avancar(6),0);
+ assert.equal(p.turnoRecebido,turno+1,'os turnos depois do limite continuam guardados');
+ p.limiteAlinhamento=null;
+ assert.equal(p.avancar(6),2,'ao liberar, consome os turnos guardados');
+})()`);
 console.log('LOCKSTEP: '+PASSOS+' passos ('+(PASSOS*0.05)+' s de jogo), '+ra.hashes.length+' pontos conferidos, hash '+ra.hash+' igual nos dois; outra semente '+rc.hash+' | obras '+fim.obras+' | aldeões '+fim.ald+' | rival '+fim.rival+' | tropas '+fim.tropas+' x '+fim.inimigos+' | '+ms+' ms');

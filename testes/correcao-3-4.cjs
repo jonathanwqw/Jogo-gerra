@@ -84,12 +84,12 @@ function serverFixture(){
  vm.runInContext(source('servidor/servidor.js'),ctx);
  const server=mod.exports.criarServidor({porta:0,registrar(){},versao:'V187'});
  function socket(){const ws=new EventEmitter();ws.readyState=1;ws.messages=[];ws.send=s=>ws.messages.push(JSON.parse(s));ws.close=()=>{ws.readyState=3;ws.emit('close');};ws.terminate=ws.close;ws.ping=()=>{};wss.clients.add(ws);wss.emit('connection',ws);return ws;}
- const send=(ws,m)=>ws.emit('message',Buffer.from(JSON.stringify(m)));
+ const send=(ws,m)=>ws.emit('message',Buffer.from(JSON.stringify(m.t==='alinhado' ? {alinhamento:ws.sala?.alinhamento?.id,...m} : m)));
  let one=socket();send(one,{t:'criar',nome:'Um'});const room=one.sala;
  let two=socket();send(two,{t:'entrar',codigo:room.codigo,nome:'Dois'});send(one,{t:'pronto'});send(two,{t:'pronto'});
  const key1=room.jogadores[0].chave,key2=room.jogadores[1].chave;
  function reconnect(number=2,version='V187'){const ws=socket();send(ws,{t:'voltar',codigo:room.codigo,chave:number===1?key1:key2,versao:version});if(number===2)two=ws;else one=ws;return ws;}
- return {server,get one(){return one;},get two(){return two;},room,send,reconnect,tick:(ms=100)=>{for(const t of [...timers.values()])if(t.ms===ms)t.fn();},close:()=>server.fechar()};
+ return {server,get one(){return one;},get two(){return two;},room,send,reconnect,adiantar:ms=>vm.runInContext('globalThis.horaTeste ??= Date.now(); horaTeste += '+ms+'; Date.now = () => horaTeste;',ctx),tick:(ms=100)=>{for(const t of [...timers.values()])if(t.ms===ms)t.fn();},close:()=>server.fechar()};
 }
 test('alinhamento: hashes iguais liberam, incorretos não avançam e recuperação zera tentativas',async()=>{
  const f=serverFixture();try{
@@ -98,6 +98,25 @@ test('alinhamento: hashes iguais liberam, incorretos não avançam e recuperaç�
   f.send(f.one,{t:'alinhado',passo:0,h:'diferente'});assert.equal(f.room.refeitos,1);f.tick();assert.equal(f.room.turno,0);
   f.reconnect();f.send(f.one,{t:'alinhado',passo:0,h:'igual'});f.send(f.two,{t:'alinhado',passo:0,h:'igual'});
   assert.equal(f.room.refeitos,0);assert.equal(f.two.messages.at(-1).t,'seguir');assert.equal(f.two.messages.at(-1).conferido,true);
+  f.tick();assert.equal(f.room.turno,1);
+ }finally{await f.close();}
+});
+test('alinhamento ignora uma confirmação velha, reenvia após falta de avanço e retoma com ambos',async()=>{
+ const f=serverFixture();try{
+  f.reconnect(1);f.reconnect(2);
+  const pedido=f.room.alinhamento.id;
+  f.send(f.one,{t:'alinhado',alinhamento:pedido,passo:0,h:'igual'});
+  f.send(f.two,{t:'alinhado',alinhamento:pedido-1,passo:0,h:'igual'});
+  f.tick();assert.equal(f.room.turno,0);
+  f.adiantar(16_000);f.tick(15_000);
+  assert.equal(f.two.messages.at(-1).t,'alinhar');assert.equal(f.two.messages.at(-1).alinhamento,pedido);
+  f.adiantar(80_000);f.tick(15_000);
+  assert.equal(f.two.messages.at(-1).t,'refazer');
+  assert.equal(f.one.messages.some(m=>m.t==='refazer'),false);
+  f.reconnect(2);f.send(f.two,{t:'alinhado',alinhamento:pedido,passo:0,h:'igual'});
+  assert.equal(f.two.messages.at(-1).t,'seguir');
+  f.send(f.two,{t:'alinhado',alinhamento:pedido,passo:0,h:'igual'});
+  assert.equal(f.two.messages.at(-1).alinhamento,pedido);
   f.tick();assert.equal(f.room.turno,1);
  }finally{await f.close();}
 });
@@ -191,19 +210,22 @@ function clientFixture(){
  vm.runInContext('const connection=Rede.conectar("ws://localhost/ws",{fim:m=>events.push(m)});const game=connection.jogar(world);globalThis.salaAtual=connection;',ctx);
  const ws=sockets[0];ws.onopen();return {ctx,ws,sockets,timers,intervalos,send:m=>ws.onmessage({data:JSON.stringify(m)})};
 }
-test('cliente recusa seguir sem confirmação e interrompe inclusive avanço direto e novas ordens',()=>{
- for(const conferido of [false,undefined]){
-  const f=clientFixture();f.send({t:'alinhar',ate:0});f.send({t:'turno',n:0,ordens:[]});vm.runInContext('game.avancar(2)',f.ctx);
-  f.send({t:'seguir',conferido});const sent=f.ws.sent.length;
-  f.send({t:'turno',n:1,ordens:[]});f.send({t:'seguir',conferido:true});
-  vm.runInContext(`check.equal(connection.info.encerrada,true);check.equal(game.interrompida,true);check.equal(game.avancar(10),0);check.equal(Lockstep.avancarNaTela(game),true);connection.ordem({t:'chamar',m:'train',a:[]});check.equal(events.length,1);`,f.ctx);
-  assert.equal(f.ws.sent.length,sent);
- }
+test('cliente desconsidera confirmações antigas e não libera avanço para confirmação inválida',()=>{
+ const f=clientFixture();
+ f.send({t:'alinhar',alinhamento:2,ate:0});f.send({t:'turno',n:0,ordens:[]});vm.runInContext('game.avancar(2)',f.ctx);
+ f.send({t:'seguir',alinhamento:1,passo:2,conferido:true});
+ f.send({t:'seguir',alinhamento:2,passo:2,conferido:false});
+ f.send({t:'seguir',alinhamento:2,passo:4,conferido:true});
+ f.send({t:'turno',n:1,ordens:[]});
+ vm.runInContext('check.equal(connection.info.esperandoSeguir,true);check.equal(game.avancar(10),0);check.equal(game.interrompida,false);check.equal(events.length,0);',f.ctx);
+ f.send({t:'seguir',alinhamento:2,passo:2,conferido:true});
+ f.send({t:'seguir',alinhamento:2,passo:2,conferido:true});
+ vm.runInContext('check.equal(connection.info.esperandoSeguir,false);check.equal(game.avancar(2),2);check.equal(events.length,0);',f.ctx);
 });
 test('cliente aceita alinhamento confirmado e encerra claramente ao receber fim',()=>{
- const f=clientFixture();f.send({t:'alinhar',ate:0});f.send({t:'turno',n:0,ordens:[]});vm.runInContext('game.avancar(2)',f.ctx);
+ const f=clientFixture();f.send({t:'alinhar',alinhamento:1,ate:0});f.send({t:'turno',n:0,ordens:[]});vm.runInContext('game.avancar(2)',f.ctx);
  assert.equal(f.ws.sent.some(m=>m.t==='alinhado'&&m.passo===2&&/^ls2:/.test(m.h)),true);
- f.send({t:'seguir',conferido:true});vm.runInContext('check.equal(connection.info.esperandoSeguir,false);check.equal(game.interrompida,false)',f.ctx);
+ f.send({t:'seguir',alinhamento:1,passo:2,conferido:true});vm.runInContext('check.equal(connection.info.esperandoSeguir,false);check.equal(game.interrompida,false)',f.ctx);
  f.send({t:'turno',n:1,ordens:[]});f.send({t:'fim',motivo:'dessincronia',mensagem:'Estados diferentes; volte ao menu.'});
  vm.runInContext('check.equal(connection.info.motivoFim,"Estados diferentes; volte ao menu.");check.equal(game.avancar(2),0);check.equal(connection.info.encerrada,true)',f.ctx);
 });
@@ -394,10 +416,10 @@ test('WebSocket real: reconexões esgotam duas tentativas, a cópia falha (V193)
   one.send({t:'pronto'});two.send({t:'pronto'});await one.wait('comecar');await two.wait('comecar');
   one=await connect();one.send({t:'voltar',codigo:a.codigo,chave:a.chave,versao:'V187'});
   for(let attempt=0;attempt<3;attempt++){
-   two=await connect();two.send({t:'voltar',codigo:a.codigo,chave:b.chave,versao:'V187'});await two.wait('alinhar');
+   two=await connect();two.send({t:'voltar',codigo:a.codigo,chave:b.chave,versao:'V187'});const pedido=await two.wait('alinhar');
    if(attempt===0)await one.wait('alinhar');
    if(attempt===2){one=await connect();one.send({t:'voltar',codigo:a.codigo,chave:a.chave,versao:'V187'});await one.wait('alinhar');}
-   one.send({t:'alinhado',passo:0,h:'estado-A'});two.send({t:'alinhado',passo:0,h:'estado-B'});
+   one.send({t:'alinhado',alinhamento:pedido.alinhamento,passo:0,h:'estado-A'});two.send({t:'alinhado',alinhamento:pedido.alinhamento,passo:0,h:'estado-B'});
    if(attempt===2){await one.wait('foto');one.send({t:'foto-falhou',motivo:'teste'});}
    await two.wait(attempt<2?'refazer':'fim');
    if(attempt===1)assert.equal((await one.wait('refazer')).voce,1);

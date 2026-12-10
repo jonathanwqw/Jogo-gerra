@@ -14,7 +14,8 @@ function criarPresenca(arquivo, registrar, agora = Date.now, segredo = "") {
   if (arquivo && fs.existsSync(arquivo)) {
     try {
       for (const perfil of JSON.parse(fs.readFileSync(arquivo, "utf8"))) {
-        perfis.set(perfil.id, { ...perfil, conexoes: new Set(), entrada: null, visto: 0 });
+        const ultimoOnline = perfil.acessos.reduce((ultimo, [, saida]) => Math.max(ultimo, saida), perfil.ultimoOnline || 0);
+        perfis.set(perfil.id, { ...perfil, ultimoOnline, conexoes: new Set(), entrada: null, visto: 0 });
       }
     } catch (erro) { registrar("histórico de presença indisponível", erro.message); }
   }
@@ -25,7 +26,7 @@ function criarPresenca(arquivo, registrar, agora = Date.now, segredo = "") {
       : crypto.randomBytes(16).toString("hex"));
     let perfil = perfis.get(id);
     if (!perfil) {
-      perfil = { id, nome, bandeira: null, tempos: null, acessos: [], conexoes: new Set(), entrada: null, visto: 0 };
+      perfil = { id, nome, bandeira: null, tempos: null, acessos: [], conexoes: new Set(), entrada: null, visto: 0, ultimoOnline: 0 };
       perfis.set(id, perfil);
     }
     const instante = agora();
@@ -38,7 +39,14 @@ function criarPresenca(arquivo, registrar, agora = Date.now, segredo = "") {
       if (bandeira) perfil.bandeira = bandeira;
       mudou();
     }
-    if (tempos) perfil.tempos = tempos;
+    if (tempos) {
+      const solo = Math.max(tempos.solo, perfil.tempos?.solo || 0);
+      const online = Math.max(tempos.online, perfil.tempos?.online || 0);
+      if (perfil.tempos?.solo !== solo || perfil.tempos?.online !== online) {
+        perfil.tempos = { solo, online };
+        mudou();
+      }
+    }
     return perfil;
   }
   function pulso(ws) {
@@ -48,18 +56,23 @@ function criarPresenca(arquivo, registrar, agora = Date.now, segredo = "") {
   function fecharAcesso(ws) {
     const perfil = perfis.get(ws.idPresenca);
     if (!perfil || !perfil.conexoes.delete(ws) || perfil.conexoes.size) return;
-    perfil.acessos.push([perfil.entrada, agora()]);
+    perfil.ultimoOnline = agora();
+    perfil.acessos.push([perfil.entrada, perfil.ultimoOnline]);
     perfil.entrada = null;
     mudou();
+  }
+  function lista() {
+    return [...perfis.values()].map(p => ({ id: p.id, nome: p.nome, bandeira: p.bandeira, tempos: p.tempos,
+      online: p.conexoes.size > 0, ultimoOnline: Math.max(p.ultimoOnline, p.visto) }));
   }
   function salvar() {
     const corte = agora() - 3 * DIA;
     const dados = [];
     for (const [id, p] of perfis) {
       p.acessos = p.acessos.filter(([, fim]) => fim >= corte);
-      if (!p.conexoes.size && !p.acessos.length) { perfis.delete(id); mudou(); continue; }
       const acessos = p.entrada === null ? p.acessos : [...p.acessos, [p.entrada, p.visto]];
-      dados.push({ id, nome: p.nome, bandeira: p.bandeira, tempos: p.tempos, acessos });
+      dados.push({ id, nome: p.nome, bandeira: p.bandeira, tempos: p.tempos, acessos,
+        ultimoOnline: Math.max(p.ultimoOnline, p.visto) });
     }
     if (!arquivo || (!alterado && ![...perfis.values()].some(p => p.conexoes.size))) return;
     try {
@@ -120,7 +133,7 @@ function criarPresenca(arquivo, registrar, agora = Date.now, segredo = "") {
     }
     return { atual: periodo(fimAnterior, instante), anterior: periodo(fimAnterior - DIA, fimAnterior) };
   }
-  return { registrarAcesso, pulso, fecharAcesso, salvar, relatorio, fechamento, copia, recuperar,
+  return { registrarAcesso, pulso, fecharAcesso, lista, salvar, relatorio, fechamento, copia, recuperar,
     get revisao() { return revisao; } };
 }
 

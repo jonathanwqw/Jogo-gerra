@@ -250,7 +250,7 @@ const Lockstep = (() => {
     done started progress queue training upgrading workerOrders paidCost rally cooldown anim pending pendingThrow
     food growth exhausted stored animals reserved pecLevel pecUpgrade pecSlaughter pecTimer boatQueue boatTraining landing
     stance guardPoint guardReturning guardEngaged guardRetry guardIgnored guardIgnoreUntil returning repath retarget home wander
-    patrol squad formation breach breachDone waterBlocked waterRetryAt slow lastAim lastAttackerTeam
+    patrol squad formation breach breachDone waterBlocked waterRetryAt slow lastAim lastAttackerTeam camp
     _navigationPending _navigationFailed _navMove _navWalk _navReturnTargets _navFailure
     moveIntent walkIntent motionWatch motionRetryAfter motionChaseBlocked chaseMotionTries chaseMotionTarget
     refuge refugeSlot refugeDanger refugeRetry refugeAntes refugeSafeSince noCentro _dropTarget _waitPost transport carrying
@@ -277,7 +277,7 @@ const Lockstep = (() => {
     return out;
   }
   // V193: parte = nome de uma parte (diagnóstico); sem parte, o resumo inteiro (o que vai para o hash).
-  const NOMES_PARTES = ['esquema','semente','passo','sorteio','vilas','tropas','grupos','ovelhas','rebanhos','barcos','cardumes','recursos','revisaoRecursos','caminhos','efeitos'];
+  const NOMES_PARTES = ['esquema','semente','passo','sorteio','vilas','tropas','grupos','ovelhas','rebanhos','barcos','cardumes','recursos','revisaoRecursos','caminhos','efeitos','terreno'];
   function resumo(v, parte) {
     const refs = new Map(), lados = [[v,'J'],[v.rival,'R'],[v.gnomes,'G'],[v.gnomes2,'G2']];
     const registrar = (o,nome) => { if (o && typeof o === 'object' && !refs.has(o)) refs.set(o,nome); };
@@ -304,13 +304,21 @@ const Lockstep = (() => {
       jobs:Array.from(nav.jobs || [],([u,j])=>[u,job(j)]),
       lanes:(nav.lanes || []).map((lane,i)=>lane.slice(nav.heads[i]).filter(j=>nav.jobs.get(j.entity)===j).map(job))
     } : {clock:0,serial:0,urgentRun:0,current:null,jobs:[],lanes:[[],[]]};
+    // Confere as células lidas pelas regras de movimento, construção e navegação naval.
+    // As grades inteiras são inteiros: a codificação direta evita materializar milhares de objetos.
+    const terreno = {
+      agua: v.water?.wet?.join(',') ?? null,
+      regioesAquaticas: v.aquatic?.labels?.join(',') ?? null,
+      tamanhosAquaticos: v.aquatic?.groups?.map(g => [g.id, g.tiles.length]) ?? null,
+      ocupacao: v.occ ? [...v.occ].sort(([a], [b]) => a - b) : null,
+    };
     const dados = [HASH_SCHEMA,estado.semente,estado.passo,estado.sorte?.estado() ?? null,
       lados.map(([w,n])=>vila(w,n)),projetar(v.units),projetar(v.squads),projetar(v.sheep),
       Array.from(v.herds || [],h=>campos(h,['id','x','y','goal','state','timer','wander','members'])),
       projetar(v.boats),Array.from(v.fishSchools || [],f=>campos(f,['id','x','y','amount','initialAmount','component','angle','rx','ry'])),
       Array.from(v.nodes || [],([k,n])=>[k,CAMPOS_NO.map(c=>propriedade(n,c)?.value)]),
       v.nodes?.revision ?? null,navegacao,
-      LISTAS_EFEITO.map(k=>[k,Array.from(v[k] || [],e=>campos(e,CAMPOS_EFEITO))])];
+      LISTAS_EFEITO.map(k=>[k,Array.from(v[k] || [],e=>campos(e,CAMPOS_EFEITO))]),terreno];
     // Codificação estável com referências e ciclos. Não chama getters nem percorre funções/DOM/canvas.
     let vistos = new Map();
     function codificar(x) {
@@ -340,16 +348,32 @@ const Lockstep = (() => {
   // V193: cópia do estado (último recurso quando dois aparelhos não se alinham nem refazendo a partida).
   // Os DOIS adotam a mesma cópia: o que não cabe numa cópia (buscas de caminho pela metade, caches)
   // se perde igual nos dois, e a partida segue idêntica dali em diante.
+  const TIPOS_FOTO = new Map([Uint8Array, Uint8ClampedArray, Uint16Array, Uint32Array,
+    Int8Array, Int16Array, Int32Array, Float32Array, Float64Array].map(Tipo => [Tipo.name, Tipo]));
   function foto(v) {
     if (typeof Salvar === "undefined") throw new Error("sem Salvar");
     const nav = v.navigation;
+    const nos = executar(() => Salvar.serializar(v));
+    for (const no of nos) if (no.t === "ta") no.v = Array.from(no.v, valor => {
+      if (Object.is(valor, -0)) return "-0";
+      return Number.isFinite(valor) ? valor : String(valor);
+    });
     return { esquema: HASH_SCHEMA, semente: estado.semente, passo: estado.passo, sorte: estado.sorte ? estado.sorte.estado() : 0,
-      nav: nav ? { clock: nav.clock, serial: nav.serial } : null, nos: executar(() => Salvar.serializar(v)) };
+      nav: nav ? { clock: nav.clock, serial: nav.serial } : null, nos };
   }
   function adotar(v, f) {
     if (!f || f.esquema !== HASH_SCHEMA || f.semente !== estado.semente || !Array.isArray(f.nos)) return false;
+    const nos = [];
+    for (const no of f.nos) {
+      if (no?.t !== "ta" || ArrayBuffer.isView(no.v)) { nos.push(no); continue; }
+      const Tipo = TIPOS_FOTO.get(no.c);
+      if (!Tipo || !no.v || typeof no.v !== "object") return false;
+      // Cópias anteriores ao formato de array JSON guardavam índices como chaves de objeto.
+      const valores = Array.isArray(no.v) ? no.v : Object.values(no.v);
+      nos.push({ ...no, v: Tipo.from(valores) });
+    }
     executar(() => {
-      Salvar.restaurar(f.nos, v);
+      Salvar.restaurar(nos, v);
       // fila de caminhos nova, com o mesmo relógio: buscas pela metade recomeçam iguais nos dois
       v.combatSectors = null; // grade de combate refeita do zero nos dois (o contador dela não vai na cópia)
       for (const w of [v, v.rival, v.gnomes, v.gnomes2]) for (const e of [...((w && w.workers) || []), ...(w === v ? v.units || [] : [])]) delete e._sectorStamp;
@@ -396,22 +420,25 @@ const Lockstep = (() => {
   const HASH_A_CADA = 40;
   function partida(v, { enviarHash = null, aoAvancar = null, aoResultado = null } = {}) {
     const turnos = new Map(); let ultimo = -1, interrompida = false;
+    const ate = () => Math.min((ultimo + 1) * PASSOS_POR_TURNO, p.limiteAlinhamento ?? Infinity);
     const p = {
       // V183: só conta como recebido até o último turno CONTÍNUO (um turno que falta nunca vira "turno vazio")
       receber(n, ordens) { if (interrompida || n <= ultimo || turnos.has(n)) return; turnos.set(n, ordens || []); while (turnos.has(ultimo + 1)) ultimo++; },
-      get passosDisponiveis() { return p.espera ? 0 : (ultimo + 1) * PASSOS_POR_TURNO - estado.passo; },
+      get passosDisponiveis() { return p.espera ? 0 : Math.max(0, ate() - estado.passo); },
       get turnoRecebido() { return ultimo; },
       interromper() { interrompida = true; },
       // V193: a partida passou a valer a partir de uma cópia do estado (turno n já está dentro dela)
       // (turnos depois da cópia que já chegaram continuam guardados; os de antes ficam dentro dela)
       base(n) { if (!Number.isSafeInteger(n) || n < -1) return false; for (const k of [...turnos.keys()]) if (k <= n) turnos.delete(k); ultimo = n; while (turnos.has(ultimo + 1)) ultimo++; return true; },
       espera: false, // V193: enquanto adota uma cópia do estado, não anda
+      limiteAlinhamento: null, // em passos; mantém os turnos recebidos enquanto aguarda a confirmação
       get interrompida() { return interrompida; },
       // anda no máximo `limite` passos (atrasado, alcança aos poucos sem travar a tela)
       avancar(limite = 6) {
         if (interrompida || p.espera) return 0;
         let feitos = 0;
-        while (feitos < limite && estado.passo < (ultimo + 1) * PASSOS_POR_TURNO) {
+        const fim = ate();
+        while (feitos < limite && estado.passo < fim) {
           const n = Math.floor(estado.passo / PASSOS_POR_TURNO), primeiro = estado.passo % PASSOS_POR_TURNO === 0;
           const ordens = primeiro ? (turnos.get(n) || []) : [];
           if (primeiro) turnos.delete(n);

@@ -54,13 +54,36 @@ const Rede = (() => {
       info.partida?.interromper(); fechadoDePropósito = true; pararRecuperacao();
       if (!m.podeRetomar) try { localStorage.removeItem("aldeia-partida-online"); } catch (e) { /* sem armazenamento */ }
     }
-    // peneira: só avisa "alinhado" quando chegou exatamente ao último turno pedido
+    let alinhamento = null, hashAlinhamento = null, hashEnviadoEm = null, ultimoPassoAvisado = -20;
+    function definirAlinhamento(id, ate) {
+      if (!Number.isSafeInteger(id) || id < 1 || !Number.isSafeInteger(ate) || ate < -1) return false;
+      if (alinhamento !== null && id < alinhamento) return false;
+      if (id === alinhamento) return info.esperandoSeguir && info.alinharAte === ate;
+      alinhamento = id;
+      if (info.partida) info.partida.limiteAlinhamento = (ate + 1) * Lockstep.PASSOS_POR_TURNO;
+      info.alinharAte = ate; info.esperandoSeguir = true; info.alinhadoEnviado = false;
+      info.progressoOutro = null; hashAlinhamento = null; hashEnviadoEm = null; ultimoPassoAvisado = -20;
+      return true;
+    }
+    // Confirma só o passo exato pedido. Uma confirmação perdida pode ser reenviada sem mudar a partida.
     function verificarAlinhamento() {
-      const p = info.partida; if (info.encerrada || info.reconstruindo || info.adotando || !p || info.alinharAte === null || info.alinhadoEnviado) return;
-      if (p.turnoRecebido < info.alinharAte) return;
-      if (Lockstep.numeroPasso !== (info.alinharAte + 1) * Lockstep.PASSOS_POR_TURNO) return;
-      const r = Lockstep.hashEPartes(mundo || p.mundo);
-      info.alinhadoEnviado = mandar({ t: "alinhado", passo: Lockstep.numeroPasso, h: r.h, partes: r.partes });
+      const p = info.partida;
+      if (info.encerrada || info.reconstruindo || info.adotando || !p || p.espera ||
+          alinhamento === null || !info.esperandoSeguir || !Number.isSafeInteger(info.alinharAte)) return;
+      const passo = Lockstep.numeroPasso;
+      if (passo < (info.alinharAte + 1) * Lockstep.PASSOS_POR_TURNO) {
+        if (passo >= ultimoPassoAvisado + 20 && mandar({ t: "progresso-alinhamento", alinhamento, passo })) ultimoPassoAvisado = passo;
+        return;
+      }
+      if (p.turnoRecebido < info.alinharAte || passo !== (info.alinharAte + 1) * Lockstep.PASSOS_POR_TURNO) return;
+      const agora = Date.now();
+      if (hashEnviadoEm !== null && agora - hashEnviadoEm < 5_000) return;
+      hashAlinhamento ||= Lockstep.hashEPartes(mundo || p.mundo);
+      const { h, partes } = hashAlinhamento;
+      if (mandar({ t: "alinhado", alinhamento, passo, h, partes })) {
+        info.alinhadoEnviado = true;
+        hashEnviadoEm = agora;
+      }
     }
     let ultimoTurnoServidor = -1, pedidoLote = null;
     function pedirFaltantes() {
@@ -291,7 +314,10 @@ const Rede = (() => {
             info.retomada = true; entradaEm = null;
             info.recuperandoSala = m.recuperando === true;
             desconectouEm = null;
-            if (!m.alinhamentoPendente) { info.alinharAte = null; info.esperandoSeguir = false; info.alinhadoEnviado = false; }
+            alinhamento = null;
+            info.alinharAte = null; info.esperandoSeguir = Boolean(m.alinhamentoPendente); info.alinhadoEnviado = false;
+            if (info.partida) info.partida.limiteAlinhamento = m.alinhamentoPendente ? Lockstep.numeroPasso : null;
+            if (!m.alinhamentoPendente) { info.copiando = false; if (typeof Multijogador !== "undefined") Multijogador.dessinc = false; }
             Object.assign(info, { codigo: m.codigo, voce: m.voce, semente: m.semente, jogadores: m.jogadores });
             info.motivoDesconexao = null; info.versaoEsperada = null;
             tentativas = 0;
@@ -305,12 +331,18 @@ const Rede = (() => {
           }
           case "faltantes": receberHistorico(m); break;
           case "turno": receberTurno(m.n, m.ordens); break;
-          case "alinhar": info.jogadores = m.jogadores || info.jogadores; info.alinharAte = m.ate; info.alinhadoEnviado = false; info.esperandoSeguir = true; info.progressoOutro = null; verificarAlinhamento(); break;
+          case "alinhar":
+            if (!definirAlinhamento(m.alinhamento, m.ate)) return;
+            info.jogadores = m.jogadores || info.jogadores;
+            verificarAlinhamento();
+            break;
           case "seguir":
-            if (m.conferido !== true || !info.esperandoSeguir || !info.alinhadoEnviado) {
-              const fim = { t: "fim", motivo: "dessincronia", mensagem: "A sincronização não foi confirmada. Volte ao menu para iniciar outra partida." };
-              encerrar(fim); emitir("fim", fim); return;
+            if (m.alinhamento !== alinhamento || !info.esperandoSeguir || !Number.isSafeInteger(info.alinharAte)) return;
+            if (m.conferido !== true || !info.alinhadoEnviado || m.passo !== (info.alinharAte + 1) * Lockstep.PASSOS_POR_TURNO) {
+              if (voltarPedido) reiniciarTransporte(socket, "confirmação de sincronia incompleta");
+              return;
             }
+            if (info.partida) info.partida.limiteAlinhamento = null;
             info.jogadores = m.jogadores || info.jogadores; info.alinharAte = null; info.esperandoSeguir = false; info.progressoOutro = null; info.copiando = false; info.recuperandoSala = false;
             if (resultado) mandar(resultado);
             if (typeof Multijogador !== "undefined") Multijogador.dessinc = false;
@@ -322,8 +354,8 @@ const Rede = (() => {
             break;
           case "progresso": info.progressoOutro = m.fracao; break;
           case "adotar-copia":
-            info.copiando = true; info.esperandoSeguir = true; info.alinhadoEnviado = false;
-            info.alinharAte = m.base.turno; info.baseAPegar = m.base.turno;
+            if (!m.base || info.baseAdotada === m.base.passo || !definirAlinhamento(m.alinhamento, m.base.turno)) return;
+            info.copiando = true; info.baseAPegar = m.base.turno;
             adotarBase(m.base, true);
             break;
           case "refazer": reconstruir(m); break;
@@ -372,6 +404,7 @@ const Rede = (() => {
             return;
           }
           pedirFaltantes();
+          verificarAlinhamento();
           if (socket !== ws || info.encerrada) return;
           if (agora - ultimaResposta >= SEM_RESPOSTA_MS) sondagemEm ??= agora;
           // Ao voltar de uma suspensão, dê ao socket uma sondagem nova antes de trocá-lo.
@@ -489,7 +522,10 @@ const Rede = (() => {
     modoAnterior = modo; ultimoEnvio = agora;
     const tempos = salvarTempos();
     if (modo === "online" || anterior === "online") globalThis.salaAtual?.atividade(tempos);
-    if (modo !== "solo") { solo?.fechar(); solo = null; return; }
+    if (modo !== "solo") {
+      if (solo?.aberta) solo.atividade(tempos, true, nomeSolo());
+      solo?.fechar(); solo = null; return;
+    }
     if (!solo) {
       try {
         const conexao = conectar(undefined, { fechada: () => { if (solo === conexao) solo = null; } });

@@ -163,8 +163,8 @@ test("sala real confirma uma vitória uma vez e atualiza o ranking do saguão", 
     jogoA.mandar({ t: "voltar", codigo: salaA.codigo, chave: salaA.chave, ticketRanking: contaA });
     jogoB.mandar({ t: "voltar", codigo: salaB.codigo, chave: salaB.chave, ticketRanking: contaB, reciboRanking: anterior.recibo(jogadorB) });
     for (const j of [jogoA, jogoB]) {
-      await j.esperar("alinhar");
-      j.mandar({ t: "alinhado", passo: 0, h: "inicio" });
+      const pedido = await j.esperar("alinhar");
+      j.mandar({ t: "alinhado", alinhamento: pedido.alinhamento, passo: 0, h: "inicio" });
     }
     await jogoA.esperar("turno");
     jogoA.mandar({ t: "chat", texto: "  Boa partida!  " });
@@ -208,8 +208,8 @@ test("sala real confirma uma vitória uma vez e atualiza o ranking do saguão", 
     rival.mandar({ t: "voltar", codigo: nova.codigo, chave: ladoVisitante.chave });
     assert.deepEqual((await rei.esperar("chat-historico")).mensagens, []);
     for (const j of [rei, rival]) {
-      await j.esperar("alinhar");
-      j.mandar({ t: "alinhado", passo: 0, h: "inicio" });
+      const pedido = await j.esperar("alinhar");
+      j.mandar({ t: "alinhado", alinhamento: pedido.alinhamento, passo: 0, h: "inicio" });
     }
     await rei.esperar("turno");
     rei.mandar({ t: "casa-campeonato", x: 12, y: 13 });

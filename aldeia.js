@@ -501,7 +501,7 @@ const Lockstep = (() => {
     done started progress queue training upgrading workerOrders paidCost rally cooldown anim pending pendingThrow
     food growth exhausted stored animals reserved pecLevel pecUpgrade pecSlaughter pecTimer boatQueue boatTraining landing
     stance guardPoint guardReturning guardEngaged guardRetry guardIgnored guardIgnoreUntil returning repath retarget home wander
-    patrol squad formation breach breachDone waterBlocked waterRetryAt slow lastAim lastAttackerTeam
+    patrol squad formation breach breachDone waterBlocked waterRetryAt slow lastAim lastAttackerTeam camp
     _navigationPending _navigationFailed _navMove _navWalk _navReturnTargets _navFailure
     moveIntent walkIntent motionWatch motionRetryAfter motionChaseBlocked chaseMotionTries chaseMotionTarget
     refuge refugeSlot refugeDanger refugeRetry refugeAntes refugeSafeSince noCentro _dropTarget _waitPost transport carrying
@@ -528,7 +528,7 @@ const Lockstep = (() => {
     return out;
   }
   // V193: parte = nome de uma parte (diagnóstico); sem parte, o resumo inteiro (o que vai para o hash).
-  const NOMES_PARTES = ['esquema','semente','passo','sorteio','vilas','tropas','grupos','ovelhas','rebanhos','barcos','cardumes','recursos','revisaoRecursos','caminhos','efeitos'];
+  const NOMES_PARTES = ['esquema','semente','passo','sorteio','vilas','tropas','grupos','ovelhas','rebanhos','barcos','cardumes','recursos','revisaoRecursos','caminhos','efeitos','terreno'];
   function resumo(v, parte) {
     const refs = new Map(), lados = [[v,'J'],[v.rival,'R'],[v.gnomes,'G'],[v.gnomes2,'G2']];
     const registrar = (o,nome) => { if (o && typeof o === 'object' && !refs.has(o)) refs.set(o,nome); };
@@ -555,13 +555,21 @@ const Lockstep = (() => {
       jobs:Array.from(nav.jobs || [],([u,j])=>[u,job(j)]),
       lanes:(nav.lanes || []).map((lane,i)=>lane.slice(nav.heads[i]).filter(j=>nav.jobs.get(j.entity)===j).map(job))
     } : {clock:0,serial:0,urgentRun:0,current:null,jobs:[],lanes:[[],[]]};
+    // Confere as células lidas pelas regras de movimento, construção e navegação naval.
+    // As grades inteiras são inteiros: a codificação direta evita materializar milhares de objetos.
+    const terreno = {
+      agua: v.water?.wet?.join(',') ?? null,
+      regioesAquaticas: v.aquatic?.labels?.join(',') ?? null,
+      tamanhosAquaticos: v.aquatic?.groups?.map(g => [g.id, g.tiles.length]) ?? null,
+      ocupacao: v.occ ? [...v.occ].sort(([a], [b]) => a - b) : null,
+    };
     const dados = [HASH_SCHEMA,estado.semente,estado.passo,estado.sorte?.estado() ?? null,
       lados.map(([w,n])=>vila(w,n)),projetar(v.units),projetar(v.squads),projetar(v.sheep),
       Array.from(v.herds || [],h=>campos(h,['id','x','y','goal','state','timer','wander','members'])),
       projetar(v.boats),Array.from(v.fishSchools || [],f=>campos(f,['id','x','y','amount','initialAmount','component','angle','rx','ry'])),
       Array.from(v.nodes || [],([k,n])=>[k,CAMPOS_NO.map(c=>propriedade(n,c)?.value)]),
       v.nodes?.revision ?? null,navegacao,
-      LISTAS_EFEITO.map(k=>[k,Array.from(v[k] || [],e=>campos(e,CAMPOS_EFEITO))])];
+      LISTAS_EFEITO.map(k=>[k,Array.from(v[k] || [],e=>campos(e,CAMPOS_EFEITO))]),terreno];
     // Codificação estável com referências e ciclos. Não chama getters nem percorre funções/DOM/canvas.
     let vistos = new Map();
     function codificar(x) {
@@ -591,16 +599,32 @@ const Lockstep = (() => {
   // V193: cópia do estado (último recurso quando dois aparelhos não se alinham nem refazendo a partida).
   // Os DOIS adotam a mesma cópia: o que não cabe numa cópia (buscas de caminho pela metade, caches)
   // se perde igual nos dois, e a partida segue idêntica dali em diante.
+  const TIPOS_FOTO = new Map([Uint8Array, Uint8ClampedArray, Uint16Array, Uint32Array,
+    Int8Array, Int16Array, Int32Array, Float32Array, Float64Array].map(Tipo => [Tipo.name, Tipo]));
   function foto(v) {
     if (typeof Salvar === "undefined") throw new Error("sem Salvar");
     const nav = v.navigation;
+    const nos = executar(() => Salvar.serializar(v));
+    for (const no of nos) if (no.t === "ta") no.v = Array.from(no.v, valor => {
+      if (Object.is(valor, -0)) return "-0";
+      return Number.isFinite(valor) ? valor : String(valor);
+    });
     return { esquema: HASH_SCHEMA, semente: estado.semente, passo: estado.passo, sorte: estado.sorte ? estado.sorte.estado() : 0,
-      nav: nav ? { clock: nav.clock, serial: nav.serial } : null, nos: executar(() => Salvar.serializar(v)) };
+      nav: nav ? { clock: nav.clock, serial: nav.serial } : null, nos };
   }
   function adotar(v, f) {
     if (!f || f.esquema !== HASH_SCHEMA || f.semente !== estado.semente || !Array.isArray(f.nos)) return false;
+    const nos = [];
+    for (const no of f.nos) {
+      if (no?.t !== "ta" || ArrayBuffer.isView(no.v)) { nos.push(no); continue; }
+      const Tipo = TIPOS_FOTO.get(no.c);
+      if (!Tipo || !no.v || typeof no.v !== "object") return false;
+      // Cópias anteriores ao formato de array JSON guardavam índices como chaves de objeto.
+      const valores = Array.isArray(no.v) ? no.v : Object.values(no.v);
+      nos.push({ ...no, v: Tipo.from(valores) });
+    }
     executar(() => {
-      Salvar.restaurar(f.nos, v);
+      Salvar.restaurar(nos, v);
       // fila de caminhos nova, com o mesmo relógio: buscas pela metade recomeçam iguais nos dois
       v.combatSectors = null; // grade de combate refeita do zero nos dois (o contador dela não vai na cópia)
       for (const w of [v, v.rival, v.gnomes, v.gnomes2]) for (const e of [...((w && w.workers) || []), ...(w === v ? v.units || [] : [])]) delete e._sectorStamp;
@@ -647,22 +671,25 @@ const Lockstep = (() => {
   const HASH_A_CADA = 40;
   function partida(v, { enviarHash = null, aoAvancar = null, aoResultado = null } = {}) {
     const turnos = new Map(); let ultimo = -1, interrompida = false;
+    const ate = () => Math.min((ultimo + 1) * PASSOS_POR_TURNO, p.limiteAlinhamento ?? Infinity);
     const p = {
       // V183: só conta como recebido até o último turno CONTÍNUO (um turno que falta nunca vira "turno vazio")
       receber(n, ordens) { if (interrompida || n <= ultimo || turnos.has(n)) return; turnos.set(n, ordens || []); while (turnos.has(ultimo + 1)) ultimo++; },
-      get passosDisponiveis() { return p.espera ? 0 : (ultimo + 1) * PASSOS_POR_TURNO - estado.passo; },
+      get passosDisponiveis() { return p.espera ? 0 : Math.max(0, ate() - estado.passo); },
       get turnoRecebido() { return ultimo; },
       interromper() { interrompida = true; },
       // V193: a partida passou a valer a partir de uma cópia do estado (turno n já está dentro dela)
       // (turnos depois da cópia que já chegaram continuam guardados; os de antes ficam dentro dela)
       base(n) { if (!Number.isSafeInteger(n) || n < -1) return false; for (const k of [...turnos.keys()]) if (k <= n) turnos.delete(k); ultimo = n; while (turnos.has(ultimo + 1)) ultimo++; return true; },
       espera: false, // V193: enquanto adota uma cópia do estado, não anda
+      limiteAlinhamento: null, // em passos; mantém os turnos recebidos enquanto aguarda a confirmação
       get interrompida() { return interrompida; },
       // anda no máximo `limite` passos (atrasado, alcança aos poucos sem travar a tela)
       avancar(limite = 6) {
         if (interrompida || p.espera) return 0;
         let feitos = 0;
-        while (feitos < limite && estado.passo < (ultimo + 1) * PASSOS_POR_TURNO) {
+        const fim = ate();
+        while (feitos < limite && estado.passo < fim) {
           const n = Math.floor(estado.passo / PASSOS_POR_TURNO), primeiro = estado.passo % PASSOS_POR_TURNO === 0;
           const ordens = primeiro ? (turnos.get(n) || []) : [];
           if (primeiro) turnos.delete(n);
@@ -749,13 +776,36 @@ const Rede = (() => {
       info.partida?.interromper(); fechadoDePropósito = true; pararRecuperacao();
       if (!m.podeRetomar) try { localStorage.removeItem("aldeia-partida-online"); } catch (e) { /* sem armazenamento */ }
     }
-    // peneira: só avisa "alinhado" quando chegou exatamente ao último turno pedido
+    let alinhamento = null, hashAlinhamento = null, hashEnviadoEm = null, ultimoPassoAvisado = -20;
+    function definirAlinhamento(id, ate) {
+      if (!Number.isSafeInteger(id) || id < 1 || !Number.isSafeInteger(ate) || ate < -1) return false;
+      if (alinhamento !== null && id < alinhamento) return false;
+      if (id === alinhamento) return info.esperandoSeguir && info.alinharAte === ate;
+      alinhamento = id;
+      if (info.partida) info.partida.limiteAlinhamento = (ate + 1) * Lockstep.PASSOS_POR_TURNO;
+      info.alinharAte = ate; info.esperandoSeguir = true; info.alinhadoEnviado = false;
+      info.progressoOutro = null; hashAlinhamento = null; hashEnviadoEm = null; ultimoPassoAvisado = -20;
+      return true;
+    }
+    // Confirma só o passo exato pedido. Uma confirmação perdida pode ser reenviada sem mudar a partida.
     function verificarAlinhamento() {
-      const p = info.partida; if (info.encerrada || info.reconstruindo || info.adotando || !p || info.alinharAte === null || info.alinhadoEnviado) return;
-      if (p.turnoRecebido < info.alinharAte) return;
-      if (Lockstep.numeroPasso !== (info.alinharAte + 1) * Lockstep.PASSOS_POR_TURNO) return;
-      const r = Lockstep.hashEPartes(mundo || p.mundo);
-      info.alinhadoEnviado = mandar({ t: "alinhado", passo: Lockstep.numeroPasso, h: r.h, partes: r.partes });
+      const p = info.partida;
+      if (info.encerrada || info.reconstruindo || info.adotando || !p || p.espera ||
+          alinhamento === null || !info.esperandoSeguir || !Number.isSafeInteger(info.alinharAte)) return;
+      const passo = Lockstep.numeroPasso;
+      if (passo < (info.alinharAte + 1) * Lockstep.PASSOS_POR_TURNO) {
+        if (passo >= ultimoPassoAvisado + 20 && mandar({ t: "progresso-alinhamento", alinhamento, passo })) ultimoPassoAvisado = passo;
+        return;
+      }
+      if (p.turnoRecebido < info.alinharAte || passo !== (info.alinharAte + 1) * Lockstep.PASSOS_POR_TURNO) return;
+      const agora = Date.now();
+      if (hashEnviadoEm !== null && agora - hashEnviadoEm < 5_000) return;
+      hashAlinhamento ||= Lockstep.hashEPartes(mundo || p.mundo);
+      const { h, partes } = hashAlinhamento;
+      if (mandar({ t: "alinhado", alinhamento, passo, h, partes })) {
+        info.alinhadoEnviado = true;
+        hashEnviadoEm = agora;
+      }
     }
     let ultimoTurnoServidor = -1, pedidoLote = null;
     function pedirFaltantes() {
@@ -986,7 +1036,10 @@ const Rede = (() => {
             info.retomada = true; entradaEm = null;
             info.recuperandoSala = m.recuperando === true;
             desconectouEm = null;
-            if (!m.alinhamentoPendente) { info.alinharAte = null; info.esperandoSeguir = false; info.alinhadoEnviado = false; }
+            alinhamento = null;
+            info.alinharAte = null; info.esperandoSeguir = Boolean(m.alinhamentoPendente); info.alinhadoEnviado = false;
+            if (info.partida) info.partida.limiteAlinhamento = m.alinhamentoPendente ? Lockstep.numeroPasso : null;
+            if (!m.alinhamentoPendente) { info.copiando = false; if (typeof Multijogador !== "undefined") Multijogador.dessinc = false; }
             Object.assign(info, { codigo: m.codigo, voce: m.voce, semente: m.semente, jogadores: m.jogadores });
             info.motivoDesconexao = null; info.versaoEsperada = null;
             tentativas = 0;
@@ -1000,12 +1053,18 @@ const Rede = (() => {
           }
           case "faltantes": receberHistorico(m); break;
           case "turno": receberTurno(m.n, m.ordens); break;
-          case "alinhar": info.jogadores = m.jogadores || info.jogadores; info.alinharAte = m.ate; info.alinhadoEnviado = false; info.esperandoSeguir = true; info.progressoOutro = null; verificarAlinhamento(); break;
+          case "alinhar":
+            if (!definirAlinhamento(m.alinhamento, m.ate)) return;
+            info.jogadores = m.jogadores || info.jogadores;
+            verificarAlinhamento();
+            break;
           case "seguir":
-            if (m.conferido !== true || !info.esperandoSeguir || !info.alinhadoEnviado) {
-              const fim = { t: "fim", motivo: "dessincronia", mensagem: "A sincronização não foi confirmada. Volte ao menu para iniciar outra partida." };
-              encerrar(fim); emitir("fim", fim); return;
+            if (m.alinhamento !== alinhamento || !info.esperandoSeguir || !Number.isSafeInteger(info.alinharAte)) return;
+            if (m.conferido !== true || !info.alinhadoEnviado || m.passo !== (info.alinharAte + 1) * Lockstep.PASSOS_POR_TURNO) {
+              if (voltarPedido) reiniciarTransporte(socket, "confirmação de sincronia incompleta");
+              return;
             }
+            if (info.partida) info.partida.limiteAlinhamento = null;
             info.jogadores = m.jogadores || info.jogadores; info.alinharAte = null; info.esperandoSeguir = false; info.progressoOutro = null; info.copiando = false; info.recuperandoSala = false;
             if (resultado) mandar(resultado);
             if (typeof Multijogador !== "undefined") Multijogador.dessinc = false;
@@ -1017,8 +1076,8 @@ const Rede = (() => {
             break;
           case "progresso": info.progressoOutro = m.fracao; break;
           case "adotar-copia":
-            info.copiando = true; info.esperandoSeguir = true; info.alinhadoEnviado = false;
-            info.alinharAte = m.base.turno; info.baseAPegar = m.base.turno;
+            if (!m.base || info.baseAdotada === m.base.passo || !definirAlinhamento(m.alinhamento, m.base.turno)) return;
+            info.copiando = true; info.baseAPegar = m.base.turno;
             adotarBase(m.base, true);
             break;
           case "refazer": reconstruir(m); break;
@@ -1067,6 +1126,7 @@ const Rede = (() => {
             return;
           }
           pedirFaltantes();
+          verificarAlinhamento();
           if (socket !== ws || info.encerrada) return;
           if (agora - ultimaResposta >= SEM_RESPOSTA_MS) sondagemEm ??= agora;
           // Ao voltar de uma suspensão, dê ao socket uma sondagem nova antes de trocá-lo.
@@ -1184,7 +1244,10 @@ const Rede = (() => {
     modoAnterior = modo; ultimoEnvio = agora;
     const tempos = salvarTempos();
     if (modo === "online" || anterior === "online") globalThis.salaAtual?.atividade(tempos);
-    if (modo !== "solo") { solo?.fechar(); solo = null; return; }
+    if (modo !== "solo") {
+      if (solo?.aberta) solo.atividade(tempos, true, nomeSolo());
+      solo?.fechar(); solo = null; return;
+    }
     if (!solo) {
       try {
         const conexao = conectar(undefined, { fechada: () => { if (solo === conexao) solo = null; } });
@@ -30930,7 +30993,8 @@ if (!(typeof Lockstep !== "undefined" && Lockstep.ativo)) {
 //             nova. Objetos que só existem no save nascem com a classe certa.
 // =========================================================
 const VERSAO_JOGO = "V187";
-const VERSAO_REDE = "V187-pvp-sem-missoes";
+// Atualizar quando mudarem o protocolo ou as regras que os clientes simulam em conjunto.
+const VERSAO_REDE = "V187-sincronia-2";
 const VERSAO_SAVE = "V187"; // V191 mantém o formato e lê partidas locais da V187.
 const SAVE = { banco: "aldeia-cc", loja: "saves", chave: "continuar", autosave: 120, manter: new Set(["decos", "listeners"]),
   // classes que são só "máquina" (filas de caminho, áreas de trabalho): ficam as da partida nova, vazias
@@ -32514,7 +32578,7 @@ const Multijogador = (() => {
   // ------------------------------------------------------------------ saguão no menu: quem está online, desafiar, aceitar
   let conexao = null, sala = null, aviso = "", estadoTela = "inicio", painel = null;
   let tabelaRanking = null, prazoSaguao = null, repeticaoSaguao = null, tentativasSaguao = 0;
-  let quemOnline = [], historicoPresenca = null, recebidos = [], enviados = new Map(), meuNome = "";
+  let jogadoresSaguao = [], recebidos = [], enviados = new Map(), meuNome = "";
   try { meuNome = localStorage.getItem("aldeia-nome") || ""; } catch (e) { /* sem armazenamento */ }
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const btn = (id, t, extra = "") => `<button type="button" class="mi-b" data-mi="${id}" ${extra}>${t}</button>`;
@@ -32530,23 +32594,14 @@ const Multijogador = (() => {
   function iconeMP(simbolo) {
     return `<span class="mp-icone" aria-hidden="true">${simbolo}︎</span>`;
   }
-  function tempoOffline(saida) {
-    const minutos = Math.max(0, Math.floor((Date.now() - saida) / 60000));
-    if (!minutos) return "há menos de 1 min";
-    return "há " + [
-      [Math.floor(minutos / 1440), "d"], [Math.floor(minutos / 60) % 24, "h"], [minutos % 60, "min"]
-    ].filter(([valor]) => valor).map(([valor, unidade]) => valor + " " + unidade).join(" ");
-  }
   function caixasTempo(t = Rede.temposDeJogo()) {
     return `<dl class="mp-tempos" aria-label="Tempo acumulado de jogo">
       <div><dt>${iconeMP("⚑")}Solo</dt><dd>${tempoTexto(t?.solo)}</dd></div>
       <div><dt>${iconeMP("⚔")}Multiplayer</dt><dd>${tempoTexto(t?.online)}</dd></div>
     </dl>`;
   }
-  function sinalPresenca(online, ultimaSaida) {
-    const duracao = !online && Number.isFinite(ultimaSaida)
-      ? ` <span data-mp-saida="${ultimaSaida}">${tempoOffline(ultimaSaida)}</span>` : "";
-    return `<small class="mp-presenca ${online ? "ligado" : "desligado"}"><i aria-hidden="true"></i>${online ? "Online" : "Offline"}${duracao}</small>`;
+  function sinalPresenca(online) {
+    return `<small class="mp-presenca ${online ? "ligado" : "desligado"}"><i aria-hidden="true"></i>${online ? "Online" : "Offline"}</small>`;
   }
   function iconeBandeira(receita) {
     if (typeof Bandeiras === "undefined") return "";
@@ -32556,18 +32611,6 @@ const Multijogador = (() => {
   const dataHoraPresenca = new Intl.DateTimeFormat("pt-BR", {
     timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"
   });
-  function historicoMarkup() {
-    if (!historicoPresenca) return '<p class="mp-vazio">Buscando os registros do servidor…</p>';
-    function periodo(titulo, periodo) {
-      const registros = periodo.jogadores.length ? periodo.jogadores.map(j => `<li><div class="mp-jogador">
-        <div class="mp-identidade">${iconeBandeira(j.bandeira)}<b>${esc(j.nome)}</b></div>${sinalPresenca(j.online, j.ultimaSaida)}
-        <small>${iconeMP("◷")}Tempo online: ${tempoTexto(j.tempo)}</small>
-        <ul class="mp-acessos">${j.acessos.map(a => `<li>${dataHoraPresenca.format(a.entrada)} – ${a.saida === null ? "ainda online" : dataHoraPresenca.format(a.saida)}</li>`).join("")}</ul>
-      </div></li>`).join("") : '<li class="mp-vazio">Nenhum acesso registrado neste período.</li>';
-      return `<section class="mp-periodo"><h3>${titulo}</h3><small>${dataHoraPresenca.format(periodo.inicio)} – ${dataHoraPresenca.format(periodo.fim)} · Brasília</small><ul class="mp-lista">${registros}</ul></section>`;
-    }
-    return periodo("Período atual", historicoPresenca.atual) + periodo("Últimas 24 h fechadas", historicoPresenca.anterior);
-  }
   function rankingMarkup() {
     if (!tabelaRanking) return '<p class="mp-vazio">Carregando o ranking…</p>';
     if (!tabelaRanking.habilitado) return '<p class="mp-vazio">O ranking aguarda a configuração do servidor.</p>';
@@ -32580,13 +32623,16 @@ const Multijogador = (() => {
     return pessoal + '<p class="mp-ranking-regra">+1 por vitória confirmada em batalha entre duas contas Google.</p>' +
       '<ol class="mp-lista">' + (jogadores || '<li class="mp-vazio">Ainda não há vitórias no ranking.</li>') + '</ol>';
   }
-  function listaOnline() {
-    if (!quemOnline.length) return '<li class="mp-vazio">Ninguém online agora. Chame um amigo para abrir o jogo e entrar em Multijogador.</li>';
-    return quemOnline.map(j => {
-      const estado = j.solo ? "Jogando solo" : j.jogando ? "Jogando" : null;
-      const botao = estado ? '<button type="button" class="mp-mini" disabled>Desafiar</button>'
+  function listaJogadores() {
+    if (!jogadoresSaguao.length) return '<li class="mp-vazio">Ainda não há outros jogadores registrados.</li>';
+    return jogadoresSaguao.map(j => {
+      const online = j.online === true;
+      const estado = online ? j.solo ? "Jogando solo" : j.jogando ? "Jogando multiplayer" : "" : "";
+      const ultimoOnline = !online && Number.isFinite(j.ultimoOnline) && j.ultimoOnline > 0
+        ? `<small title="Horário de Brasília">Última vez online em ${dataHoraPresenca.format(j.ultimoOnline)}</small>` : "";
+      const botao = !online || !j.convidavel ? '<button type="button" class="mp-mini" disabled>Desafiar</button>'
         : [...enviados.values()].includes(j.id) ? "<i>convite enviado…</i>" : mini("mp-convidar:" + j.id, "Desafiar", "ok");
-      return `<li><div class="mp-jogador"><div class="mp-identidade">${iconeBandeira(j.bandeira)}<b>${esc(j.nome)}</b></div>${sinalPresenca(j.online !== false)}${estado ? `<small>${estado}</small>` : ""}${j.tempos ? caixasTempo(j.tempos) : ""}</div><span>${botao}</span></li>`;
+      return `<li><div class="mp-jogador"><div class="mp-identidade">${iconeBandeira(j.bandeira)}<b>${esc(j.nome)}</b></div>${sinalPresenca(online)}${estado ? `<small>${estado}</small>` : ""}${ultimoOnline}${caixasTempo(j.tempos ?? {})}</div><span>${botao}</span></li>`;
     }).join("");
   }
   function topoMP(titulo, subtitulo) {
@@ -32621,15 +32667,14 @@ const Multijogador = (() => {
       p.innerHTML = topoMP("Saguão", "Conectado como " + esc(meuNome)) + alerta +
         (conv ? `<ul class="mp-lista mp-convites" aria-label="Convites recebidos">${conv}</ul>` : "") +
         `<div class="mp-colunas">
+          <section class="mp-cartao mp-online"><h2 class="mp-titulo">${iconeMP("♟")}Jogadores</h2><ul id="mp-online" class="mp-lista">${listaJogadores()}</ul></section>
           <div class="mp-principal">
-            <section class="mp-cartao mp-online"><h2 class="mp-titulo"><i aria-hidden="true"></i>Online agora</h2><ul id="mp-online" class="mp-lista">${listaOnline()}</ul></section>
             <section class="mp-cartao"><h2 class="mp-titulo">${iconeMP("▦")}Jogar com código de sala</h2>
               <div class="mp-sala-acoes"><div class="mp-entrar"><input class="mp-input" id="mp-codigo" maxlength="4" value="${esc(codigoDigitado)}" placeholder="CÓDIGO" autocomplete="off" spellcheck="false" aria-label="Código da sala">${btn("mp-entrar", "Entrar")}</div>${btn("mp-criar", "Criar sala")}</div>
             </section>
             <section class="mp-cartao"><h2 class="mp-titulo">${iconeMP("◷")}Seu tempo de jogo</h2>${caixasTempo()}</section>
             <section class="mp-cartao"><h2 class="mp-titulo">${iconeMP("🏆")}Ranking multiplayer</h2><div id="mp-ranking">${rankingMarkup()}</div></section>
           </div>
-          <section class="mp-cartao"><h2 class="mp-titulo">${iconeMP("≡")}Histórico de presença</h2><div id="mp-historico">${historicoMarkup()}</div></section>
         </div><div class="mp-rodape">${btn("mp-cancelar", "Sair do saguão")}</div>`;
       return;
     }
@@ -32662,7 +32707,7 @@ const Multijogador = (() => {
     if (estadoTela === "sala") {
       aviso = "A ligação caiu enquanto a sala aguardava. Entre pelo código novamente ou crie uma sala.";
     }
-    sala = null; quemOnline = []; recebidos = []; enviados.clear();
+    sala = null; jogadoresSaguao = []; recebidos = []; enviados.clear();
     if (tentativasSaguao === 0 && typeof fetch === "function") {
       fetch("/saude", { cache: "no-store", signal: globalThis.AbortSignal?.timeout?.(12000) }).catch(() => {});
     }
@@ -32690,15 +32735,10 @@ const Multijogador = (() => {
           const bloco = estadoTela === "saguao" && painel?.querySelector("#mp-ranking");
           if (bloco) bloco.innerHTML = rankingMarkup();
         },
-        "historico-presenca": m => {
-          historicoPresenca = m.historico;
-          const registro = estadoTela === "saguao" && painel?.querySelector("#mp-historico");
-          if (registro) registro.innerHTML = historicoMarkup();
-        },
         online: m => {
-          quemOnline = m.jogadores || [];
+          jogadoresSaguao = m.jogadores || [];
           const lista = estadoTela === "saguao" && painel?.querySelector("#mp-online");
-          if (lista) lista.innerHTML = listaOnline();
+          if (lista) lista.innerHTML = listaJogadores();
         },
         convite: m => { recebidos = recebidos.filter(c => c.de.id !== m.de.id).concat(m); try { typeof sound !== "undefined" && sound.ui?.("ack"); } catch (e) { /* ok */ } tela(); },
         "convite-enviado": m => { enviados.set(m.cid, m.para.id); tela(); },
@@ -32726,7 +32766,7 @@ const Multijogador = (() => {
       fecharSaguao();
       const r = conectar(); r?.ola(meuNome); return;
     }
-    if (nome === "mp-cancelar") { fecharSaguao(); sala = null; tabelaRanking = null; quemOnline = []; historicoPresenca = null; recebidos = []; enviados.clear(); aviso = ""; return tela("nome"); }
+    if (nome === "mp-cancelar") { fecharSaguao(); sala = null; tabelaRanking = null; jogadoresSaguao = []; recebidos = []; enviados.clear(); aviso = ""; return tela("nome"); }
     if (nome === "mp-convidar") { conexao?.convidar(arg); return; }
     if (nome === "mp-aceitar" || nome === "mp-recusar") { conexao?.responder(arg, nome === "mp-aceitar"); recebidos = recebidos.filter(c => c.cid !== arg); return tela(); }
     if (nome === "mp-pronto" || nome === "mp-pronto-nao") { conexao?.pronto(nome === "mp-pronto"); return; }
@@ -33036,13 +33076,9 @@ const Multijogador = (() => {
 .mp-topo p{margin:5px 0 0;font-size:14px;color:var(--mp-muted);overflow-wrap:anywhere}
 .mp-emblema{display:grid;place-items:center;flex:none;width:45px;height:45px;border-radius:12px;border:1px solid #b6b6b652;background:linear-gradient(135deg,#5d5d5d,#343434);color:#f4f4f4;font:25px system-ui}
 .mp-cartao{padding:16px;background:linear-gradient(155deg,#292929,#1d1d1d 68%);box-shadow:0 8px 20px #0004,inset 0 1px #ffffff12}
-.mp-principal,#mp-historico{display:grid;min-width:0;gap:12px}
+.mp-principal{display:grid;min-width:0;gap:12px}
 .mp-sala-acoes{display:flex;gap:8px;flex-wrap:wrap}
 .mp-sala-acoes .mp-entrar{flex:1 1 180px}
-.mp-periodo{min-width:0;padding:12px;border:1px solid #494949;border-radius:8px;background:#171717}
-.mp-periodo h3{margin:0 0 4px;font:700 14px/1.2 system-ui,sans-serif}
-.mp-periodo small{color:var(--mp-muted);overflow-wrap:anywhere}
-.mp-periodo .mp-lista{margin-top:8px}
 .mp-colunas{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:12px;align-items:start}
 .mp-campo{display:block;margin:0 0 8px;color:var(--mp-muted);font-size:14px}
 .mp-input{box-sizing:border-box;width:100%;min-width:0;min-height:44px;padding:8px 10px;border:1px solid #6b6b6b;border-radius:9px;background:#181818;color:var(--mp-text);font:600 16px/1 system-ui,sans-serif}
@@ -33064,7 +33100,6 @@ const Multijogador = (() => {
 .mp-titulo{margin:0 0 8px;color:var(--mp-text);font:700 16px/1.25 system-ui,sans-serif}
 .mp-icone{display:inline-grid;place-items:center;min-width:1.35em;margin-right:.35em;color:#dedede;font-family:system-ui,sans-serif}
 .mp-titulo .mp-icone{height:1.55em;padding:0 .14em;border:1px solid #5a5a5a;border-radius:5px;background:#303030}
-.mp-titulo i{display:inline-block;width:8px;height:8px;margin-right:7px;border-radius:50%;background:#77edab;box-shadow:0 0 9px #77edab80}
 .mp-lista{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .mp-lista li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px;border:1px solid var(--mp-line);border-radius:9px;background:#1a1a1a9c;color:var(--mp-text);font-size:14px;overflow-wrap:anywhere}
 .mp-lista li span{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}
@@ -33075,7 +33110,6 @@ const Multijogador = (() => {
 .mp-presenca i{display:inline-block;width:7px;height:7px;border-radius:100%;margin-right:5px;vertical-align:1px}
 .mp-presenca.ligado i{background:#79ecaa;box-shadow:0 0 6px #43d96c}
 .mp-presenca.desligado i{background:#ff8791;box-shadow:0 0 6px #f8575b}
-.mp-acessos{list-style:none;padding:0;margin:3px 0}.mp-lista .mp-acessos li{padding:1px 0;border:0;background:none;font-size:11px}
 .mp-tempos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:5px 0;padding:0;color:var(--mp-text,#f2f2f2);font-size:12px}
 .mp-tempos div{min-width:0;padding:5px 7px;border:1px solid var(--mp-line,#a8a8a832);border-radius:7px;background:#2b2b2b;overflow-wrap:anywhere}
 .mp-tempos dt{color:var(--mp-muted,#bdbdbd)}.mp-tempos dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums}
@@ -33109,12 +33143,6 @@ const Multijogador = (() => {
 @media(max-width:600px){.mp-colunas{grid-template-columns:minmax(0,1fr)}.mp-topo{padding:12px}.mp-cartao{padding:11px}.mp-rodape .mi-b{width:100%}}
 @media(prefers-reduced-motion:reduce){.mp-painel,.mp-convite,.mp-carga-caixa,.mp-conectando i{animation:none!important}.mp-painel *, .mp-carga *{transition:none!important}}`;
     document.head.appendChild(css);
-    setInterval(() => {
-      for (const item of painel?.querySelectorAll("[data-mp-saida]") || []) {
-        const texto = tempoOffline(Number(item.dataset.mpSaida));
-        if (item.textContent !== texto) item.textContent = texto;
-      }
-    }, 15000);
   }
 
   // ------------------------------------------------------------------ V185: voltar para a partida pelo link

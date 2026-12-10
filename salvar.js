@@ -16,7 +16,8 @@
 //             nova. Objetos que só existem no save nascem com a classe certa.
 // =========================================================
 const VERSAO_JOGO = "V187";
-const VERSAO_REDE = "V187-pvp-sem-missoes";
+// Atualizar quando mudarem o protocolo ou as regras que os clientes simulam em conjunto.
+const VERSAO_REDE = "V187-sincronia-2";
 const VERSAO_SAVE = "V187"; // V191 mantém o formato e lê partidas locais da V187.
 const SAVE = { banco: "aldeia-cc", loja: "saves", chave: "continuar", autosave: 120, manter: new Set(["decos", "listeners"]),
   // classes que são só "máquina" (filas de caminho, áreas de trabalho): ficam as da partida nova, vazias

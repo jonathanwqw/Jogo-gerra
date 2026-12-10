@@ -89,8 +89,8 @@ test("derrubar o processo restaura a sala e os turnos já enviados", { timeout: 
     };
     const um = await voltar(salaA), dois = await voltar(salaB);
     for (const jogador of [um, dois]) {
-      await jogador.esperar("alinhar");
-      jogador.mandar({ t: "alinhado", passo: 0, h: "mesmo-estado" });
+      const pedido = await jogador.esperar("alinhar");
+      jogador.mandar({ t: "alinhado", alinhamento: pedido.alinhamento, passo: 0, h: "mesmo-estado" });
     }
     await um.esperar("turno");
     um.mandar({ t: "ordem", ordem: { t: "chamar", m: "train", a: [] } });
@@ -112,7 +112,7 @@ test("derrubar o processo restaura a sala e os turnos já enviados", { timeout: 
     const retomarB = await rb.esperar("retomar");
     assert.deepEqual(retomarB.turnos[visto.n].ordens, visto.ordens);
     await rb.esperar("alinhar");
-    for (const jogador of [ra, rb]) jogador.mandar({ t: "alinhado", passo: (alinhar.ate + 1) * 2, h: "mesmo-estado" });
+    for (const jogador of [ra, rb]) jogador.mandar({ t: "alinhado", alinhamento: alinhar.alinhamento, passo: (alinhar.ate + 1) * 2, h: "mesmo-estado" });
     assert.equal((await ra.esperar("seguir")).conferido, true);
     assert.equal((await ra.esperar("turno")).n, retomarA.ate + 1);
   } finally {

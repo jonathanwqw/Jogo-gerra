@@ -76,10 +76,11 @@ const MenuInicial = (() => {
       const avisoVersao = info && !compativel ? `<p class="mi-aviso" role="status">Há uma partida salva da versão <b>${esc(info.versao || "desconhecida")}</b>. Ela não pode ser continuada nesta versão (<b>${esc(info.versaoAtual || VERSAO_JOGO)}</b>). O save foi preservado.</p>` : "";
       const resumo = compativel ? `<small class="mi-info">${esc(new Date(info.quando).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }))} · ${Math.floor(info.tempo / 60)} min de jogo${info.objetivo ? "<br>" + esc(info.objetivo) : ""}</small>` : "";
       const online = Boolean(globalThis.salaAtual);
-      p.innerHTML = noJogo
+      const tempos = typeof Multijogador !== "undefined" ? Multijogador.caixasTempo?.() || "" : "";
+      p.innerHTML = tempos + (noJogo
         ? botao("voltar-jogo", "Continuar jogando", "autofocus") + (online ? "" : botao("salvar", "Salvar agora")) + botao("config", "Configurações") + botao("salvar-sair", "Salvar e voltar ao menu")
         : avisoVersao + (compativel ? botao("continuar", "Continuar" + resumo, "autofocus") : "") + botao("novo", "Novo jogo", compativel ? "" : "autofocus") + (typeof Multijogador !== "undefined" ? botao("mp", "⚔️ Multijogador") : "") + botao("config", "Configurações") + botao("sair", "Sair") +
-          ((typeof Salvar === "undefined" || !(await Salvar.disponivel())) ? '<p class="mi-aviso">Este navegador não deixa salvar a partida (aba anônima ou página incorporada). Dá para jogar, mas o progresso não fica guardado.</p>' : "");
+          ((typeof Salvar === "undefined" || !(await Salvar.disponivel())) ? '<p class="mi-aviso">Este navegador não deixa salvar a partida (aba anônima ou página incorporada). Dá para jogar, mas o progresso não fica guardado.</p>' : ""));
     } else if (tela === "novo") {
       p.innerHTML = `<p class="mi-texto">Começar uma partida nova? <b>O save anterior será preservado em arquivo quando a nova partida for salva.</b></p>` + botao("novo-sim", "Sim, começar do zero") + botao("principal", "Voltar");
     } else if (tela === "sair") {

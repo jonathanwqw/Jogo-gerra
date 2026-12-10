@@ -300,16 +300,21 @@ const Rede = (() => {
   }
   const chaveTempo = "aldeia-tempo-de-jogo";
   let pendente = { solo: 0, online: 0 }, ultimoEnvio = -Infinity, modoAnterior = null, solo = null;
-  function temposDeJogo() {
+  function lerTemposGravados() {
     try {
       const t = JSON.parse(localStorage.getItem(chaveTempo)) || {};
       return { solo: Number.isFinite(t.solo) && t.solo >= 0 ? t.solo : 0,
         online: Number.isFinite(t.online) && t.online >= 0 ? t.online : 0 };
     } catch (e) { return { solo: 0, online: 0 }; }
   }
-  let totais = temposDeJogo();
+  let totais = lerTemposGravados();
+  function temposDeJogo() {
+    const gravado = lerTemposGravados();
+    return { solo: Math.floor(Math.max(gravado.solo, totais.solo) + pendente.solo),
+      online: Math.floor(Math.max(gravado.online, totais.online) + pendente.online) };
+  }
   function salvarTempos() {
-    const gravado = temposDeJogo();
+    const gravado = lerTemposGravados();
     for (const k of ["solo", "online"]) totais[k] = Math.max(gravado[k], totais[k]) + pendente[k];
     pendente = { solo: 0, online: 0 };
     try { localStorage.setItem(chaveTempo, JSON.stringify(totais)); } catch (e) { /* memória da sessão */ }
@@ -330,9 +335,10 @@ const Rede = (() => {
   function atividadeJogo(modo, dt, agora) {
     if (modo) pendente[modo] += dt;
     if (modo === modoAnterior && (!modo || agora - ultimoEnvio < 5000)) return;
+    const anterior = modoAnterior;
     modoAnterior = modo; ultimoEnvio = agora;
     const tempos = salvarTempos();
-    if (modo === "online") globalThis.salaAtual?.atividade(tempos);
+    if (modo === "online" || anterior === "online") globalThis.salaAtual?.atividade(tempos);
     if (modo !== "solo") { solo?.fechar(); solo = null; return; }
     if (!solo) {
       try {
@@ -342,6 +348,9 @@ const Rede = (() => {
       } catch (e) { /* o jogo solo também funciona sem servidor */ }
     } else if (solo.aberta) solo.atividade(tempos, true, nomeSolo());
   }
+  globalThis.addEventListener?.("online", () => {
+    if (modoAnterior === "solo") ultimoEnvio = -Infinity;
+  });
   globalThis.addEventListener?.("pagehide", () => atividadeJogo(null, 0, 0));
   globalThis.document?.addEventListener?.("visibilitychange", () => {
     if (document.visibilityState === "hidden") atividadeJogo(null, 0, 0);

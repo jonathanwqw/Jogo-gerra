@@ -237,7 +237,7 @@ const Lockstep = (() => {
     _healAt _inHeal _aguaAcc _fogoAcc _molhado _arrastado _empurrado _sink _sinkAt _sinkSlow _sinkSpeed _noCubo
     fantasma fantasmaDesde fantasmaAte hpScale _amarrado _canalizando
     members points index dir retry _geloVez _ondaPronta _cuboPronto _jorro`).split(/\s+/).filter(Boolean);
-  const CAMPOS_VILA = (`time team stock total nextBuildingId nextUnitId nextBoatId nextPatrolId
+  const CAMPOS_VILA = (`time team stock total usouMadeireiraTutorial nextBuildingId nextUnitId nextBoatId nextPatrolId
     pocaoSeq whirlSeq navigationRevision waterSeed result coins relation lost saleStock harvested sold consumed
     sourceAfter sourceSeen renasceEm thinkAfter postsAfter motionRepairTick motionRepairs`).split(/\s+/).filter(Boolean);
   const CAMPOS_EFEITO = (`id kind type team x y x0 y0 x1 y1 z0 t t0 thrown start end nextPulse pulses dur done fim target alvo shooter spec hit damage

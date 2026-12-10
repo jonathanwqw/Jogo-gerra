@@ -166,14 +166,21 @@ class Village {
 
   placeHouse(x, y, workers = []) { return this.placeBuilding("casa", x, y, workers); }
 
-  placeBuilding(kind, x, y, workers = [], quiet = false) {
-    const spec = BUILDINGS[kind], cost = this.buildingCost(kind);
+  podeUsarMadeireiraTutorial() {
+    return !this.usouMadeireiraTutorial && !this.buildings.some(b => b.kind === "madeireira" && !b.dead);
+  }
+
+  placeBuilding(kind, x, y, workers = [], quiet = false, tutorial = false) {
+    const spec = BUILDINGS[kind];
+    if (tutorial && (kind !== "madeireira" || !this.podeUsarMadeireiraTutorial())) return "A planta grátis da Madeireira já não está disponível.";
+    const cost = tutorial ? {} : this.buildingCost(kind);
     if (!this.canPay(cost)) return "Recursos insuficientes: " + Object.entries(cost).map(([t, n]) => n + " de " + RESOURCE[t].name.toLowerCase()).join(" + ") + ".";
     const requirement = this.buildRequirement(kind);
     if (requirement) return requirement;
     const problem = this.placementProblem(x, y, spec.size, kind);
     if (problem) return problem;
     this.pay(cost,false,{x:x+spec.size/2,y:y+spec.size/2});
+    if (tutorial) this.usouMadeireiraTutorial = true;
     const house = {
       id: this.nextBuildingId++, kind, x, y, size: spec.size, paidCost: {...cost},
       hp: 1, maxHp: spec.hp, progress: 0, done: false, started: false, queue: [], training: 0

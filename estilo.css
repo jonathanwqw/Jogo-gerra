@@ -1561,3 +1561,36 @@ dialog .note { color: #7c6b54; }
 .perf-meter b.mid { color: #f2d08a; }
 .perf-meter b.bad { color: var(--danger); }
 @media (max-width: 720px) { .perf-meter { left: 9px; bottom: 90px; min-width: 0; font-size: 11px; } }
+
+.tutorial-coleta {
+  position: fixed;
+  z-index: 1900;
+  left: 50%;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  width: min(440px, calc(100% - 24px));
+  max-height: 70dvh;
+  overflow: auto;
+  padding: 16px;
+  color: #f3f3f3;
+  border: 1px solid #626262;
+  border-radius: 12px;
+  background: linear-gradient(145deg, #303030, #161616 72%);
+  box-shadow: 0 10px 40px #000a;
+  font: 500 15px/1.45 system-ui, sans-serif;
+}
+.tutorial-coleta header, .tutorial-coleta-acoes, .tutorial-coleta-acoes button { display: flex; align-items: center; gap: 10px; }
+.tutorial-coleta header b { display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid #efcc75; border-radius: 8px; color: #ffe4a2; font: 800 25px system-ui; }
+.tutorial-coleta h2 { margin: 0; font: 700 19px system-ui; }
+.tutorial-coleta-digitacao { display: grid; }
+.tutorial-coleta-digitacao span { grid-area: 1 / 1; }
+.tutorial-coleta-digitacao span:first-child { visibility: hidden; }
+.tutorial-coleta-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.tutorial-coleta-acoes { flex-wrap: wrap; }
+.tutorial-coleta-acoes button { min-height: 44px; padding: 7px 10px; border: 1px solid #777; border-radius: 8px; background: #292929; color: inherit; font: inherit; cursor: pointer; text-align: left; }
+.tutorial-coleta-acoes [data-sugerir] { background: #f2d48c; color: #201b12; border-color: #f2d48c; font-weight: 700; }
+.tutorial-coleta-acoes svg { width: 24px; height: 24px; }
+.tutorial-coleta-acoes small { display: block; font-weight: 500; }
+#placement-confirmar-tutorial { width: auto; height: auto; min-height: 38px; padding: 4px 8px; white-space: normal; font-size: 13px; }
+#placement-confirmar-tutorial[hidden] { display: none; }

@@ -40,7 +40,7 @@ const ProtocoloRede=(()=>{
  rules.hunt=a=>a.length===2&&worker(a[0])&&reference(a[1],['$o']);
  for(const m of ['sendToBuild','assignFarm'])rules[m]=a=>a.length===2&&worker(a[0])&&building(a[1]);
  rules.sendToHall=a=>a.length>=2&&a.length<=3&&worker(a[0])&&['entregar','construir','abrigar'].includes(a[1])&&optional(a[2],x=>typeof x==='boolean');
- rules.placeBuilding=a=>a.length>=3&&a.length<=5&&key(a[0])&&finite(a[1])&&finite(a[2])&&optional(a[3],workers)&&optional(a[4],x=>typeof x==='boolean');
+ rules.placeBuilding=a=>a.length>=3&&a.length<=6&&key(a[0])&&finite(a[1])&&finite(a[2])&&optional(a[3],workers)&&optional(a[4],x=>typeof x==='boolean')&&(a.length<6||(a[0]==='madeireira'&&a[5]===true));
  rules.placeWall=a=>a.length>=5&&a.length<=6&&key(a[0])&&a.slice(1,5).every(finite)&&optional(a[5],workers);
  for(const m of ['removeBuilding','reseedFarm','cancelSquad','removeAlchemyWorker'])rules[m]=a=>a.length===1&&building(a[0]);
  for(const m of ['addProfession','removeProfession','buyPotion'])rules[m]=a=>a.length===1&&key(a[0]);

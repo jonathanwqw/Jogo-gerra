@@ -126,8 +126,8 @@ const MenuInicial = (() => {
     if (id === "mp" || id.startsWith("mp-")) return Multijogador.acao(id, $("#mi-painel")); // V179: saguão PvP
     if (id.startsWith("config")) { tela = id === "config" ? "config:graficos" : id; return render(); }
     if (id === "principal") { tela = "principal"; return render(); }
-    if (id === "novo") { if (info) { tela = "novo"; return render(); } if (typeof Salvar !== "undefined") Salvar.novaPartida(); return fechar(); }
-    if (id === "novo-sim") { if (typeof Salvar !== "undefined") Salvar.novaPartida(); info = null; return fechar(); }
+    if (id === "novo") { if (info) { tela = "novo"; return render(); } if (typeof Salvar !== "undefined") Salvar.novaPartida(); fechar(); if (typeof mostrarTutorialColeta === "function") mostrarTutorialColeta(); return; }
+    if (id === "novo-sim") { if (typeof Salvar !== "undefined") Salvar.novaPartida(); info = null; fechar(); if (typeof mostrarTutorialColeta === "function") mostrarTutorialColeta(); return; }
     if (id === "continuar") {
       if (info?.compativel === false) { tela = "principal"; return render(); }
       const p = $("#mi-painel"); if (p) p.innerHTML = '<p class="mi-texto">Carregando…</p>';

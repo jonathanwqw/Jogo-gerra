@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "970251d40debccc1",
+    "version": "c6c67c3ff32c384e",
     "dependencies": []
   },
   {
@@ -370,7 +370,7 @@
     "path": "estilo.css",
     "type": "other",
     "group": "engine",
-    "version": "4db2452adfd04485",
+    "version": "fac6512dab4828cf",
     "dependencies": []
   },
   {
@@ -776,7 +776,7 @@
     "path": "index.html",
     "type": "other",
     "group": "engine",
-    "version": "9e9bfe8c8b634d66",
+    "version": "62c579518f5f79fa",
     "dependencies": [
       "file:manifest.webmanifest",
       "file:icones/icone.svg",
@@ -811,7 +811,7 @@
     "path": "jogo.js",
     "type": "other",
     "group": "engine",
-    "version": "e588d083d6101d2e",
+    "version": "b6b7dc927caceb5a",
     "dependencies": []
   },
   {
@@ -875,7 +875,7 @@
     "path": "lockstep.js",
     "type": "other",
     "group": "engine",
-    "version": "e93f5d7a0788d4f4",
+    "version": "0d26cd92645020a9",
     "dependencies": []
   },
   {
@@ -920,7 +920,7 @@
     "path": "menu.js",
     "type": "other",
     "group": "engine",
-    "version": "a7aa256ca3471e98",
+    "version": "7c8cf426069c25de",
     "dependencies": []
   },
   {
@@ -960,7 +960,7 @@
     "path": "mundo.js",
     "type": "other",
     "group": "engine",
-    "version": "d05aadd75bcdb38f",
+    "version": "76d35b4b6d96551d",
     "dependencies": []
   },
   {
@@ -1328,7 +1328,7 @@
     "path": "salvar.js",
     "type": "other",
     "group": "engine",
-    "version": "dbba08fcc29c85b6",
+    "version": "d0ad462e1bdd7d6e",
     "dependencies": []
   },
   {
@@ -4848,7 +4848,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "fe9477365a963e2b",
+    "version": "2fef920bb013437f",
     "dependencies": []
   },
   {
@@ -4962,7 +4962,7 @@
     "path": "protocolo-rede.js",
     "type": "other",
     "group": "engine",
-    "version": "6c31596da3c1b4de",
+    "version": "6d342d322ab2bb5e",
     "dependencies": []
   },
   {

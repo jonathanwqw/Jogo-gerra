@@ -776,6 +776,83 @@ function startPlacement(kind = "casa") {
   updateInterface();
 }
 
+let tutorialColetaMostrado = false;
+function mostrarTutorialColeta() {
+  if (tutorialColetaMostrado || typeof innerWidth !== "number") return;
+  tutorialColetaMostrado = true;
+  const mensagem = "Meu rei, sem uma base de coleta, seus aldeões carregam só 50% por viagem ao coletar madeira, pedra ou ouro. Construa a base perto de onde eles coletam para encurtar o caminho. Eles entregam ali, e quando o estoque da base enche, os recursos são levados ao Centro da Cidade para seu uso.";
+  const painel = document.createElement("section");
+  painel.className = "tutorial-coleta";
+  painel.setAttribute("aria-labelledby", "tutorial-coleta-titulo");
+  painel.innerHTML = `<header><b aria-hidden="true">!</b><h2 id="tutorial-coleta-titulo">Atenção, meu rei</h2></header>
+    <p class="tutorial-coleta-leitor">${mensagem}</p>
+    <p class="tutorial-coleta-digitacao" aria-hidden="true"><span>${mensagem}</span><span></span></p>
+    <div class="tutorial-coleta-acoes"><button type="button" data-sugerir>${icon(BUILDING_ICONS.madeireira)}<span>Construir Madeireira<small>Planta grátis</small></span></button>
+    <button type="button" data-fechar>Fechar dica</button></div>`;
+  const texto = painel.querySelector(".tutorial-coleta-digitacao span:last-child");
+  const reduzir = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let letras = reduzir ? mensagem.length : 0;
+  texto.textContent = mensagem.slice(0, letras);
+  const digitar = setInterval(() => {
+    texto.textContent = mensagem.slice(0, letras += 3);
+    if (letras >= mensagem.length) clearInterval(digitar);
+  }, 24);
+  const fechar = () => { clearInterval(digitar); painel.remove(); };
+  painel.querySelector("[data-fechar]").onclick = fechar;
+  painel.querySelector("[data-sugerir]").onclick = () => {
+    if (!village.podeUsarMadeireiraTutorial()) { fechar(); showToast("A planta grátis da Madeireira já não está disponível."); return; }
+    const local = sugerirMadeireira();
+    if (!local) { showToast("Precisa de um aldeão e de um espaço livre perto da madeira."); return; }
+    const { x, y, aldeao } = local;
+    setSelection({ kind: "workers", workers: [aldeao] }, false);
+    placing = { kind: "madeireira", tutorial: true };
+    view.placement = { x, y, kind: placing.kind, valid: true };
+    canvas.classList.add("placing");
+    view.centerOn(x + 1, y + 1);
+    fechar();
+    updateInterface();
+    byId("placement-confirmar-tutorial").focus();
+  };
+  document.body.appendChild(painel);
+}
+
+function sugerirMadeireira() {
+  const { x: cx, y: cy } = village.hall;
+  const perto = (a, x, y) => distanceSq(a.x, a.y, x, y);
+  const fontes = [...village.nodes.values()].filter(n => n.type === "madeira" && n.amount > 0)
+    .sort((a, b) => perto(a, cx, cy) - perto(b, cx, cy)).slice(0, 16);
+  const aldeoes = village.workers.filter(w => !w.dead && !w.embarked);
+  if (!aldeoes.length) return null;
+  const tamanho = BUILDINGS.madeireira.size;
+  for (const fonte of fontes) {
+    const locais = [];
+    for (let y = fonte.y - 4; y <= fonte.y + 3; y++) for (let x = fonte.x - 4; x <= fonte.x + 3; x++) {
+      if (!village.placementProblem(x, y, tamanho, "madeireira")) locais.push({ x, y });
+    }
+    locais.sort((a, b) => perto(a, fonte.x - 1, fonte.y - 1) - perto(b, fonte.x - 1, fonte.y - 1));
+    for (const local of locais) {
+      const acessos = village.around(local.x, local.y, tamanho);
+      aldeoes.sort((a, b) => Number(a.state !== "ocioso") - Number(b.state !== "ocioso") || perto(a, local.x, local.y) - perto(b, local.x, local.y));
+      const aldeao = aldeoes.find(w => village.path(Math.floor(w.x), Math.floor(w.y), acessos));
+      if (aldeao) return { ...local, aldeao };
+    }
+  }
+  return null;
+}
+
+function confirmarMadeireiraTutorial() {
+  if (!placing?.tutorial || !view.placement) return;
+  const { x, y } = view.placement;
+  const aldeoes = selection.kind === "workers" ? selection.workers.filter(w => !w.dead && village.workers.includes(w)) : [];
+  const problema = village.placementProblem(x, y, BUILDINGS.madeireira.size, "madeireira");
+  if (problema) { showToast(problema); return; }
+  if (!aldeoes.length) { stopPlacement(); showToast("Selecione um aldeão para construir."); return; }
+  const resultado = village.placeBuilding("madeireira", x, y, aldeoes, false, true);
+  if (typeof resultado === "string") { showToast(resultado); return; }
+  view.showDestination(x + 1, y + 1);
+  stopPlacement();
+}
+
 function stopPlacement() {
   placing = null;
   view.placement = null;
@@ -786,11 +863,16 @@ function stopPlacement() {
 function updatePlacementBanner() {
   const banner = byId("placement");
   uiWrite(banner, "hidden", !placing);
+  uiWrite(byId("placement-confirmar-tutorial"), "hidden", !placing?.tutorial);
   if (!placing) return;
   const spec = BUILDINGS[placing.kind];
-  const affordable = village.canPay(village.buildingCost(placing.kind));
-  if(!uiChanged("placement",[placing.kind,village.hall.level,Boolean(placing.start),coarse,affordable]))return;
+  const affordable = placing.tutorial || village.canPay(village.buildingCost(placing.kind));
+  if(!uiChanged("placement",[placing.kind,village.hall.level,Boolean(placing.start),coarse,affordable,Boolean(placing.tutorial)]))return;
   uiWrite(byId("placement").querySelector(".placement-icon"), "innerHTML", icon(BUILDING_ICONS[placing.kind]));
+  if (placing.tutorial) {
+    uiWrite(byId("placement-text"), "innerHTML", "<strong>Madeireira · planta grátis</strong><small>Confirme o local sugerido ou escolha outro no mapa.</small>");
+    return;
+  }
   uiWrite(byId("placement-text"), "innerHTML", '<strong>Construir ' + spec.name + '</strong> <span class="cost">' + costLabel(village.buildingCost(placing.kind)) + '</span>' +
     (affordable ? '<small>' + (spec.wall ? (placing.start ? (coarse ? "Toque no fim do muro" : "Clique no fim do muro · Esc cancela") : (coarse ? "Toque no início do muro" : "Clique no início do muro · Shift mantém o modo"))
       : coarse ? "Toque para posicionar e toque de novo para confirmar" : "Clique para colocar · Shift mantém o modo · Esc cancela") + '</small>'
@@ -958,6 +1040,7 @@ selectionPanel.addEventListener("pointerover", commandHover);
 selectionPanel.addEventListener("focusin", commandHover);
 selectionPanel.addEventListener("pointerleave", () => { hoveredCommand = null; commandInfo(null); });
 byId("placement-cancel").addEventListener("click", stopPlacement);
+byId("placement-confirmar-tutorial")?.addEventListener("click", confirmarMadeireiraTutorial);
 byId("selection-tab").addEventListener("click", () => setEconomy(false));
 byId("economy-tab").addEventListener("click", () => setEconomy(true));
 byId("flag-tab")?.addEventListener("click", () => setSideTab("flag"));
@@ -1019,6 +1102,10 @@ function placeAt(x, y, modifier, confirmTouch) {
     return;
   }
   const [tx, ty] = view.footprintAt(x, y, spec.size);
+  if (placing.tutorial) {
+    view.placement = { x: tx, y: ty, kind: placing.kind, valid: !village.placementProblem(tx, ty, spec.size, placing.kind) };
+    return;
+  }
   const previous = view.placement;
   if (confirmTouch && !(previous && previous.x === tx && previous.y === ty)) {
     // Toque: o primeiro toque posiciona, o segundo no mesmo lugar confirma.
@@ -1208,7 +1295,7 @@ canvas.addEventListener("pointerdown", event => {
   lastTap = null;
 });
 canvas.addEventListener("pointermove", event => {
-  if (placing && event.pointerType === "mouse") {
+  if (placing && !placing.tutorial && event.pointerType === "mouse") {
     const rect = canvas.getBoundingClientRect();
     const spec = BUILDINGS[placing.kind];
     const [fx, fy] = view.footprintAt(event.clientX - rect.left, event.clientY - rect.top, spec.size);
@@ -1252,7 +1339,7 @@ function endGesture(event) {
   if (gesture.markMode) { view.markBox = null; if (view.markMode) setMarkMode(null); }
   gesture = null;
 }
-canvas.addEventListener("pointerleave", event => { if (placing && event.pointerType === "mouse") view.placement = null; });
+canvas.addEventListener("pointerleave", event => { if (placing && !placing.tutorial && event.pointerType === "mouse") view.placement = null; });
 canvas.addEventListener("pointerup", endGesture);
 canvas.addEventListener("pointercancel", endGesture);
 canvas.addEventListener("lostpointercapture", endGesture);
@@ -1334,6 +1421,10 @@ function frameBody(now) {
   let carregandoMP = false;
   if (typeof Lockstep !== "undefined" && Lockstep.ativo) { carregandoMP = Lockstep.partidaAtual && Lockstep.avancarNaTela ? Lockstep.avancarNaTela(Lockstep.partidaAtual) : true; } // multiplayer: só o servidor dita o ritmo (nada anda antes da sala)
   else gameClock.tick(now, speed, paused || hidden, step=>village.update(step));
+  if (Lockstep.ativo && !tutorialColetaMostrado && !carregandoMP) {
+    if (village.time < 3) mostrarTutorialColeta();
+    else tutorialColetaMostrado = true;
+  }
   if (typeof Rede !== "undefined") {
     const modoAtivo = !paused && !hidden && !village.result && !carregandoMP ? (Lockstep.ativo ? "online" : "solo") : null;
     Rede.atividadeJogo(modoAtivo, realDt, now);

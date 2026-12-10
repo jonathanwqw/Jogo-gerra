@@ -32123,14 +32123,26 @@ const Multijogador = (() => {
     ].filter(([valor, unidade]) => valor || unidade === "s")
       .map(([valor, unidade]) => valor + " " + unidade).join(" ");
   }
+  function iconeMP(simbolo) {
+    return `<span class="mp-icone" aria-hidden="true">${simbolo}︎</span>`;
+  }
+  function tempoOffline(saida) {
+    const minutos = Math.max(0, Math.floor((Date.now() - saida) / 60000));
+    if (!minutos) return "há menos de 1 min";
+    return "há " + [
+      [Math.floor(minutos / 1440), "d"], [Math.floor(minutos / 60) % 24, "h"], [minutos % 60, "min"]
+    ].filter(([valor]) => valor).map(([valor, unidade]) => valor + " " + unidade).join(" ");
+  }
   function caixasTempo(t = Rede.temposDeJogo()) {
     return `<dl class="mp-tempos" aria-label="Tempo acumulado de jogo">
-      <div><dt>Solo</dt><dd>${tempoTexto(t?.solo)}</dd></div>
-      <div><dt>Multiplayer</dt><dd>${tempoTexto(t?.online)}</dd></div>
+      <div><dt>${iconeMP("⚑")}Solo</dt><dd>${tempoTexto(t?.solo)}</dd></div>
+      <div><dt>${iconeMP("⚔")}Multiplayer</dt><dd>${tempoTexto(t?.online)}</dd></div>
     </dl>`;
   }
-  function sinalPresenca(online) {
-    return `<small class="mp-presenca ${online ? "ligado" : "desligado"}"><i aria-hidden="true"></i>${online ? "Online" : "Offline"}</small>`;
+  function sinalPresenca(online, ultimaSaida) {
+    const duracao = !online && Number.isFinite(ultimaSaida)
+      ? ` <span data-mp-saida="${ultimaSaida}">${tempoOffline(ultimaSaida)}</span>` : "";
+    return `<small class="mp-presenca ${online ? "ligado" : "desligado"}"><i aria-hidden="true"></i>${online ? "Online" : "Offline"}${duracao}</small>`;
   }
   function iconeBandeira(receita) {
     if (typeof Bandeiras === "undefined") return "";
@@ -32144,8 +32156,8 @@ const Multijogador = (() => {
     if (!historicoPresenca) return '<p class="mp-vazio">Buscando os registros do servidor…</p>';
     function periodo(titulo, periodo) {
       const registros = periodo.jogadores.length ? periodo.jogadores.map(j => `<li><div class="mp-jogador">
-        <div class="mp-identidade">${iconeBandeira(j.bandeira)}<b>${esc(j.nome)}</b></div>${sinalPresenca(j.online)}
-        <small>Tempo online: ${tempoTexto(j.tempo)}</small>
+        <div class="mp-identidade">${iconeBandeira(j.bandeira)}<b>${esc(j.nome)}</b></div>${sinalPresenca(j.online, j.ultimaSaida)}
+        <small>${iconeMP("◷")}Tempo online: ${tempoTexto(j.tempo)}</small>
         <ul class="mp-acessos">${j.acessos.map(a => `<li>${dataHoraPresenca.format(a.entrada)} – ${a.saida === null ? "ainda online" : dataHoraPresenca.format(a.saida)}</li>`).join("")}</ul>
       </div></li>`).join("") : '<li class="mp-vazio">Nenhum acesso registrado neste período.</li>';
       return `<section class="mp-periodo"><h3>${titulo}</h3><small>${dataHoraPresenca.format(periodo.inicio)} – ${dataHoraPresenca.format(periodo.fim)} · Brasília</small><ul class="mp-lista">${registros}</ul></section>`;
@@ -32195,20 +32207,20 @@ const Multijogador = (() => {
         `<div class="mp-colunas">
           <div class="mp-principal">
             <section class="mp-cartao mp-online"><h2 class="mp-titulo"><i aria-hidden="true"></i>Online agora</h2><ul id="mp-online" class="mp-lista">${listaOnline()}</ul></section>
-            <section class="mp-cartao"><h2 class="mp-titulo">Jogar com código de sala</h2>
+            <section class="mp-cartao"><h2 class="mp-titulo">${iconeMP("▦")}Jogar com código de sala</h2>
               <div class="mp-sala-acoes"><div class="mp-entrar"><input class="mp-input" id="mp-codigo" maxlength="4" value="${esc(codigoDigitado)}" placeholder="CÓDIGO" autocomplete="off" spellcheck="false" aria-label="Código da sala">${btn("mp-entrar", "Entrar")}</div>${btn("mp-criar", "Criar sala")}</div>
             </section>
-            <section class="mp-cartao"><h2 class="mp-titulo">Seu tempo de jogo</h2>${caixasTempo()}</section>
+            <section class="mp-cartao"><h2 class="mp-titulo">${iconeMP("◷")}Seu tempo de jogo</h2>${caixasTempo()}</section>
           </div>
-          <section class="mp-cartao"><h2 class="mp-titulo">Histórico online</h2><div id="mp-historico">${historicoMarkup()}</div></section>
+          <section class="mp-cartao"><h2 class="mp-titulo">${iconeMP("≡")}Histórico de presença</h2><div id="mp-historico">${historicoMarkup()}</div></section>
         </div><div class="mp-rodape">${btn("mp-cancelar", "Sair do saguão")}</div>`;
       return;
     }
     if (estadoTela === "sala" && sala) {
       const js = sala.jogadores || [], eu = js.find(j => j.numero === sala.voce);
       p.innerHTML = topoMP("Sala de partida", "Envie o código ao seu adversário.") +
-        `<div class="mp-colunas"><section class="mp-cartao mp-sala-codigo"><h2 class="mp-titulo">Código da sala</h2><p class="mp-codigo">${esc(sala.codigo)}</p></section>
-         <section class="mp-cartao"><h2 class="mp-titulo">Jogadores</h2><ul class="mp-lista">${[1, 2].map(n => {
+        `<div class="mp-colunas"><section class="mp-cartao mp-sala-codigo"><h2 class="mp-titulo">${iconeMP("▦")}Código da sala</h2><p class="mp-codigo">${esc(sala.codigo)}</p></section>
+         <section class="mp-cartao"><h2 class="mp-titulo">${iconeMP("♟")}Jogadores</h2><ul class="mp-lista">${[1, 2].map(n => {
           const j = js.find(x => x.numero === n);
           return `<li><b>${n === sala.voce ? "Você" : j ? esc(j.nome) : "Aguardando adversário"}</b>${j ? `<small class="mp-pronto ${j.pronto ? "ok" : ""}">${j.pronto ? "Pronto" : "Aguardando"}</small>` : ""}</li>`;
         }).join("")}</ul></section></div>` + alerta +
@@ -32418,6 +32430,7 @@ const Multijogador = (() => {
   width:min(960px,100%);gap:16px;color:var(--mp-text);min-width:0;
   animation:mp-entrada .32s ease-out both;
 }
+.mp-painel[data-mp-tela="saguao"]{animation:mp-chegada .42s ease-out both}
 .mp-painel[data-mp-tela="nome"],.mp-painel[data-mp-tela="conectando"]{max-width:460px}
 .mp-topo,.mp-cartao{
   min-width:0;border:1px solid var(--mp-line);border-radius:12px;
@@ -32455,6 +32468,8 @@ const Multijogador = (() => {
 #menu-inicial .mp-painel [data-mi="mp-entrar-saguao"],#menu-inicial .mp-painel [data-mi="mp-pronto"],#menu-inicial .mp-painel [data-mi="mp-entrar"],.mp-mini.ok{background:linear-gradient(120deg,#c2c2c2,#a7a7a7);color:#1b1b1b}
 .mp-mini:disabled{background:#393939;color:#c7c7c7;border-color:#7e7e7e3d;cursor:default}
 .mp-titulo{margin:0 0 8px;color:var(--mp-text);font:700 16px/1.25 system-ui,sans-serif}
+.mp-icone{display:inline-grid;place-items:center;min-width:1.35em;margin-right:.35em;color:#dedede;font-family:system-ui,sans-serif}
+.mp-titulo .mp-icone{height:1.55em;padding:0 .14em;border:1px solid #5a5a5a;border-radius:5px;background:#303030}
 .mp-titulo i{display:inline-block;width:8px;height:8px;margin-right:7px;border-radius:50%;background:#77edab;box-shadow:0 0 9px #77edab80}
 .mp-lista{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .mp-lista li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px;border:1px solid var(--mp-line);border-radius:9px;background:#1a1a1a9c;color:var(--mp-text);font-size:14px;overflow-wrap:anywhere}
@@ -32475,7 +32490,7 @@ const Multijogador = (() => {
 .mp-pronto{color:var(--mp-muted);font-size:12px}.mp-pronto.ok{color:#9feac0}
 .mp-painel .mi-aviso{margin:0;padding:10px;border:1px solid #f8a9be63;background:#50233c;color:#ffe5ee;border-radius:8px}
 .mp-conectando{display:flex;justify-content:center;gap:8px;padding:12px}
-.mp-conectando i{width:8px;height:8px;border-radius:50%;background:#c4c4c4;animation:mp-pulso 1.05s ease-in-out infinite}
+.mp-conectando i{width:8px;height:8px;border-radius:50%;background:#c4c4c4;animation:mp-pulso .65s ease-in-out 1}
 .mp-conectando i:nth-child(2){animation-delay:.13s}.mp-conectando i:nth-child(3){animation-delay:.26s}
 .mp-carga{position:fixed;inset:0;z-index:400;display:grid;place-items:center;background:radial-gradient(ellipse at 68% 10%,#2b2b2bf5,#181818fb 58%,#0d0d0d);touch-action:none}
 .mp-carga[hidden]{display:none}
@@ -32488,10 +32503,17 @@ const Multijogador = (() => {
 .mp-volta .mi-b{margin-top:14px;width:100%}.mp-volta .mp-mini{margin-top:10px}
 .mp-selo{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:60;padding:5px 12px;border:1px solid #a8a8a855;border-radius:8px;background:#232323e8;color:#f2f2f2;font:600 13px/1.2 system-ui,sans-serif;pointer-events:none;white-space:nowrap}.mp-selo b{color:#d6d6d6;letter-spacing:.1em}.mp-erro{color:#ff9fa8}
 @keyframes mp-entrada{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+@keyframes mp-chegada{from{opacity:.45;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
 @keyframes mp-pulso{50%{opacity:.45;transform:translateY(-5px)}}
 @media(max-width:600px){.mp-colunas{grid-template-columns:minmax(0,1fr)}.mp-topo{padding:12px}.mp-cartao{padding:11px}.mp-rodape .mi-b{width:100%}}
 @media(prefers-reduced-motion:reduce){.mp-painel,.mp-convite,.mp-carga-caixa,.mp-conectando i{animation:none!important}.mp-painel *, .mp-carga *{transition:none!important}}`;
     document.head.appendChild(css);
+    setInterval(() => {
+      for (const item of painel?.querySelectorAll("[data-mp-saida]") || []) {
+        const texto = tempoOffline(Number(item.dataset.mpSaida));
+        if (item.textContent !== texto) item.textContent = texto;
+      }
+    }, 15000);
   }
 
   // ------------------------------------------------------------------ V185: voltar para a partida pelo link

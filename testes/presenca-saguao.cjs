@@ -27,6 +27,7 @@ test("presença soma acessos contínuos, fecha às 22h30 de Brasília e recarreg
     assert.equal(anterior.jogadores[0].tempo, 5);
     assert.equal(atual.jogadores[0].tempo, 7);
     assert.equal(atual.jogadores[0].online, false);
+    assert.equal(atual.jogadores[0].ultimaSaida, fechamento + 7000);
     assert.equal(atual.jogadores[0].bandeira.paleta, 2);
     presenca.salvar();
     assert.deepEqual(criar().relatorio(), { atual, anterior });

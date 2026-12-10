@@ -113,7 +113,8 @@ function criarPresenca(arquivo, registrar, agora = Date.now, segredo = "") {
         if (!acessos.length) continue;
         const tempo = acessos.reduce((s, a) => s + (a.saida ?? instante) - a.entrada, 0);
         jogadores.push({ id: p.id, nome: p.nome, bandeira: p.bandeira, tempos: p.tempos,
-          online: p.conexoes.size > 0, tempo: Math.floor(tempo / 1000), acessos });
+          online: p.conexoes.size > 0, ultimaSaida: p.acessos.reduce((ultima, [, saida]) => Math.max(ultima ?? saida, saida), null),
+          tempo: Math.floor(tempo / 1000), acessos });
       }
       return { inicio, fim, jogadores: jogadores.sort((a, b) => b.tempo - a.tempo || a.nome.localeCompare(b.nome, "pt-BR")) };
     }

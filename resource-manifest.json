@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "04bc91a21887188c",
+    "version": "30447fbeb45df897",
     "dependencies": []
   },
   {
@@ -920,7 +920,7 @@
     "path": "menu.js",
     "type": "other",
     "group": "engine",
-    "version": "40e209c2375fdec1",
+    "version": "a9fd47659602ea02",
     "dependencies": []
   },
   {
@@ -952,7 +952,7 @@
     "path": "multijogador.js",
     "type": "other",
     "group": "engine",
-    "version": "a026fcc212a9305a",
+    "version": "bbd621f1ecd98812",
     "dependencies": []
   },
   {
@@ -4848,7 +4848,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "c4949cf59e0e1aaf",
+    "version": "99ea7e5e8b615d40",
     "dependencies": []
   },
   {
@@ -4970,7 +4970,7 @@
     "path": "drive-jogador.js",
     "type": "other",
     "group": "engine",
-    "version": "38d07d45c89e26da",
+    "version": "cbf390e7bc11765c",
     "dependencies": []
   }
 ]

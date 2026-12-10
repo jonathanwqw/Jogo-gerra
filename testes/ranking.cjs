@@ -36,6 +36,9 @@ test("baú por rodada não acumula em vitórias repetidas e mantém gastos após
   const criar = () => criarRanking(null, "segredo de teste", () => {});
   const ranking = criar();
   const conta = ranking.sessao("100").id, rodada = "2026-12-10:12";
+  for (let i = 0; i < 4; i++) ranking.vitoria(conta, "Rei A", rodada);
+  assert.equal(ranking.casas(conta), 0);
+  assert.equal(ranking.recibo(conta).premio.vitorias[rodada], 4);
   ranking.vitoria(conta, "Rei A", rodada);
   ranking.vitoria(conta, "Rei A", rodada);
   assert.equal(ranking.casas(conta), 2);
@@ -51,8 +54,43 @@ test("baú por rodada não acumula em vitórias repetidas e mantém gastos após
   reaberto.gastarCasa(conta);
   assert.equal(reaberto.gastarCasa(conta), false);
 });
+test("metas 5/7/15, baús bônus e progresso assinado de cada fase", () => {
+  const criar = () => criarRanking(null, "segredo de teste", () => {});
+  const ranking = criar(), conta = ranking.sessao("100").id;
+  for (const [hora, metas] of [[12, [[5, 2], [7, 3], [10, 4]]], [16, [[7, 2], [9, 3], [12, 4]]], [18, [[15, 2]]]]) {
+    const id = "2026-12-10:" + hora;
+    const ultimo = metas.at(-1)[0];
+    for (let n = 1; n <= ultimo + 1; n++) {
+      const antes = ranking.casas(conta);
+      ranking.vitoria(conta, "Rei A", id);
+      assert.equal(ranking.casas(conta) - antes, metas.find(([meta]) => n === meta)?.[1] || 0);
+    }
+    assert.equal(ranking.recibo(conta).premio.vitorias[id], ultimo);
+  }
+  const salvo = ranking.recibo(conta), reaberto = criar();
+  assert.equal(reaberto.recuperar(conta, salvo, "Rei A"), true);
+  assert.equal(reaberto.casas(conta), 20);
+  const adulterado = { ...salvo, premio: { ...salvo.premio, vitorias: { "2026-12-10:16": 12 } } };
+  const outro = criar();
+  outro.recuperar(conta, adulterado, "Rei A");
+  assert.equal(outro.casas(conta), 0);
+});
+test("baú concedido antes da atualização continua válido", () => {
+  const segredo = "segredo de teste";
+  const ranking = criarRanking(null, segredo, () => {});
+  const conta = ranking.sessao("100").id, rodada = "2026-12-10:12";
+  const assinar = texto => require("node:crypto").createHmac("sha256", segredo).update(texto).digest("hex");
+  const premio = { rodadas: [rodada], usadas: 1, estornos: 0 };
+  assert.equal(ranking.recuperar(conta, { trofeus: 1, assinatura: assinar("trofeus:" + conta + ":1"),
+    premio: { ...premio, assinatura: assinar("premio:" + conta + ":" + JSON.stringify(premio)) } }, "Rei A"), true);
+  for (let n = 0; n < 5; n++) ranking.vitoria(conta, "Rei A", rodada);
+  assert.equal(ranking.casas(conta), 1);
+});
 test("sala real confirma uma vitória uma vez e atualiza o ranking do saguão", async () => {
   const clienteGoogle = "teste.apps.googleusercontent.com";
+  const anterior = criarRanking(null, "teste", () => {});
+  const jogadorB = anterior.sessao("200").id;
+  for (let i = 0; i < 4; i++) anterior.vitoria(jogadorB, "Rei B", "2026-12-10:12");
   const srv = criarServidor({ porta: 0, registrar() {}, clienteGoogle, segredoRanking: "teste",
     dataCampeonato: "2026-12-10", agoraCampeonato: () => Date.parse("2026-12-10T15:30:00Z"),
     verificarConta: async (token, cliente) => cliente === clienteGoogle && /^\d+$/.test(token) ? token : null });
@@ -95,7 +133,7 @@ test("sala real confirma uma vitória uma vez e atualiza o ranking do saguão", 
     await a.esperar("comecar");
     const jogoA = await conectar(), jogoB = await conectar();
     jogoA.mandar({ t: "voltar", codigo: salaA.codigo, chave: salaA.chave, ticketRanking: contaA });
-    jogoB.mandar({ t: "voltar", codigo: salaB.codigo, chave: salaB.chave, ticketRanking: contaB });
+    jogoB.mandar({ t: "voltar", codigo: salaB.codigo, chave: salaB.chave, ticketRanking: contaB, reciboRanking: anterior.recibo(jogadorB) });
     for (const j of [jogoA, jogoB]) {
       await j.esperar("alinhar");
       j.mandar({ t: "alinhado", passo: 0, h: "inicio" });
@@ -118,17 +156,17 @@ test("sala real confirma uma vitória uma vez e atualiza o ranking do saguão", 
     const { recibo, premio } = await jogoB.esperar("trofeu");
     assert.equal(premio, 2);
     assert.deepEqual(recibo.premio.rodadas, ["2026-12-10:12"]);
-    assert.equal(recibo.trofeus, 1);
+    assert.equal(recibo.trofeus, 5);
     jogoB.mandar(resultado);
     jogoA.mandar(resultado);
-    const tabela = await observador.esperar("ranking", m => m.jogadores.length > 0);
-    assert.deepEqual(tabela.jogadores, [{ nome: "Rei B", trofeus: 1 }]);
+    const tabela = await observador.esperar("ranking", m => m.jogadores[0]?.trofeus === 5);
+    assert.deepEqual(tabela.jogadores, [{ nome: "Rei B", trofeus: 5 }]);
     assert.equal(jogoB.mensagens.filter(m => m.t === "trofeu").length, 1);
 
     const retorno = await conectar();
     retorno.mandar({ t: "ola", nome: "Rei B", ticketRanking: contaB });
     assert.deepEqual((await retorno.esperar("copia-trofeus")).recibo, recibo);
-    assert.deepEqual((await retorno.esperar("ranking")).entrada, { posicao: 1, trofeus: 1 });
+    assert.deepEqual((await retorno.esperar("ranking")).entrada, { posicao: 1, trofeus: 5 });
 
     retorno.mandar({ t: "criar", nome: "Rei B" });
     const nova = await retorno.esperar("sala");

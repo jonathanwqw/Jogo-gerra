@@ -3,6 +3,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
+const { fasesDaRodada } = require("./campeonato.cjs");
 
 // O token do Drive também tem o escopo openid. Confira o cliente OAuth e a identidade no Google.
 async function verificarContaGoogle(token, cliente) {
@@ -21,9 +22,18 @@ function criarRanking(arquivo, segredo, registrar, agora = Date.now) {
   const contaValida = x => typeof x === "string" && /^[a-f0-9]{64}$/.test(x);
   const totalValido = x => Number.isSafeInteger(x) && x > 0;
   const contar = x => Number.isSafeInteger(x) && x >= 0 ? x : 0;
-  const rodadasValidas = xs => [...new Set(Array.isArray(xs) ? xs.filter(x => typeof x === "string" && /^\d{4}-\d{2}-\d{2}:(12|16|18)$/.test(x)).slice(-90) : [])].sort();
-  const saldo = p => p ? p.rodadas.length * 2 - p.usadas + p.estornos : 0;
-  const normalizar = p => ({ rodadas: rodadasValidas(p?.rodadas), usadas: contar(p?.usadas), estornos: contar(p?.estornos) });
+  const rodadasValidas = xs => [...new Set(Array.isArray(xs) ? xs.filter(fasesDaRodada).slice(-45) : [])].sort();
+  function normalizarVitorias(vitorias) {
+    const entradas = vitorias && typeof vitorias === "object" ? Object.entries(vitorias) : [];
+    return Object.fromEntries(entradas.filter(([id, n]) => fasesDaRodada(id) && totalValido(n))
+      .sort(([a], [b]) => a.localeCompare(b)).slice(-45)
+      .map(([id, n]) => [id, Math.min(n, fasesDaRodada(id).at(-1).vitorias)]));
+  }
+  const normalizar = p => ({ rodadas: rodadasValidas(p?.rodadas), usadas: contar(p?.usadas), estornos: contar(p?.estornos),
+    vitorias: normalizarVitorias(p?.vitorias) });
+  const saldo = p => p ? p.rodadas.length * 2 - p.usadas + p.estornos +
+    Object.entries(p.vitorias).reduce((total, [id, n]) =>
+      total + fasesDaRodada(id).slice(1).filter(fase => n >= fase.vitorias).reduce((bonus, fase) => bonus + fase.casas, 0), 0) : 0;
   const nomePublico = x => typeof x === "string" ? x.replace(/[\p{Cc}\p{Cf}<>]/gu, "").trim().slice(0, 20) || "Rei" : "Rei";
   if (arquivo && fs.existsSync(arquivo)) {
     try {
@@ -61,21 +71,27 @@ function criarRanking(arquivo, segredo, registrar, agora = Date.now) {
   function recibo(conta) {
     const perfil = perfis.get(conta);
     if (!segredo || !perfil) return null;
-    const { trofeus, rodadas, usadas, estornos } = perfil;
+    const { trofeus } = perfil;
     const assinatura = assinar("trofeus", conta + ":" + trofeus);
-    const premio = { rodadas, usadas, estornos };
-    return rodadas.length ? { trofeus, assinatura, premio: { ...premio,
-      assinatura: assinar("premio", conta + ":" + JSON.stringify(premio)) } } : { trofeus, assinatura };
+    const premio = normalizar(perfil);
+    if (!premio.rodadas.length && !Object.keys(premio.vitorias).length) return { trofeus, assinatura };
+    return { trofeus, assinatura, premio: { ...premio, casas: Math.max(0, saldo(perfil)),
+      assinatura: assinar("premio-v2", conta + ":" + JSON.stringify(premio)) } };
   }
   function recuperar(conta, reciboRecebido, nome) {
     const total = reciboRecebido?.trofeus;
     if (!contaValida(conta) || !totalValido(total) || !conferir("trofeus", conta + ":" + total, reciboRecebido.assinatura)) return false;
     const anterior = perfis.get(conta);
     const atual = normalizar(anterior), novo = normalizar(reciboRecebido.premio);
-    if (conferir("premio", conta + ":" + JSON.stringify(novo), reciboRecebido.premio?.assinatura)) {
+    const validaV2 = conferir("premio-v2", conta + ":" + JSON.stringify(novo), reciboRecebido.premio?.assinatura);
+    if (validaV2 || conferir("premio", conta + ":" + JSON.stringify({ rodadas: novo.rodadas, usadas: novo.usadas, estornos: novo.estornos }), reciboRecebido.premio?.assinatura)) {
       atual.rodadas = rodadasValidas([...atual.rodadas, ...novo.rodadas]);
       atual.usadas = Math.max(atual.usadas, novo.usadas);
       atual.estornos = Math.max(atual.estornos, novo.estornos);
+      if (validaV2) {
+        for (const [id, n] of Object.entries(novo.vitorias)) atual.vitorias[id] = Math.max(atual.vitorias[id] || 0, n);
+        atual.vitorias = normalizarVitorias(atual.vitorias);
+      }
     }
     const trofeus = Math.max(anterior?.trofeus || 0, total);
     if (trofeus === anterior?.trofeus && JSON.stringify(atual) === JSON.stringify(normalizar(anterior))) return false;
@@ -86,7 +102,11 @@ function criarRanking(arquivo, segredo, registrar, agora = Date.now) {
   function vitoria(conta, nome, rodada) {
     if (!segredo || !contaValida(conta)) return null;
     const anterior = perfis.get(conta), premio = normalizar(anterior);
-    if (rodada) premio.rodadas = rodadasValidas([...premio.rodadas, rodada]);
+    const fases = fasesDaRodada(rodada);
+    if (fases) {
+      premio.vitorias = normalizarVitorias({ ...premio.vitorias, [rodada]: (premio.vitorias[rodada] || 0) + 1 });
+      if (premio.vitorias[rodada] >= fases[0].vitorias) premio.rodadas = rodadasValidas([...premio.rodadas, rodada]);
+    }
     perfis.set(conta, { nome: nomePublico(nome), trofeus: (anterior?.trofeus || 0) + 1, ...premio });
     salvar();
     return recibo(conta);

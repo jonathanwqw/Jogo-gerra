@@ -32,7 +32,7 @@ const MenuInicial = (() => {
         <aside class="mi-campeonato" aria-labelledby="mi-campeonato-titulo" hidden>
           <header><span aria-hidden="true">🏆</span><h2 id="mi-campeonato-titulo">Campeonato</h2></header>
           <div data-campeonato-agenda>Horário de Brasília</div>
-          <div class="mi-campeonato-premio"><b>Baú de construção</b><p>Ganhe 1 troféu por vitória confirmada. Na primeira vitória em uma partida iniciada na rodada, leve também 2 casas grátis.</p></div>
+          <div class="mi-campeonato-premio"><b>Baú de construção</b><p>Ganhe 1 troféu por vitória confirmada. Cumpra a primeira meta para ganhar 2 casas grátis. Depois, as fases com bônus liberam metas com baús maiores.</p></div>
           <p class="mi-campeonato-conta" data-campeonato-conta></p>
           <button type="button" data-mi="campeonato-jogar">Jogar multiplayer</button>
         </aside>
@@ -98,13 +98,20 @@ const MenuInicial = (() => {
     const recibo = typeof DriveJogador !== "undefined" ? DriveJogador.reciboRanking : null;
     const premio = recibo?.premio;
     const titulo = pacote.length ? diaDaRodada.format(pacote[0].inicio) + " · Brasília · Rodadas de 1 h" : "Horário de Brasília · Rodadas de 1 h";
-    const horarios = pacote.length ? pacote : [12, 16, 18].map(hora => ({ hora }));
-    $("[data-campeonato-agenda]").innerHTML = `<p>${esc(titulo)}</p><ul>${horarios.map(r => {
-      const ativa = agora >= r.inicio && agora < r.fim;
-      const estado = premio?.rodadas?.includes(r.id) ? "Meta concluída" : ativa ? "Em andamento" : agora >= r.fim ? "Encerrada" : "Meta: 1 vitória";
-      return `<li class="${ativa ? "ativa" : ""}"><time>${Number(r.hora)}h</time><small>${estado}</small></li>`;
-    }).join("")}</ul>`;
-    const saldo = Math.max(0, (premio?.rodadas?.length || 0) * 2 - (premio?.usadas || 0) + (premio?.estornos || 0));
+    $("[data-campeonato-agenda]").innerHTML = `<p>${esc(titulo)}</p>` + (pacote.length
+      ? `<ul>${pacote.map(r => {
+        const ativa = agora >= r.inicio && agora < r.fim;
+        const estado = ativa ? "Em andamento" : agora >= r.fim ? "Encerrada" : "A seguir";
+        const vitorias = Number(premio?.vitorias?.[r.id]) || 0;
+        const metas = r.metas.map((m, i) => {
+          const concluida = vitorias >= m.vitorias || i === 0 && premio?.rodadas?.includes(r.id);
+          const progresso = concluida ? m.vitorias : Math.min(vitorias, m.vitorias);
+          return `<small>${i ? "Bônus" : "Meta"} ${progresso}/${Number(m.vitorias)} · ${Number(m.casas)} casas${concluida ? " ✓" : ""}</small>`;
+        }).join("");
+        return `<li class="${ativa ? "ativa" : ""}"><time>${Number(r.hora)}h</time><small>${estado}</small>${metas}</li>`;
+      }).join("")}</ul>`
+      : "<p>Carregando horários e metas…</p>");
+    const saldo = Math.max(0, premio?.casas ?? ((premio?.rodadas?.length || 0) * 2 - (premio?.usadas || 0) + (premio?.estornos || 0)));
     $("[data-campeonato-conta]").textContent = typeof DriveJogador !== "undefined" && DriveJogador.ticketRanking
       ? "Seu baú · " + saldo + (saldo === 1 ? " casa" : " casas") + " para usar nos primeiros 2 min da próxima partida."
       : "Entre com Google para disputar troféus e guardar seus baús.";

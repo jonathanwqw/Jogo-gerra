@@ -27,7 +27,8 @@ async function vincularContaDeTeste(pagina, url, sub) {
   const pasta = fs.mkdtempSync(path.join(os.tmpdir(), "aldeia-campeonato-"));
   const arquivoRanking = path.join(pasta, "ranking.json"), segredoRanking = "campeonato-teste";
   const ranking = criarRanking(arquivoRanking, segredoRanking, () => {});
-  ranking.vitoria(ranking.sessao("100").id, "Rei A", "2026-12-10:12");
+  const contaPremiada = ranking.sessao("100").id;
+  for (let i = 0; i < 5; i++) ranking.vitoria(contaPremiada, "Rei A", "2026-12-10:12");
   const servidor = criarServidor({
     porta: 0, registrar() {}, arquivoRanking, segredoRanking,
     clienteGoogle: "teste.apps.googleusercontent.com", verificarConta: async token => token,
@@ -46,6 +47,9 @@ async function vincularContaDeTeste(pagina, url, sub) {
       const card = pagina.getByRole("complementary", { name: "Campeonato" });
       await card.getByText("Em andamento").waitFor();
       assert.deepEqual(await card.evaluate(el => [...el.querySelectorAll("time")].map(t => t.textContent)), ["12h", "16h", "18h"]);
+      for (const texto of ["Meta 0/5", "Bônus 0/7", "Meta 0/7", "Bônus 0/9", "Meta 0/15"]) {
+        assert(await card.getByText(texto, { exact: false }).isVisible());
+      }
       assert(await card.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
       await pagina.locator('[data-mi="mp"]').click();
       assert.equal(await card.isVisible(), false);

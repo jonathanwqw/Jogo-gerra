@@ -9,6 +9,7 @@ const http = require("http"), fs = require("fs"), path = require("path"), crypto
 const { WebSocketServer } = require("ws");
 const { criarPresenca } = require("./presenca.cjs");
 const { criarRanking, verificarContaGoogle } = require("./ranking.cjs");
+const { fases } = require("./campeonato.cjs");
 const ProtocoloRede = require("../protocolo-rede.js");
 
 const RAIZ = path.resolve(process.env.RAIZ_JOGO || path.join(__dirname, ".."));
@@ -36,9 +37,10 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
   const ranking = criarRanking(arquivoRanking, segredoRanking, registrar);
   let ultimoFechamento = presenca.fechamento();
   const salas = new Map();
-  const rodadas = [12, 16, 18].map(hora => {
+  const rodadas = Object.entries(fases).map(([horario, metas]) => {
+    const hora = Number(horario);
     const inicio = Date.parse(dataCampeonato + "T" + hora + ":00:00-03:00");
-    return { id: dataCampeonato + ":" + hora, hora, inicio, fim: inicio + 3600_000 };
+    return { id: dataCampeonato + ":" + hora, hora, inicio, fim: inicio + 3600_000, metas };
   }).filter(r => Number.isFinite(r.inicio));
   const rodadaAtual = () => {
     const agora = agoraCampeonato();

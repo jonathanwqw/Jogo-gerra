@@ -15,7 +15,8 @@ const DriveJogador = (() => {
   } catch { /* o ranking continua disponível após autenticar */ }
   function guardarTrofeus(valor) {
     if (!ranking || !Number.isSafeInteger(valor?.trofeus) || valor.trofeus < 1 || !/^[a-f0-9]{64}$/.test(valor.assinatura || "")) return;
-    const mudancas = r => (r?.premio?.rodadas?.length || 0) + (r?.premio?.usadas || 0) + (r?.premio?.estornos || 0);
+    const mudancas = r => (r?.premio?.rodadas?.length || 0) + (r?.premio?.usadas || 0) + (r?.premio?.estornos || 0) +
+      Object.values(r?.premio?.vitorias || {}).reduce((total, n) => total + (Number.isSafeInteger(n) ? n : 0), 0);
     if (valor.trofeus < (reciboRanking?.trofeus || 0) ||
         valor.trofeus === reciboRanking?.trofeus && mudancas(valor) <= mudancas(reciboRanking)) return;
     reciboRanking = valor;

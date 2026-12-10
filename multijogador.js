@@ -637,7 +637,7 @@ const Multijogador = (() => {
       if (resultado && globalThis.salaAtual?.info.ganhouTrofeu && !resultado.querySelector(".mp-trofeu")) {
         const trofeu = document.createElement("p");
         trofeu.className = "mp-trofeu";
-        trofeu.textContent = "🏆 +1 troféu" + (globalThis.salaAtual.info.casasGanhas ? " · Baú com 2 casas" : "");
+        trofeu.textContent = "🏆 +1 troféu" + (globalThis.salaAtual.info.casasGanhas ? " · Baú com " + globalThis.salaAtual.info.casasGanhas + " casas" : "");
         resultado.insertBefore(trofeu, resultado.querySelector("button"));
       }
       const on = conexoes();

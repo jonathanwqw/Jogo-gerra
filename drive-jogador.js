@@ -5,7 +5,34 @@ const DriveJogador = (() => {
   const api = "https://www.googleapis.com/drive/v3";
   const upload = "https://www.googleapis.com/upload/drive/v3";
   let idCliente = "", credencial = null, tokenClient, carregandoGoogle, fila, copias = [], recibo = null;
-  let estado = "", permitido = false;
+  const chaveRanking = "aldeia-ranking-sessao";
+  let estado = "", permitido = false, ranking = null, reciboRanking = null;
+  // A navegação do saguão até a partida reaproveita a sessão já verificada.
+  try {
+    const auth = JSON.parse(sessionStorage.getItem(sessao));
+    if (auth?.expira > Date.now()) ranking = JSON.parse(sessionStorage.getItem(chaveRanking));
+    if (ranking?.id) reciboRanking = JSON.parse(localStorage.getItem("aldeia-trofeus-" + ranking.id));
+  } catch { /* o ranking continua disponível após autenticar */ }
+  function guardarTrofeus(valor) {
+    if (!ranking || !Number.isSafeInteger(valor?.trofeus) || valor.trofeus < 1 || !/^[a-f0-9]{64}$/.test(valor.assinatura || "")) return;
+    if (valor.trofeus <= (reciboRanking?.trofeus || 0)) return;
+    reciboRanking = valor;
+    try { localStorage.setItem("aldeia-trofeus-" + ranking.id, JSON.stringify(valor)); } catch { /* próxima cópia no Drive */ }
+    sincronizar();
+  }
+  async function vincularRanking(token) {
+    try {
+      const resposta = await fetch("/ranking-sessao", { method: "POST", cache: "no-store",
+        headers: { Authorization: "Bearer " + token }, signal: globalThis.AbortSignal?.timeout?.(7000) });
+      if (!resposta.ok) return;
+      const nova = await resposta.json();
+      if (!nova?.ticket || !nova.id) return;
+      if (ranking?.id !== nova.id) reciboRanking = null;
+      ranking = nova;
+      sessionStorage.setItem(chaveRanking, JSON.stringify(nova));
+      guardarTrofeus(JSON.parse(localStorage.getItem("aldeia-trofeus-" + nova.id)));
+    } catch { /* o login e os saves no Drive seguem disponíveis */ }
+  }
   function guardarSessao() {
     try {
       if (credencial) sessionStorage.setItem(sessao, JSON.stringify(credencial));
@@ -72,6 +99,7 @@ const DriveJogador = (() => {
   async function restaurar() {
     await baixarCopias();
     const registros = copias.filter(f => f.dados?.formato === 1).map(f => f.dados);
+    for (const r of registros) guardarTrofeus(r.trofeus);
     const perfil = registros.find(r => r.perfil)?.perfil;
     Rede.perfilDoDrive(perfil);
     for (const r of registros) Rede.importarTempos(r.tempos);
@@ -92,7 +120,8 @@ const DriveJogador = (() => {
     const existente = copias.find(f => f.name === nome);
     const save = await Salvar.exportarNuvem().catch(() => null);
     const dados = { formato: 1, perfil: Rede.perfilDoDrive(), tempos: Rede.temposDeJogo(),
-      save: transformarSave(save, false) || existente?.dados?.save || null, recibo, bandeira: JSON.parse(localStorage.getItem("aldeia-bandeira") || "null") };
+      save: transformarSave(save, false) || existente?.dados?.save || null, recibo,
+      ...(reciboRanking ? { trofeus: reciboRanking } : {}), bandeira: JSON.parse(localStorage.getItem("aldeia-bandeira") || "null") };
     if (existente && JSON.stringify(existente.dados) === JSON.stringify(dados)) return;
     const boundary = "aldeia-" + crypto.randomUUID();
     const metadata = existente ? {} : { name: nome, parents: ["appDataFolder"] };
@@ -125,9 +154,11 @@ const DriveJogador = (() => {
       if (!conta.sub) throw Error("Não foi possível identificar a conta Google.");
       if (vinculo() && vinculo() !== conta.sub) throw Error("Este perfil do navegador já está vinculado a outra conta. Use outro perfil do navegador.");
       localStorage.setItem(contaLocal, conta.sub);
+      await vincularRanking(t.access_token);
       await restaurar();
       permitido = true;
       guardarSessao();
+      globalThis.dispatchEvent?.(new Event("aldeia-ranking-vinculado"));
       await sincronizar();
     } catch (e) {
       credencial = null; permitido = false; guardarSessao(); avisar(e.message);
@@ -184,5 +215,6 @@ const DriveJogador = (() => {
   }
   return { entrar, sincronizar, get configurado() { return Boolean(idCliente); }, get ativo() { return permitido && Boolean(credencial); },
     get status() { return estado; }, get recibo() { return recibo; },
+    get ticketRanking() { return ranking?.ticket; }, get reciboRanking() { return reciboRanking; }, guardarTrofeus,
     receberRecibo(valor) { recibo = valor; } };
 })();

@@ -373,7 +373,7 @@ const Lockstep = (() => {
   // Turno n cobre os passos n*2 e n*2+1; as ordens do turno entram no primeiro deles.
   // A cada HASH_A_CADA passos, manda o resumo do estado para o servidor conferir.
   const HASH_A_CADA = 40;
-  function partida(v, { enviarHash = null, aoAvancar = null } = {}) {
+  function partida(v, { enviarHash = null, aoAvancar = null, aoResultado = null } = {}) {
     const turnos = new Map(); let ultimo = -1, interrompida = false;
     const p = {
       // V183: só conta como recebido até o último turno CONTÍNUO (um turno que falta nunca vira "turno vazio")
@@ -394,7 +394,9 @@ const Lockstep = (() => {
           const n = Math.floor(estado.passo / PASSOS_POR_TURNO), primeiro = estado.passo % PASSOS_POR_TURNO === 0;
           const ordens = primeiro ? (turnos.get(n) || []) : [];
           if (primeiro) turnos.delete(n);
+          const jaTerminou = Boolean(v.result);
           passo(v, ordens); feitos++;
+          if (!jaTerminou && v.result && aoResultado) aoResultado(estado.passo, /^Vitória/.test(v.result) ? 1 : 2);
           if (estado.passo % HASH_A_CADA === 0) {
             if (typeof LOCKSTEP_DEPURAR !== "undefined" && LOCKSTEP_DEPURAR) (globalThis.__resumos || (globalThis.__resumos = {}))[estado.passo] = resumo(v);
             if (enviarHash) { const r = hashEPartes(v); enviarHash(estado.passo, r.h, r.partes); }

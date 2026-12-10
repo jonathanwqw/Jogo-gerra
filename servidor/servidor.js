@@ -8,6 +8,7 @@
 const http = require("http"), fs = require("fs"), path = require("path"), crypto = require("crypto"), zlib = require("zlib");
 const { WebSocketServer } = require("ws");
 const { criarPresenca } = require("./presenca.cjs");
+const { criarRanking, verificarContaGoogle } = require("./ranking.cjs");
 const ProtocoloRede = require("../protocolo-rede.js");
 
 const RAIZ = path.resolve(process.env.RAIZ_JOGO || path.join(__dirname, ".."));
@@ -28,19 +29,35 @@ const partesValidas = x => x && typeof x === "object" && !Array.isArray(x) && Ob
 const partesDiferentes = (a, b) => partesValidas(a) && partesValidas(b) ? [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(k => a[k] !== b[k]) : null;
 const tipoDe = arquivo => TIPOS[path.extname(arquivo)] || TIPOS[path.basename(arquivo)];
 
-function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = console.log, versao = versaoDoJogo(), arquivoPresenca = null } = {}) {
+function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = console.log, versao = versaoDoJogo(), arquivoPresenca = null,
+  arquivoRanking = null, segredoRanking = process.env.RANKING_SECRET || "",
+  clienteGoogle = process.env.GOOGLE_OAUTH_CLIENT_ID || "", verificarConta = verificarContaGoogle } = {}) {
   const presenca = criarPresenca(arquivoPresenca, registrar, Date.now, process.env.PRESENCA_BACKUP_SECRET || "");
+  const ranking = criarRanking(arquivoRanking, segredoRanking, registrar);
   let ultimoFechamento = presenca.fechamento();
   const salas = new Map();
 
   // ------------------------------------------------------------------ HTTP: arquivos do jogo
-  const servidorHttp = http.createServer((req, res) => {
+  const servidorHttp = http.createServer(async (req, res) => {
     let caminho;
     try { caminho = decodeURIComponent(new URL(req.url, "http://x").pathname).replace(/^\/+/, ""); } catch (e) { res.writeHead(400); return res.end(); }
     if (caminho === "google-config") {
-      const clientId = process.env.GOOGLE_OAUTH_CLIENT_ID || "";
+      const clientId = clienteGoogle;
       res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
       return res.end(JSON.stringify({ clientId }));
+    }
+    if (caminho === "ranking-sessao" && req.method === "POST") {
+      const responder = (codigo, dados) => {
+        res.writeHead(codigo, { "content-type": "application/json", "cache-control": "no-store" });
+        res.end(JSON.stringify(dados));
+      };
+      if (!clienteGoogle || !ranking.ativo) return responder(503, {});
+      const token = /^Bearer ([A-Za-z0-9_~.+/-]{1,2048})$/.exec(req.headers.authorization || "")?.[1];
+      if (!token) return responder(401, {});
+      try {
+        const sessao = ranking.sessao(await verificarConta(token, clienteGoogle));
+        return sessao ? responder(200, sessao) : responder(401, {});
+      } catch { return responder(502, {}); }
     }
     if (caminho === "sala-ativa") { // V185: o jogo pergunta se a partida guardada no celular ainda está valendo
       const q = new URL(req.url, "http://x").searchParams, sala = salas.get(String(q.get("codigo") || "").toUpperCase());
@@ -96,7 +113,7 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
     if (sala.jogadores.length >= MAX_JOGADORES) return enviar(ws, { t: "erro", motivo: "Sala cheia." });
     if (sala.estado !== "esperando") return enviar(ws, { t: "erro", motivo: "A partida já começou." });
     const usados = new Set(sala.jogadores.map(j => j.numero));
-    const jogador = { numero: [1, 2].find(n => !usados.has(n)), nome: String(nome || "Jogador").slice(0, 20), idVisivel: ws.idSaguao || crypto.randomBytes(8).toString("hex"), tempos: ws.tempos, bandeira: ws.bandeira, ws, pronto: false, chave: crypto.randomBytes(12).toString("hex"), saiuEm: null, ordens: [], versao: ws.versao || null, versaoIncompativel: false };
+    const jogador = { numero: [1, 2].find(n => !usados.has(n)), nome: String(nome || "Jogador").slice(0, 20), contaRanking: ws.contaRanking, idVisivel: ws.idSaguao || crypto.randomBytes(8).toString("hex"), tempos: ws.tempos, bandeira: ws.bandeira, ws, pronto: false, chave: crypto.randomBytes(12).toString("hex"), saiuEm: null, ordens: [], versao: ws.versao || null, versaoIncompativel: false };
     sala.jogadores.push(jogador); sala.vaziaDesde = null;
     ws.sala = sala; ws.jogador = jogador;
     enviar(ws, { t: "sala", codigo: sala.codigo, semente: sala.semente, voce: jogador.numero, chave: jogador.chave, jogadores: resumoSala(sala), turnoMs: TURNO_MS });
@@ -116,6 +133,10 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
     if (sala.estado !== "jogando") return;
     if (sala.jogadores.some(j => !naPartida(j))) return; // alguém caiu: a partida espera (os dois param juntos)
     if (sala.jogadores.some(j => !j.alinhado)) return; // V183: alguém está carregando — ninguém anda até os dois estarem no mesmo ponto
+    if (sala.turno === 0) {
+      const contas = sala.jogadores.map(j => j.contaRanking);
+      sala.valeTrofeu = Boolean(contas.every(Boolean) && new Set(contas).size === 2);
+    }
     const turno = { n: sala.turno++, ordens: sala.pendentes };
     sala.pendentes = [];
     sala.historico.push(turno);
@@ -141,6 +162,22 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
       for (const p of sala.hashes.keys()) if (p < passo - 2000) sala.hashes.delete(p);
       if (sala.partesPorPasso) for (const k of sala.partesPorPasso.keys()) if (+k.split(":")[0] <= passo) sala.partesPorPasso.delete(k);
     }
+  }
+
+  function confirmarVitoria(sala, jogador, m) {
+    if (!sala.valeTrofeu || sala.estado !== "jogando" || sala.alinhamento || !jogador.alinhado ||
+        jogador.ws.contaRanking !== jogador.contaRanking || ![1, 2].includes(m.vencedor) ||
+        !Number.isSafeInteger(m.passo) || m.passo < 1 || m.passo > sala.turno * 2 ||
+        typeof m.h !== "string" || !/^ls2:[a-f0-9]+$/.test(m.h) || m.h.length > 40) return;
+    (sala.resultados ||= new Map()).set(jogador.numero, { vencedor: m.vencedor, passo: m.passo, h: m.h });
+    const outro = sala.resultados.get(jogador.numero === 1 ? 2 : 1);
+    if (!outro || outro.vencedor !== m.vencedor || outro.passo !== m.passo || outro.h !== m.h) return;
+    sala.valeTrofeu = false;
+    const rei = sala.jogadores.find(j => j.numero === m.vencedor);
+    const recibo = ranking.vitoria(rei.contaRanking, rei.nome);
+    anotar(sala, "vitória confirmada", "jogador", rei.numero, "passo", m.passo);
+    if (recibo && rei.ws?.contaRanking === rei.contaRanking) enviar(rei.ws, { t: "trofeu", recibo });
+    avisarSaguao();
   }
 
   function receberOrdem(sala, jogador, ordem) {
@@ -175,6 +212,7 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
   function pedirAlinhamento(sala) {
     if (sala.estado !== "jogando") return;
     sala.hashes.clear();
+    sala.resultados?.clear();
     sala.alinhamento = { ate: sala.turno - 1, hashes: new Map() };
     for (const j of sala.jogadores) j.alinhado = false;
     paraTodos(sala, { t: "alinhar", ate: sala.turno - 1, jogadores: resumoSala(sala) });
@@ -292,6 +330,7 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
     }
     const anterior = jogador.ws, saiuEm = jogador.saiuEm;
     registrarPerfil(ws, dados, jogador.nome, jogador.tempos);
+    if (sala.turno === 0 && ws.contaRanking) jogador.contaRanking = ws.contaRanking;
     jogador.bandeira = ws.bandeira || jogador.bandeira;
     avisarSaguao();
     jogador.ws = ws;
@@ -341,12 +380,20 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
     avisoAgendado = setTimeout(() => {
       avisoAgendado = null;
       const lista = listaOnline(), revisao = presenca.revisao + ":" + presenca.fechamento();
-      let historico;
+      let historico, tabela;
       for (const w of saguao.values()) if (livre(w)) {
         if (w.revisaoPresenca !== revisao) {
           w.revisaoPresenca = revisao;
           historico ||= presenca.relatorio();
           enviar(w, { t: "historico-presenca", historico });
+        }
+        const revisaoRanking = ranking.revisao + ":" + (w.contaRanking || "");
+        if (w.revisaoRanking !== revisaoRanking) {
+          w.revisaoRanking = revisaoRanking;
+          tabela ||= ranking.tabela();
+          const posicao = w.contaRanking ? tabela.findIndex(([id]) => id === w.contaRanking) : -1;
+          enviar(w, { t: "ranking", entrada: posicao < 0 ? null : { posicao: posicao + 1, trofeus: tabela[posicao][1].trofeus },
+            habilitado: Boolean(ranking.ativo && clienteGoogle), vinculado: Boolean(w.contaRanking), jogadores: tabela.slice(0, 30).map(([, dado]) => dado) });
         }
         enviar(w, { t: "online", jogadores: lista.filter(j => j.id !== w.idSaguao) });
       }
@@ -358,6 +405,16 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
     if (recibo) enviar(ws, { t: "copia-presenca", recibo });
   }
   function registrarPerfil(ws, dados, nome, tempos) {
+    if (typeof dados.ticketRanking === "string" && dados.ticketRanking !== ws.ticketRanking) {
+      const conta = ranking.autenticar(dados.ticketRanking);
+      if (conta && (!ws.contaRanking || ws.contaRanking === conta)) {
+        ws.ticketRanking = dados.ticketRanking;
+        ws.contaRanking = conta;
+        ranking.recuperar(conta, dados.reciboRanking, nome);
+        const recibo = ranking.recibo(conta);
+        if (recibo) enviar(ws, { t: "copia-trofeus", recibo });
+      }
+    }
     const receita = dados.bandeira;
     const chave = v => typeof v === "string" && /^[a-zA-Z]{1,24}$/.test(v) && !Object.hasOwn(Object.prototype, v) ? v : undefined;
     const numero = v => Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : undefined;
@@ -380,6 +437,7 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
     ws.tempos = { solo: ler(m.tempos?.solo), online: ler(m.tempos?.online) };
     if (jogador) {
       registrarPerfil(ws, m, jogador.nome, ws.tempos);
+      if (ws.sala?.turno === 0 && ws.contaRanking) jogador.contaRanking = ws.contaRanking;
       jogador.tempos = ws.tempos;
       jogador.bandeira = ws.bandeira || jogador.bandeira;
     }
@@ -477,6 +535,7 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
           if (sala.jogadores.length === MAX_JOGADORES && sala.jogadores.every(j => j.pronto)) comecar(sala);
           break;
         case "ordem": if (sala) receberOrdem(sala, jogador, m.ordem); break;
+        case "resultado": if (sala) confirmarVitoria(sala, jogador, m); break;
         case "hash": if (sala) receberHash(sala, jogador, m.passo, m.h, m.partes); break;
         case "atividade": registrarAtividade(ws, jogador, m); break;
         case "abandonar": if (sala) abandonar(sala, jogador); break;
@@ -533,7 +592,8 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
 }
 
 if (require.main === module) {
-  const s = criarServidor({ arquivoPresenca: process.env.ARQUIVO_PRESENCA || path.join(RAIZ, ".historico-presenca.json") });
+  const s = criarServidor({ arquivoPresenca: process.env.ARQUIVO_PRESENCA || path.join(RAIZ, ".historico-presenca.json"),
+    arquivoRanking: process.env.ARQUIVO_RANKING || path.join(RAIZ, ".ranking-trofeus.json") });
   s.ouvir().then(p => console.log("Aldeia CC — servidor de salas na porta " + p + " (jogo em " + RAIZ + ")"));
 }
 module.exports = { criarServidor, TURNO_MS };

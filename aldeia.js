@@ -624,7 +624,7 @@ const Lockstep = (() => {
   // Turno n cobre os passos n*2 e n*2+1; as ordens do turno entram no primeiro deles.
   // A cada HASH_A_CADA passos, manda o resumo do estado para o servidor conferir.
   const HASH_A_CADA = 40;
-  function partida(v, { enviarHash = null, aoAvancar = null } = {}) {
+  function partida(v, { enviarHash = null, aoAvancar = null, aoResultado = null } = {}) {
     const turnos = new Map(); let ultimo = -1, interrompida = false;
     const p = {
       // V183: só conta como recebido até o último turno CONTÍNUO (um turno que falta nunca vira "turno vazio")
@@ -645,7 +645,9 @@ const Lockstep = (() => {
           const n = Math.floor(estado.passo / PASSOS_POR_TURNO), primeiro = estado.passo % PASSOS_POR_TURNO === 0;
           const ordens = primeiro ? (turnos.get(n) || []) : [];
           if (primeiro) turnos.delete(n);
+          const jaTerminou = Boolean(v.result);
           passo(v, ordens); feitos++;
+          if (!jaTerminou && v.result && aoResultado) aoResultado(estado.passo, /^Vitória/.test(v.result) ? 1 : 2);
           if (estado.passo % HASH_A_CADA === 0) {
             if (typeof LOCKSTEP_DEPURAR !== "undefined" && LOCKSTEP_DEPURAR) (globalThis.__resumos || (globalThis.__resumos = {}))[estado.passo] = resumo(v);
             if (enviarHash) { const r = hashEPartes(v); enviarHash(estado.passo, r.h, r.partes); }
@@ -703,7 +705,9 @@ const Rede = (() => {
       bandeira = Bandeiras.normalizar(bandeira || Bandeiras.sortear(7));
     }
     const drive = typeof DriveJogador !== "undefined" && DriveJogador.ativo ? DriveJogador : null;
-    return { perfil: perfilLocal, bandeira, backupDrive: Boolean(drive), recibo: drive?.recibo };
+    const jogador = typeof DriveJogador !== "undefined" ? DriveJogador : null;
+    return { perfil: perfilLocal, bandeira, backupDrive: Boolean(drive), recibo: drive?.recibo,
+      ticketRanking: jogador?.ticketRanking, reciboRanking: jogador?.reciboRanking };
   }
   function conectar(url = urlPadrao(), eventos = {}) {
     const Ws = typeof WebSocket !== "undefined" ? WebSocket : null;
@@ -711,7 +715,7 @@ const Rede = (() => {
     try { const u = new URL(url); urlBase = (u.protocol === "wss:" ? "https://" : "http://") + u.host; } catch (e) { urlBase = ""; }
     const fila = [], info = { codigo: null, voce: null, semente: null, chave: null, jogadores: [], partida: null, alinharAte: null, alinhadoEnviado: false, esperandoSeguir: false, progressoOutro: null };
     let ws = null, fechadoDePropósito = false, tentativas = 0, voltarPedido = null, mundo = null, ultimoProgresso = 0;
-    let resolverAbandono = null;
+    let resolverAbandono = null, resultado = null;
     let proximaTentativa = null, pulso = null, desconectouEm = null, ultimaResposta = 0, sondagemEm = null;
     const emitir = (nome, dado) => { try { eventos[nome] && eventos[nome](dado, info); } catch (e) { console.warn("evento", nome, e); } };
     const mandar = m => { if (info.encerrada || info.reconstruindo) return false; const t = JSON.stringify(m); if (ws?.readyState === 1 && (!voltarPedido || info.retomada)) { ws.send(t); return true; }
@@ -857,6 +861,10 @@ const Rede = (() => {
         if (info.encerrada) return;
         sondagemEm = null;
         switch (m.t) {
+          case "copia-trofeus": case "trofeu":
+            if (typeof DriveJogador !== "undefined") DriveJogador.guardarTrofeus(m.recibo);
+            if (m.t === "trofeu") info.ganhouTrofeu = true;
+            break;
           case "copia-presenca": if (typeof DriveJogador !== "undefined") DriveJogador.receberRecibo(m.recibo); break;
           case "sala":
             Object.assign(info, { codigo: m.codigo, voce: m.voce, semente: m.semente, chave: m.chave, jogadores: m.jogadores });
@@ -878,6 +886,7 @@ const Rede = (() => {
             Object.assign(info, { codigo: m.codigo, voce: m.voce, semente: m.semente, jogadores: m.jogadores });
             info.motivoDesconexao = null; info.versaoEsperada = null;
             tentativas = 0;
+            if (resultado && !m.alinhamentoPendente) mandar(resultado);
             if (resolverAbandono) mandar({ t: "abandonar" });
             // V193: com cópia a adotar, nada anda (nem os turnos de antes dela) até adotar
             if (m.base && info.baseAdotada !== m.base.passo && info.partida) { info.partida.espera = true; info.baseAPegar = m.base.turno; }
@@ -894,6 +903,7 @@ const Rede = (() => {
               encerrar(fim); emitir("fim", fim); return;
             }
             info.jogadores = m.jogadores || info.jogadores; info.alinharAte = null; info.esperandoSeguir = false; info.progressoOutro = null; info.copiando = false;
+            if (resultado) mandar(resultado);
             if (typeof Multijogador !== "undefined") Multijogador.dessinc = false;
             break;
           case "fim":
@@ -971,7 +981,12 @@ const Rede = (() => {
       jogar(v) {
         if (typeof Multijogador !== "undefined" && Multijogador.mundo) v = Multijogador.mundo;
         mundo = v;
-        info.partida = Lockstep.partida(v, { enviarHash: (p, h, partes) => mandar({ t: "hash", passo: p, h, partes }), aoAvancar: () => verificarAlinhamento() });
+        info.partida = Lockstep.partida(v, { enviarHash: (p, h, partes) => mandar({ t: "hash", passo: p, h, partes }), aoAvancar: () => verificarAlinhamento(),
+          aoResultado: (passo, vencedor) => {
+            if (typeof DriveJogador === "undefined" || !DriveJogador.ticketRanking) return;
+            resultado = { t: "resultado", passo, vencedor, h: Lockstep.hash(v) };
+            mandar(resultado);
+          } });
         info.partida.mundo = v; Lockstep.partidaAtual = info.partida;
         let avisados = 0; Lockstep.aoErro = (passo, msg) => { if (avisados++ < 5) mandar({ t: "erro-sim", passo, msg: String(msg).slice(0, 160) }); }; // V193: vai para o diário da sala
         return info.partida;
@@ -1063,6 +1078,7 @@ const Rede = (() => {
   globalThis.addEventListener?.("online", () => {
     if (modoAnterior === "solo") ultimoEnvio = -Infinity;
   });
+  globalThis.addEventListener?.("aldeia-ranking-vinculado", () => globalThis.salaAtual?.atividade(temposDeJogo()));
   globalThis.addEventListener?.("bandeira-atualizada", () => {
     const tempos = temposDeJogo();
     if (solo?.aberta) solo.atividade(tempos, true, nomeSolo());
@@ -30745,7 +30761,7 @@ if (typeof village !== "undefined" && village && !village.world) { if (!(typeof 
 //             nova. Objetos que só existem no save nascem com a classe certa.
 // =========================================================
 const VERSAO_JOGO = "V186";
-const VERSAO_REDE = "V186-coleta-1";
+const VERSAO_REDE = "V186-trofeus-1";
 const VERSAO_SAVE = "V187"; // V191 mantém o formato e lê partidas locais da V187.
 const SAVE = { banco: "aldeia-cc", loja: "saves", chave: "continuar", autosave: 120, manter: new Set(["decos", "listeners"]),
   // classes que são só "máquina" (filas de caminho, áreas de trabalho): ficam as da partida nova, vazias
@@ -31043,7 +31059,34 @@ const DriveJogador = (() => {
   const api = "https://www.googleapis.com/drive/v3";
   const upload = "https://www.googleapis.com/upload/drive/v3";
   let idCliente = "", credencial = null, tokenClient, carregandoGoogle, fila, copias = [], recibo = null;
-  let estado = "", permitido = false;
+  const chaveRanking = "aldeia-ranking-sessao";
+  let estado = "", permitido = false, ranking = null, reciboRanking = null;
+  // A navegação do saguão até a partida reaproveita a sessão já verificada.
+  try {
+    const auth = JSON.parse(sessionStorage.getItem(sessao));
+    if (auth?.expira > Date.now()) ranking = JSON.parse(sessionStorage.getItem(chaveRanking));
+    if (ranking?.id) reciboRanking = JSON.parse(localStorage.getItem("aldeia-trofeus-" + ranking.id));
+  } catch { /* o ranking continua disponível após autenticar */ }
+  function guardarTrofeus(valor) {
+    if (!ranking || !Number.isSafeInteger(valor?.trofeus) || valor.trofeus < 1 || !/^[a-f0-9]{64}$/.test(valor.assinatura || "")) return;
+    if (valor.trofeus <= (reciboRanking?.trofeus || 0)) return;
+    reciboRanking = valor;
+    try { localStorage.setItem("aldeia-trofeus-" + ranking.id, JSON.stringify(valor)); } catch { /* próxima cópia no Drive */ }
+    sincronizar();
+  }
+  async function vincularRanking(token) {
+    try {
+      const resposta = await fetch("/ranking-sessao", { method: "POST", cache: "no-store",
+        headers: { Authorization: "Bearer " + token }, signal: globalThis.AbortSignal?.timeout?.(7000) });
+      if (!resposta.ok) return;
+      const nova = await resposta.json();
+      if (!nova?.ticket || !nova.id) return;
+      if (ranking?.id !== nova.id) reciboRanking = null;
+      ranking = nova;
+      sessionStorage.setItem(chaveRanking, JSON.stringify(nova));
+      guardarTrofeus(JSON.parse(localStorage.getItem("aldeia-trofeus-" + nova.id)));
+    } catch { /* o login e os saves no Drive seguem disponíveis */ }
+  }
   function guardarSessao() {
     try {
       if (credencial) sessionStorage.setItem(sessao, JSON.stringify(credencial));
@@ -31110,6 +31153,7 @@ const DriveJogador = (() => {
   async function restaurar() {
     await baixarCopias();
     const registros = copias.filter(f => f.dados?.formato === 1).map(f => f.dados);
+    for (const r of registros) guardarTrofeus(r.trofeus);
     const perfil = registros.find(r => r.perfil)?.perfil;
     Rede.perfilDoDrive(perfil);
     for (const r of registros) Rede.importarTempos(r.tempos);
@@ -31130,7 +31174,8 @@ const DriveJogador = (() => {
     const existente = copias.find(f => f.name === nome);
     const save = await Salvar.exportarNuvem().catch(() => null);
     const dados = { formato: 1, perfil: Rede.perfilDoDrive(), tempos: Rede.temposDeJogo(),
-      save: transformarSave(save, false) || existente?.dados?.save || null, recibo, bandeira: JSON.parse(localStorage.getItem("aldeia-bandeira") || "null") };
+      save: transformarSave(save, false) || existente?.dados?.save || null, recibo,
+      ...(reciboRanking ? { trofeus: reciboRanking } : {}), bandeira: JSON.parse(localStorage.getItem("aldeia-bandeira") || "null") };
     if (existente && JSON.stringify(existente.dados) === JSON.stringify(dados)) return;
     const boundary = "aldeia-" + crypto.randomUUID();
     const metadata = existente ? {} : { name: nome, parents: ["appDataFolder"] };
@@ -31163,9 +31208,11 @@ const DriveJogador = (() => {
       if (!conta.sub) throw Error("Não foi possível identificar a conta Google.");
       if (vinculo() && vinculo() !== conta.sub) throw Error("Este perfil do navegador já está vinculado a outra conta. Use outro perfil do navegador.");
       localStorage.setItem(contaLocal, conta.sub);
+      await vincularRanking(t.access_token);
       await restaurar();
       permitido = true;
       guardarSessao();
+      globalThis.dispatchEvent?.(new Event("aldeia-ranking-vinculado"));
       await sincronizar();
     } catch (e) {
       credencial = null; permitido = false; guardarSessao(); avisar(e.message);
@@ -31222,6 +31269,7 @@ const DriveJogador = (() => {
   }
   return { entrar, sincronizar, get configurado() { return Boolean(idCliente); }, get ativo() { return permitido && Boolean(credencial); },
     get status() { return estado; }, get recibo() { return recibo; },
+    get ticketRanking() { return ranking?.ticket; }, get reciboRanking() { return reciboRanking; }, guardarTrofeus,
     receberRecibo(valor) { recibo = valor; } };
 })();
 
@@ -32214,6 +32262,7 @@ const Multijogador = (() => {
 
   // ------------------------------------------------------------------ saguão no menu: quem está online, desafiar, aceitar
   let conexao = null, sala = null, aviso = "", estadoTela = "inicio", painel = null;
+  let tabelaRanking = null;
   let quemOnline = [], historicoPresenca = null, recebidos = [], enviados = new Map(), meuNome = "";
   try { meuNome = localStorage.getItem("aldeia-nome") || ""; } catch (e) { /* sem armazenamento */ }
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -32268,6 +32317,18 @@ const Multijogador = (() => {
     }
     return periodo("Período atual", historicoPresenca.atual) + periodo("Últimas 24 h fechadas", historicoPresenca.anterior);
   }
+  function rankingMarkup() {
+    if (!tabelaRanking) return '<p class="mp-vazio">Carregando o ranking…</p>';
+    if (!tabelaRanking.habilitado) return '<p class="mp-vazio">O ranking aguarda a configuração do servidor.</p>';
+    const pessoal = tabelaRanking.entrada
+      ? `<p class="mp-ranking-eu">Sua posição <b>${tabelaRanking.entrada.posicao}º</b> · ${tabelaRanking.entrada.trofeus} troféu(s)</p>`
+      : tabelaRanking.vinculado ? '<p class="mp-ranking-eu">Você tem 0 troféus.</p>'
+        : '<p class="mp-ranking-eu">Entre com Google no menu para disputar troféus.</p>';
+    const jogadores = tabelaRanking.jogadores.map((j, i) =>
+      `<li><div><strong>${i + 1}º</strong> ${esc(j.nome)}</div><b>${j.trofeus} 🏆</b></li>`).join("");
+    return pessoal + '<p class="mp-ranking-regra">+1 por vitória confirmada em batalha entre duas contas Google.</p>' +
+      '<ol class="mp-lista">' + (jogadores || '<li class="mp-vazio">Ainda não há vitórias no ranking.</li>') + '</ol>';
+  }
   function listaOnline() {
     if (!quemOnline.length) return '<li class="mp-vazio">Ninguém online agora. Chame um amigo para abrir o jogo e entrar em Multijogador.</li>';
     return quemOnline.map(j => {
@@ -32315,6 +32376,7 @@ const Multijogador = (() => {
               <div class="mp-sala-acoes"><div class="mp-entrar"><input class="mp-input" id="mp-codigo" maxlength="4" value="${esc(codigoDigitado)}" placeholder="CÓDIGO" autocomplete="off" spellcheck="false" aria-label="Código da sala">${btn("mp-entrar", "Entrar")}</div>${btn("mp-criar", "Criar sala")}</div>
             </section>
             <section class="mp-cartao"><h2 class="mp-titulo">${iconeMP("◷")}Seu tempo de jogo</h2>${caixasTempo()}</section>
+            <section class="mp-cartao"><h2 class="mp-titulo">${iconeMP("🏆")}Ranking multiplayer</h2><div id="mp-ranking">${rankingMarkup()}</div></section>
           </div>
           <section class="mp-cartao"><h2 class="mp-titulo">${iconeMP("≡")}Histórico de presença</h2><div id="mp-historico">${historicoMarkup()}</div></section>
         </div><div class="mp-rodape">${btn("mp-cancelar", "Sair do saguão")}</div>`;
@@ -32331,6 +32393,7 @@ const Multijogador = (() => {
         `<div class="mp-acoes">${eu?.pronto ? btn("mp-pronto-nao", "Cancelar pronto") : btn("mp-pronto", "Estou pronto", js.length === 2 ? "autofocus" : "")}${btn("mp-voltar-saguao", "Voltar ao saguão")}</div>`;
     }
   }
+  globalThis.addEventListener?.("aldeia-ranking-vinculado", () => conexao?.atividade(Rede.temposDeJogo()));
   globalThis.addEventListener?.("bandeira-atualizada", () => conexao?.atividade(Rede.temposDeJogo()));
   function conectar() {
     if (conexao) return conexao;
@@ -32338,6 +32401,11 @@ const Multijogador = (() => {
     try {
       conexao = Rede.conectar(undefined, {
         "bem-vindo": m => { meuNome = m.nome; aviso = ""; conexao?.atividade(Rede.temposDeJogo()); tela("saguao"); },
+        ranking: m => {
+          tabelaRanking = m;
+          const bloco = estadoTela === "saguao" && painel?.querySelector("#mp-ranking");
+          if (bloco) bloco.innerHTML = rankingMarkup();
+        },
         "historico-presenca": m => {
           historicoPresenca = m.historico;
           const registro = estadoTela === "saguao" && painel?.querySelector("#mp-historico");
@@ -32372,7 +32440,7 @@ const Multijogador = (() => {
       try { localStorage.setItem("aldeia-nome", meuNome); } catch (e) { /* ok */ }
       const r = conectar(); r?.ola(meuNome); return;
     }
-    if (nome === "mp-cancelar") { conexao?.fechar(); conexao = null; sala = null; quemOnline = []; historicoPresenca = null; recebidos = []; enviados.clear(); aviso = ""; return tela("nome"); }
+    if (nome === "mp-cancelar") { conexao?.fechar(); conexao = null; sala = null; tabelaRanking = null; quemOnline = []; historicoPresenca = null; recebidos = []; enviados.clear(); aviso = ""; return tela("nome"); }
     if (nome === "mp-convidar") { conexao?.convidar(arg); return; }
     if (nome === "mp-aceitar" || nome === "mp-recusar") { conexao?.responder(arg, nome === "mp-aceitar"); recebidos = recebidos.filter(c => c.cid !== arg); return tela(); }
     if (nome === "mp-pronto" || nome === "mp-pronto-nao") { conexao?.pronto(nome === "mp-pronto"); return; }
@@ -32518,6 +32586,13 @@ const Multijogador = (() => {
       // fim de partida visto do lado de lá: a vitória de um é a derrota do outro
       if (MUNDO?.result) { try { localStorage.removeItem("aldeia-partida-online"); } catch (e) { /* ok */ } } // V185: acabou, não há para onde voltar
       if (EU === 2 && MUNDO?.result && !village.result) village.result = /^Vitória/.test(MUNDO.result) ? "Derrota. Seu Centro da Cidade foi destruído." : "Vitória! Você destruiu o Centro da Cidade do adversário.";
+      const resultado = document.getElementById("battle-result");
+      if (resultado && globalThis.salaAtual?.info.ganhouTrofeu && !resultado.querySelector(".mp-trofeu")) {
+        const trofeu = document.createElement("p");
+        trofeu.className = "mp-trofeu";
+        trofeu.textContent = "🏆 +1 troféu";
+        resultado.insertBefore(trofeu, resultado.querySelector("button"));
+      }
       const on = conexoes();
       const atras = Lockstep.partidaAtual ? Lockstep.partidaAtual.passosDisponiveis : 0;
       el.innerHTML = `🌐 Sala <b>${esc(s.codigo)}</b> · ${Multijogador.eu === 2 ? "vila de lá" : "vila de cá"} · ${(on.eu && on.outro) || (interrupcaoEm !== null && performance.now() - interrupcaoEm < 1250)
@@ -32591,6 +32666,8 @@ const Multijogador = (() => {
 .mp-lista li span{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}
 .mp-jogador{flex:1;min-width:0;overflow-wrap:anywhere}.mp-jogador small{display:block;color:var(--mp-muted);font-size:12px}
 .mp-identidade{display:flex;align-items:center;gap:6px}.mp-bandeira{flex:none;display:inline-flex}
+.mp-ranking-eu,.mp-ranking-regra{margin:0 0 9px;color:var(--mp-muted);font-size:13px;line-height:1.4}
+.mp-ranking-eu b{color:var(--mp-text)}
 .mp-presenca i{display:inline-block;width:7px;height:7px;border-radius:100%;margin-right:5px;vertical-align:1px}
 .mp-presenca.ligado i{background:#79ecaa;box-shadow:0 0 6px #43d96c}
 .mp-presenca.desligado i{background:#ff8791;box-shadow:0 0 6px #f8575b}

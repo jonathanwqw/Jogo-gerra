@@ -2,3 +2,5 @@ entregas/
 node_modules/
 
 .historico-presenca.json*
+
+.ranking-trofeus.json*

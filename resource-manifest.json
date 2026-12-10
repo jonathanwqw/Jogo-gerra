@@ -4,7 +4,7 @@
     "path": ".gitignore",
     "type": "other",
     "group": "engine",
-    "version": "890f938133b526fa",
+    "version": "361b011da92d0c11",
     "dependencies": []
   },
   {
@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "c6c67c3ff32c384e",
+    "version": "ecd920a30b04c7cd",
     "dependencies": []
   },
   {
@@ -875,7 +875,7 @@
     "path": "lockstep.js",
     "type": "other",
     "group": "engine",
-    "version": "0d26cd92645020a9",
+    "version": "dfa234572c424622",
     "dependencies": []
   },
   {
@@ -952,7 +952,7 @@
     "path": "multijogador.js",
     "type": "other",
     "group": "engine",
-    "version": "b3c50eac6b0bc7ef",
+    "version": "8abc3e7a5d87378f",
     "dependencies": []
   },
   {
@@ -1304,7 +1304,7 @@
     "path": "rede.js",
     "type": "other",
     "group": "engine",
-    "version": "6f689c362aacdab7",
+    "version": "7bc5ed880bf09fe2",
     "dependencies": []
   },
   {
@@ -1328,7 +1328,7 @@
     "path": "salvar.js",
     "type": "other",
     "group": "engine",
-    "version": "d0ad462e1bdd7d6e",
+    "version": "34d65ed08246b469",
     "dependencies": []
   },
   {
@@ -4848,7 +4848,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "2fef920bb013437f",
+    "version": "3583812c62aa5c4a",
     "dependencies": []
   },
   {
@@ -4970,7 +4970,7 @@
     "path": "drive-jogador.js",
     "type": "other",
     "group": "engine",
-    "version": "e641db0e6e6088bf",
+    "version": "ce967a4ce6480285",
     "dependencies": []
   }
 ]

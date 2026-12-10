@@ -31,7 +31,9 @@ const Rede = (() => {
       bandeira = Bandeiras.normalizar(bandeira || Bandeiras.sortear(7));
     }
     const drive = typeof DriveJogador !== "undefined" && DriveJogador.ativo ? DriveJogador : null;
-    return { perfil: perfilLocal, bandeira, backupDrive: Boolean(drive), recibo: drive?.recibo };
+    const jogador = typeof DriveJogador !== "undefined" ? DriveJogador : null;
+    return { perfil: perfilLocal, bandeira, backupDrive: Boolean(drive), recibo: drive?.recibo,
+      ticketRanking: jogador?.ticketRanking, reciboRanking: jogador?.reciboRanking };
   }
   function conectar(url = urlPadrao(), eventos = {}) {
     const Ws = typeof WebSocket !== "undefined" ? WebSocket : null;
@@ -39,7 +41,7 @@ const Rede = (() => {
     try { const u = new URL(url); urlBase = (u.protocol === "wss:" ? "https://" : "http://") + u.host; } catch (e) { urlBase = ""; }
     const fila = [], info = { codigo: null, voce: null, semente: null, chave: null, jogadores: [], partida: null, alinharAte: null, alinhadoEnviado: false, esperandoSeguir: false, progressoOutro: null };
     let ws = null, fechadoDePropósito = false, tentativas = 0, voltarPedido = null, mundo = null, ultimoProgresso = 0;
-    let resolverAbandono = null;
+    let resolverAbandono = null, resultado = null;
     let proximaTentativa = null, pulso = null, desconectouEm = null, ultimaResposta = 0, sondagemEm = null;
     const emitir = (nome, dado) => { try { eventos[nome] && eventos[nome](dado, info); } catch (e) { console.warn("evento", nome, e); } };
     const mandar = m => { if (info.encerrada || info.reconstruindo) return false; const t = JSON.stringify(m); if (ws?.readyState === 1 && (!voltarPedido || info.retomada)) { ws.send(t); return true; }
@@ -185,6 +187,10 @@ const Rede = (() => {
         if (info.encerrada) return;
         sondagemEm = null;
         switch (m.t) {
+          case "copia-trofeus": case "trofeu":
+            if (typeof DriveJogador !== "undefined") DriveJogador.guardarTrofeus(m.recibo);
+            if (m.t === "trofeu") info.ganhouTrofeu = true;
+            break;
           case "copia-presenca": if (typeof DriveJogador !== "undefined") DriveJogador.receberRecibo(m.recibo); break;
           case "sala":
             Object.assign(info, { codigo: m.codigo, voce: m.voce, semente: m.semente, chave: m.chave, jogadores: m.jogadores });
@@ -206,6 +212,7 @@ const Rede = (() => {
             Object.assign(info, { codigo: m.codigo, voce: m.voce, semente: m.semente, jogadores: m.jogadores });
             info.motivoDesconexao = null; info.versaoEsperada = null;
             tentativas = 0;
+            if (resultado && !m.alinhamentoPendente) mandar(resultado);
             if (resolverAbandono) mandar({ t: "abandonar" });
             // V193: com cópia a adotar, nada anda (nem os turnos de antes dela) até adotar
             if (m.base && info.baseAdotada !== m.base.passo && info.partida) { info.partida.espera = true; info.baseAPegar = m.base.turno; }
@@ -222,6 +229,7 @@ const Rede = (() => {
               encerrar(fim); emitir("fim", fim); return;
             }
             info.jogadores = m.jogadores || info.jogadores; info.alinharAte = null; info.esperandoSeguir = false; info.progressoOutro = null; info.copiando = false;
+            if (resultado) mandar(resultado);
             if (typeof Multijogador !== "undefined") Multijogador.dessinc = false;
             break;
           case "fim":
@@ -299,7 +307,12 @@ const Rede = (() => {
       jogar(v) {
         if (typeof Multijogador !== "undefined" && Multijogador.mundo) v = Multijogador.mundo;
         mundo = v;
-        info.partida = Lockstep.partida(v, { enviarHash: (p, h, partes) => mandar({ t: "hash", passo: p, h, partes }), aoAvancar: () => verificarAlinhamento() });
+        info.partida = Lockstep.partida(v, { enviarHash: (p, h, partes) => mandar({ t: "hash", passo: p, h, partes }), aoAvancar: () => verificarAlinhamento(),
+          aoResultado: (passo, vencedor) => {
+            if (typeof DriveJogador === "undefined" || !DriveJogador.ticketRanking) return;
+            resultado = { t: "resultado", passo, vencedor, h: Lockstep.hash(v) };
+            mandar(resultado);
+          } });
         info.partida.mundo = v; Lockstep.partidaAtual = info.partida;
         let avisados = 0; Lockstep.aoErro = (passo, msg) => { if (avisados++ < 5) mandar({ t: "erro-sim", passo, msg: String(msg).slice(0, 160) }); }; // V193: vai para o diário da sala
         return info.partida;
@@ -391,6 +404,7 @@ const Rede = (() => {
   globalThis.addEventListener?.("online", () => {
     if (modoAnterior === "solo") ultimoEnvio = -Infinity;
   });
+  globalThis.addEventListener?.("aldeia-ranking-vinculado", () => globalThis.salaAtual?.atividade(temposDeJogo()));
   globalThis.addEventListener?.("bandeira-atualizada", () => {
     const tempos = temposDeJogo();
     if (solo?.aberta) solo.atividade(tempos, true, nomeSolo());

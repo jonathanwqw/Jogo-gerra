@@ -217,6 +217,7 @@ const Multijogador = (() => {
 
   // ------------------------------------------------------------------ saguão no menu: quem está online, desafiar, aceitar
   let conexao = null, sala = null, aviso = "", estadoTela = "inicio", painel = null;
+  let tabelaRanking = null;
   let quemOnline = [], historicoPresenca = null, recebidos = [], enviados = new Map(), meuNome = "";
   try { meuNome = localStorage.getItem("aldeia-nome") || ""; } catch (e) { /* sem armazenamento */ }
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -271,6 +272,18 @@ const Multijogador = (() => {
     }
     return periodo("Período atual", historicoPresenca.atual) + periodo("Últimas 24 h fechadas", historicoPresenca.anterior);
   }
+  function rankingMarkup() {
+    if (!tabelaRanking) return '<p class="mp-vazio">Carregando o ranking…</p>';
+    if (!tabelaRanking.habilitado) return '<p class="mp-vazio">O ranking aguarda a configuração do servidor.</p>';
+    const pessoal = tabelaRanking.entrada
+      ? `<p class="mp-ranking-eu">Sua posição <b>${tabelaRanking.entrada.posicao}º</b> · ${tabelaRanking.entrada.trofeus} troféu(s)</p>`
+      : tabelaRanking.vinculado ? '<p class="mp-ranking-eu">Você tem 0 troféus.</p>'
+        : '<p class="mp-ranking-eu">Entre com Google no menu para disputar troféus.</p>';
+    const jogadores = tabelaRanking.jogadores.map((j, i) =>
+      `<li><div><strong>${i + 1}º</strong> ${esc(j.nome)}</div><b>${j.trofeus} 🏆</b></li>`).join("");
+    return pessoal + '<p class="mp-ranking-regra">+1 por vitória confirmada em batalha entre duas contas Google.</p>' +
+      '<ol class="mp-lista">' + (jogadores || '<li class="mp-vazio">Ainda não há vitórias no ranking.</li>') + '</ol>';
+  }
   function listaOnline() {
     if (!quemOnline.length) return '<li class="mp-vazio">Ninguém online agora. Chame um amigo para abrir o jogo e entrar em Multijogador.</li>';
     return quemOnline.map(j => {
@@ -318,6 +331,7 @@ const Multijogador = (() => {
               <div class="mp-sala-acoes"><div class="mp-entrar"><input class="mp-input" id="mp-codigo" maxlength="4" value="${esc(codigoDigitado)}" placeholder="CÓDIGO" autocomplete="off" spellcheck="false" aria-label="Código da sala">${btn("mp-entrar", "Entrar")}</div>${btn("mp-criar", "Criar sala")}</div>
             </section>
             <section class="mp-cartao"><h2 class="mp-titulo">${iconeMP("◷")}Seu tempo de jogo</h2>${caixasTempo()}</section>
+            <section class="mp-cartao"><h2 class="mp-titulo">${iconeMP("🏆")}Ranking multiplayer</h2><div id="mp-ranking">${rankingMarkup()}</div></section>
           </div>
           <section class="mp-cartao"><h2 class="mp-titulo">${iconeMP("≡")}Histórico de presença</h2><div id="mp-historico">${historicoMarkup()}</div></section>
         </div><div class="mp-rodape">${btn("mp-cancelar", "Sair do saguão")}</div>`;
@@ -334,6 +348,7 @@ const Multijogador = (() => {
         `<div class="mp-acoes">${eu?.pronto ? btn("mp-pronto-nao", "Cancelar pronto") : btn("mp-pronto", "Estou pronto", js.length === 2 ? "autofocus" : "")}${btn("mp-voltar-saguao", "Voltar ao saguão")}</div>`;
     }
   }
+  globalThis.addEventListener?.("aldeia-ranking-vinculado", () => conexao?.atividade(Rede.temposDeJogo()));
   globalThis.addEventListener?.("bandeira-atualizada", () => conexao?.atividade(Rede.temposDeJogo()));
   function conectar() {
     if (conexao) return conexao;
@@ -341,6 +356,11 @@ const Multijogador = (() => {
     try {
       conexao = Rede.conectar(undefined, {
         "bem-vindo": m => { meuNome = m.nome; aviso = ""; conexao?.atividade(Rede.temposDeJogo()); tela("saguao"); },
+        ranking: m => {
+          tabelaRanking = m;
+          const bloco = estadoTela === "saguao" && painel?.querySelector("#mp-ranking");
+          if (bloco) bloco.innerHTML = rankingMarkup();
+        },
         "historico-presenca": m => {
           historicoPresenca = m.historico;
           const registro = estadoTela === "saguao" && painel?.querySelector("#mp-historico");
@@ -375,7 +395,7 @@ const Multijogador = (() => {
       try { localStorage.setItem("aldeia-nome", meuNome); } catch (e) { /* ok */ }
       const r = conectar(); r?.ola(meuNome); return;
     }
-    if (nome === "mp-cancelar") { conexao?.fechar(); conexao = null; sala = null; quemOnline = []; historicoPresenca = null; recebidos = []; enviados.clear(); aviso = ""; return tela("nome"); }
+    if (nome === "mp-cancelar") { conexao?.fechar(); conexao = null; sala = null; tabelaRanking = null; quemOnline = []; historicoPresenca = null; recebidos = []; enviados.clear(); aviso = ""; return tela("nome"); }
     if (nome === "mp-convidar") { conexao?.convidar(arg); return; }
     if (nome === "mp-aceitar" || nome === "mp-recusar") { conexao?.responder(arg, nome === "mp-aceitar"); recebidos = recebidos.filter(c => c.cid !== arg); return tela(); }
     if (nome === "mp-pronto" || nome === "mp-pronto-nao") { conexao?.pronto(nome === "mp-pronto"); return; }
@@ -521,6 +541,13 @@ const Multijogador = (() => {
       // fim de partida visto do lado de lá: a vitória de um é a derrota do outro
       if (MUNDO?.result) { try { localStorage.removeItem("aldeia-partida-online"); } catch (e) { /* ok */ } } // V185: acabou, não há para onde voltar
       if (EU === 2 && MUNDO?.result && !village.result) village.result = /^Vitória/.test(MUNDO.result) ? "Derrota. Seu Centro da Cidade foi destruído." : "Vitória! Você destruiu o Centro da Cidade do adversário.";
+      const resultado = document.getElementById("battle-result");
+      if (resultado && globalThis.salaAtual?.info.ganhouTrofeu && !resultado.querySelector(".mp-trofeu")) {
+        const trofeu = document.createElement("p");
+        trofeu.className = "mp-trofeu";
+        trofeu.textContent = "🏆 +1 troféu";
+        resultado.insertBefore(trofeu, resultado.querySelector("button"));
+      }
       const on = conexoes();
       const atras = Lockstep.partidaAtual ? Lockstep.partidaAtual.passosDisponiveis : 0;
       el.innerHTML = `🌐 Sala <b>${esc(s.codigo)}</b> · ${Multijogador.eu === 2 ? "vila de lá" : "vila de cá"} · ${(on.eu && on.outro) || (interrupcaoEm !== null && performance.now() - interrupcaoEm < 1250)
@@ -594,6 +621,8 @@ const Multijogador = (() => {
 .mp-lista li span{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}
 .mp-jogador{flex:1;min-width:0;overflow-wrap:anywhere}.mp-jogador small{display:block;color:var(--mp-muted);font-size:12px}
 .mp-identidade{display:flex;align-items:center;gap:6px}.mp-bandeira{flex:none;display:inline-flex}
+.mp-ranking-eu,.mp-ranking-regra{margin:0 0 9px;color:var(--mp-muted);font-size:13px;line-height:1.4}
+.mp-ranking-eu b{color:var(--mp-text)}
 .mp-presenca i{display:inline-block;width:7px;height:7px;border-radius:100%;margin-right:5px;vertical-align:1px}
 .mp-presenca.ligado i{background:#79ecaa;box-shadow:0 0 6px #43d96c}
 .mp-presenca.desligado i{background:#ff8791;box-shadow:0 0 6px #f8575b}

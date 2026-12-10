@@ -11,6 +11,8 @@ services:
     envVars:
       - key: PRESENCA_BACKUP_SECRET
         generateValue: true
+      - key: RANKING_SECRET
+        generateValue: true
       - key: RAIZ_JOGO
         value: .
     autoDeploy: true

@@ -9,6 +9,7 @@ const crypto = require("node:crypto");
 test("Drive: autoriza pasta privada, recupera a cópia e envia o progresso tipado", async () => {
   const listeners = new Map(), memoria = new Map(), pedidos = [];
   const dados = { formato: 1, perfil: "a".repeat(32), tempos: { solo: 71, online: 17 },
+    trofeus: { trofeus: 7, assinatura: "a".repeat(64) },
     save: { meta: { versao: "V187", quando: 5 }, nos: [{ t: "ta", c: "Uint8Array", v: [3, 7] }] } };
   const storage = { getItem: k => memoria.get(k) || null, setItem: (k, v) => memoria.set(k, v), removeItem: k => memoria.delete(k) };
   let escopo, importado, tempos;
@@ -33,6 +34,7 @@ test("Drive: autoriza pasta privada, recupera a cópia e envia o progresso tipad
     fetch: async (url, options) => {
       pedidos.push({ url, options });
       if (url === "/google-config") return Response.json({ clientId: "teste.apps.googleusercontent.com" });
+      if (url === "/ranking-sessao") return Response.json({ id: "a".repeat(64), ticket: "ticket de teste" });
       if (url.endsWith("/userinfo")) return Response.json({ sub: "perfil-teste" });
       if (url.includes("/files?")) return Response.json({ files: [{ id: "copia", name: "aldeia-cc-outro.json" }] });
       if (url.endsWith("?alt=media")) return Response.json(dados);
@@ -53,6 +55,7 @@ test("Drive: autoriza pasta privada, recupera a cópia e envia o progresso tipad
   const upload = pedidos.find(p => p.url.includes("uploadType"));
   assert.match(upload.options.body, /"parents":\["appDataFolder"\]/);
   assert.match(upload.options.body, /"v":\[3,7\]/);
+  assert.match(upload.options.body, /"trofeus":\{"trofeus":7/);
   assert.equal(pedidos[0].options.headers, undefined);
   assert.equal(vm.runInContext("DriveJogador.ativo", ctx), true);
 });

@@ -10,6 +10,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const espera = ms => new Promise(r => setTimeout(r, ms));
+const LockstepPassosPorTurno = 2;
 (async () => {
   const diretorioSalas = fs.mkdtempSync(path.join(os.tmpdir(), 'aldeia-pvp-retomar-'));
   let srv = criarServidor({ porta: 0, diretorioSalas, registrar: () => {} }); const porta = await srv.ouvir(); const base = process.env.BASE || ('http://127.0.0.1:' + porta + '/');
@@ -84,14 +85,28 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
   // Os navegadores ficam na partida enquanto o servidor reinicia.
   const ultimoPasso = Math.max(a.passo, b.passo);
   await srv.fechar();
+  const ordemPendente = await p2.evaluate(() => {
+    const { codigo, chave } = Rede.salaDaURL();
+    const fila = "aldeia-ordens-online:" + codigo + ":" + chave;
+    if (!salaAtual.ordem({ t: "chamar", m: "train", a: [] })) return null;
+    return JSON.parse(sessionStorage.getItem(fila))?.[0]?.id;
+  });
+  assert(ordemPendente, 'o navegador guarda uma ordem enquanto o servidor está fora');
   srv = criarServidor({ porta, diretorioSalas, registrar: () => {} });
   await srv.ouvir();
   const restaurada = srv.salas.get(sala.codigo);
   assert(restaurada && restaurada.semente === sala.semente, 'o mesmo código e a mesma semente sobrevivem');
-  [a, b] = await esperarParidade(ultimoPasso);
+  // O alinhamento pode executar os últimos turnos gravados sob a tolerância da interface.
+  // Só um passo além desse histórico demonstra que o servidor voltou a publicar.
+  [a, b] = await esperarParidade(Math.max(ultimoPasso, restaurada.turno * LockstepPassosPorTurno));
   assert.equal(b.marca, 'mesma-pagina', 'retomada do servidor sem recarregar a página');
   assert(restaurada.diario.some(l => /alinhados no passo/.test(l)), 'os dois conferiram o estado salvo');
-  console.log('PVP-REINÍCIO: os dois retomaram a mesma sala e avançaram em sincronia.');
+  await p2.waitForFunction(() => {
+    const { codigo, chave } = Rede.salaDaURL();
+    return !sessionStorage.getItem("aldeia-ordens-online:" + codigo + ":" + chave);
+  }, null, { timeout: 8000 });
+  assert.equal(restaurada.historico.filter(t => t.recibos?.some(([j, id]) => j === 2 && id === ordemPendente)).length, 1);
+  console.log('PVP-REINÍCIO: retomada em sincronia e ordem pendente confirmada uma vez.');
   for (const pagina of [p1, p2]) {
     assert.equal(await pagina.evaluate(() => {
       const mundo = Lockstep.partidaAtual.mundo;

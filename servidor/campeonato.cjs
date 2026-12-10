@@ -1,6 +1,6 @@
 "use strict";
 
-const nomeCampeonato = "Copa da Coroa de Aço";
+const nomeCampeonato = "Coroa de Aço";
 const kits = {
   suprimentos: { nome: "Suprimentos", texto: "120 madeira + 80 comida", recursos: { madeira: 120, comida: 80 } },
   lanceiros: { nome: "Lanceiros", texto: "5 lanceiros", tropa: "lanceiros" },

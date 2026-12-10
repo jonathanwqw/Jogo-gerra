@@ -1672,3 +1672,7 @@ body:has(.tutorial-coleta) .mp-social { top: calc(48px + env(safe-area-inset-top
 #mp-kits { display: grid; gap: 6px; padding: 10px; margin-top: 6px; border: 1px solid #7a97a4; border-radius: 9px; background: #152630; box-shadow: 0 8px 20px #0009; }
 #mp-kits h3 { margin: 0; font-size: 15px; }
 #mp-kits button { display: grid; gap: 2px; text-align: left; }
+.mi-copa-dossie h3 { margin: 11px 0 0; font: 750 15px/1.2 system-ui,sans-serif; }
+.mi-copa-progresso { min-width: 0; text-align: left; }
+.mi-campeonato .mi-copa-progresso p { margin: 0 0 4px; font-size: 11px; font-weight: 700; color: #bce9e7; }
+.mi-copa-metas .proxima { box-shadow: inset 2px 0 #8bdbcb; }

@@ -622,7 +622,7 @@ const Multijogador = (() => {
       abrirKits.hidden = !(temKits && Lockstep.numeroPasso < 2400 && !r.info.kitUsado);
       if (abrirKits.hidden) { listaKits.hidden = true; abrirKits.setAttribute("aria-expanded", "false"); }
       if (saldoKits && saldoKits !== ultimosKits) {
-        listaKits.innerHTML = '<h3>Baús da Copa</h3>' + Object.entries(saldoKits).filter(([id, n]) => n > 0 && catalogo[id])
+        listaKits.innerHTML = '<h3>Baús do campeonato</h3>' + Object.entries(saldoKits).filter(([id, n]) => n > 0 && catalogo[id])
           .map(([id, n]) => `<button type="button" data-kit="${esc(id)}"><b>${esc(catalogo[id].nome)} ×${n}</b><small>${esc(catalogo[id].texto)}</small></button>`).join("");
         ultimosKits = saldoKits;
       }

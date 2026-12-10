@@ -31446,9 +31446,9 @@ const MenuInicial = (() => {
         <img class="mi-logo" src="${ARTE("logo")}" alt="Aldeia CC">
         <div class="mi-painel" id="mi-painel"></div>
         <aside class="mi-campeonato" aria-labelledby="mi-campeonato-titulo" hidden>
-          <header><span class="mi-copa-escudo" aria-hidden="true">♜</span><div><p>Campeonato multiplayer</p><h2 id="mi-campeonato-titulo">Copa da Coroa de Aço</h2></div></header>
-          <div data-campeonato-agenda>Horário de Brasília</div>
-          <div class="mi-campeonato-premio"><b>Baús da Copa</b><p>Ganhe 1 troféu por vitória confirmada. As metas liberam casas, suprimentos e tropas para resgatar numa partida futura.</p></div>
+          <header><span class="mi-copa-escudo" aria-hidden="true">♜</span><div><p>Campeonato multiplayer</p><h2 id="mi-campeonato-titulo">Coroa de Aço</h2></div></header>
+          <section class="mi-copa-dossie" aria-labelledby="mi-copa-dossie-titulo"><h3 id="mi-copa-dossie-titulo">Dossiê de metas</h3><div data-campeonato-agenda>Horário de Brasília</div></section>
+          <div class="mi-campeonato-premio"><b>Como liberar os baús</b><p>O placar conta vitórias confirmadas de partidas iniciadas na rodada. Resgate casas e até um kit nos primeiros 2 minutos de uma partida futura.</p></div>
           <p class="mi-campeonato-conta" data-campeonato-conta></p>
           <button type="button" data-mi="campeonato-jogar">Jogar multiplayer</button>
         </aside>
@@ -31520,13 +31520,19 @@ const MenuInicial = (() => {
         const ativa = agora >= r.inicio && agora < r.fim;
         const estado = ativa ? "Em andamento" : agora >= r.fim ? "Encerrada" : "A seguir";
         const vitorias = Number(premio?.vitorias?.[r.id]) || 0;
+        const atingida = (m, i) => vitorias >= m.vitorias || i === 0 && premio?.rodadas?.includes(r.id);
+        const proxima = r.metas.findIndex((m, i) => !atingida(m, i));
         const metas = r.metas.map((m, i) => {
-          const concluida = vitorias >= m.vitorias || i === 0 && premio?.rodadas?.includes(r.id);
+          const concluida = atingida(m, i);
           const progresso = concluida ? m.vitorias : Math.min(vitorias, m.vitorias);
           const kit = catalogo[m.kit]?.texto;
-          return `<li${concluida ? ' class="concluida"' : ""}><b>${i ? "Bônus" : "Meta"} ${progresso}/${Number(m.vitorias)}${concluida ? " ✓" : ""}</b><span>${Number(m.casas)} casas${kit ? " · " + esc(kit) : ""}</span></li>`;
+          return `<li class="${concluida ? "concluida" : i === proxima ? "proxima" : ""}"><b>${i ? "Bônus" : "Meta"} ${progresso}/${Number(m.vitorias)}${concluida ? " ✓" : ""}</b><span>${Number(m.casas)} casas${kit ? " · " + esc(kit) : ""}</span></li>`;
         }).join("");
-        return `<li class="mi-copa-rodada${ativa ? " ativa" : ""}"><div><time>${Number(r.hora)}h</time><small>${estado}</small></div><ul class="mi-copa-metas">${metas}</ul></li>`;
+        const alvo = r.metas[proxima]?.vitorias;
+        const falta = alvo ? Math.max(1, alvo - vitorias) : 0;
+        const resumo = !alvo ? "Todas as metas concluídas" : agora >= r.fim ? "Rodada encerrada" :
+          falta === 1 ? "Falta 1 vitória para o próximo baú" : "Faltam " + falta + " vitórias para o próximo baú";
+        return `<li class="mi-copa-rodada${ativa ? " ativa" : ""}"><div><time>${Number(r.hora)}h</time><small>${estado}</small></div><div class="mi-copa-progresso"><p>${resumo}</p><ul class="mi-copa-metas">${metas}</ul></div></li>`;
       }).join("")}</ul>`
       : "<p>Carregando horários e metas…</p>");
     const saldo = Math.max(0, premio?.casas ?? ((premio?.rodadas?.length || 0) * 2 - (premio?.usadas || 0) + (premio?.estornos || 0)));
@@ -32865,7 +32871,7 @@ const Multijogador = (() => {
       abrirKits.hidden = !(temKits && Lockstep.numeroPasso < 2400 && !r.info.kitUsado);
       if (abrirKits.hidden) { listaKits.hidden = true; abrirKits.setAttribute("aria-expanded", "false"); }
       if (saldoKits && saldoKits !== ultimosKits) {
-        listaKits.innerHTML = '<h3>Baús da Copa</h3>' + Object.entries(saldoKits).filter(([id, n]) => n > 0 && catalogo[id])
+        listaKits.innerHTML = '<h3>Baús do campeonato</h3>' + Object.entries(saldoKits).filter(([id, n]) => n > 0 && catalogo[id])
           .map(([id, n]) => `<button type="button" data-kit="${esc(id)}"><b>${esc(catalogo[id].nome)} ×${n}</b><small>${esc(catalogo[id].texto)}</small></button>`).join("");
         ultimosKits = saldoKits;
       }

@@ -82,6 +82,7 @@ const MenuInicial = (() => {
   });
   async function render() {
     const p = $("#mi-painel"); if (!p) return;
+    p.classList?.remove("mp-painel"); raiz.classList?.remove("mi-multijogador");
     if (tela === "principal") {
       if (!noJogo) info = typeof Salvar !== "undefined" ? await Salvar.info() : null;
       const compativel = info && info.compativel !== false;

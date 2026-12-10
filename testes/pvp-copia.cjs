@@ -1,9 +1,5 @@
 'use strict';
-// V193: recuperação automática da sincronia no navegador, com o pior caso possível:
-// o aparelho B tem um "defeito" que muda a partida dele no passo 120 TODA vez (mesmo recarregando),
-// então refazer a partida não adianta. O servidor tem de: detectar pela conferência (com a PARTE que
-// divergiu), tentar realinhar, refazer (jogador 2, depois os dois), e no 3º nível copiar o estado do
-// jogador 1 para os dois. A partida tem de continuar sozinha, idêntica nos dois, sem "fim".
+// Uma divergência após o início é corrigida pela cópia sem recarregar nenhuma aba.
 const assert = require('assert');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const opcoesBrowser = process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {};
@@ -42,7 +38,8 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
     await p1.waitForURL(/sala=/, { timeout: 15000 }); await p2.waitForURL(/sala=/, { timeout: 15000 });
     const codigo = new URL(p1.url()).searchParams.get('sala');
     const st = p => p.evaluate(() => { const el = document.getElementById('mp-carga'); const i = globalThis.salaAtual?.info || {}; return { passo: Lockstep.numeroPasso, tela: !!el && !el.hidden, titulo: el && !el.hidden ? el.querySelector('.mp-carga-titulo').textContent : '', encerrada: !!i.encerrada, motivoFim: i.motivoFim || null, baseAdotada: i.baseAdotada ?? null }; }).catch(e => ({ erro: e.message }));
-    // espera a partida passar do defeito, detectar, refazer duas vezes e copiar
+    await Promise.all([p1, p2].map(p => p.evaluate(() => { window.__mesmaPagina = true; })));
+    // A cópia corrige a divergência dentro da partida.
     let a, b, titulos = new Set();
     for (let t = 0; t < 120; t++) {
       await espera(1000);
@@ -53,6 +50,7 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
     const diag = await (await fetch(base + 'diagnostico?codigo=' + codigo)).json();
     console.log('A', JSON.stringify(a), '\nB', JSON.stringify(b), '\ntelas:', [...titulos].join(' | '), '\ndiário:', diag.diario.join('\n  '));
     assert(!a.encerrada && !b.encerrada, 'a partida NÃO foi encerrada: ' + (a.motivoFim || b.motivoFim));
+    assert(await p1.evaluate(() => window.__mesmaPagina) && await p2.evaluate(() => window.__mesmaPagina), 'a recuperação manteve as duas páginas');
     assert(a.baseAdotada !== null && a.baseAdotada === b.baseAdotada, 'os dois adotaram a mesma cópia');
     assert(diag.diario.some(l => /partes .*vilas/.test(l)), 'o servidor apontou a parte que divergiu (vilas)');
     assert(diag.diario.some(l => /cópia recebida/.test(l)), 'cópia do estado recebida pelo servidor');
@@ -71,7 +69,7 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
     const b2 = await st(p2), a2 = await st(p1);
     assert(!b2.encerrada && !b2.tela && b2.baseAdotada === a.baseAdotada && Math.abs(a2.passo - b2.passo) < 60, 'recarregou, adotou a cópia e voltou junto: ' + JSON.stringify([a2, b2]));
     assert.deepEqual(errs, [], 'sem erros de página: ' + errs.join(' | '));
-    console.log(`PVP-COPIA: defeito persistente no aparelho B detectado (parte "vilas"), 2 refações, cópia do estado do jogador 1 (${diag.base.bytes} bytes), os dois seguem iguais em ${comuns.length} conferências e quem recarrega adota a cópia OK`);
+    console.log(`PVP-COPIA: defeito persistente no aparelho B detectado (parte "vilas"), sem recarregar, cópia do estado do jogador 1 (${diag.base.bytes} bytes), os dois seguem iguais em ${comuns.length} conferências e quem recarrega adota a cópia OK`);
   } finally { await b1.close(); await b2.close(); await srv.fechar(); }
   process.exit(0);
 })().catch(e => { console.error(e); process.exit(1); });

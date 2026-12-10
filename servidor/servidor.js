@@ -14,7 +14,7 @@ const { armazenamentoDeSalas } = require("./salas-armazenadas.cjs");
 const ProtocoloRede = require("../protocolo-rede.js");
 
 const RAIZ = path.resolve(process.env.RAIZ_JOGO || path.join(__dirname, ".."));
-const TURNO_MS = 100, MAX_JOGADORES = 2, ESPERA_VOLTA_MS = 90_000, SALA_VAZIA_MS = 10 * 60_000;
+const TURNO_MS = 100, MAX_JOGADORES = 2, ESPERA_VOLTA_MS = 5 * 60_000, SALA_VAZIA_MS = 10 * 60_000;
 const MAX_ORDENS_POR_SEGUNDO = 30, MAX_MENSAGEM = 4096;
 const LETRAS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // sem O/0, I/1
 
@@ -347,7 +347,8 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
     if (!sala.jogadores.every(j => naPartida(j) && j.alinhado)) return;
     const iguais = new Set(A.hashes.values()).size === 1;
     if (!iguais) { const qual = partesDiferentes(A.partes?.get(1), A.partes?.get(2)); anotar(sala, "alinhamento diferente", "tentativa", (sala.refeitos || 0) + 1, "partes", qual); if (qual) registrar("alinhamento diferente", sala.codigo, qual.join(",")); }
-    if (!iguais && (sala.refeitos || 0) < MAX_REFAZER) {
+    const copiaDireta = sala.inicioConfirmado && sala.jogadores.every(j => j.copiaDireta);
+    if (!iguais && (!copiaDireta || sala.fotoTentada) && (sala.refeitos || 0) < MAX_REFAZER) {
       sala.refeitos = (sala.refeitos || 0) + 1;
       // Se refazer apenas o jogador 2 falha, o estado divergente pode ser o do jogador 1.
       const refazem = sala.jogadores.filter(j => sala.refeitos === MAX_REFAZER || j.numero === 2);
@@ -361,34 +362,35 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
       return;
     }
     if (!iguais && !sala.fotoTentada) {
-      // V193 (3º nível, como o Factorio): o jogador 1 manda uma cópia do estado neste passo e os dois
-      // recarregam e adotam a MESMA cópia. Os hashes ainda são conferidos antes de seguir.
+      // O jogador 1 envia o estado no ponto congelado. Os hashes são conferidos após a adoção.
       const um = sala.jogadores.find(j => j.numero === 1);
       if (um && naPartida(um)) {
-        sala.fotoTentada = true; sala.esperandoFoto = { passo, numero: 1, ate: A.ate };
+        sala.fotoTentada = true; sala.esperandoFoto = { passo, numero: 1, ate: A.ate, copiaDireta };
         for (const j of sala.jogadores) j.alinhado = false;
         A.hashes.clear();
         anotar(sala, "pedindo cópia do estado ao jogador 1 no passo", passo);
         enviar(um.ws, { t: "foto", passo });
         paraTodos(sala, { t: "jogadores", jogadores: resumoSala(sala), copiando: true });
-        sala.prazoFoto = setTimeout(() => desistir(sala, "A cópia do estado não chegou a tempo."), PRAZO_FOTO_MS);
+        sala.prazoFoto = setTimeout(() => falhaDaCopia(sala, "A cópia do estado não chegou a tempo."), copiaDireta ? ESPERA_VOLTA_MS : PRAZO_FOTO_MS);
         return;
       }
     }
-    if (!iguais) {
-      // Preserva histórico e mundo dos clientes; nenhum vencedor é inventado.
-      clearTimeout(sala.prazoFoto); anotar(sala, "fim por dessincronia");
-      sala.estado = "fim"; sala.alinhamento = null; clearInterval(sala.relogio); armazenamento.salvar(sala);
-      for (const j of sala.jogadores) j.alinhado = false;
-      avisarSaguao();
-      paraTodos(sala, { t: "fim", motivo: "dessincronia", mensagem: "Não foi possível sincronizar as partidas após duas tentativas. A partida foi interrompida para evitar resultados diferentes." });
-      return;
-    }
+    if (!iguais) return desistir(sala, "Os estados divergiram mesmo após a recuperação.");
     sala.inicioConfirmado = true;
     sala.recuperacaoAte = null;
     sala.ultimoConferido = passo;
     sala.alinhamento = null; sala.reconstruindo = null; sala.refeitos = 0; sala.fotoTentada = false; anotar(sala, "alinhados no passo", passo);
     paraTodos(sala, { t: "seguir", conferido: true, jogadores: resumoSala(sala) });
+  }
+  function falhaDaCopia(sala, motivo) {
+    if (sala.estado !== "jogando" || !sala.esperandoFoto) return;
+    if (!sala.esperandoFoto.copiaDireta) return desistir(sala, motivo);
+    clearTimeout(sala.prazoFoto);
+    sala.esperandoFoto = null;
+    sala.refeitos = MAX_REFAZER;
+    sala.reconstruindo = new Set(sala.jogadores.map(j => j.numero));
+    anotar(sala, "cópia indisponível; refazendo pelos turnos", motivo);
+    for (const j of sala.jogadores) enviar(j.ws, { t: "refazer", semente: sala.semente, voce: j.numero });
   }
   function desistir(sala, motivo) {
     if (sala.estado !== "jogando") return;
@@ -428,16 +430,20 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
         const f = JSON.parse(texto);
         if (f.passo !== E.passo || !Array.isArray(f.nos)) throw new Error("cópia de outro passo");
         if (!gz) dados = zlib.gzipSync(dados);
-      } catch (e) { responder(400, { erro: "cópia inválida" }); return desistir(sala, "A cópia do estado veio com defeito."); }
+      } catch (e) { responder(400, { erro: "cópia inválida" }); return falhaDaCopia(sala, "A cópia do estado veio com defeito."); }
       const base = { turno: E.ate, passo: E.passo, numero: jogador.numero, dados };
       if (!armazenamento.salvar(sala, base)) return responder(503, { erro: "não foi possível guardar a cópia agora" });
       clearTimeout(sala.prazoFoto); sala.esperandoFoto = null;
       sala.base = base;
-      anotar(sala, "cópia recebida", dados.length, "bytes; os dois recarregam e adotam");
+      anotar(sala, "cópia recebida", dados.length, E.copiaDireta ? "bytes; adoção na mesma página" : "bytes; os dois recarregam e adotam");
       registrar("cópia do estado", sala.codigo, dados.length);
       responder(200, { ok: true });
-      sala.reconstruindo = new Set(sala.jogadores.map(j => j.numero));
-      for (const j of sala.jogadores) { j.alinhado = false; enviar(j.ws, { t: "refazer", semente: sala.semente, voce: j.numero, copia: true }); }
+      if (E.copiaDireta) {
+        paraTodos(sala, { t: "adotar-copia", base: { turno: base.turno, passo: base.passo } });
+      } else {
+        sala.reconstruindo = new Set(sala.jogadores.map(j => j.numero));
+        for (const j of sala.jogadores) { j.alinhado = false; enviar(j.ws, { t: "refazer", semente: sala.semente, voce: j.numero, copia: true }); }
+      }
     });
     req.on("error", () => {});
   }
@@ -466,6 +472,7 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
     jogador.bandeira = ws.bandeira || jogador.bandeira;
     avisarSaguao();
     jogador.ws = ws;
+    jogador.copiaDireta = dados.copiaDireta === true;
     jogador.naPartida = false;
     if (anterior && anterior !== ws) { try { anterior.close(4001); } catch (e) { /* socket substituído */ } } jogador.saiuEm = null; jogador.versao = versaoCliente || jogador.versao; jogador.versaoIncompativel = false; ws.sala = sala; ws.jogador = jogador; sala.vaziaDesde = null;
     // quem volta recebe os turnos que não tem (a partida inteira, se recarregou) e refaz até o turno atual
@@ -662,7 +669,7 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
         case "voltar": if (!sala) voltar(ws, m.codigo, m.chave, m.desde, m.versao, m); break;
         case "alinhado": if (sala) receberAlinhado(sala, jogador, m.passo, m.h, m.partes); break;
         case "erro-sim": if (sala && typeof m.msg === "string" && (jogador.errosSim = (jogador.errosSim || 0) + 1) <= 10) anotar(sala, "erro na simulação (jogador " + jogador.numero + ", passo " + (Number(m.passo) || 0) + "): " + m.msg.slice(0, 160)); break;
-        case "foto-falhou": if (sala && sala.esperandoFoto && sala.esperandoFoto.numero === jogador.numero) desistir(sala, "O jogador 1 não conseguiu enviar a cópia do estado."); break;
+        case "foto-falhou": if (sala && sala.esperandoFoto && sala.esperandoFoto.numero === jogador.numero) falhaDaCopia(sala, "O jogador 1 não conseguiu enviar a cópia do estado."); break;
         case "progresso": if (sala && Number.isFinite(m.fracao)) for (const j of sala.jogadores) if (j !== jogador) enviar(j.ws, { t: "progresso", numero: jogador.numero, fracao: Math.max(0, Math.min(1, m.fracao)) }); break;
         // turnos de antes de uma cópia do estado nunca são mandados (estão dentro dela)
         case "turnos": if (sala) { const d = Math.max(0, sala.base ? sala.base.turno + 1 : 0, Math.min(Number(m.desde) || 0, sala.historico.length)); enviar(ws, { t: "faltantes", ate: sala.turno - 1, turnos: sala.historico.slice(d, d + LOTE_TURNOS) }); } break;

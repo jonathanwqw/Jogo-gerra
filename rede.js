@@ -9,7 +9,7 @@ const Rede = (() => {
     if (typeof location === "undefined" || !location.host) return null;
     return (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws";
   }
-  const PULSO_MS = 1_000, SEM_RESPOSTA_MS = 15_000, PRAZO_SONDAGEM_MS = 8_000, PRAZO_VOLTA_MS = 90_000;
+  const PULSO_MS = 1_000, SEM_RESPOSTA_MS = 15_000, PRAZO_SONDAGEM_MS = 8_000, PRAZO_VOLTA_MS = 5 * 60_000;
   const PRAZO_LOTE_MS = 1_000, PRAZO_ENTRADA_MS = 15_000, MAX_PEDIDOS_LOTE = 3;
   let urlBase = null; // http(s)://host do servidor de salas (mesmo host do WebSocket)
   const urlHttp = rota => (urlBase || "") + "/" + rota;
@@ -156,7 +156,7 @@ const Rede = (() => {
     }
     // V193: a sala passou a valer a partir de uma cópia (turno base): baixa, adota e segue dali
     let baseComNovaConexao = null;
-    async function adotarBase(base) {
+    async function adotarBase(base, naPagina = false) {
       const p = info.partida, v = mundo || p?.mundo;
       if (!p || !v || info.adotando || info.baseAdotada === base.passo) { if (p && info.baseAdotada === base.passo) p.espera = false; return; }
       info.adotando = true; p.espera = true; emitir("adotando", base);
@@ -168,6 +168,10 @@ const Rede = (() => {
         if (!Lockstep.adotar(v, f)) throw new Error("cópia de outra partida");
         if (!p.base(base.turno)) throw new Error("turno " + p.turnoRecebido + " já passou da cópia " + base.turno);
         info.adotando = false; info.baseAdotada = base.passo; info.baseAPegar = null; p.espera = false;
+        if (naPagina) {
+          if (!v.result) resultado = null;
+          if (typeof setSelection === "function") setSelection({ kind: "none" }, false);
+        }
         if (!info.esperandoSeguir) info.copiando = false;
         emitir("adotou", base);
         verificarAlinhamento(); pedirFaltantes();
@@ -179,6 +183,7 @@ const Rede = (() => {
           reiniciarTransporte(ws, "cópia da partida sem resposta");
           return;
         }
+        if (naPagina) { reconstruir({}); return; }
         const fim = { t: "fim", motivo: "dessincronia", mensagem: "Não foi possível copiar o estado da partida (" + String(e && e.message || e).slice(0, 60) + "). Volte ao menu." };
         encerrar(fim); emitir("fim", fim);
         ws?.close();
@@ -188,7 +193,7 @@ const Rede = (() => {
       if (!voltarPedido || socket?.readyState !== 1) return;
       const p = info.partida;
       entradaEm = Date.now();
-      socket.send(JSON.stringify({ t: "voltar", ...voltarPedido, ...perfilPresenca(), versao: versaoLocal(), desde: p ? p.turnoRecebido + 1 : 0 }));
+      socket.send(JSON.stringify({ t: "voltar", ...voltarPedido, ...perfilPresenca(), versao: versaoLocal(), copiaDireta: true, desde: p ? p.turnoRecebido + 1 : 0 }));
     }
     function pararRecuperacao() {
       clearTimeout(proximaTentativa); proximaTentativa = null;
@@ -216,7 +221,7 @@ const Rede = (() => {
     }
     function tratarQueda(socket, evento) {
       if (socket !== ws) return;
-      ws = null; entradaEm = null; info.retomada = false; info.jogadores = [];
+      ws = null; entradaEm = null; pedidoLote = null; info.retomada = false; info.jogadores = [];
       emitir("fechada");
       if (fechadoDePropósito || !voltarPedido) return;
       desconectouEm ??= Date.now();
@@ -316,6 +321,11 @@ const Rede = (() => {
             resolverAbandono?.(true);
             break;
           case "progresso": info.progressoOutro = m.fracao; break;
+          case "adotar-copia":
+            info.copiando = true; info.esperandoSeguir = true; info.alinhadoEnviado = false;
+            info.alinharAte = m.base.turno; info.baseAPegar = m.base.turno;
+            adotarBase(m.base, true);
+            break;
           case "refazer": reconstruir(m); break;
           case "foto": info.copiando = true; enviarFoto(m); break;
           case "erro":

@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "73ee7d5861bd39ae",
+    "version": "317c299c2fc44fac",
     "dependencies": []
   },
   {
@@ -1304,7 +1304,7 @@
     "path": "rede.js",
     "type": "other",
     "group": "engine",
-    "version": "d81257094102d5d6",
+    "version": "7a960b3eff1ee858",
     "dependencies": []
   },
   {
@@ -4848,7 +4848,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "7e3af1a4bc11ab2a",
+    "version": "52cbfd03ee4becd1",
     "dependencies": []
   },
   {

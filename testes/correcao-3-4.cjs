@@ -221,7 +221,7 @@ function clientFixture(){
  const storage=()=>{const m=new Map();return {getItem:k=>m.get(k)||null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k)};};
  const ctx=simulation({WebSocket:WS,localStorage:storage(),sessionStorage:storage(),location:{search:'',pathname:'/',reload(){this.reloadCount=(this.reloadCount||0)+1;}},setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length;},setInterval:fn=>intervalos.push(fn)});
  vm.runInContext('class Village{}; const events=[];',ctx);
- vm.runInContext(source('rede.js'),ctx);vm.runInContext(source('multijogador.js'),ctx);
+ vm.runInContext(source('protocolo-rede.js'),ctx);vm.runInContext(source('rede.js'),ctx);vm.runInContext(source('multijogador.js'),ctx);
  vm.runInContext('const connection=Rede.conectar("ws://localhost/ws",{fim:m=>events.push(m)});const game=connection.jogar(world);globalThis.salaAtual=connection;',ctx);
  const ws=sockets[0];ws.onopen();return {ctx,ws,sockets,timers,intervalos,send:m=>ws.onmessage({data:JSON.stringify(m)})};
 }
@@ -312,6 +312,30 @@ test('cliente repete lote pendente e troca apenas o socket após três pedidos s
  assert.equal(novo.sent[0].desde,1);
  novo.onmessage({data:JSON.stringify({t:'retomar',codigo:'ABCD',voce:1,ate:3,turnos:[1,2,3].map(n=>({n,ordens:[]})),jogadores:[]})});
  vm.runInContext('check.equal(game.turnoRecebido,3); check.equal(Boolean(connection.info.encerrada),false); check.equal(location.reloadCount,undefined);',f.ctx);
+});
+test('cliente repete a ordem com o mesmo identificador e descarta confirmações atrasadas',()=>{
+ const f=clientFixture(), ordem={t:'chamar',m:'train',a:[]};
+ const volta={t:'retomar',codigo:'ABCD',voce:1,turnos:[],jogadores:[]};
+ vm.runInContext('let hora=Date.now(); Date.now=()=>hora; connection.voltar("ABCD","chave-teste");',f.ctx);
+ f.send(volta);
+ vm.runInContext(`check.equal(connection.ordem(${JSON.stringify(ordem)}),true);`,f.ctx);
+ const enviada=f.ws.sent.find(m=>m.t==='ordem');
+ assert.match(enviada.id,/^[a-f0-9]{32}$/);assert.deepEqual(enviada.ordem,ordem);
+ f.ws.onclose();f.timers.shift().fn();
+ const novo=f.sockets.at(-1);novo.onopen();
+ f.send({t:'ordem-resultado',id:enviada.id,estado:'confirmada',turno:0});
+ const receber=m=>novo.onmessage({data:JSON.stringify(m)});
+ receber(volta);assert.deepEqual(novo.sent.filter(m=>m.t==='ordem'),[enviada]);
+ receber({t:'ordem-resultado',id:enviada.id,estado:'confirmada',turno:0});
+ vm.runInContext('hora+=2_000; check.equal(sessionStorage.getItem("aldeia-ordens-online:ABCD:chave-teste"),null);',f.ctx);
+ f.intervalos[0]();assert.deepEqual(novo.sent.filter(m=>m.t==='ordem'),[enviada]);
+});
+test('cliente distingue pausa do servidor de uma queda da conexão',()=>{
+ const f=clientFixture();
+ f.send({t:'fluxo-turnos',estado:'gravacao'});
+ vm.runInContext('check.equal(connection.info.fluxoTurnos,"gravacao");',f.ctx);
+ f.send({t:'fluxo-turnos',estado:null});
+ vm.runInContext('check.equal(connection.info.fluxoTurnos,null);',f.ctx);
 });
 test('cliente troca o transporte se a retomada demora mesmo recebendo pongs',()=>{
  const f=clientFixture();

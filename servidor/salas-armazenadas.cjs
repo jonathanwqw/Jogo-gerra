@@ -8,7 +8,7 @@ const VALIDADE_MS = 6 * 3600_000;
 const chaveJogador = chave => typeof chave === "string" && /^[a-f0-9]{24}$/.test(chave);
 
 function armazenamentoDeSalas(diretorio, versao, registrar) {
-  const ultimaFalha = new Map();
+  const ultimaFalha = new Map(), escritasIncompletas = new Map();
 
   function executar(codigo, operacao) {
     if (!diretorio) return true;
@@ -39,7 +39,10 @@ function armazenamentoDeSalas(diretorio, versao, registrar) {
   function salvar(sala, base = sala.base, nova = false) {
     return executar(sala.codigo, pasta => {
       fs.mkdirSync(pasta, { recursive: true, mode: 0o700 });
-      if (nova) escreverAtomico(path.join(pasta, "turnos.ndjson"), "");
+      if (nova) {
+        escreverAtomico(path.join(pasta, "turnos.ndjson"), "");
+        escritasIncompletas.delete(sala.codigo);
+      }
       const novaBase = base ? { turno: base.turno, passo: base.passo, numero: base.numero } : null;
       if (base && base !== sala.base) escreverAtomico(path.join(pasta, "base-" + base.passo + ".gz"), base.dados);
       const jogadores = sala.jogadores.map(({ numero, nome, chave, contaRanking, idVisivel, pronto, tempos, bandeira }) =>
@@ -51,18 +54,44 @@ function armazenamentoDeSalas(diretorio, versao, registrar) {
     });
   }
 
+  function desfazer(codigo, fd, atual) {
+    const anterior = escritasIncompletas.get(codigo);
+    if (!anterior) return;
+    if (atual.dev !== anterior.dev || atual.ino !== anterior.ino || atual.size < anterior.size) {
+      throw Error("registro da sala mudou durante uma gravação incompleta");
+    }
+    fs.ftruncateSync(fd, anterior.size);
+    fs.fsyncSync(fd);
+    escritasIncompletas.delete(codigo);
+  }
   function anexar(codigo, registro) {
     return executar(codigo, pasta => {
+      const linha = JSON.stringify(registro) + "\n";
       const fd = fs.openSync(path.join(pasta, "turnos.ndjson"), "a", 0o600);
-      let tamanho;
+      let gravado = false;
       try {
-        tamanho = fs.fstatSync(fd).size;
-        fs.writeFileSync(fd, JSON.stringify(registro) + "\n");
-        fs.fsyncSync(fd);
-      } catch (erro) {
-        if (tamanho !== undefined) { fs.ftruncateSync(fd, tamanho); fs.fsyncSync(fd); }
-        throw erro;
-      } finally { fs.closeSync(fd); }
+        let inicio = fs.fstatSync(fd);
+        if (escritasIncompletas.has(codigo)) {
+          desfazer(codigo, fd, inicio);
+          inicio = fs.fstatSync(fd);
+        }
+        try {
+          fs.writeFileSync(fd, linha);
+          fs.fsyncSync(fd);
+          gravado = true;
+        } catch (erro) {
+          // Se truncar também falhar, a próxima tentativa precisa terminar o reparo antes de anexar.
+          escritasIncompletas.set(codigo, inicio);
+          desfazer(codigo, fd, fs.fstatSync(fd));
+          throw erro;
+        }
+      } finally {
+        try { fs.closeSync(fd); }
+        catch (erro) {
+          if (!gravado) throw erro;
+          registrar("registro da sala gravado, erro ao fechar arquivo", codigo, erro.code || erro.message);
+        }
+      }
     });
   }
 
@@ -113,7 +142,10 @@ function armazenamentoDeSalas(diretorio, versao, registrar) {
   }
 
   return { salvar, anexar, carregar,
-    remover: codigo => executar(codigo, pasta => fs.rmSync(pasta, { recursive: true, force: true })) };
+    remover: codigo => executar(codigo, pasta => {
+      fs.rmSync(pasta, { recursive: true, force: true });
+      escritasIncompletas.delete(codigo);
+    }) };
 }
 
 module.exports = { armazenamentoDeSalas };

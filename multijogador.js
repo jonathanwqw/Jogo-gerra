@@ -513,6 +513,10 @@ const Multijogador = (() => {
       mostrarCarga(.99, resta !== null ? "Se ele não voltar em " + resta + " s, você vence por abandono." : "A partida começa assim que ele entrar.", "Esperando o adversário ficar online…");
       return true;
     }
+    if (info.fluxoTurnos === "gravacao" || info.fluxoTurnos === "sem-turnos") {
+      mostrarCarga(.99, "A sala está aguardando o servidor voltar a enviar turnos. A partida continua automaticamente.", "Partida pausada no servidor");
+      return true;
+    }
     if (p.falhaSimulacao) {
       mostrarCarga(.99, "Recuperando o estado da partida com o servidor.", "Restaurando a partida…");
       return true;
@@ -550,7 +554,7 @@ const Multijogador = (() => {
     const on = conexoes(), info = r?.info;
     const falta = p.passosDisponiveis;
     const ajustando = !on.eu || !on.outro || info?.esperandoSeguir || info?.adotando || p.pedindoFalta ||
-      p.falhaSimulacao || falta > 12 || Multijogador.dessinc;
+      info?.fluxoTurnos || p.falhaSimulacao || falta > 12 || Multijogador.dessinc;
     if (ajustando) interrupcaoEm ??= performance.now();
     else interrupcaoEm = null;
     const breve = !recentrar && ajustando && !on.versaoIncompativel && performance.now() - interrupcaoEm < JANELA_DISCRETA_MS;

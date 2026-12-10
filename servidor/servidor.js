@@ -15,7 +15,9 @@ const ProtocoloRede = require("../protocolo-rede.js");
 
 const RAIZ = path.resolve(process.env.RAIZ_JOGO || path.join(__dirname, ".."));
 const TURNO_MS = 100, MAX_JOGADORES = 2, ESPERA_VOLTA_MS = 5 * 60_000, SALA_VAZIA_MS = 10 * 60_000;
-const MAX_ORDENS_POR_SEGUNDO = 30, MAX_MENSAGEM = 4096;
+const LIMITE_GRAVACAO_MS = 2_000, LIMITE_SEM_TURNOS_MS = 5_000;
+const MAX_ORDENS_POR_SEGUNDO = 30, MAX_ORDENS_PENDENTES = 96, MAX_MENSAGEM = 4096, MAX_MENSAGEM_ORDEM = 24 * 1024;
+const idDeOrdem = id => typeof id === "string" && /^[a-f0-9]{32}$/.test(id);
 const LETRAS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // sem O/0, I/1
 
 const TIPOS = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json",
@@ -50,6 +52,7 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
       jogadores: jogadores.map(j => ({ ...j, contaRanking: inicio?.contas?.[j.numero - 1] ?? j.contaRanking,
         ws: null, naPartida: false, alinhado: false, ordens: [], saiuEm: null })),
       casasCampeonato: new Map() };
+    for (const entrada of historico) registrarRecibosDasOrdens(sala, entrada);
     for (const entrada of historico) for (const ordem of entrada.ordens) {
       if (ordem.t !== "casaCampeonato" && ordem.t !== "kitCampeonato") continue;
       const jogador = sala.jogadores.find(j => j.numero === ordem.j);
@@ -105,9 +108,15 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
     if (caminho === "diagnostico") { // V193: o que aconteceu na sala (sem chaves), para achar a causa de uma trava
       const sala = salas.get(String(new URL(req.url, "http://x").searchParams.get("codigo") || "").toUpperCase());
       res.writeHead(sala ? 200 : 404, { "content-type": "application/json", "cache-control": "no-store" });
-      return res.end(JSON.stringify(sala ? { codigo: sala.codigo, estado: sala.estado, turno: sala.turno, versao, ultimoConferido: sala.ultimoConferido || 0, refeitos: sala.refeitos || 0, base: sala.base ? { turno: sala.base.turno, bytes: sala.base.dados.length } : null, jogadores: resumoSala(sala), diario: sala.diario } : { erro: "sala não encontrada" }));
+      return res.end(JSON.stringify(sala ? { codigo: sala.codigo, estado: sala.estado, turno: sala.turno, versao, ultimoConferido: sala.ultimoConferido || 0, refeitos: sala.refeitos || 0, fluxoTurnos: { estado: falhaNoFluxo(sala), ultimoTurnoEm: sala.ultimoTurnoEm ?? null, gravacaoDesde: sala.gravacaoDesde ?? null }, base: sala.base ? { turno: sala.base.turno, bytes: sala.base.dados.length } : null, jogadores: resumoSala(sala), diario: sala.diario } : { erro: "sala não encontrada" }));
     }
-    if (caminho === "saude") { res.writeHead(200, { "content-type": "application/json" }); return res.end(JSON.stringify({ ok: true, salas: salas.size, registroSalas: Boolean(pastaSalas) })); }
+    if (caminho === "saude" || caminho === "prontidao") {
+      const fluxoTurnos = saudeDosTurnos();
+      // A sonda do Render mede o processo. Uma sala parada não deve reiniciar as outras.
+      const ok = caminho === "saude" || fluxoTurnos.degradado === 0;
+      res.writeHead(ok ? 200 : 503, { "content-type": "application/json", "cache-control": "no-store" });
+      return res.end(JSON.stringify({ ok, salas: salas.size, registroSalas: Boolean(pastaSalas), fluxoTurnos }));
+    }
     if (caminho === "") caminho = "index.html";
     const arquivo = path.resolve(RAIZ, caminho);
     if (!arquivo.startsWith(RAIZ + path.sep) || (pastaSalas && (arquivo === pastaSalas || arquivo.startsWith(pastaSalas + path.sep))) || PROIBIDO.test(caminho) || !tipoDe(arquivo)) { res.writeHead(404); return res.end("não encontrado"); }
@@ -172,23 +181,82 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
     sala.relogio = setInterval(() => fecharTurno(sala), TURNO_MS);
   }
 
+  function podeProduzirTurnos(sala) {
+    return sala.estado === "jogando" && !sala.alinhamento && sala.jogadores.every(j => naPartida(j) && j.alinhado);
+  }
+  function falhaNoFluxo(sala, agora = Date.now()) {
+    if (!podeProduzirTurnos(sala) || sala.fluxoDesde == null) return null;
+    const ultimoAvanco = Math.max(sala.fluxoDesde, sala.ultimoTurnoEm ?? 0);
+    if (sala.gravacaoDesde != null) {
+      return agora - Math.max(sala.gravacaoDesde, sala.fluxoDesde) >= LIMITE_GRAVACAO_MS ? "gravacao" : null;
+    }
+    return agora - ultimoAvanco >= LIMITE_SEM_TURNOS_MS ? "sem-turnos" : null;
+  }
+  function saudeDosTurnos() {
+    const agora = Date.now();
+    const fluxo = { degradado: 0, gravacao: 0, semTurnos: 0 };
+    for (const sala of salas.values()) {
+      const falha = falhaNoFluxo(sala, agora);
+      if (!falha) continue;
+      fluxo.degradado++;
+      if (falha === "gravacao") fluxo.gravacao++;
+      else fluxo.semTurnos++;
+    }
+    return fluxo;
+  }
+  function avisarFluxo(sala, estado) {
+    if ((sala.alertaFluxo ?? null) === estado) return;
+    sala.alertaFluxo = estado;
+    if (estado) {
+      anotar(sala, "fluxo de turnos interrompido", estado, "próximo turno", sala.turno);
+      registrar("fluxo de turnos interrompido", sala.codigo, estado, sala.turno);
+    }
+    paraTodos(sala, { t: "fluxo-turnos", estado });
+  }
+  function vigiarFluxo(sala, agora) {
+    const estado = falhaNoFluxo(sala, agora);
+    avisarFluxo(sala, estado);
+    if (estado === "sem-turnos" && !sala.rearmouFluxo) {
+      sala.rearmouFluxo = true;
+      anotar(sala, "relógio da sala rearmado");
+      clearInterval(sala.relogio);
+      sala.relogio = setInterval(() => fecharTurno(sala), TURNO_MS);
+    }
+  }
   function fecharTurno(sala) {
-    if (sala.estado !== "jogando") return;
-    if (sala.jogadores.some(j => !naPartida(j))) return; // alguém caiu: a partida espera (os dois param juntos)
-    if (sala.jogadores.some(j => !j.alinhado)) return; // V183: alguém está carregando — ninguém anda até os dois estarem no mesmo ponto
+    if (!podeProduzirTurnos(sala)) return;
+    const agora = Date.now();
+    sala.fluxoDesde ??= agora;
+    if (agora < (sala.tentarGravarEm ?? 0)) return;
+    let inicio;
     if (sala.turno === 0) {
-      const contas = sala.jogadores.map(j => j.contaRanking);
-      sala.rodadaCampeonato = rodadaAtual();
-      sala.valeTrofeu = Boolean(contas.every(Boolean) && new Set(contas).size === 2);
+      const contas = [1, 2].map(n => sala.jogadores.find(j => j.numero === n)?.contaRanking);
+      inicio = sala.inicioPendente ??= { rodada: rodadaAtual(), valeTrofeu: Boolean(contas.every(Boolean) && new Set(contas).size === 2), contas };
     }
     const turno = { n: sala.turno, ordens: sala.pendentes };
-    const inicio = sala.turno === 0 ? { rodada: sala.rodadaCampeonato, valeTrofeu: sala.valeTrofeu,
-      contas: [1, 2].map(n => sala.jogadores.find(j => j.numero === n)?.contaRanking) } : undefined;
-    if (!armazenamento.anexar(sala.codigo, { turno, inicio })) return;
+    anexarRecibosDasOrdens(sala, turno);
+    if (!armazenamento.anexar(sala.codigo, { turno, inicio })) {
+      sala.gravacaoDesde ??= agora;
+      sala.falhasGravacao = (sala.falhasGravacao ?? 0) + 1;
+      sala.tentarGravarEm = agora + 250 * 2 ** Math.min(sala.falhasGravacao - 1, 3);
+      avisarFluxo(sala, falhaNoFluxo(sala));
+      return;
+    }
+    if (inicio) {
+      sala.rodadaCampeonato = inicio.rodada;
+      sala.valeTrofeu = inicio.valeTrofeu;
+      sala.inicioPendente = null;
+    }
+    if (sala.gravacaoDesde != null || sala.alertaFluxo) anotar(sala, "fluxo de turnos restabelecido", turno.n);
+    sala.ultimoTurnoEm = Date.now(); sala.gravacaoDesde = null; sala.tentarGravarEm = null;
+    sala.falhasGravacao = 0; sala.rearmouFluxo = false;
     sala.turno++;
     sala.pendentes = [];
     sala.historico.push(turno);
     paraTodos(sala, { t: "turno", n: turno.n, ordens: turno.ordens });
+    confirmarOrdens(sala, turno);
+    for (const j of sala.jogadores) j.totalOrdensPendentes = 0;
+    avisarFluxo(sala, null);
   }
 
   function receberHash(sala, jogador, passo, h, partes) {
@@ -303,14 +371,43 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
     }
   }
 
-  function receberOrdem(sala, jogador, ordem) {
+  function anexarRecibosDasOrdens(sala, turno) {
+    const recibos = sala.jogadores.flatMap(j => [...(j.ordensPendentes || [])].map(id => [j.numero, id]));
+    if (recibos.length) turno.recibos = recibos;
+  }
+  function registrarRecibosDasOrdens(sala, turno, notificar = false) {
+    if (!Array.isArray(turno.recibos)) return;
+    for (const recibo of turno.recibos) {
+      if (!Array.isArray(recibo) || !idDeOrdem(recibo[1])) continue;
+      const [numero, id] = recibo;
+      const j = sala.jogadores.find(jogador => jogador.numero === numero);
+      if (!j) continue;
+      (j.ordensConfirmadas ||= new Map()).set(id, turno.n);
+      j.ordensPendentes?.delete(id);
+      if (notificar) enviar(j.ws, { t: "ordem-resultado", id, estado: "confirmada", turno: turno.n });
+    }
+  }
+  function confirmarOrdens(sala, turno) { registrarRecibosDasOrdens(sala, turno, true); }
+  function receberOrdem(sala, jogador, ordem, id) {
     if (sala.estado !== "jogando" || jogador.ws?.sala !== sala) return;
+    const rastreavel = idDeOrdem(id);
+    if (id !== undefined && !rastreavel) return;
+    const turno = jogador.ordensConfirmadas?.get(id);
+    if (turno !== undefined) return enviar(jogador.ws, { t: "ordem-resultado", id, estado: "confirmada", turno });
+    if (jogador.ordensPendentes?.has(id)) return;
     // Comandos antigos e argumentos internos ficam desativados somente na rede.
-    if (!ProtocoloRede.validar(ordem)) return enviar(jogador.ws, {t:"aviso",motivo:"Ordem inválida: nenhuma ação foi executada."});
+    if (!ProtocoloRede.validar(ordem)) {
+      const motivo = "Ordem inválida: nenhuma ação foi executada.";
+      return enviar(jogador.ws, rastreavel ? { t: "ordem-resultado", id, estado: "recusada", motivo } : { t: "aviso", motivo });
+    }
     const agora = Date.now();
     jogador.ordens = jogador.ordens.filter(t => agora - t < 1000);
-    if (jogador.ordens.length >= MAX_ORDENS_POR_SEGUNDO) return enviar(jogador.ws, { t: "aviso", motivo: "Ordens demais por segundo." });
+    if (jogador.ordens.length >= MAX_ORDENS_POR_SEGUNDO || (jogador.totalOrdensPendentes || 0) >= MAX_ORDENS_PENDENTES) {
+      return enviar(jogador.ws, rastreavel ? { t: "ordem-resultado", id, estado: "aguarde" } : { t: "aviso", motivo: "Ordens demais por segundo." });
+    }
     jogador.ordens.push(agora);
+    jogador.totalOrdensPendentes = (jogador.totalOrdensPendentes || 0) + 1;
+    if (rastreavel) (jogador.ordensPendentes ||= new Set()).add(id);
     sala.pendentes.push({ t: "chamar", m: ordem.m, a: ordem.a, j: jogador.numero }); // o servidor carimba quem mandou: ninguém manda pelo outro
   }
 
@@ -318,6 +415,7 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
     const sala = ws.sala, jogador = ws.jogador;
     if (!sala || !jogador || jogador.ws !== ws) return;
     const estavaNaPartida = jogador.naPartida;
+    sala.fluxoDesde = null; sala.rearmouFluxo = false;
     jogador.ws = null; jogador.naPartida = false; jogador.saiuEm = Date.now();
     if (estavaNaPartida) {
       anotar(sala, "conexão perdida", "jogador", jogador.numero, "motivo", motivo);
@@ -339,6 +437,7 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
     enviar(jogador.ws, { t: "alinhar", ate: A.ate, alinhamento: A.id, jogadores: resumoSala(sala) });
   }
   function iniciarConferencia(sala, ate) {
+    sala.fluxoDesde = null; sala.rearmouFluxo = false;
     const anterior = sala.alinhamento;
     const id = (anterior?.id ?? sala.ultimaConferencia?.alinhamento ?? 0) + 1;
     sala.alinhamento = novaConferencia(ate, id, anterior?.inicio);
@@ -471,7 +570,7 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
     sala.inicioConfirmado = true;
     sala.recuperacaoAte = null;
     sala.ultimoConferido = passo;
-    sala.alinhamento = null; sala.reconstruindo = null; sala.refeitos = 0; sala.fotoTentada = false; anotar(sala, "alinhados no passo", passo);
+    sala.alinhamento = null; sala.fluxoDesde = Date.now(); sala.reconstruindo = null; sala.refeitos = 0; sala.fotoTentada = false; anotar(sala, "alinhados no passo", passo);
     for (const j of sala.jogadores) j.refezSemAvanco = false;
     sala.refezAposFalha = false;
     sala.ultimaConferencia = { t: "seguir", alinhamento: A.id, passo, conferido: true };
@@ -545,6 +644,9 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
     });
     req.on("error", () => {});
   }
+  function loteDeTurnos(sala, desde) {
+    return sala.historico.slice(desde, desde + LOTE_TURNOS).map(({ n, ordens }) => ({ n, ordens }));
+  }
   function voltar(ws, codigo, chave, desde = 0, versaoCliente = null, dados = {}) {
     const sala = salas.get(String(codigo || "").toUpperCase());
     const jogador = sala && sala.jogadores.find(j => j.chave === chave);
@@ -586,11 +688,12 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
     }
     jogador.naPartida = sala.estado === "jogando";
     jogador.alinhado = Boolean(jogador.naPartida && !sala.alinhamento && sala.inicioConfirmado);
+    if (podeProduzirTurnos(sala)) sala.fluxoDesde ??= Date.now();
     let d = Number.isInteger(desde) && desde > 0 ? Math.min(desde, sala.historico.length) : 0;
     // V193: depois de uma cópia do estado, a partida vale a partir dela: quem vem de antes adota a cópia
     const base = sala.base && d <= sala.base.turno + 1 ? { turno: sala.base.turno, passo: sala.base.passo } : null; // (o cliente sabe se já adotou esta cópia)
     if (base) d = base.turno + 1;
-    enviar(ws, { t: "retomar", codigo: sala.codigo, semente: sala.semente, voce: jogador.numero, turnoMs: TURNO_MS, desde: d, ate: sala.turno - 1, turnos: sala.historico.slice(d, d + LOTE_TURNOS), alinhamentoPendente: Boolean(sala.alinhamento), recuperando: Boolean(sala.recuperacaoAte), base, jogadores: resumoSala(sala) });
+    enviar(ws, { t: "retomar", codigo: sala.codigo, semente: sala.semente, voce: jogador.numero, turnoMs: TURNO_MS, desde: d, ate: sala.turno - 1, turnos: loteDeTurnos(sala, d), alinhamentoPendente: Boolean(sala.alinhamento), fluxoTurnos: falhaNoFluxo(sala), recuperando: Boolean(sala.recuperacaoAte), base, jogadores: resumoSala(sala) });
     if (sala.inicioConfirmado && anterior !== ws) anotar(sala, "conexão retomada", "jogador", jogador.numero,
       "foraMs", saiuEm === null ? null : Date.now() - saiuEm, "turnosReenviados", sala.turno - d);
     if (jogador.naPartida) enviar(ws, { t: "chat-historico", mensagens: sala.chat || [] });
@@ -749,11 +852,12 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
   }
 
   // ------------------------------------------------------------------ WebSocket
-  const wss = new WebSocketServer({ server: servidorHttp, path: "/ws", maxPayload: MAX_MENSAGEM });
+  const wss = new WebSocketServer({ server: servidorHttp, path: "/ws", maxPayload: MAX_MENSAGEM_ORDEM });
   wss.on("connection", ws => {
     ws.ultimaAtividade = Date.now(); ws.on("pong", () => { ws.ultimaAtividade = Date.now(); ws.sondagemEm = null; presenca.pulso(ws); });
     ws.on("message", dados => {
-      let m; try { m = JSON.parse(dados); } catch (e) { return enviar(ws, { t: "erro", motivo: "Mensagem inválida." }); }
+      let m; try { m = JSON.parse(dados); } catch (e) { return enviar(ws, { t: "aviso", motivo: "Mensagem inválida." }); }
+      if (dados.length > MAX_MENSAGEM && m?.t !== "ordem") return enviar(ws, { t: "aviso", motivo: "Mensagem acima do limite." });
       ws.ultimaAtividade = Date.now(); ws.sondagemEm = null; presenca.pulso(ws);
       const sala = ws.sala, jogador = ws.jogador;
       if (jogador && jogador.ws !== ws) return; // conexão substituída não pode mais emitir ordens
@@ -775,7 +879,7 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
         case "foto-falhou": if (sala && sala.esperandoFoto && sala.esperandoFoto.numero === jogador.numero) falhaDaCopia(sala, "O jogador 1 não conseguiu enviar a cópia do estado."); break;
         case "progresso": if (sala && Number.isFinite(m.fracao)) for (const j of sala.jogadores) if (j !== jogador) enviar(j.ws, { t: "progresso", numero: jogador.numero, fracao: Math.max(0, Math.min(1, m.fracao)) }); break;
         // turnos de antes de uma cópia do estado nunca são mandados (estão dentro dela)
-        case "turnos": if (sala) { const d = Math.max(0, sala.base ? sala.base.turno + 1 : 0, Math.min(Number(m.desde) || 0, sala.historico.length)); enviar(ws, { t: "faltantes", ate: sala.turno - 1, turnos: sala.historico.slice(d, d + LOTE_TURNOS) }); } break;
+        case "turnos": if (sala) { const d = Math.max(0, sala.base ? sala.base.turno + 1 : 0, Math.min(Number(m.desde) || 0, sala.historico.length)); enviar(ws, { t: "faltantes", ate: sala.turno - 1, turnos: loteDeTurnos(sala, d) }); } break;
         case "versao-ok": break;
         case "pronto":
           if (!sala || sala.estado !== "esperando") break;
@@ -783,7 +887,7 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
           paraTodos(sala, { t: "jogadores", jogadores: resumoSala(sala) });
           if (sala.jogadores.length === MAX_JOGADORES && sala.jogadores.every(j => j.pronto)) comecar(sala);
           break;
-        case "ordem": if (sala) receberOrdem(sala, jogador, m.ordem); break;
+        case "ordem": if (sala) receberOrdem(sala, jogador, m.ordem, m.id); break;
         case "chat": if (sala) enviarChat(sala, jogador, m.texto); break;
         case "casa-campeonato": if (sala) pedirPremio(sala, jogador, m, "casa"); break;
         case "kit-campeonato": if (sala) pedirPremio(sala, jogador, m, m.tipo === "casa" ? null : m.tipo); break;
@@ -793,7 +897,7 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
         case "atividade": registrarAtividade(ws, jogador, m); break;
         case "abandonar": if (sala) abandonar(sala, jogador); break;
         case "sair": ws.close(); break;
-        case "ping": enviar(ws, { t: "pong", hora: m.hora, ate: sala ? sala.turno - 1 : undefined, jogadores: sala ? resumoSala(sala) : undefined }); break;
+        case "ping": enviar(ws, { t: "pong", hora: m.hora, ate: sala ? sala.turno - 1 : undefined, fluxoTurnos: sala ? falhaNoFluxo(sala) : undefined, jogadores: sala ? resumoSala(sala) : undefined }); break;
         default: enviar(ws, { t: "erro", motivo: "Pedido desconhecido." });
       }
     });
@@ -804,6 +908,7 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
   // Heartbeat de transporte funciona também com o navegador em segundo plano.
   const pulsos = setInterval(() => {
     const agora = Date.now();
+    for (const sala of salas.values()) vigiarFluxo(sala, agora);
     for (const ws of wss.clients) {
       if (!aberto(ws)) continue;
       if (agora - ws.ultimaAtividade >= LIMITE_SEM_PONG_MS) {

@@ -786,6 +786,14 @@ const Rede = (() => {
   }
   const PULSO_MS = 1_000, SEM_RESPOSTA_MS = 15_000, PRAZO_SONDAGEM_MS = 8_000, PRAZO_VOLTA_MS = 5 * 60_000;
   const PRAZO_LOTE_MS = 1_000, PRAZO_ENTRADA_MS = 15_000, MAX_PEDIDOS_LOTE = 3;
+  const MAX_ORDENS_PENDENTES = 96, MAX_ENVIOS_ORDENS = 24, PRAZO_ORDEM_MS = 1_500, MAX_MENSAGEM_ORDEM = 24 * 1024;
+  const idValido = id => typeof id === "string" && /^[a-f0-9]{32}$/.test(id);
+  function gerarId() {
+    const bytes = new Uint8Array(16);
+    if (globalThis.crypto?.getRandomValues) globalThis.crypto.getRandomValues(bytes);
+    else for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+    return Array.from(bytes, n => n.toString(16).padStart(2, "0")).join("");
+  }
   let urlBase = null; // http(s)://host do servidor de salas (mesmo host do WebSocket)
   const urlHttp = rota => (urlBase || "") + "/" + rota;
   const versaoLocal = () => typeof VERSAO_REDE !== "undefined" ? VERSAO_REDE : (typeof VERSAO_JOGO !== "undefined" ? VERSAO_JOGO : null);
@@ -793,11 +801,8 @@ const Rede = (() => {
   function perfilPresenca() {
     if (!perfilLocal) {
       try { perfilLocal = localStorage.getItem("aldeia-perfil-presenca"); } catch (e) { /* sessão sem armazenamento */ }
-      if (!/^[a-f0-9]{32}$/.test(perfilLocal || "")) {
-        const bytes = new Uint8Array(16);
-        if (globalThis.crypto?.getRandomValues) globalThis.crypto.getRandomValues(bytes);
-        else for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
-        perfilLocal = Array.from(bytes, n => n.toString(16).padStart(2, "0")).join("");
+      if (!idValido(perfilLocal)) {
+        perfilLocal = gerarId();
         try { localStorage.setItem("aldeia-perfil-presenca", perfilLocal); } catch (e) { /* apenas nesta sessão */ }
       }
     }
@@ -815,7 +820,7 @@ const Rede = (() => {
     const Ws = typeof WebSocket !== "undefined" ? WebSocket : null;
     if (!Ws || !url) throw new Error("Sem WebSocket neste ambiente.");
     try { const u = new URL(url); urlBase = (u.protocol === "wss:" ? "https://" : "http://") + u.host; } catch (e) { urlBase = ""; }
-    const fila = [], info = { codigo: null, voce: null, semente: null, chave: null, jogadores: [], partida: null, chat: [], casasCampeonato: 0, alinharAte: null, alinhadoEnviado: false, esperandoSeguir: false, progressoOutro: null };
+    const fila = [], info = { codigo: null, voce: null, semente: null, chave: null, jogadores: [], partida: null, chat: [], casasCampeonato: 0, alinharAte: null, alinhadoEnviado: false, esperandoSeguir: false, progressoOutro: null, fluxoTurnos: null };
     let ws = null, fechadoDePropósito = false, tentativas = 0, voltarPedido = null, mundo = null, ultimoProgresso = 0;
     let resolverAbandono = null, resultado = null;
     let proximaTentativa = null, pulso = null, desconectouEm = null, ultimaResposta = 0, sondagemEm = null, entradaEm = null;
@@ -823,11 +828,77 @@ const Rede = (() => {
     const mandar = m => { if (info.encerrada || info.reconstruindo) return false; const t = JSON.stringify(m); if (ws?.readyState === 1 && (!voltarPedido || info.retomada)) { ws.send(t); return true; }
       if (!voltarPedido) fila.push(t);
       return false; };
+    const ordensPendentes = new Map();
+    let chaveFilaOrdens = null, enviosDeOrdem = [];
+    function guardarOrdensPendentes() {
+      if (!chaveFilaOrdens) return;
+      try {
+        if (!ordensPendentes.size) sessionStorage.removeItem(chaveFilaOrdens);
+        else sessionStorage.setItem(chaveFilaOrdens, JSON.stringify([...ordensPendentes.values()].map(p => p.mensagem)));
+      } catch (e) { /* conserva a fila em memória durante reconexões */ }
+    }
+    function prepararFilaOrdens(codigo, chave) {
+      const novaChave = "aldeia-ordens-online:" + codigo + ":" + chave;
+      if (novaChave === chaveFilaOrdens) return;
+      ordensPendentes.clear();
+      chaveFilaOrdens = novaChave;
+      let dados;
+      try { dados = JSON.parse(sessionStorage.getItem(chaveFilaOrdens)); }
+      catch (e) { return; }
+      if (!Array.isArray(dados)) return;
+      for (const m of dados.slice(0, MAX_ORDENS_PENDENTES)) {
+        if (m?.t === "ordem" && idValido(m.id) && ProtocoloRede.validar(m.ordem)) ordensPendentes.set(m.id, { mensagem: m });
+      }
+    }
+    function enviarOrdensPendentes() {
+      if (!info.retomada || info.esperandoSeguir || info.adotando || info.partida?.espera || info.partida?.falhaSimulacao || ws?.readyState !== 1) return;
+      const agora = Date.now();
+      enviosDeOrdem = enviosDeOrdem.filter(t => agora - t < 1000);
+      for (const p of ordensPendentes.values()) {
+        if (enviosDeOrdem.length >= MAX_ENVIOS_ORDENS) break;
+        if (p.socket === ws && agora < p.reenviarEm) continue;
+        if (!mandar(p.mensagem)) break;
+        p.socket = ws;
+        p.reenviarEm = agora + PRAZO_ORDEM_MS;
+        enviosDeOrdem.push(agora);
+      }
+    }
+    function enfileirarOrdem(ordem) {
+      if (!voltarPedido) return mandar({ t: "ordem", ordem });
+      if (info.encerrada || info.reconstruindo || ordensPendentes.size >= MAX_ORDENS_PENDENTES) return false;
+      if (!ProtocoloRede.validar(ordem)) return false;
+      let id;
+      do { id = gerarId(); } while (ordensPendentes.has(id));
+      const mensagem = { t: "ordem", id, ordem };
+      const texto = JSON.stringify(mensagem);
+      const bytes = typeof TextEncoder === "function" ? new TextEncoder().encode(texto).length : texto.length * 3;
+      if (bytes > MAX_MENSAGEM_ORDEM) return false;
+      ordensPendentes.set(id, { mensagem });
+      guardarOrdensPendentes();
+      enviarOrdensPendentes();
+      return true;
+    }
+    function receberOrdemResultado(m) {
+      const p = ordensPendentes.get(m.id);
+      if (!p) return;
+      if (m.estado === "aguarde") {
+        p.reenviarEm = Date.now() + PRAZO_ORDEM_MS;
+        return;
+      }
+      if (m.estado !== "recusada" && (m.estado !== "confirmada" || !Number.isSafeInteger(m.turno) || m.turno < 0)) return;
+      ordensPendentes.delete(m.id);
+      guardarOrdensPendentes();
+      if (m.estado === "recusada" && typeof showToast === "function") showToast(String(m.motivo || "A ordem foi recusada."));
+      enviarOrdensPendentes();
+    }
     function encerrar(m) {
       info.encerrada = true; info.esperandoSeguir = true;
       info.motivoFim = m.mensagem || (m.motivo === "abandono" ? "O adversário abandonou a partida." : "Fim de partida.");
       info.partida?.interromper(); fechadoDePropósito = true; pararRecuperacao();
-      if (!m.podeRetomar) try { localStorage.removeItem("aldeia-partida-online"); } catch (e) { /* sem armazenamento */ }
+      if (!m.podeRetomar) {
+        ordensPendentes.clear(); guardarOrdensPendentes();
+        try { localStorage.removeItem("aldeia-partida-online"); } catch (e) { /* sem armazenamento */ }
+      }
     }
     let falhaReportada = null, falhaReportadaEm = 0;
     function avisarFalhaSimulacao(passo, msg) {
@@ -1091,6 +1162,7 @@ const Rede = (() => {
             else if (m.t === "voltou") { info.caiuEm = null; info.motivoDesconexao = null; info.versaoEsperada = null; } break;
           case "pong":
             if (info.retomada && m.jogadores) info.jogadores = m.jogadores;
+            if (m.fluxoTurnos !== undefined) info.fluxoTurnos = m.fluxoTurnos;
             if (Number.isSafeInteger(m.ate)) {
               ultimoTurnoServidor = Math.max(ultimoTurnoServidor, m.ate);
               pedirFaltantes();
@@ -1100,6 +1172,7 @@ const Rede = (() => {
             const sala = salaDaURL();
             if (sala && (sala.semente !== m.semente || sala.eu !== m.voce)) { reconstruir(m); return; }
             info.retomada = true; entradaEm = null;
+            info.fluxoTurnos = m.fluxoTurnos ?? null;
             info.recuperandoSala = m.recuperando === true;
             desconectouEm = null;
             alinhamento = null;
@@ -1115,8 +1188,11 @@ const Rede = (() => {
             if (m.base && info.baseAdotada !== m.base.passo && info.partida) { info.partida.espera = true; info.baseAPegar = m.base.turno; }
             receberHistorico(m);
             if (m.base && info.baseAdotada !== m.base.passo) { info.copiando = true; adotarBase(m.base); }
+            enviarOrdensPendentes();
             break;
           }
+          case "ordem-resultado": receberOrdemResultado(m); break;
+          case "fluxo-turnos": info.fluxoTurnos = m.estado ?? null; break;
           case "faltantes": receberHistorico(m); break;
           case "turno": receberTurno(m.n, m.ordens); break;
           case "alinhar":
@@ -1133,6 +1209,7 @@ const Rede = (() => {
             if (info.partida) info.partida.limiteAlinhamento = null;
             info.jogadores = m.jogadores || info.jogadores; info.alinharAte = null; info.esperandoSeguir = false; info.progressoOutro = null; info.copiando = false; info.recuperandoSala = false;
             if (resultado) mandar(resultado);
+            enviarOrdensPendentes();
             if (typeof Multijogador !== "undefined") Multijogador.dessinc = false;
             break;
           case "fim":
@@ -1179,6 +1256,7 @@ const Rede = (() => {
       voltar(codigo, chave) {
         const primeira = !voltarPedido;
         info.chave = chave; voltarPedido = { codigo, chave };
+        prepararFilaOrdens(codigo, chave);
         pedirVolta(ws);
         if (!primeira) return;
         globalThis.addEventListener?.("online", reavaliar);
@@ -1193,6 +1271,7 @@ const Rede = (() => {
           }
           pedirFaltantes();
           verificarAlinhamento();
+          enviarOrdensPendentes();
           if (socket !== ws || info.encerrada) return;
           if (agora - ultimaResposta >= SEM_RESPOSTA_MS) sondagemEm ??= agora;
           // Ao voltar de uma suspensão, dê ao socket uma sondagem nova antes de trocá-lo.
@@ -1216,7 +1295,7 @@ const Rede = (() => {
       chat: texto => mandar({ t: "chat", texto }),
       kitCampeonato: tipo => mandar({ t: "kit-campeonato", tipo }),
       casaCampeonato: (x, y) => mandar({ t: "casa-campeonato", x, y }),
-      ordem: ordem => mandar({ t: "ordem", ordem }),
+      ordem: enfileirarOrdem,
       hash: (passo, h) => mandar({ t: "hash", passo, h }),
       progresso: fracao => { const agora = Date.now(); if (agora - ultimoProgresso > 300) { ultimoProgresso = agora; mandar({ t: "progresso", fracao }); } },
       verificarAlinhamento,
@@ -31068,7 +31147,7 @@ if (!(typeof Lockstep !== "undefined" && Lockstep.ativo)) {
 // =========================================================
 const VERSAO_JOGO = "V187";
 // Atualizar quando mudarem o protocolo ou as regras que os clientes simulam em conjunto.
-const VERSAO_REDE = "V187-sincronia-3";
+const VERSAO_REDE = "V187-sincronia-4";
 const VERSAO_SAVE = "V187"; // V191 mantém o formato e lê partidas locais da V187.
 const SAVE = { banco: "aldeia-cc", loja: "saves", chave: "continuar", autosave: 120, manter: new Set(["decos", "listeners"]),
   // classes que são só "máquina" (filas de caminho, áreas de trabalho): ficam as da partida nova, vazias
@@ -32939,6 +33018,10 @@ const Multijogador = (() => {
       mostrarCarga(.99, resta !== null ? "Se ele não voltar em " + resta + " s, você vence por abandono." : "A partida começa assim que ele entrar.", "Esperando o adversário ficar online…");
       return true;
     }
+    if (info.fluxoTurnos === "gravacao" || info.fluxoTurnos === "sem-turnos") {
+      mostrarCarga(.99, "A sala está aguardando o servidor voltar a enviar turnos. A partida continua automaticamente.", "Partida pausada no servidor");
+      return true;
+    }
     if (p.falhaSimulacao) {
       mostrarCarga(.99, "Recuperando o estado da partida com o servidor.", "Restaurando a partida…");
       return true;
@@ -32976,7 +33059,7 @@ const Multijogador = (() => {
     const on = conexoes(), info = r?.info;
     const falta = p.passosDisponiveis;
     const ajustando = !on.eu || !on.outro || info?.esperandoSeguir || info?.adotando || p.pedindoFalta ||
-      p.falhaSimulacao || falta > 12 || Multijogador.dessinc;
+      info?.fluxoTurnos || p.falhaSimulacao || falta > 12 || Multijogador.dessinc;
     if (ajustando) interrupcaoEm ??= performance.now();
     else interrupcaoEm = null;
     const breve = !recentrar && ajustando && !on.versaoIncompativel && performance.now() - interrupcaoEm < JANELA_DISCRETA_MS;

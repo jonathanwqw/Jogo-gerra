@@ -31772,7 +31772,7 @@ const Multijogador = (() => {
     if (estadoTela === "conectando") { p.innerHTML = `<p class="mi-texto">Conectando ao servidor…</p>` + btn("mp-cancelar", "Cancelar"); return; }
     if (estadoTela === "saguao") {
       const conv = recebidos.map(c => `<li class="mp-convite">⚔️ <b>${esc(c.de.nome)}</b> te desafiou!<span>${mini("mp-aceitar:" + c.cid, "Aceitar", "ok")}${mini("mp-recusar:" + c.cid, "Recusar")}</span></li>`).join("");
-      const lista = quemOnline.length ? quemOnline.map(j => `<li>🛡️ ${esc(j.nome)}<span>${[...enviados.values()].includes(j.id) ? "<i>convite enviado…</i>" : mini("mp-convidar:" + j.id, "Desafiar", "ok")}</span></li>`).join("")
+      const lista = quemOnline.length ? quemOnline.map(j => `<li>🛡️ ${esc(j.nome)}<span>${j.jogando ? '<i>Jogando</i><button type="button" class="mp-mini" disabled>Desafiar</button>' : [...enviados.values()].includes(j.id) ? "<i>convite enviado…</i>" : mini("mp-convidar:" + j.id, "Desafiar", "ok")}</span></li>`).join("")
         : `<li class="mp-vazio">Ninguém online agora. Chame um amigo para abrir o jogo e entrar em Multijogador.</li>`;
       p.innerHTML = `<p class="mi-texto">Você está online como <b>${esc(meuNome)}</b></p>` +
         (aviso ? `<p class="mi-aviso">${esc(aviso)}</p>` : "") +
@@ -31974,7 +31974,7 @@ const Multijogador = (() => {
 .mp-lista li{display:flex;align-items:center;justify-content:space-between;gap:8px}.mp-lista li span{display:flex;gap:6px;flex:none}.mp-lista i{color:#c2ad86;font-size:12px}
 .mp-convite{background:#5a2a1a99!important;border-color:#f2d08a!important;animation:mp-pisca 1s ease-in-out 3}@keyframes mp-pisca{50%{filter:brightness(1.5)}}
 .mp-vazio{color:#c2ad86!important;font-size:13px!important;justify-content:center!important;text-align:center}
-.mp-mini{padding:5px 10px;border:2px solid #0c0704;border-radius:4px;background:#6b5539;color:#fff;font:700 13px/1 system-ui,sans-serif;cursor:pointer}.mp-mini.ok{background:linear-gradient(#e9c66f,#b9832f);color:#2a1808}
+.mp-mini{padding:5px 10px;border:2px solid #0c0704;border-radius:4px;background:#6b5539;color:#fff;font:700 13px/1 system-ui,sans-serif;cursor:pointer}.mp-mini:disabled{background:#525257;color:#ddd;cursor:default}.mp-mini.ok{background:linear-gradient(#e9c66f,#b9832f);color:#2a1808}
 .mp-codigo-box{margin:8px 0;color:#f4e8c8;font-size:13px}.mp-codigo-box summary{cursor:pointer;color:#c2ad86;margin-bottom:6px}
 .mp-carga{position:fixed;inset:0;z-index:400;display:grid;place-items:center;background:radial-gradient(#2a1d11f0,#0c0704fa);touch-action:none}.mp-carga[hidden]{display:none}
 .mp-carga-caixa{width:min(360px,86vw);padding:22px 20px;border:3px solid #0c0704;border-radius:10px;background:#3a2a18;box-shadow:inset 0 0 0 2px #e8c27a44,0 10px 30px #000c;text-align:center;color:#f4e8c8}

@@ -88,7 +88,7 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
     if (sala.jogadores.length >= MAX_JOGADORES) return enviar(ws, { t: "erro", motivo: "Sala cheia." });
     if (sala.estado !== "esperando") return enviar(ws, { t: "erro", motivo: "A partida já começou." });
     const usados = new Set(sala.jogadores.map(j => j.numero));
-    const jogador = { numero: [1, 2].find(n => !usados.has(n)), nome: String(nome || "Jogador").slice(0, 20), ws, pronto: false, chave: crypto.randomBytes(12).toString("hex"), saiuEm: null, ordens: [], versao: ws.versao || null, versaoIncompativel: false };
+    const jogador = { numero: [1, 2].find(n => !usados.has(n)), nome: String(nome || "Jogador").slice(0, 20), idVisivel: ws.idSaguao || crypto.randomBytes(8).toString("hex"), ws, pronto: false, chave: crypto.randomBytes(12).toString("hex"), saiuEm: null, ordens: [], versao: ws.versao || null, versaoIncompativel: false };
     sala.jogadores.push(jogador); sala.vaziaDesde = null;
     ws.sala = sala; ws.jogador = jogador;
     enviar(ws, { t: "sala", codigo: sala.codigo, semente: sala.semente, voce: jogador.numero, chave: jogador.chave, jogadores: resumoSala(sala), turnoMs: TURNO_MS });
@@ -100,6 +100,7 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
     sala.estado = "jogando"; sala.turno = 0; for (const j of sala.jogadores) { j.naPartida = false; j.alinhado = false; }
     paraTodos(sala, { t: "comecar", semente: sala.semente, turnoMs: TURNO_MS, jogadores: resumoSala(sala) });
     registrar("partida começou", sala.codigo); anotar(sala, "começou", "semente", sala.semente);
+    avisarSaguao();
     sala.relogio = setInterval(() => fecharTurno(sala), TURNO_MS);
   }
 
@@ -202,6 +203,7 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
       clearTimeout(sala.prazoFoto); anotar(sala, "fim por dessincronia");
       sala.estado = "fim"; sala.alinhamento = null; clearInterval(sala.relogio);
       for (const j of sala.jogadores) j.alinhado = false;
+      avisarSaguao();
       paraTodos(sala, { t: "fim", motivo: "dessincronia", mensagem: "Não foi possível sincronizar as partidas após duas tentativas. A partida foi interrompida para evitar resultados diferentes." });
       return;
     }
@@ -214,6 +216,7 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
     if (sala.estado !== "jogando") return;
     clearTimeout(sala.prazoFoto); sala.esperandoFoto = null;
     sala.estado = "fim"; sala.alinhamento = null; clearInterval(sala.relogio); anotar(sala, "fim:", motivo);
+    avisarSaguao();
     paraTodos(sala, { t: "fim", motivo: "dessincronia", mensagem: "Não foi possível sincronizar as partidas. " + motivo + " A partida foi interrompida para evitar resultados diferentes." });
   }
   // POST /foto: o jogador pedido manda a cópia; GET /foto: os jogadores da sala baixam (gzip).
@@ -300,7 +303,15 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
   const saguao = new Map(); // id -> ws (jogadores no menu, sem partida)
   const convites = new Map(); // cid -> { de, para, criado }
   const livre = ws => aberto(ws) && saguao.has(ws.idSaguao) && !ws.sala;
-  function listaOnline() { return [...saguao.values()].filter(livre).map(w => ({ id: w.idSaguao, nome: w.nome })); }
+  function listaOnline() {
+    const lista = [...saguao.values()].filter(livre).map(w => ({ id: w.idSaguao, nome: w.nome }));
+    // A abertura da partida troca o WebSocket, mas os lugares da sala conservam os jogadores.
+    for (const sala of salas.values()) {
+      if (sala.estado !== "jogando") continue;
+      for (const j of sala.jogadores) lista.push({ id: j.idVisivel, nome: j.nome, jogando: true });
+    }
+    return lista;
+  }
   let avisoAgendado = null;
   function avisarSaguao() { // junta várias mudanças num aviso só
     if (avisoAgendado) return;
@@ -406,9 +417,10 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
     for (const [codigo, sala] of salas) {
       if (sala.estado === "jogando") for (const j of sala.jogadores) if (!j.ws && j.saiuEm && agora - j.saiuEm > ESPERA_VOLTA_MS && sala.estado !== "fim") {
         sala.estado = "fim"; clearInterval(sala.relogio);
+        avisarSaguao();
         paraTodos(sala, { t: "fim", motivo: "abandono", perdedor: j.numero });
       }
-      if ((sala.vaziaDesde && agora - sala.vaziaDesde > SALA_VAZIA_MS) || agora - sala.criada > 6 * 3600_000) { clearInterval(sala.relogio); clearTimeout(sala.prazoFoto); sala.base = null; salas.delete(codigo); registrar("sala removida", codigo); }
+      if ((sala.vaziaDesde && agora - sala.vaziaDesde > SALA_VAZIA_MS) || agora - sala.criada > 6 * 3600_000) { clearInterval(sala.relogio); clearTimeout(sala.prazoFoto); sala.base = null; salas.delete(codigo); avisarSaguao(); registrar("sala removida", codigo); }
     }
   }, 15_000);
 

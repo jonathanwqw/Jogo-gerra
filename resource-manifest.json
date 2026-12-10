@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "075971e193289a12",
+    "version": "a78991795405f7f9",
     "dependencies": []
   },
   {
@@ -951,7 +951,7 @@
     "path": "multijogador.js",
     "type": "other",
     "group": "engine",
-    "version": "cbb8a9f413dfba94",
+    "version": "bea987ce737b8a17",
     "dependencies": []
   },
   {
@@ -4847,7 +4847,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "7fa5246626717c05",
+    "version": "a4aeffe43254eff7",
     "dependencies": []
   },
   {

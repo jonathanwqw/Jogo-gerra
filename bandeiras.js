@@ -210,6 +210,7 @@ const EditorBandeira = (() => {
     if (cmd === "salvar") {
       if (typeof village !== "undefined" && village) village.bandeira = B.normalizar(rc);
       try { localStorage.setItem("aldeia-bandeira", JSON.stringify(B.normalizar(rc))); } catch (e) { /* ok */ }
+      globalThis.dispatchEvent?.(new Event("bandeira-atualizada"));
       tocar("complete"); if (typeof showToast === "function") showToast("Bandeira hasteada no Centro!"); return fechar();
     }
     if (cmd === "png") {

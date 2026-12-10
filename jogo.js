@@ -899,7 +899,7 @@ const panelActions = {
   "pec-abate":()=>{const b=selection.building,n=Math.min(curralCount(b)-(b.pecSlaughter||0),Math.max(1,Math.floor(Number(byId("pec-count").value)||1)));if(n>0){if(!b.pecSlaughter)b.pecTimer=15;b.pecSlaughter=(b.pecSlaughter||0)+n;}else showToast("Sem ovelhas disponíveis.");},
   "pec-upgrade":()=>{const b=selection.building,l=curralLevel(b),cost={madeira:60*l};if(l>=4||b.pecUpgrade||!village.canPay(cost))return showToast("Evolução indisponível.");village.evoluirCurral(b,cost,30*l);},
   bandeira: () => { if (typeof EditorBandeira !== "undefined") EditorBandeira.abrir(); }, // V175
-  "bandeira-sortear": () => { if (typeof Bandeiras === "undefined") return; village.bandeira = Bandeiras.sortear(); try { localStorage.setItem("aldeia-bandeira", JSON.stringify(village.bandeira)); } catch (e) { /* sem armazenamento */ } showToast("Nova bandeira hasteada!"); }, // V176
+  "bandeira-sortear": () => { if (typeof Bandeiras === "undefined") return; village.bandeira = Bandeiras.sortear(); try { localStorage.setItem("aldeia-bandeira", JSON.stringify(village.bandeira)); } catch (e) { /* sem armazenamento */ } globalThis.dispatchEvent?.(new Event("bandeira-atualizada")); showToast("Nova bandeira hasteada!"); }, // V176
   "retirar-aldeoes": () => { const n = village.retirarAldeoes ? village.retirarAldeoes() : 0; showToast(n ? n + (n === 1 ? " aldeão saiu" : " aldeões saíram") + " do Centro e voltaram ao trabalho." : "Ninguém está abrigado no Centro."); }, // V171
   train: () => village.train(),
   "cancel-train": () => village.cancelTrain(),

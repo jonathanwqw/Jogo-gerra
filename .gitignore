@@ -1,2 +1,4 @@
 entregas/
 node_modules/
+
+.historico-presenca.json*

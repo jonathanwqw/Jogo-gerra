@@ -13,6 +13,25 @@ const Rede = (() => {
   let urlBase = null; // http(s)://host do servidor de salas (mesmo host do WebSocket)
   const urlHttp = rota => (urlBase || "") + "/" + rota;
   const versaoLocal = () => (typeof VERSAO_JOGO !== "undefined" ? VERSAO_JOGO : null);
+  let perfilLocal;
+  function perfilPresenca() {
+    if (!perfilLocal) {
+      try { perfilLocal = localStorage.getItem("aldeia-perfil-presenca"); } catch (e) { /* sessão sem armazenamento */ }
+      if (!/^[a-f0-9]{32}$/.test(perfilLocal || "")) {
+        const bytes = new Uint8Array(16);
+        if (globalThis.crypto?.getRandomValues) globalThis.crypto.getRandomValues(bytes);
+        else for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+        perfilLocal = Array.from(bytes, n => n.toString(16).padStart(2, "0")).join("");
+        try { localStorage.setItem("aldeia-perfil-presenca", perfilLocal); } catch (e) { /* apenas nesta sessão */ }
+      }
+    }
+    let bandeira = null;
+    if (typeof Bandeiras !== "undefined") {
+      try { bandeira = JSON.parse(localStorage.getItem("aldeia-bandeira")); } catch (e) { /* usa padrão */ }
+      bandeira = Bandeiras.normalizar(bandeira || Bandeiras.sortear(7));
+    }
+    return { perfil: perfilLocal, bandeira };
+  }
   function conectar(url = urlPadrao(), eventos = {}) {
     const Ws = typeof WebSocket !== "undefined" ? WebSocket : null;
     if (!Ws || !url) throw new Error("Sem WebSocket neste ambiente.");
@@ -108,7 +127,7 @@ const Rede = (() => {
     function pedirVolta(socket) {
       if (!voltarPedido || socket?.readyState !== 1) return;
       const p = info.partida;
-      socket.send(JSON.stringify({ t: "voltar", ...voltarPedido, versao: versaoLocal(), desde: p ? p.turnoRecebido + 1 : 0 }));
+      socket.send(JSON.stringify({ t: "voltar", ...voltarPedido, ...perfilPresenca(), versao: versaoLocal(), desde: p ? p.turnoRecebido + 1 : 0 }));
     }
     function pararRecuperacao() {
       clearTimeout(proximaTentativa); proximaTentativa = null;
@@ -230,7 +249,7 @@ const Rede = (() => {
     abrir();
     return {
       info,
-      ola: nome => mandar({ t: "ola", nome, versao: versaoLocal() }),
+      ola: nome => mandar({ t: "ola", nome, ...perfilPresenca(), versao: versaoLocal() }),
       convidar: id => mandar({ t: "convidar", para: id }),
       responder: (cid, aceito) => mandar({ t: "responder", cid, aceito }),
       criar: nome => mandar({ t: "criar", nome }),
@@ -252,7 +271,7 @@ const Rede = (() => {
           } else if (socket.readyState === 1) socket.send(JSON.stringify({ t: "ping" }));
         }, PULSO_MS);
       },
-      atividade: (tempos, solo = false, nome) => mandar({ t: "atividade", tempos, solo, nome }),
+      atividade: (tempos, solo = false, nome) => mandar({ t: "atividade", tempos, solo, nome, ...perfilPresenca() }),
       abandonar() {
         if (info.encerrada) return Promise.resolve(true);
         if (resolverAbandono) return Promise.resolve(false);
@@ -350,6 +369,14 @@ const Rede = (() => {
   }
   globalThis.addEventListener?.("online", () => {
     if (modoAnterior === "solo") ultimoEnvio = -Infinity;
+  });
+  globalThis.addEventListener?.("bandeira-atualizada", () => {
+    const tempos = temposDeJogo();
+    if (solo?.aberta) solo.atividade(tempos, true, nomeSolo());
+    globalThis.salaAtual?.atividade(tempos);
+  });
+  globalThis.addEventListener?.("storage", evento => {
+    if (evento.key === "aldeia-bandeira") globalThis.dispatchEvent(new Event("bandeira-atualizada"));
   });
   globalThis.addEventListener?.("pagehide", () => atividadeJogo(null, 0, 0));
   globalThis.document?.addEventListener?.("visibilitychange", () => {

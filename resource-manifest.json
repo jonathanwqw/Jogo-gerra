@@ -4,7 +4,7 @@
     "path": ".gitignore",
     "type": "other",
     "group": "engine",
-    "version": "97a8d0df5a9cef07",
+    "version": "890f938133b526fa",
     "dependencies": []
   },
   {
@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "060da37079a72e31",
+    "version": "c04755d2a33a4319",
     "dependencies": []
   },
   {
@@ -156,7 +156,7 @@
     "path": "bandeiras.js",
     "type": "other",
     "group": "engine",
-    "version": "3963cda6412cdb9b",
+    "version": "4369bb342a52d98c",
     "dependencies": []
   },
   {
@@ -625,7 +625,7 @@
     "path": "index-dev.html",
     "type": "other",
     "group": "engine",
-    "version": "27134b081afbab52",
+    "version": "83335cb8e935f8a0",
     "dependencies": [
       "file:manifest.webmanifest",
       "file:icones/icone.svg",
@@ -775,7 +775,7 @@
     "path": "index.html",
     "type": "other",
     "group": "engine",
-    "version": "8b4be57bf14f8609",
+    "version": "fa1ffca5b741ce55",
     "dependencies": [
       "file:manifest.webmanifest",
       "file:icones/icone.svg",
@@ -810,7 +810,7 @@
     "path": "jogo.js",
     "type": "other",
     "group": "engine",
-    "version": "06298d00b26c2933",
+    "version": "e588d083d6101d2e",
     "dependencies": []
   },
   {
@@ -951,7 +951,7 @@
     "path": "multijogador.js",
     "type": "other",
     "group": "engine",
-    "version": "9450cae7a9ba22ad",
+    "version": "9a1ae2dddd6a7581",
     "dependencies": []
   },
   {
@@ -1303,7 +1303,7 @@
     "path": "rede.js",
     "type": "other",
     "group": "engine",
-    "version": "5a949482c1224b0f",
+    "version": "00bfda4f750ec6e4",
     "dependencies": []
   },
   {
@@ -1327,7 +1327,7 @@
     "path": "salvar.js",
     "type": "other",
     "group": "engine",
-    "version": "ce3af270945f2a38",
+    "version": "4ce70c614dac703a",
     "dependencies": []
   },
   {
@@ -4847,7 +4847,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "28da89752999dd4b",
+    "version": "4059e954b88093ce",
     "dependencies": []
   },
   {

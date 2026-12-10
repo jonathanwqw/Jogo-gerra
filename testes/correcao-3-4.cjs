@@ -182,14 +182,14 @@ test('versão incompatível ao retomar: servidor avisa os dois lados e limpa a p
  }finally{await f.close();}
 });
 function clientFixture(){
- const sockets=[],timers=[];
+ const sockets=[],timers=[],intervalos=[];
  class WS{constructor(){this.readyState=1;this.sent=[];sockets.push(this);}send(s){this.sent.push(JSON.parse(s));}close(){this.readyState=3;this.onclose?.();}}
  const storage=()=>{const m=new Map();return {getItem:k=>m.get(k)||null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k)};};
- const ctx=simulation({WebSocket:WS,localStorage:storage(),sessionStorage:storage(),location:{search:'',pathname:'/',reload(){this.reloadCount=(this.reloadCount||0)+1;}},setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length;}});
+ const ctx=simulation({WebSocket:WS,localStorage:storage(),sessionStorage:storage(),location:{search:'',pathname:'/',reload(){this.reloadCount=(this.reloadCount||0)+1;}},setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length;},setInterval:fn=>intervalos.push(fn)});
  vm.runInContext('class Village{}; const events=[];',ctx);
  vm.runInContext(source('rede.js'),ctx);vm.runInContext(source('multijogador.js'),ctx);
  vm.runInContext('const connection=Rede.conectar("ws://localhost/ws",{fim:m=>events.push(m)});const game=connection.jogar(world);globalThis.salaAtual=connection;',ctx);
- const ws=sockets[0];ws.onopen();return {ctx,ws,sockets,timers,send:m=>ws.onmessage({data:JSON.stringify(m)})};
+ const ws=sockets[0];ws.onopen();return {ctx,ws,sockets,timers,intervalos,send:m=>ws.onmessage({data:JSON.stringify(m)})};
 }
 test('cliente recusa seguir sem confirmação e interrompe inclusive avanço direto e novas ordens',()=>{
  for(const conferido of [false,undefined]){
@@ -231,12 +231,29 @@ test('cliente recupera rápido e mantém a sessão pendente durante instabilidad
  vm.runInContext('connection.voltar("ABCD","chave-teste"); const hora=Date.now(); Date.now=()=>hora;',f.ctx);
  f.ws.onclose();
  vm.runInContext('check.equal(Boolean(connection.info.encerrada),false);check.equal(connection.info.retomada,false);check.equal(connection.info.jogadores.length,0)',f.ctx);
- assert.equal(f.timers[0].ms,200);f.timers.shift().fn();
+ assert(f.timers[0].ms>=200&&f.timers[0].ms<300);f.timers.shift().fn();
  const novo=f.sockets.at(-1);novo.onopen();
  assert.equal(novo.sent[0].t,'voltar');assert.equal(novo.sent[0].desde,0);
  f.ws.onclose();assert.equal(f.timers.length,0);
  novo.onmessage({data:JSON.stringify({t:'retomar',codigo:'ABCD',voce:2,turnos:[],jogadores:[{numero:2,naPartida:true}]})});
  vm.runInContext('check.equal(connection.info.retomada,true);check.equal(connection.info.voce,2)',f.ctx);
+});
+test('cliente sonda a conexão após suspensão antes de reconectar',()=>{
+ const f=clientFixture();
+ vm.runInContext('let hora=Date.now(); Date.now=()=>hora; connection.voltar("ABCD","chave-teste"); hora+=30_000;',f.ctx);
+ f.intervalos[0]();
+ assert.equal(f.ws.sent.at(-1).t,'ping');
+ assert.equal(f.ws.readyState,1);
+ f.send({t:'pong'});
+ vm.runInContext('hora+=5_000;',f.ctx);
+ f.intervalos[0]();
+ assert.equal(f.ws.readyState,1);
+ vm.runInContext('hora+=20_000;',f.ctx);
+ f.intervalos[0]();
+ assert.equal(f.ws.readyState,1);
+ vm.runInContext('hora+=10_000;',f.ctx);
+ f.intervalos[0]();
+ assert.equal(f.ws.readyState,3);
 });
 test('cliente só encerra reconexão ao atingir o prazo da sala',()=>{
  const f=clientFixture();
@@ -275,6 +292,12 @@ test('heartbeat remove um socket que parece aberto mas deixou de responder',asyn
   parado.ultimaAtividade-=15_001;
   assert.equal(parado.readyState,1);
   f.tick(5000);
+  assert.equal(parado.readyState,1,'uma sondagem extra antes de fechar');
+  parado.emit('pong');
+  f.tick(5000);
+  assert.equal(parado.readyState,1,'uma resposta tardia preserva a conexão');
+  parado.ultimaAtividade-=15_001;
+  f.tick(5000);f.tick(5000);
   assert.equal(parado.readyState,3);
   const aviso=f.one.messages.at(-1);
   assert.equal(aviso.t,'caiu');

@@ -392,7 +392,7 @@ const Multijogador = (() => {
   // Ao entrar (ou voltar) a partida pode estar adiantada: a simulação alcança por baixo de uma tela de
   // carregamento, sem desenhar o mapa, e só devolve o controle quando estiver em dia.
   const ATRASO_CARREGAR = 60, ORCAMENTO_MS = 30;
-  let carga = null;
+  let carga = null, interrupcaoEm = null;
   function telaCarga() {
     let el = document.getElementById("mp-carga");
     if (!el) {
@@ -438,6 +438,10 @@ const Multijogador = (() => {
       return true;
     }
     if (!on.eu) {
+      if (info.jaConectou && !recentrar) {
+        mostrarCarga(.99, "A conexão com a sala está sendo restabelecida.", "Reconectando…");
+        return true;
+      }
       if (globalThis.salaAtual?.aberta) mostrarCarga(.1, "Aguardando confirmação do servidor…", "Entrando na sala…");
       else if (info.jaConectou) mostrarCarga(.99, "A conexão com a sala está sendo restabelecida.", "Reconectando…");
       else mostrarCarga(.05, "Conectando à sala…", "Carregando a partida…");
@@ -481,7 +485,7 @@ const Multijogador = (() => {
       return true;
     }
     const falta = p.passosDisponiveis;
-    if (!carga && falta > ATRASO_CARREGAR) { carga = { total: falta, feitos: 0 }; recentrar = true; }
+    if (!carga && falta > ATRASO_CARREGAR) carga = { total: falta, feitos: 0 };
     if (carga) {
       const fim = performance.now() + ORCAMENTO_MS;
       while (p.passosDisponiveis > 0 && performance.now() < fim) { const f = p.avancar(8); if (!f) break; carga.feitos += f; }
@@ -491,6 +495,12 @@ const Multijogador = (() => {
       if (p.passosDisponiveis > 0) { mostrarCarga(fracao, "Alcançando o que aconteceu: " + Math.round(Lockstep.numeroPasso * Lockstep.PASSO) + " s de jogo"); return true; }
       carga = null; r?.progresso?.(1); r?.verificarAlinhamento?.();
     }
+    const on = conexoes(), info = r?.info;
+    const oscilando = !recentrar && (!on.eu || !on.outro) && !on.versaoIncompativel && !info?.copiando;
+    if (oscilando) {
+      interrupcaoEm ??= performance.now();
+      if (performance.now() - interrupcaoEm < 1250) return true;
+    } else interrupcaoEm = null;
     if (telaDeEspera(p)) { if (p.passosDisponiveis > 0) p.avancar(6); r?.verificarAlinhamento?.(); return true; }
     esconderCarga();
     const antes = village.time;
@@ -513,7 +523,8 @@ const Multijogador = (() => {
       if (EU === 2 && MUNDO?.result && !village.result) village.result = /^Vitória/.test(MUNDO.result) ? "Derrota. Seu Centro da Cidade foi destruído." : "Vitória! Você destruiu o Centro da Cidade do adversário.";
       const on = conexoes();
       const atras = Lockstep.partidaAtual ? Lockstep.partidaAtual.passosDisponiveis : 0;
-      el.innerHTML = `🌐 Sala <b>${esc(s.codigo)}</b> · ${Multijogador.eu === 2 ? "vila de lá" : "vila de cá"} · ${on.eu && on.outro ? "⚔️ 1 contra 1" : "esperando o adversário"}${atras > 40 ? " · alcançando…" : ""}${Multijogador.dessinc ? ' · <span class="mp-erro">fora de sincronia</span>' : ""}`;
+      el.innerHTML = `🌐 Sala <b>${esc(s.codigo)}</b> · ${Multijogador.eu === 2 ? "vila de lá" : "vila de cá"} · ${(on.eu && on.outro) || (interrupcaoEm !== null && performance.now() - interrupcaoEm < 1250)
+        ? "⚔️ 1 contra 1" : !on.eu ? "conectando à sala" : on.conectandoOutro ? "adversário entrando" : "esperando o adversário"}${atras > 40 ? " · alcançando…" : ""}${Multijogador.dessinc ? ' · <span class="mp-erro">fora de sincronia</span>' : ""}`;
     };
     setInterval(atualizar, 500); atualizar();
   }

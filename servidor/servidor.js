@@ -154,10 +154,18 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
     sala.pendentes.push({ t: "chamar", m: ordem.m, a: ordem.a, j: jogador.numero }); // o servidor carimba quem mandou: ninguém manda pelo outro
   }
 
-  function saiu(ws) {
+  function saiu(ws, motivo) {
     const sala = ws.sala, jogador = ws.jogador;
     if (!sala || !jogador || jogador.ws !== ws) return;
+    const estavaNaPartida = jogador.naPartida;
     jogador.ws = null; jogador.naPartida = false; jogador.saiuEm = Date.now();
+    if (estavaNaPartida) {
+      anotar(sala, "conexão perdida", "jogador", jogador.numero, "motivo", motivo);
+      const recentes = (jogador.quedasRecentes || []).filter(instante => jogador.saiuEm - instante < 60_000);
+      recentes.push(jogador.saiuEm);
+      jogador.quedasRecentes = recentes;
+      if (recentes.length === 3) registrar("conexão instável", sala.codigo, "jogador", jogador.numero, "3 quedas em 1 minuto", motivo);
+    }
     if (sala.estado === "esperando") sala.jogadores = sala.jogadores.filter(j => j !== jogador);
     paraTodos(sala, { t: sala.estado === "jogando" ? "caiu" : "jogadores", numero: jogador.numero, jogadores: resumoSala(sala), esperaMs: ESPERA_VOLTA_MS });
     if (!sala.jogadores.some(j => j.ws)) sala.vaziaDesde = Date.now();
@@ -282,7 +290,7 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
       }
       return enviar(ws, { t: "versao", atual: versao });
     }
-    const anterior = jogador.ws;
+    const anterior = jogador.ws, saiuEm = jogador.saiuEm;
     registrarPerfil(ws, dados, jogador.nome, jogador.tempos);
     jogador.bandeira = ws.bandeira || jogador.bandeira;
     avisarSaguao();
@@ -303,6 +311,8 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
     const base = sala.base && d <= sala.base.turno + 1 ? { turno: sala.base.turno, passo: sala.base.passo } : null; // (o cliente sabe se já adotou esta cópia)
     if (base) d = base.turno + 1;
     enviar(ws, { t: "retomar", codigo: sala.codigo, semente: sala.semente, voce: jogador.numero, turnoMs: TURNO_MS, desde: d, ate: sala.turno - 1, turnos: sala.historico.slice(d, d + LOTE_TURNOS), alinhamentoPendente: Boolean(sala.alinhamento), base, jogadores: resumoSala(sala) });
+    if (sala.inicioConfirmado && anterior !== ws) anotar(sala, "conexão retomada", "jogador", jogador.numero,
+      "foraMs", saiuEm === null ? null : Date.now() - saiuEm, "turnosReenviados", sala.turno - d);
     paraTodos(sala, { t: "voltou", numero: jogador.numero, jogadores: resumoSala(sala) });
     if (sala.alinhamento) {
       sala.alinhamento.hashes.delete(jogador.numero);
@@ -435,10 +445,10 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
   // ------------------------------------------------------------------ WebSocket
   const wss = new WebSocketServer({ server: servidorHttp, path: "/ws", maxPayload: MAX_MENSAGEM });
   wss.on("connection", ws => {
-    ws.ultimaAtividade = Date.now(); ws.on("pong", () => { ws.ultimaAtividade = Date.now(); presenca.pulso(ws); });
+    ws.ultimaAtividade = Date.now(); ws.on("pong", () => { ws.ultimaAtividade = Date.now(); ws.sondagemEm = null; presenca.pulso(ws); });
     ws.on("message", dados => {
       let m; try { m = JSON.parse(dados); } catch (e) { return enviar(ws, { t: "erro", motivo: "Mensagem inválida." }); }
-      ws.ultimaAtividade = Date.now(); presenca.pulso(ws);
+      ws.ultimaAtividade = Date.now(); ws.sondagemEm = null; presenca.pulso(ws);
       const sala = ws.sala, jogador = ws.jogador;
       if (jogador && jogador.ws !== ws) return; // conexão substituída não pode mais emitir ordens
       switch (m && m.t) {
@@ -475,8 +485,8 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
         default: enviar(ws, { t: "erro", motivo: "Pedido desconhecido." });
       }
     });
-    ws.on("error", () => { saiu(ws); ws.terminate(); });
-    ws.on("close", () => { if (ws.idPresenca) { presenca.fecharAcesso(ws); avisarSaguao(); } if (solos.delete(ws)) avisarSaguao(); sairDoSaguao(ws); saiu(ws); });
+    ws.on("error", () => { saiu(ws, "erro de transporte"); ws.terminate(); });
+    ws.on("close", codigo => { if (ws.idPresenca) { presenca.fecharAcesso(ws); avisarSaguao(); } if (solos.delete(ws)) avisarSaguao(); sairDoSaguao(ws); saiu(ws, "WebSocket " + codigo); });
   });
 
   // Heartbeat de transporte funciona também com o navegador em segundo plano.
@@ -484,7 +494,10 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
     const agora = Date.now();
     for (const ws of wss.clients) {
       if (!aberto(ws)) continue;
-      if (agora - ws.ultimaAtividade >= LIMITE_SEM_PONG_MS) { saiu(ws); ws.terminate(); continue; }
+      if (agora - ws.ultimaAtividade >= LIMITE_SEM_PONG_MS) {
+        if (ws.sondagemEm != null && ws.sondagemEm >= ws.ultimaAtividade) { saiu(ws, "sem resposta à sondagem"); ws.terminate(); continue; }
+        ws.sondagemEm = agora;
+      }
       ws.ping();
     }
   }, PING_MS);

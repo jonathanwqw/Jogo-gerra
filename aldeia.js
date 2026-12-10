@@ -681,7 +681,7 @@ const Rede = (() => {
     if (typeof location === "undefined" || !location.host) return null;
     return (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws";
   }
-  const PULSO_MS = 5_000, SEM_RESPOSTA_MS = 15_000, PRAZO_VOLTA_MS = 90_000;
+  const PULSO_MS = 5_000, SEM_RESPOSTA_MS = 15_000, PRAZO_SONDAGEM_MS = 8_000, PRAZO_VOLTA_MS = 90_000;
   let urlBase = null; // http(s)://host do servidor de salas (mesmo host do WebSocket)
   const urlHttp = rota => (urlBase || "") + "/" + rota;
   const versaoLocal = () => typeof VERSAO_REDE !== "undefined" ? VERSAO_REDE : (typeof VERSAO_JOGO !== "undefined" ? VERSAO_JOGO : null);
@@ -712,7 +712,7 @@ const Rede = (() => {
     const fila = [], info = { codigo: null, voce: null, semente: null, chave: null, jogadores: [], partida: null, alinharAte: null, alinhadoEnviado: false, esperandoSeguir: false, progressoOutro: null };
     let ws = null, fechadoDePropósito = false, tentativas = 0, voltarPedido = null, mundo = null, ultimoProgresso = 0;
     let resolverAbandono = null;
-    let proximaTentativa = null, pulso = null, desconectouEm = null, ultimaResposta = 0;
+    let proximaTentativa = null, pulso = null, desconectouEm = null, ultimaResposta = 0, sondagemEm = null;
     const emitir = (nome, dado) => { try { eventos[nome] && eventos[nome](dado, info); } catch (e) { console.warn("evento", nome, e); } };
     const mandar = m => { if (info.encerrada || info.reconstruindo) return false; const t = JSON.stringify(m); if (ws?.readyState === 1 && (!voltarPedido || info.retomada)) { ws.send(t); return true; }
       if (!voltarPedido) fila.push(t);
@@ -728,9 +728,8 @@ const Rede = (() => {
       const p = info.partida; if (info.encerrada || info.reconstruindo || info.adotando || !p || info.alinharAte === null || info.alinhadoEnviado) return;
       if (p.turnoRecebido < info.alinharAte) return;
       if (Lockstep.numeroPasso !== (info.alinharAte + 1) * Lockstep.PASSOS_POR_TURNO) return;
-      info.alinhadoEnviado = true;
       const r = Lockstep.hashEPartes(mundo || p.mundo);
-      mandar({ t: "alinhado", passo: Lockstep.numeroPasso, h: r.h, partes: r.partes });
+      info.alinhadoEnviado = mandar({ t: "alinhado", passo: Lockstep.numeroPasso, h: r.h, partes: r.partes });
     }
     let ultimoTurnoServidor = -1;
     function pedirFaltantes() {
@@ -813,6 +812,7 @@ const Rede = (() => {
     }
     function reavaliar() {
       if (fechadoDePropósito || !voltarPedido) return;
+      sondagemEm = null;
       if (!ws || ws.readyState >= 2) {
         clearTimeout(proximaTentativa); proximaTentativa = null; abrir();
       } else if (ws.readyState === 1) {
@@ -830,7 +830,7 @@ const Rede = (() => {
         const fim = { t: "fim", motivo: "conexao", mensagem };
         encerrar(fim); emitir("fim", fim); return;
       }
-      const espera = Math.min(2000, 200 * 2 ** Math.min(tentativas++, 4));
+      const espera = Math.min(2000, 200 * 2 ** Math.min(tentativas++, 4)) + Math.floor(Math.random() * 100);
       proximaTentativa = setTimeout(() => { proximaTentativa = null; abrir(); }, espera);
       emitir("reconectando", { espera, tentativa: tentativas });
     }
@@ -838,6 +838,8 @@ const Rede = (() => {
       if (fechadoDePropósito || info.encerrada || (ws && ws.readyState <= 1)) return;
       const socket = ws = new Ws(url);
       ultimaResposta = Date.now();
+      sondagemEm = null;
+      if (voltarPedido) info.retomada = false;
       socket.onopen = () => {
         if (socket !== ws) return;
         ultimaResposta = Date.now();
@@ -853,6 +855,7 @@ const Rede = (() => {
         ultimaResposta = Date.now();
         let m; try { m = JSON.parse(typeof ev.data === "string" ? ev.data : String(ev.data)); } catch (e) { return; }
         if (info.encerrada) return;
+        sondagemEm = null;
         switch (m.t) {
           case "copia-presenca": if (typeof DriveJogador !== "undefined") DriveJogador.receberRecibo(m.recibo); break;
           case "sala":
@@ -938,8 +941,11 @@ const Rede = (() => {
         globalThis.document?.addEventListener?.("visibilitychange", aoVoltarParaAba);
         pulso = setInterval(() => {
           const socket = ws;
-          if (!socket) return;
-          if (Date.now() - ultimaResposta >= SEM_RESPOSTA_MS) {
+          if (!socket || globalThis.document?.visibilityState === "hidden") return;
+          const agora = Date.now();
+          if (agora - ultimaResposta >= SEM_RESPOSTA_MS) sondagemEm ??= agora;
+          // Ao voltar de uma suspensão, dê ao socket uma sondagem nova antes de trocá-lo.
+          if (sondagemEm !== null && agora - sondagemEm >= PRAZO_SONDAGEM_MS) {
             tratarQueda(socket);
             try { socket.close(); } catch (e) { /* transporte já caiu */ }
           } else if (socket.readyState === 1) socket.send(JSON.stringify({ t: "ping" }));
@@ -32285,7 +32291,7 @@ const Multijogador = (() => {
   // Ao entrar (ou voltar) a partida pode estar adiantada: a simulação alcança por baixo de uma tela de
   // carregamento, sem desenhar o mapa, e só devolve o controle quando estiver em dia.
   const ATRASO_CARREGAR = 60, ORCAMENTO_MS = 30;
-  let carga = null;
+  let carga = null, interrupcaoEm = null;
   function telaCarga() {
     let el = document.getElementById("mp-carga");
     if (!el) {
@@ -32331,6 +32337,10 @@ const Multijogador = (() => {
       return true;
     }
     if (!on.eu) {
+      if (info.jaConectou && !recentrar) {
+        mostrarCarga(.99, "A conexão com a sala está sendo restabelecida.", "Reconectando…");
+        return true;
+      }
       if (globalThis.salaAtual?.aberta) mostrarCarga(.1, "Aguardando confirmação do servidor…", "Entrando na sala…");
       else if (info.jaConectou) mostrarCarga(.99, "A conexão com a sala está sendo restabelecida.", "Reconectando…");
       else mostrarCarga(.05, "Conectando à sala…", "Carregando a partida…");
@@ -32374,7 +32384,7 @@ const Multijogador = (() => {
       return true;
     }
     const falta = p.passosDisponiveis;
-    if (!carga && falta > ATRASO_CARREGAR) { carga = { total: falta, feitos: 0 }; recentrar = true; }
+    if (!carga && falta > ATRASO_CARREGAR) carga = { total: falta, feitos: 0 };
     if (carga) {
       const fim = performance.now() + ORCAMENTO_MS;
       while (p.passosDisponiveis > 0 && performance.now() < fim) { const f = p.avancar(8); if (!f) break; carga.feitos += f; }
@@ -32384,6 +32394,12 @@ const Multijogador = (() => {
       if (p.passosDisponiveis > 0) { mostrarCarga(fracao, "Alcançando o que aconteceu: " + Math.round(Lockstep.numeroPasso * Lockstep.PASSO) + " s de jogo"); return true; }
       carga = null; r?.progresso?.(1); r?.verificarAlinhamento?.();
     }
+    const on = conexoes(), info = r?.info;
+    const oscilando = !recentrar && (!on.eu || !on.outro) && !on.versaoIncompativel && !info?.copiando;
+    if (oscilando) {
+      interrupcaoEm ??= performance.now();
+      if (performance.now() - interrupcaoEm < 1250) return true;
+    } else interrupcaoEm = null;
     if (telaDeEspera(p)) { if (p.passosDisponiveis > 0) p.avancar(6); r?.verificarAlinhamento?.(); return true; }
     esconderCarga();
     const antes = village.time;
@@ -32406,7 +32422,8 @@ const Multijogador = (() => {
       if (EU === 2 && MUNDO?.result && !village.result) village.result = /^Vitória/.test(MUNDO.result) ? "Derrota. Seu Centro da Cidade foi destruído." : "Vitória! Você destruiu o Centro da Cidade do adversário.";
       const on = conexoes();
       const atras = Lockstep.partidaAtual ? Lockstep.partidaAtual.passosDisponiveis : 0;
-      el.innerHTML = `🌐 Sala <b>${esc(s.codigo)}</b> · ${Multijogador.eu === 2 ? "vila de lá" : "vila de cá"} · ${on.eu && on.outro ? "⚔️ 1 contra 1" : "esperando o adversário"}${atras > 40 ? " · alcançando…" : ""}${Multijogador.dessinc ? ' · <span class="mp-erro">fora de sincronia</span>' : ""}`;
+      el.innerHTML = `🌐 Sala <b>${esc(s.codigo)}</b> · ${Multijogador.eu === 2 ? "vila de lá" : "vila de cá"} · ${(on.eu && on.outro) || (interrupcaoEm !== null && performance.now() - interrupcaoEm < 1250)
+        ? "⚔️ 1 contra 1" : !on.eu ? "conectando à sala" : on.conectandoOutro ? "adversário entrando" : "esperando o adversário"}${atras > 40 ? " · alcançando…" : ""}${Multijogador.dessinc ? ' · <span class="mp-erro">fora de sincronia</span>' : ""}`;
     };
     setInterval(atualizar, 500); atualizar();
   }

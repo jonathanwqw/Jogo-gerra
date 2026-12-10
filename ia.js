@@ -201,6 +201,7 @@ class AIProximity {
       target.hp = 0; target.dead = true;
       owner.workers = owner.workers.filter(w => w !== target);
       this.corpses.push({ x: target.x, y: target.y, kind: "aldeao", team: target.team, face: 1, time: this.time, angle });
+      if (typeof Lockstep !== "undefined" && Lockstep.ativo) this.avisoDeCombate(target, "Um aldeão foi morto!");
       return;
     }
     // O saque de acampamento pertence à aldeia que o destruiu.

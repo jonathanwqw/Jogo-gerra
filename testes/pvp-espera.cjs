@@ -50,7 +50,10 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
   // jogador 1 seleciona um aldeão e move a câmera
   await p1.evaluate(() => { setSelection({ kind: 'workers', workers: [village.workers[0]] }); view.centerOn(40, 34); window.__cam = [view.camera.x, view.camera.y]; });
   // 1) o adversário sai
-  const url2 = p2.url(); await p2.goto('about:blank'); await espera(3000);
+  const url2 = p2.url(); await p2.goto('about:blank');
+  await p1.waitForFunction(() => document.querySelector('#mp-sincronia')?.dataset.estado === 'ajustando');
+  assert.equal((await st(p1)).tela, false, 'o indicador muda antes de bloquear a tela');
+  await p1.getByText('Esperando o adversário ficar online…').waitFor({ timeout: 7000 });
   a = await st(p1); console.log('B saiu   A', JSON.stringify(a));
   assert(a.tela && /ficar online/.test(a.titulo) && a.barra === '99%' && /Adversário.*(fora|sem conexão)/.test(a.status), 'tela de espera nos 99% com o adversário fora');
   const parado = a.passo; await espera(1500); assert.equal((await st(p1)).passo, parado, 'ninguém anda enquanto ele está fora');

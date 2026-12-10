@@ -1452,8 +1452,9 @@ function frameBody(now) {
     if (village.time < 3) mostrarTutorialColeta();
     else tutorialColetaMostrado = true;
   }
+  const resultadoLocal = Lockstep.ativo ? Multijogador.resultadoLocal() : village.result;
   if (typeof Rede !== "undefined") {
-    const modoAtivo = !paused && !hidden && !village.result && !carregandoMP ? (Lockstep.ativo ? "online" : "solo") : null;
+    const modoAtivo = !paused && !hidden && !resultadoLocal && !carregandoMP && (!Lockstep.ativo || !Multijogador.recuperando) ? (Lockstep.ativo ? "online" : "solo") : null;
     Rede.atividadeJogo(modoAtivo, realDt, now);
   }
   const auditUpdate=audit?performance.now()-auditStart:0;
@@ -1462,11 +1463,11 @@ function frameBody(now) {
   const auditDrawStart=audit?performance.now():0;
   if (!carregandoMP) view.draw(selection); // V182: carregando a partida online — a tela de "Carregando" cobre e o mapa não é desenhado
   const auditDraw=audit?performance.now()-auditDrawStart:0;
-  if (village.result && !byId("battle-result")) {
+  if (resultadoLocal && !byId("battle-result")) {
     const result = document.createElement("div");
     result.id = "battle-result";
     result.style.cssText = "position:fixed;inset:0;z-index:1000;display:grid;place-content:center;gap:24px;text-align:center;background:#160f08e8;color:#f6d797;padding:24px;font:700 26px system-ui";
-    const text = document.createElement("p"); uiWrite(text, "textContent", village.result);
+    const text = document.createElement("p"); uiWrite(text, "textContent", resultadoLocal);
     const replay = document.createElement("button"); uiWrite(replay, "textContent", "Jogar novamente");
     replay.onclick = () => location.reload();
     result.append(text, replay); document.body.append(result);

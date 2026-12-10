@@ -209,6 +209,15 @@ Object.assign(Village.prototype, {
     return squad;
   },
 
+  avisoDeCombate(alvo, mensagem, som) {
+    if (typeof Lockstep !== "undefined" && Lockstep.ativo && typeof Multijogador !== "undefined" && Multijogador.mundo) {
+      Multijogador.avisarEntidade(alvo, mensagem, som);
+    } else {
+      if (som) this.sound(som);
+      this.onMessage(mensagem);
+    }
+  },
+
   makeUnit(type, team, x, y) {
     const spec = militarySpec(this,{type,team});
     const unit = {
@@ -682,7 +691,7 @@ Object.assign(Village.prototype, {
     // V62: dano continua interno, sem números flutuantes.
     // Revida quem o atacou, se não tiver outro alvo.
     if (target.isWorker) {
-      if (!target.alarmed) { target.alarmed = true; this.sound("alarm"); this.onMessage("Um aldeão está sendo atacado!"); }
+      if (!target.alarmed) { target.alarmed = true; this.avisoDeCombate(target, "Um aldeão está sendo atacado!", "alarm"); }
       target.threatAt=this.time;
     } else if (from && amount>0 && this.isAlive(from) && this.hostileTo(target,from)) {
       const managed=(target.team==="jogador"||target.team==="rival")&&target.stance!=="ronda";
@@ -733,7 +742,7 @@ Object.assign(Village.prototype, {
       this.clear(target);
       const i = this.workers.indexOf(target);
       if (i >= 0) this.workers.splice(i, 1);
-      this.onMessage("Um aldeão foi morto!");
+      this.avisoDeCombate(target, "Um aldeão foi morto!");
       return;
     }
     const i = this.units.indexOf(target);
@@ -742,8 +751,7 @@ Object.assign(Village.prototype, {
       target.squad.members = target.squad.members.filter(u => u !== target);
       if (!target.squad.members.length) {
         this.squads = this.squads.filter(s => s !== target.squad);
-        this.sound("defeat");
-        this.onMessage(target.squad.name + " foi derrotada.");
+        this.avisoDeCombate(target, target.squad.name + " foi derrotada.", "defeat");
       }
     }
     if (target.team === "fera") this.onMessage("Lobo abatido.");

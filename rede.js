@@ -9,8 +9,8 @@ const Rede = (() => {
     if (typeof location === "undefined" || !location.host) return null;
     return (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws";
   }
-  const PULSO_MS = 5_000, SEM_RESPOSTA_MS = 15_000, PRAZO_SONDAGEM_MS = 8_000, PRAZO_VOLTA_MS = 90_000;
-  const PRAZO_LOTE_MS = 4_000, PRAZO_ENTRADA_MS = 15_000, MAX_PEDIDOS_LOTE = 3;
+  const PULSO_MS = 1_000, SEM_RESPOSTA_MS = 15_000, PRAZO_SONDAGEM_MS = 8_000, PRAZO_VOLTA_MS = 90_000;
+  const PRAZO_LOTE_MS = 1_000, PRAZO_ENTRADA_MS = 15_000, MAX_PEDIDOS_LOTE = 3;
   let urlBase = null; // http(s)://host do servidor de salas (mesmo host do WebSocket)
   const urlHttp = rota => (urlBase || "") + "/" + rota;
   const versaoLocal = () => typeof VERSAO_REDE !== "undefined" ? VERSAO_REDE : (typeof VERSAO_JOGO !== "undefined" ? VERSAO_JOGO : null);
@@ -515,8 +515,6 @@ if (typeof document !== "undefined" && typeof innerWidth === "number" && typeof 
       const r = Rede.conectar(undefined, {
         dessincronia: m => { console.error("Dessincronia no passo", m.passo, m.hashes); if (typeof Multijogador !== "undefined") Multijogador.dessinc = true; },
         fim: m => { if (!m.podeRetomar) try { localStorage.removeItem("aldeia-partida-online"); } catch (e) { /* ok */ } if (typeof showToast === "function") showToast(m.mensagem || (m.motivo === "abandono" ? "O adversário abandonou a partida." : "Fim de partida.")); },
-        caiu: m => typeof showToast === "function" && showToast("O outro jogador caiu. A partida espera por ele."),
-        voltou: m => m.numero !== globalThis.salaAtual?.info.voce && typeof showToast === "function" && showToast("O outro jogador voltou."),
         erro: m => typeof showToast === "function" && showToast(m.motivo)
       });
       try { localStorage.setItem("aldeia-partida-online", JSON.stringify({ busca: location.search, codigo: sala.codigo, chave: sala.chave, eu: sala.eu, quando: Date.now() })); } catch (e) { /* sem armazenamento */ } // V185: para voltar pelo link

@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "1d45c8114d2ec685",
+    "version": "755cdecfcad04846",
     "dependencies": []
   },
   {
@@ -236,7 +236,7 @@
     "path": "combate.js",
     "type": "other",
     "group": "engine",
-    "version": "4b56a560fa414671",
+    "version": "ec6fdc169745e9d0",
     "dependencies": []
   },
   {
@@ -553,7 +553,7 @@
     "path": "ia.js",
     "type": "other",
     "group": "engine",
-    "version": "b92ca50e92344fbd",
+    "version": "426db77016ba2d59",
     "dependencies": []
   },
   {
@@ -811,7 +811,7 @@
     "path": "jogo.js",
     "type": "other",
     "group": "engine",
-    "version": "24fb3bfac64af355",
+    "version": "e9ba132d0a84336a",
     "dependencies": []
   },
   {
@@ -952,7 +952,7 @@
     "path": "multijogador.js",
     "type": "other",
     "group": "engine",
-    "version": "9c132a4f42d73e88",
+    "version": "cee6eca401e28873",
     "dependencies": []
   },
   {
@@ -960,7 +960,7 @@
     "path": "mundo.js",
     "type": "other",
     "group": "engine",
-    "version": "eb24ae369f527c65",
+    "version": "b80e79d1bd06fbc0",
     "dependencies": []
   },
   {
@@ -1304,7 +1304,7 @@
     "path": "rede.js",
     "type": "other",
     "group": "engine",
-    "version": "81299149c5529091",
+    "version": "d81257094102d5d6",
     "dependencies": []
   },
   {
@@ -4848,7 +4848,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "e64c4ef4bbf16aac",
+    "version": "6b5fa61d15404ddf",
     "dependencies": []
   },
   {

@@ -8,6 +8,7 @@ node --test testes/correcao-{1-2,3-4,5-6}.cjs \
 
 if [[ "${1:-}" == --navegador ]]; then
   node testes/pvp-espera.cjs
+  node testes/pvp-avisos.cjs
   node testes/pvp-copia.cjs
   node testes/pvp-campeonato.cjs
 fi

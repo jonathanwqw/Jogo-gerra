@@ -975,8 +975,11 @@ class Village {
         hall.training = hall.queue ? hall.training - WORKER.time : 0;
         const worker = this.spawn();
         hall.workerOrders?.shift()?.onSpawn?.(worker);
-        this.sound("villager");
-        this.onMessage("Um novo aldeão chegou.");
+        if (typeof Lockstep !== "undefined" && Lockstep.ativo) this.onMessage("Um novo aldeão chegou.", "villager");
+        else {
+          this.sound("villager");
+          this.onMessage("Um novo aldeão chegou.");
+        }
       }
     }
     if (this.populationBlocked && !hall.upgrading) {

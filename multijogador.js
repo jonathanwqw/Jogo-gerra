@@ -17,7 +17,20 @@ const Multijogador = (() => {
   const DEVOLVE_ERRO = new Set(["trainSquad", "buyPotion", "placeBuilding", "placeWall", "trainFishingBoat", "comprarIngrediente"]); // a tela mostra o texto se vier string
   // ações sobre tropas rodam no mundo (é lá que vivem tropas e esquadrões); as de economia, na vila de quem mandou
   const NO_MUNDO = new Set(["moveSquad", "attackWith", "stopSquad", "orderMove"]); // posturas e rondas rodam na vila de quem mandou (time certo)
-  let aplicando = false, MUNDO = null, EU = 1, ordemDe = 0;
+  let aplicando = false, MUNDO = null, EU = 1;
+  let ultimoAviso = null;
+  function avisarDoJogador(numero, mensagem, som) {
+    if (numero === EU) ultimoAviso = { mensagem, som };
+  }
+  function avisarEntidade(entidade, mensagem, som) {
+    const equipe = entidade.owner?.dono?.team || entidade.team;
+    if (equipe === "jogador" || equipe === "rival") avisarDoJogador(equipe === "rival" ? 2 : 1, mensagem, som);
+  }
+  function resultadoLocal() {
+    const resultado = MUNDO?.result;
+    if (!resultado || EU === 1) return resultado;
+    return /^Vitória/.test(resultado) ? "Derrota. Seu Centro da Cidade foi destruído." : "Vitória! Você destruiu o Centro da Cidade do adversário.";
+  }
 
   // ------------------------------------------------------------------ referências
   function ref(v, x) {
@@ -112,9 +125,9 @@ const Multijogador = (() => {
     if (o.m === "placeWall") args[5] = args[5] || [];
     if (o.m === "trainSquad") args[2] = null; // financiamento externo é exclusivo da simulação
     if (o.m === "evoluirCurral") args.length = 1; // custo e duração são do motor
-    aplicando = true; ordemDe = o.j;
+    aplicando = true;
     try { lado[o.m](...args); return true; }
-    finally { aplicando = false; ordemDe = 0; }
+    finally { aplicando = false; }
   };
   function validarExecucao(v, j, m, a) {
     const mine = j === 2 ? v.rival : v, team = j === 2 ? "rival" : "jogador";
@@ -173,12 +186,9 @@ const Multijogador = (() => {
     MUNDO = mundo; EU = eu === 2 ? 2 : 1;
     if (typeof LOCKSTEP_DEPURAR !== "undefined" && LOCKSTEP_DEPURAR) { const up = mundo.update; mundo.update = function (dt) { if (!Lockstep.dentro) (globalThis.__updFora || (globalThis.__updFora = [])).push(dt + " " + new Error().stack.split("\n").slice(2, 8).map(l => l.trim().replace(/\(?https?:\/\/[^/]+\/aldeia\.js:(\d+):\d+\)?/, "@$1")).join(" < ")); return up.call(this, dt); }; }
     if (mundo.ai) mundo.ai.update = () => {}; // sem IA: a vila de lá é de gente
-    // V186: cada aviso do topo vai só para o dono — a vila de cá é do jogador 1, a de lá do 2;
-    // um aviso que nasce de uma ordem vai para quem deu a ordem
-    if (typeof showToast === "function") {
-      mundo.onMessage = msg => { if ((ordemDe || 1) === EU) showToast(msg); };
-      if (mundo.rival) mundo.rival.onMessage = msg => { if (EU === 2) showToast(msg); };
-    }
+    // O dono do aviso é a vila que emite o evento, inclusive em tarefas que terminam depois da ordem.
+    mundo.onMessage = (mensagem, som) => avisarDoJogador(1, mensagem, som);
+    if (mundo.rival) mundo.rival.onMessage = (mensagem, som) => avisarDoJogador(2, mensagem, som);
     interceptar(mundo); if (mundo.rival) { interceptar(mundo.rival); mundo.rival.humano = true; } // a vila de lá segue as regras de jogador
     // V181: cada jogador ganha a sua vila do Comandante, simples (6 aldeões coletando, casinhas, sem IA),
     // a do jogador 1 perto da vila de cá e a do 2 na posição espelhada, perto da vila de lá
@@ -446,8 +456,18 @@ const Multijogador = (() => {
   // ------------------------------------------------------------------ V182: "Carregando…" em vez de mostrar a partida acelerada
   // Ao entrar (ou voltar) a partida pode estar adiantada: a simulação alcança por baixo de uma tela de
   // carregamento, sem desenhar o mapa, e só devolve o controle quando estiver em dia.
-  const ATRASO_CARREGAR = 60, ORCAMENTO_MS = 30;
-  let carga = null, interrupcaoEm = null;
+  const ATRASO_CARREGAR = 60, ORCAMENTO_MS = 30, JANELA_DISCRETA_MS = 3000;
+  let carga = null, interrupcaoEm = null, estadoSincronia = "ajustando";
+  function alcancar(p, orcamento, maximo) {
+    const limite = performance.now() + orcamento;
+    let feitos = 0;
+    while (p.passosDisponiveis > 0 && feitos < maximo && performance.now() < limite) {
+      const n = p.avancar(Math.min(8, maximo - feitos));
+      if (!n) break;
+      feitos += n;
+    }
+    return feitos;
+  }
   function telaCarga() {
     let el = document.getElementById("mp-carga");
     if (!el) {
@@ -524,6 +544,10 @@ const Multijogador = (() => {
       else mostrarCarga(.99, "Conferindo se as duas partidas estão iguais…", "Conferindo a partida…");
       return true;
     }
+    if (p.pedindoFalta) {
+      mostrarCarga(.99, "Buscando no servidor os turnos que faltam.", "Recuperando a sincronia…");
+      return true;
+    }
     if (p.turnoRecebido < 0) { mostrarCarga(.05, "Conectando à sala…", "Carregando a partida…"); return true; }
     return false;
   }
@@ -531,6 +555,7 @@ const Multijogador = (() => {
   function avancarNaTela(p) {
     const r = globalThis.salaAtual;
     if (r?.info?.encerrada) {
+      estadoSincronia = "pausada";
       p.interromper();
       mostrarCarga(1, r.info.motivoFim || "A partida foi interrompida.", "Partida encerrada");
       if (typeof document !== "undefined") {
@@ -543,23 +568,30 @@ const Multijogador = (() => {
       }
       return true;
     }
+    const on = conexoes(), info = r?.info;
     const falta = p.passosDisponiveis;
+    const ajustando = !on.eu || !on.outro || info?.esperandoSeguir || info?.adotando || p.pedindoFalta ||
+      falta > 12 || Multijogador.dessinc;
+    if (ajustando) interrupcaoEm ??= performance.now();
+    else interrupcaoEm = null;
+    const breve = !recentrar && ajustando && !on.versaoIncompativel && performance.now() - interrupcaoEm < JANELA_DISCRETA_MS;
+    estadoSincronia = !ajustando ? "estavel" : breve || on.eu && on.outro ? "ajustando" : "pausada";
+    if (breve) {
+      // Só executa turnos contíguos já recebidos. O mapa permanece visível mesmo se não houver turnos.
+      alcancar(p, 8, 32);
+      r?.verificarAlinhamento?.();
+      esconderCarga();
+      return false;
+    }
     if (!carga && falta > ATRASO_CARREGAR) carga = { total: falta, feitos: 0 };
     if (carga) {
-      const fim = performance.now() + ORCAMENTO_MS;
-      while (p.passosDisponiveis > 0 && performance.now() < fim) { const f = p.avancar(8); if (!f) break; carga.feitos += f; }
+      carga.feitos += alcancar(p, ORCAMENTO_MS, 160);
       carga.total = Math.max(carga.total, carga.feitos + p.passosDisponiveis);
       const fracao = carga.total ? carga.feitos / carga.total : 1;
       r?.progresso?.(fracao); // o adversário vê a sua porcentagem
       if (p.passosDisponiveis > 0) { mostrarCarga(fracao, "Alcançando o que aconteceu: " + Math.round(Lockstep.numeroPasso * Lockstep.PASSO) + " s de jogo"); return true; }
       carga = null; r?.progresso?.(1); r?.verificarAlinhamento?.();
     }
-    const on = conexoes(), info = r?.info;
-    const oscilando = !recentrar && (!on.eu || !on.outro) && !on.versaoIncompativel && !info?.copiando;
-    if (oscilando) {
-      interrupcaoEm ??= performance.now();
-      if (performance.now() - interrupcaoEm < 1250) return true;
-    } else interrupcaoEm = null;
     if (telaDeEspera(p)) { if (p.passosDisponiveis > 0) p.avancar(6); r?.verificarAlinhamento?.(); return true; }
     esconderCarga();
     const antes = village.time;
@@ -653,12 +685,23 @@ const Multijogador = (() => {
     const s = Rede.salaDaURL(); if (!s) return;
     const el = document.createElement("div"); el.id = "mp-selo"; el.className = "mp-selo"; el.setAttribute("aria-live", "polite");
     document.body.appendChild(el);
+    const wifi = document.createElement("div");
+    wifi.id = "mp-sincronia"; wifi.setAttribute("role", "status");
+    wifi.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 8a15 15 0 0 1 20 0M5 12a10 10 0 0 1 14 0M8 16a6 6 0 0 1 8 0"/><circle cx="12" cy="20" r="1" fill="currentColor" stroke="none"/></svg>';
+    const descricoes = { estavel: "Partida em sincronia", ajustando: "Ajustando sincronia", pausada: "Sincronia interrompida" };
+    document.body.appendChild(wifi);
+    el.innerHTML = `🌐 Sala <b>${esc(s.codigo)}</b> · ${EU === 2 ? "vila de lá" : "vila de cá"}`;
     const atualizarSocial = painelDaPartida();
     const atualizar = () => {
       atualizarSocial();
       // fim de partida visto do lado de lá: a vitória de um é a derrota do outro
       if (MUNDO?.result) { try { localStorage.removeItem("aldeia-partida-online"); } catch (e) { /* ok */ } } // V185: acabou, não há para onde voltar
-      if (EU === 2 && MUNDO?.result && !village.result) village.result = /^Vitória/.test(MUNDO.result) ? "Derrota. Seu Centro da Cidade foi destruído." : "Vitória! Você destruiu o Centro da Cidade do adversário.";
+      if (ultimoAviso && estadoSincronia === "estavel" && typeof showToast === "function") {
+        const { mensagem, som } = ultimoAviso;
+        ultimoAviso = null;
+        showToast(mensagem);
+        if (som && typeof sound !== "undefined") sound.ui(som);
+      }
       const resultado = document.getElementById("battle-result");
       if (resultado && globalThis.salaAtual?.info.ganhouTrofeu && !resultado.querySelector(".mp-trofeu")) {
         const trofeu = document.createElement("p");
@@ -667,12 +710,13 @@ const Multijogador = (() => {
         trofeu.textContent = ["🏆 +1 troféu", casasGanhas ? "+" + casasGanhas + " casas" : "", ...(kitsGanhos || [])].filter(Boolean).join(" · ");
         resultado.insertBefore(trofeu, resultado.querySelector("button"));
       }
-      const on = conexoes();
-      const atras = Lockstep.partidaAtual ? Lockstep.partidaAtual.passosDisponiveis : 0;
-      el.innerHTML = `🌐 Sala <b>${esc(s.codigo)}</b> · ${Multijogador.eu === 2 ? "vila de lá" : "vila de cá"} · ${(on.eu && on.outro) || (interrupcaoEm !== null && performance.now() - interrupcaoEm < 1250)
-        ? "⚔️ 1 contra 1" : !on.eu ? "conectando à sala" : on.conectandoOutro ? "adversário entrando" : "esperando o adversário"}${atras > 40 ? " · alcançando…" : ""}${Multijogador.dessinc ? ' · <span class="mp-erro">fora de sincronia</span>' : ""}`;
+      if (wifi.dataset.estado !== estadoSincronia) {
+        wifi.dataset.estado = estadoSincronia;
+        wifi.title = descricoes[estadoSincronia];
+        wifi.setAttribute("aria-label", wifi.title);
+      }
     };
-    setInterval(atualizar, 500); atualizar();
+    setInterval(atualizar, 200); atualizar();
   }
   if (typeof document !== "undefined" && typeof innerWidth === "number") {
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", selo); else setTimeout(selo, 0);
@@ -767,7 +811,12 @@ const Multijogador = (() => {
 .mp-carga-status{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:6px;text-align:left}.mp-carga-status li{display:flex;align-items:center;gap:8px;padding:7px 9px;border:1px solid #9a9a9a39;border-radius:7px;background:#191919;color:#f2f2f2;font-size:13px}.mp-carga-status li b{margin-left:auto;text-align:right}
 .mp-carga-status li i{width:8px;height:8px;border-radius:50%;flex:none}.mp-carga-status li.on i{background:#79ecaa}.mp-carga-status li.off i{background:#ff8791}.mp-carga-status li.on b{color:#a8ecc9}.mp-carga-status li.off b{color:#ffacb4}
 .mp-volta .mi-b{margin-top:14px;width:100%}.mp-volta .mp-mini{margin-top:10px}
-.mp-selo{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:60;padding:5px 12px;border:1px solid #a8a8a855;border-radius:8px;background:#232323e8;color:#f2f2f2;font:600 13px/1.2 system-ui,sans-serif;pointer-events:none;white-space:nowrap}.mp-selo b{color:#d6d6d6;letter-spacing:.1em}.mp-erro{color:#ff9fa8}
+.mp-selo{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:60;padding:5px 12px;border:1px solid #a8a8a855;border-radius:8px;background:#232323e8;color:#f2f2f2;font:600 13px/1.2 system-ui,sans-serif;pointer-events:none;white-space:nowrap}.mp-selo b{color:#d6d6d6;letter-spacing:.1em}
+#mp-sincronia{position:fixed;top:calc(9px + env(safe-area-inset-top,0px));right:calc(10px + env(safe-area-inset-right,0px));z-index:61;display:grid;place-items:center;width:29px;height:29px;border:1px solid #8184818a;border-radius:8px;background:#171917ee;color:#ffc66d;pointer-events:none}
+#mp-sincronia svg{width:19px;height:19px}
+#mp-sincronia[data-estado="estavel"]{color:#7af2a6}
+#mp-sincronia[data-estado="pausada"]{color:#ff9090}
+.mp-erro{color:#ff9fa8}
 @keyframes mp-entrada{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
 @keyframes mp-chegada{from{opacity:.45;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
 @keyframes mp-pulso{50%{opacity:.45;transform:translateY(-5px)}}
@@ -803,5 +852,5 @@ const Multijogador = (() => {
   }
   if (typeof document !== "undefined" && typeof innerWidth === "number") { if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", procurarPartidaGuardada); else setTimeout(procurarPartidaGuardada, 0); }
 
-  return { acao, caixasTempo, ref, desref, METODOS, preparar, minhaVila, get mundo() { return MUNDO; }, get eu() { return EU; }, dessinc: false };
+  return { acao, caixasTempo, ref, desref, METODOS, preparar, minhaVila, avisarEntidade, resultadoLocal, get recuperando() { return estadoSincronia !== "estavel"; }, get mundo() { return MUNDO; }, get eu() { return EU; }, dessinc: false };
 })();

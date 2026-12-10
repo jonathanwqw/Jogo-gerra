@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "755cdecfcad04846",
+    "version": "974f37eed20d7a86",
     "dependencies": []
   },
   {
@@ -236,7 +236,7 @@
     "path": "combate.js",
     "type": "other",
     "group": "engine",
-    "version": "ec6fdc169745e9d0",
+    "version": "7320cc0502a4e979",
     "dependencies": []
   },
   {
@@ -553,7 +553,7 @@
     "path": "ia.js",
     "type": "other",
     "group": "engine",
-    "version": "426db77016ba2d59",
+    "version": "f2d1130c71f0d4b0",
     "dependencies": []
   },
   {
@@ -4848,7 +4848,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "6b5fa61d15404ddf",
+    "version": "d924e09ca53c53a1",
     "dependencies": []
   },
   {

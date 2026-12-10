@@ -210,7 +210,10 @@ class AIProximity {
       target.camp = null;
       original.kill.call(this, target, angle);
       target.camp = camp;
-      if (!this.units.some(u => u.camp === camp)) this.rival.pay({ ouro: 100 }, true);
+      if (!this.units.some(u => u.camp === camp)) {
+        this.rival.pay({ ouro: 100 }, true);
+        if (typeof Lockstep !== "undefined" && Lockstep.ativo) this.avisoDeCombate({ team: "rival" }, "Acampamento de bandidos destruído! Saque: 100 de ouro.");
+      }
       return;
     }
     return original.kill.call(this, target, angle);

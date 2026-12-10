@@ -28,10 +28,16 @@ for(let i=0;i<3600&&w.stock.comida<=200;i++){
  for(const f of w.fishSchools)assert(f.amount>=0);
 }
 assert(sawNet);assert(school.amount<before);assert(w.stock.comida>200,'fish delivered as food');assert(w.deliveries.some(d=>d.type==='comida'));
+assert.equal(boat.auto,true,'retorno automático preserva a pesca repetida');
 // Estoque cheio conserva toda a carga.
 w.stopFishingBoat(boat);boat.cargo=10;w.stock.comida=w.level.storage;w.depositFish(boat);assert.equal(boat.cargo,10);assert.equal(boat.state,'armazem_cheio');w.stock.comida-=20;w.updateFishing(.1);assert.equal(boat.cargo,0);
 // Ordem para terra é recusada, sem teletransporte.
-const x=boat.x,y=boat.y;assert.equal(w.routeBoat(boat,20,20,'indo'),false);assert.equal(boat.x,x);assert.equal(boat.y,y);
+const x=boat.x,y=boat.y;
+assert(w.autoFish(boat));assert.equal(boat.auto,true);
+assert.equal(w.routeBoat(boat,20,20,'indo'),false);assert.equal(boat.x,x);assert.equal(boat.y,y);
+assert.equal(boat.auto,true,'uma rota recusada preserva o modo anterior');
+assert(w.routeBoat(boat,x,y,'indo'));assert.equal(boat.auto,false,'a navegação manual desliga a pesca automática');
+assert(w.autoFish(boat));assert(w.returnFishingBoat(boat));assert.equal(boat.auto,false,'o retorno manual desliga a pesca automática');
 // Retângulos filtram os próprios NPCs/tropas; o grupo não altera os esquadrões reais.
 const workers=entitiesInSelectionRectangle(w,{x0:-1,y0:-1,x1:SIZE+1,y1:SIZE+1},'workers',e=>[e.x,e.y]);assert.equal(workers.length,w.workers.length);
 const soldier=w.makeUnit('espadachim','jogador',25,25),enemy=w.makeUnit('espadachim','rival',25,25),a={id:999,members:[soldier]};soldier.squad=a;

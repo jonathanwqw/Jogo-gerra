@@ -72,13 +72,14 @@ Object.assign(Village.prototype, {
     return null;
   },
   dockLanding(x,y,size=BUILDINGS.cais.size) {
-    if(!this.water||!this.aquatic)return null;
+    const {water,aquatic}=this.world||this;
+    if(!water||!aquatic)return null;
     const candidates=[];
     for(const [dx,dy] of [[0,-1],[1,0],[0,1],[-1,0]])for(let i=0;i<size;i++){
       const lx=dx===1?x+size-1:dx===-1?x:x+i,ly=dy===1?y+size-1:dy===-1?y:y+i;
-      const wx=lx+dx,wy=ly+dy;if(!inside(wx,wy)||!this.water.waterAt(wx,wy))continue;
-      const component=this.aquatic.labels[indexOfTile(wx,wy)];
-      if(!this.aquatic.groups.some(g=>g.id===component&&g.tiles.length>=45))continue;
+      const wx=lx+dx,wy=ly+dy;if(!inside(wx,wy)||!water.waterAt(wx,wy))continue;
+      const component=aquatic.labels[indexOfTile(wx,wy)];
+      if(!aquatic.groups.some(g=>g.id===component&&g.tiles.length>=45))continue;
       candidates.push({x:wx+.5,y:wy+.5,landX:lx,landY:ly,component,dx,dy,distance:Math.abs(i-(size-1)/2)});
     }
     return candidates.sort((a,b)=>a.distance-b.distance)[0]||null;
@@ -97,9 +98,9 @@ Object.assign(Village.prototype, {
     dock=this.fishingDock(dock);if(!dock?.boatQueue)return;
     dock.boatQueue--;if(!dock.boatQueue)dock.boatTraining=0;this.pay(FISHING_BOAT.cost,true);
   },
-  spawnFishingBoat(dock) {
+  spawnFishingBoat(dock,team="jogador") {
     const home=dock?.landing||this.findFishingLanding();if(!home)return null;
-    const b={id:this.nextBoatId++,team:"jogador",x:home.x,y:home.y,hp:FISHING_BOAT.hp,maxHp:FISHING_BOAT.hp,home:{...home},dockId:dock?.id,route:[],state:"parado",cargo:0,castTime:0,school:null,auto:true,heading:0,dead:false};
+    const b={id:this.nextBoatId++,team,x:home.x,y:home.y,hp:FISHING_BOAT.hp,maxHp:FISHING_BOAT.hp,home:{...home},dockId:dock?.id,route:[],state:"parado",cargo:0,castTime:0,school:null,auto:true,heading:0,dead:false};
     this.boats.push(b);this.autoFish(b);return b;
   },
   boatPath(boat,x,y) {
@@ -108,7 +109,9 @@ Object.assign(Village.prototype, {
   },
   routeBoat(boat,x,y,state) {
     const route=this.boatPath(boat,x,y);if(!route)return false;
-    boat.route=route.slice(1);boat.state=state;boat.castTime=0;return true;
+    boat.route=route.slice(1);boat.state=state;boat.castTime=0;
+    if(state==="indo")boat.auto=false;
+    return true;
   },
   orderFishing(boat,school) {
     if(!school||school.amount<=0||school.component!==boat.home.component)return false;
@@ -119,6 +122,7 @@ Object.assign(Village.prototype, {
     boat.school=school;boat.auto=true;return true;
   },
   autoFish(boat) {
+    boat.auto=true;
     const candidates=this.fishSchools.filter(s=>s.amount>0&&s.component===boat.home.component).sort((a,b)=>{
       const assigned=s=>this.boats.filter(other=>other!==boat&&other.school===s&&other.auto).length;
       return distanceSq(boat.x,boat.y,a.x,a.y)*(1+assigned(a)*.3)-distanceSq(boat.x,boat.y,b.x,b.y)*(1+assigned(b)*.3);
@@ -127,22 +131,27 @@ Object.assign(Village.prototype, {
     boat.state="aguardando_cardume";boat.route=[];return false;
   },
   returnFishingBoat(boat) {
-    if(!this.routeBoat(boat,boat.home.x,boat.home.y,"voltando"))return false;
-    return true;
+    boat.auto=false;
+    return this.routeBoat(boat,boat.home.x,boat.home.y,"voltando");
   },
   stopFishingBoat(boat) { boat.auto=false;boat.route=[];boat.castTime=0;boat.state="parado"; },
   depositFish(boat) {
-    const amount=Math.min(boat.cargo,Math.max(0,this.level.storage-this.stock.comida));
-    if(amount){this.stock.comida+=amount;this.total.comida+=amount;this.deliveries.push({time:this.time,type:"comida",amount});boat.cargo-=amount;this.effect(boat.x,boat.y,"+"+amount+" peixe",RESOURCE.comida.color,42);this.sound("deposit",boat.x,boat.y);}
+    const vila=boat.team==="rival"?this.rival:this;
+    const amount=Math.min(boat.cargo,Math.max(0,vila.level.storage-vila.stock.comida));
+    if(amount){vila.stock.comida+=amount;vila.total.comida+=amount;vila.deliveries.push({time:this.time,type:"comida",amount});boat.cargo-=amount;this.effect(boat.x,boat.y,"+"+amount+" peixe",RESOURCE.comida.color,42);this.sound("deposit",boat.x,boat.y);}
     if(boat.cargo){boat.state="armazem_cheio";return;}
     if(boat.auto)this.autoFish(boat);else boat.state="parado";
   },
   updateFishing(dt) {
     if(!this.boats)return;
-    for(const dock of this.buildings){
-      if(dock.kind!=="cais"||!dock.done||dock.dead||!dock.boatQueue||this.population>=this.popCap)continue;
+    const vilas=this.rival?.humano?[this,this.rival]:[this];
+    for(const vila of vilas)for(const dock of vila.buildings){
+      if(dock.kind!=="cais"||!dock.done||dock.dead||!dock.boatQueue||vila.population>=vila.popCap)continue;
       dock.boatTraining=(dock.boatTraining||0)+dt;
-      if(dock.boatTraining>=FISHING_BOAT.time){const boat=this.spawnFishingBoat(dock);if(boat){dock.boatQueue--;dock.boatTraining=dock.boatQueue?dock.boatTraining-FISHING_BOAT.time:0;this.onMessage("Barco pesqueiro pronto no cais: procurando cardumes.");}}
+      if(dock.boatTraining>=FISHING_BOAT.time){
+        const boat=this.spawnFishingBoat(dock,vila.team);
+        if(boat){dock.boatQueue--;dock.boatTraining=dock.boatQueue?dock.boatTraining-FISHING_BOAT.time:0;vila.onMessage("Barco pesqueiro pronto no cais: procurando cardumes.");}
+      }
     }
     for(const b of this.boats){
       if(b.dead||b._navigationPending)continue;
@@ -153,13 +162,13 @@ Object.assign(Village.prototype, {
       if(b.state==="indo_pescar"){b.state="pescando";b.castTime=0;}
       else if(b.state==="voltando"){this.depositFish(b);continue;}
       else if(b.state==="indo"){b.state="parado";continue;}
-      else if(b.state==="armazem_cheio"){if(this.stock.comida<this.level.storage)this.depositFish(b);continue;}
+      else if(b.state==="armazem_cheio"){this.depositFish(b);continue;}
       if(b.state!=="pescando")continue;
-      if(!b.school||b.school.amount<=0){if(b.cargo)this.returnFishingBoat(b);else if(b.auto)this.autoFish(b);continue;}
+      if(!b.school||b.school.amount<=0){if(b.cargo)this.routeBoat(b,b.home.x,b.home.y,"voltando");else if(b.auto)this.autoFish(b);continue;}
       b.castTime+=dt;
       if(b.castTime>=FISHING_BOAT.castTime){
         b.castTime-=FISHING_BOAT.castTime;const amount=Math.min(FISHING_BOAT.catch,b.school.amount,FISHING_BOAT.capacity-b.cargo);b.school.amount-=amount;b.cargo+=amount;
-        if(b.cargo>=FISHING_BOAT.capacity||b.school.amount<=0)this.returnFishingBoat(b);
+        if(b.cargo>=FISHING_BOAT.capacity||b.school.amount<=0)this.routeBoat(b,b.home.x,b.home.y,"voltando");
       }
     }
   }
@@ -168,7 +177,11 @@ Object.assign(Village.prototype, {
 (() => {
   const start=Village.prototype.startRival;
   const population=Object.getOwnPropertyDescriptor(Village.prototype,"population").get;
-  Object.defineProperty(Village.prototype,"population",{get(){return population.call(this)+(this.boats?this.boats.filter(b=>!b.dead).length:0);},configurable:true});
+  Object.defineProperty(Village.prototype,"population",{get(){
+    const barcos=(this.world||this).boats;
+    const time=this.team||"jogador";
+    return population.call(this)+(barcos?.filter(b=>!b.dead&&b.team===time).length||0);
+  },configurable:true});
   Village.prototype.startRival=function(...args){const result=start.apply(this,args);this.setupFishing();return result;};
   Ganchos.camada(Village.prototype, "update", "pescaria:pesca", update => function (dt) {const result=update.call(this,dt);if(!this.world&&!this.result)this.updateFishing(dt);return result;});
 })();
@@ -183,7 +196,7 @@ Object.assign(Village.prototype, {
   Village.prototype.placeBuilding=function(kind,x,y,...args){
     if(kind==="cais"){const problem=this.placementProblem(x,y,BUILDINGS.cais.size,kind);if(problem)return problem;}
     const b=place.call(this,kind,x,y,...args);
-    if(kind==="cais"&&typeof b!=="string"){b.landing=this.dockLanding(x,y,b.size);b.boatQueue=0;b.boatTraining=0;}
+    if(kind==="cais"&&b&&typeof b==="object"){b.landing=this.dockLanding(x,y,b.size);b.boatQueue=0;b.boatTraining=0;}
     return b;
   };
   Village.prototype.removeBuilding=function(b){

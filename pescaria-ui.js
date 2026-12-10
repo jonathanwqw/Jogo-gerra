@@ -52,21 +52,27 @@ function finishRectangleSelection(rect,mode,add=false){
   panelActions["train-boat"]=()=>{const problem=village.trainFishingBoat(selection.kind==="building"?selection.building:null);if(problem)showToast(problem);};
   panelActions["cancel-boat"]=()=>village.cancelFishingBoat(selection.kind==="building"?selection.building:null);
   let boatFocusIndex=-1;
-  panelActions["select-boat"]=()=>{if(!village.boats.length){showToast("Nenhum barco construído ainda.");return;}boatFocusIndex=(boatFocusIndex+1)%village.boats.length;const boat=village.boats[boatFocusIndex];setSelection({kind:"boat",boat});view.centerOn(boat.x,boat.y);};
+  const meuBarco = barco => barco.team === (village.team || "jogador") && !barco.dead;
+  panelActions["select-boat"]=()=>{
+    const barcos=village.boats.filter(meuBarco);
+    if(!barcos.length){showToast("Nenhum barco construído ainda.");return;}
+    boatFocusIndex=(boatFocusIndex+1)%barcos.length;
+    const boat=barcos[boatFocusIndex];setSelection({kind:"boat",boat});view.centerOn(boat.x,boat.y);
+  };
   panelActions["boat-stop"]=()=>{if(selection.kind==="boat")village.stopFishingBoat(selection.boat);};
-  panelActions["boat-return"]=()=>{if(selection.kind==="boat"){selection.boat.auto=false;village.returnFishingBoat(selection.boat);}};
-  panelActions["boat-auto"]=()=>{if(selection.kind==="boat"){selection.boat.auto=true;village.autoFish(selection.boat);}};
+  panelActions["boat-return"]=()=>{if(selection.kind==="boat")village.returnFishingBoat(selection.boat);};
+  panelActions["boat-auto"]=()=>{if(selection.kind==="boat")village.autoFish(selection.boat);};
   Ganchos.camada(globalThis, "useMap", "pescaria-ui:barcos", previousMap => function (x,y,modifier,touch=false) {
     if(placing)return previousMap(x,y,modifier,touch);
     const hit=view.selectAt(x,y,false,touch),[wx,wy]=unproject(...view.worldAt(x,y));
-    if(hit.boat){setSelection({kind:"boat",boat:hit.boat});updateInterface();return;}
+    if(hit.boat&&meuBarco(hit.boat)){setSelection({kind:"boat",boat:hit.boat});updateInterface();return;}
     const fish=village.fishSchools.find(s=>s.amount>0&&fishContains(s,wx,wy));
     if(selection.kind==="boat"){
       const boat=selection.boat;
       if(fish){if(!village.orderFishing(boat,fish))showToast("Esse cardume não é alcançável por este barco.");else{view.showDestination(fish.x,fish.y);sound.ui("ack");}updateInterface();return;}
-      if(hit.hall){boat.auto=false;village.returnFishingBoat(boat);updateInterface();return;}
+      if(hit.hall){village.returnFishingBoat(boat);updateInterface();return;}
       if(!hit.worker&&!hit.unit&&!hit.building&&inside(Math.floor(wx),Math.floor(wy))&&village.water.waterAt(Math.floor(wx),Math.floor(wy))){
-        if(village.routeBoat(boat,wx,wy,"indo")){boat.auto=false;view.showDestination(wx,wy);sound.ui("ack");}else showToast("Não há caminho pela água até esse ponto.");updateInterface();return;
+        if(village.routeBoat(boat,wx,wy,"indo")){view.showDestination(wx,wy);sound.ui("ack");}else showToast("Não há caminho pela água até esse ponto.");updateInterface();return;
       }
     }
     if(fish&&!hit.worker&&!hit.unit&&!hit.building){setSelection({kind:"fish",fish});updateInterface();return;}
@@ -103,7 +109,7 @@ function dockMarkup(dock){
 }
 function updateDockPanel(dock){
   uiWrite(byId("dock-hp"),"textContent",format(dock.hp)+"/"+format(dock.maxHp));
-  uiWrite(byId("dock-boats"),"textContent",village.boats.filter(b=>b.dockId===dock.id&&!b.dead).length);
+  uiWrite(byId("dock-boats"),"textContent",village.boats.filter(b=>b.team===(village.team||"jogador")&&b.dockId===dock.id&&!b.dead).length);
   uiWrite(byId("boat-training-progress"),"hidden",!dock.boatQueue);uiWrite(byId("boat-training-progress"),"value",dock.boatTraining||0);
   uiWrite(byId("boat-training-note"),"textContent",dock.boatQueue?(uiSummary.population>=uiSummary.popCap?"Fila aguardando população livre":"Fila: "+dock.boatQueue+" · "+Math.ceil(FISHING_BOAT.time-(dock.boatTraining||0))+" s para o próximo"):"75 madeira · 40 s · 1 população");
   uiWrite(byId("action-train-boat"),"disabled",village.hall.level<2||!village.canPay(FISHING_BOAT.cost)||(dock.boatQueue||0)>=FISHING_BOAT.queueLimit);

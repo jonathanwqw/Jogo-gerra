@@ -36,6 +36,10 @@ const ProtocoloRede=(()=>{
  for(const m of ['clear'])rules[m]=a=>a.length===1&&worker(a[0]);
  for(const m of ['move'])rules[m]=a=>a.length===3&&worker(a[0])&&finite(a[1])&&finite(a[2]);
  rules.walk=a=>a.length>=2&&a.length<=3&&worker(a[0])&&points(a[1])&&optional(a[2],x=>['parar','entregar','construir','coletar','pecuaria','alquimia','abater','cultivar','transporte-levar','transporte-buscar','alquimia-fonte','alquimia-entrega'].includes(x));
+ const quantidade = n => Number.isSafeInteger(n) && n >= 1 && n <= 200;
+ rules.coletarNoPosto = a => a.length === 2 && worker(a[0]) && building(a[1]);
+ rules.capturarParaCurral = a => a.length === 2 && reference(a[0], ['$o']) && quantidade(a[1]);
+ rules.abaterNoCurral = a => a.length === 2 && building(a[0]) && quantidade(a[1]);
  rules.gather=a=>a.length===2&&worker(a[0])&&node(a[1]);
  rules.hunt=a=>a.length===2&&worker(a[0])&&reference(a[1],['$o']);
  for(const m of ['sendToBuild','assignFarm'])rules[m]=a=>a.length===2&&worker(a[0])&&building(a[1]);

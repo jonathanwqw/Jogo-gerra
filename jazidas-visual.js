@@ -14,7 +14,6 @@ const JZV = {
   color: { pedra: ["#d8d6cc", "#a9a79f", "#8d8c86"], ouro: ["#a58a55", "#f3cf5a", "#7d6a4a"], madeira: ["#e4c98f", "#c99b5c", "#9c6d3a"] }
 };
 const jzRand = (() => { let s = 0x6d2b79f5; return () => { s = Math.imul(s ^ (s >>> 15), 1 | s); s ^= s + Math.imul(s ^ (s >>> 7), 61 | s); return ((s ^ (s >>> 14)) >>> 0) / 4294967296; }; })();
-const jzSwingSeen = new WeakMap();
 
 function jzChips(view) { return view.jzChips || (view.jzChips = []); }
 function jzChip(view, type, x, y, delay) {
@@ -32,16 +31,19 @@ function jzStrikes(view) {
   for (const w of root.workers) {
     if (w.dead || w.state !== "coletando" || w.route.length) continue;
     const n = w.target, type = n?.type; if ((type !== "pedra" && type !== "ouro") || n.kind === "ovelha") continue;
-    const dep = (typeof jazidaOf === "function" && jazidaOf(root, n)) || n;
+    const dep = jazidaVisivel(root, n) || n;
     (groups.get(dep) || groups.set(dep, []).get(dep)).push(w);
   }
   if (!groups.size) return;
   const alive = new Map(); for (const p of jzChips(view)) if (p.dep) alive.set(p.dep, (alive.get(p.dep) || 0) + 1);
+  const emissores = view.jzEmissores ||= new WeakMap();
   for (const [dep, ws] of groups) {
-    if ((alive.get(dep) || 0) >= JZ_EMIT.max || t < (dep._chipNext ?? -Infinity)) continue;
-    const w = ws[(dep._chipTurn = ((dep._chipTurn ?? -1) + 1)) % ws.length], n = w.target;
+    const anterior = emissores.get(dep);
+    if ((alive.get(dep) || 0) >= JZ_EMIT.max || t < (anterior?.proximo ?? -Infinity)) continue;
+    const turno = (anterior?.turno ?? -1) + 1;
+    const w = ws[turno % ws.length], n = w.target;
     const ix = (n.x + .5 + w.x) / 2, iy = (n.y + .5 + w.y) / 2, [sx, sy] = project(ix, iy);
-    dep._chipNext = t + JZ_EMIT.every;
+    emissores.set(dep, { turno, proximo: t + JZ_EMIT.every });
     if (!view.effectVisible(sx, sy, 40, 40)) continue;
     const list = jzChips(view), before = list.length; jzChip(view, n.type, ix, iy, 0);
     if (list.length > before) list[list.length - 1].dep = dep;
@@ -69,8 +71,9 @@ function jzBareTree(canvas) {
 function jzTreeFalls(ctx, view) {
   const root = view.village, t = root.time;
   const watch = view.jzTreeWatch || (view.jzTreeWatch = new Map()), falls = view.jzFalls || (view.jzFalls = []);
+  const derrubadas = view.jzArvoresDerrubadas ||= new WeakSet();
   for (const w of root.workers) {
-    const n = w.target; if (w.dead || w.task !== "coletar" || n?.type !== "madeira" || n._fell) continue;
+    const n = w.target; if (w.dead || w.task !== "coletar" || n?.type !== "madeira" || derrubadas.has(n)) continue;
     const e = watch.get(n) || {}; e.wx = w.x; e.wy = w.y; e.seen = t;
     if (!e.sprite && n.renderSprite) e.sprite = n.renderSprite;
     watch.set(n, e);
@@ -78,7 +81,7 @@ function jzTreeFalls(ctx, view) {
   for (const [n, e] of watch) {
     const gone = n.amount <= 0 || !root.nodes.has(indexOfTile(n.x, n.y));
     if (gone) {
-      watch.delete(n); n._fell = true; // cai uma vez só
+      watch.delete(n); derrubadas.add(n);
       const sprite = e.sprite || n.renderSprite; if (!sprite) continue;
       const [bx, by] = project(n.x + .5, n.y + .5); if (!view.effectVisible(bx, by, 120, 140)) continue;
       const [wx] = project(e.wx, e.wy);
@@ -129,14 +132,13 @@ function jzDraw(ctx, view) {
 }
 // jazida selecionada: contorno tracejado em volta e anel sob os aldeões dela
 function jzHighlight(ctx, view) {
-  const sel = view.jzSelection; if (!sel || sel.kind !== "node" || typeof jazidaOf !== "function") return;
-  const dep = jazidaOf(view.village, sel.node); if (!dep || !dep.nodes.length) return;
+  const sel = view.jzSelection; if (!sel || sel.kind !== "node") return;
+  const dep = jazidaVisivel(view.village, sel.node); if (!dep || !dep.nodes.length) return;
   let r = 0; for (const n of dep.nodes) r = Math.max(r, Math.hypot(n.x + .5 - dep.cx, n.y + .5 - dep.cy));
   const [x, y] = project(dep.cx, dep.cy), R = (r + 1.1) * 46;
   ctx.save(); ctx.setLineDash([7, 6]); ctx.lineDashOffset = -(view.village.time || 0) * 12;
   oval(ctx, x, y, R, R * .5, null, "rgba(255,228,161,.9)", 2); ctx.restore();
-  const team = dep.teams[view.village.team || "jogador"];
-  if (team) for (const w of team.members) { const [wx, wy] = project(w.x, w.y); oval(ctx, wx, wy, 13, 6.5, null, "rgba(255,228,161,.85)", 1.6); }
+  for (const w of jzMembersVisiveis(dep, view.village)) { const [wx, wy] = project(w.x, w.y); oval(ctx, wx, wy, 13, 6.5, null, "rgba(255,228,161,.85)", 1.6); }
 }
 
 (() => {

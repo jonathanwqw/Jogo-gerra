@@ -13,10 +13,13 @@ const Multijogador = (() => {
     "trainSquad", "cancelSquad", "moveSquad", "attackWith", "stopSquad", "setStance", "orderMove", "startPatrol", "leavePatrol", "addPatrolPoint",
     "buyPotion", "throwPotion", "assignAlchemy", "removeAlchemyWorker", "retirarAldeoes",
     "trainFishingBoat", "cancelFishingBoat", "orderFishing", "returnFishingBoat", "stopFishingBoat", "routeBoat", "autoFish",
-    "definirEncontro", "evoluirCurral", "comprarIngrediente"];
+    "definirEncontro", "evoluirCurral", "comprarIngrediente", "coletarNoPosto", "capturarParaCurral", "abaterNoCurral"];
   const DEVOLVE_ERRO = new Set(["trainSquad", "buyPotion", "placeBuilding", "placeWall", "trainFishingBoat", "comprarIngrediente"]); // a tela mostra o texto se vier string
   // ações sobre tropas rodam no mundo (é lá que vivem tropas e esquadrões); as de economia, na vila de quem mandou
-  const NO_MUNDO = new Set(["moveSquad", "attackWith", "stopSquad", "orderMove"]); // posturas e rondas rodam na vila de quem mandou (time certo)
+  const NO_MUNDO = new Set(["moveSquad", "attackWith", "stopSquad", "orderMove",
+    "orderFishing", "returnFishingBoat", "stopFishingBoat", "routeBoat", "autoFish"]);
+  const ORDENS_MANUAIS = new Set(["move", "walk", "gather", "hunt", "sendToBuild", "sendToHall", "assignFarm", "clear",
+    "placeBuilding", "placeWall", "coletarNoPosto", "capturarParaCurral"]); // posturas e rondas rodam na vila de quem mandou (time certo)
   let aplicando = false, MUNDO = null, EU = 1;
   let ultimoAviso = null;
   function avisarDoJogador(numero, mensagem, som) {
@@ -98,7 +101,7 @@ const Multijogador = (() => {
   });
 
   // ------------------------------------------------------------------ interceptar
-  const online = v => typeof Lockstep !== "undefined" && Lockstep.ativo && Lockstep.partidaAtual && !Lockstep.dentro && !aplicando && MUNDO && (v === MUNDO || v === MUNDO.rival) && globalThis.salaAtual;
+  const online = v => typeof Lockstep !== "undefined" && Lockstep.ativo && !Lockstep.dentro && !aplicando && MUNDO && (v === MUNDO || v === MUNDO.rival);
   // cada ação vira ordem; instalado só nas duas vilas da partida online (o jogo solo nem passa aqui)
   function interceptar(vila) {
     for (const m of METODOS) {
@@ -108,7 +111,7 @@ const Multijogador = (() => {
         const base = propria || Object.getPrototypeOf(this)[m];
         if (!online(this)) return base.apply(this, a);
         let args; try { args = a.map(x => ref(MUNDO, x)); } catch (e) { console.warn("ação sem rede:", m, e.message); return DEVOLVE_ERRO.has(m) ? "Ação indisponível no multijogador." : false; }
-        const enviada = salaAtual.ordem({ t: "chamar", m, a: args });
+        const enviada = Lockstep.partidaAtual && globalThis.salaAtual?.ordem({ t: "chamar", m, a: args });
         if (!enviada) return DEVOLVE_ERRO.has(m) ? "Reconectando à sala. Tente a ação novamente quando voltar." : false;
         return DEVOLVE_ERRO.has(m) ? (m === "placeBuilding" ? true : null) : true;
       };
@@ -126,9 +129,14 @@ const Multijogador = (() => {
     if (o.m === "placeWall") args[5] = args[5] || [];
     if (o.m === "trainSquad") args[2] = null; // financiamento externo é exclusivo da simulação
     if (o.m === "evoluirCurral") args.length = 1; // custo e duração são do motor
+    const manual = ORDENS_MANUAIS.has(o.m), anterior = lado.manualWorkOrder;
     aplicando = true;
+    if (manual) lado.manualWorkOrder = true;
     try { lado[o.m](...args); return true; }
-    finally { aplicando = false; }
+    finally {
+      if (manual) lado.manualWorkOrder = anterior;
+      aplicando = false;
+    }
   };
   function validarExecucao(v, j, m, a) {
     const mine = j === 2 ? v.rival : v, team = j === 2 ? "rival" : "jogador";
@@ -151,6 +159,9 @@ const Multijogador = (() => {
       case "move": return worker(a[0]) && coord(a[1]) && coord(a[2]);
       case "walk": return worker(a[0]) && a[1].every(point);
       case "gather": return worker(a[0]) && node(a[1]);
+      case "coletarNoPosto": return worker(a[0]) && building(a[1]) && Boolean(BUILDINGS[a[1].kind]?.post);
+      case "capturarParaCurral": return alive(a[0]) && (v.sheep || []).includes(a[0]);
+      case "abaterNoCurral": return building(a[0]) && a[0].kind === "curral";
       case "hunt": return worker(a[0]) && alive(a[1]) && (v.sheep || []).includes(a[1]);
       case "sendToBuild": return worker(a[0]) && building(a[1]);
       case "assignFarm": return worker(a[0]) && building(a[1]) && a[1].kind === "fazenda";

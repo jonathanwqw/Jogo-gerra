@@ -275,7 +275,7 @@ const Lockstep = (() => {
     patrol squad formation breach breachDone waterBlocked waterRetryAt slow lastAim lastAttackerTeam camp
     _navigationPending _navigationFailed _navMove _navWalk _navReturnTargets _navFailure
     moveIntent walkIntent motionWatch motionRetryAfter motionChaseBlocked chaseMotionTries chaseMotionTarget
-    refuge refugeSlot refugeDanger refugeRetry refugeAntes refugeSafeSince noCentro _dropTarget _waitPost transport carrying
+    refuge refugeSlot refugeDanger refugeRetry refugeAntes refugeSafeSince noCentro post _dropTarget _waitPost transport carrying
     alchemyJob alchemyBag pecJob gnomo embarked boat dockId school auto castTime
     _frozen _congelado _rooted _shock _fury _haste _hiddenUntil _poison _poisonIn _queima _queimaDe _queimaTick
     _healAt _inHeal _aguaAcc _fogoAcc _molhado _arrastado _empurrado _sink _sinkAt _sinkSlow _sinkSpeed _noCubo

@@ -202,9 +202,11 @@ Object.assign(Village.prototype,{
       // Componentes diferentes nunca têm caminho; não aceita a ordem impossível.
       if(this.aquatic.labels[indexOfTile(tx,ty)]!==this.aquatic.labels[indexOfTile(Math.floor(boat.x),Math.floor(boat.y))])return false;
       boat.route=[];boat.castTime=0;boat.state=state;
-      return this.navigationQueue().request(this.boatTerrain,boat,[[tx,ty]],{kind:"boat",domain:"water",priority:0,
+      const enviada=this.navigationQueue().request(this.boatTerrain,boat,[[tx,ty]],{kind:"boat",domain:"water",priority:0,
         valid:()=>this.boats.includes(boat),apply:route=>{boat.route=route?route.slice(1):[];if(!route){boat.state="parado";boat.auto=false;}}
       });
+      if(enviada&&state==="indo")boat.auto=false;
+      return enviada;
     };
     const stopBoat=Village.prototype.stopFishingBoat;
     Village.prototype.stopFishingBoat=function(boat){this.cancelNavigation(boat);return stopBoat.call(this,boat);};

@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "96c2da348c34264d",
+    "version": "9c95b0740f83da54",
     "dependencies": []
   },
   {
@@ -795,7 +795,7 @@
     "path": "jazidas-visual.js",
     "type": "other",
     "group": "engine",
-    "version": "ea2011419eab3724",
+    "version": "d53c41b1e9418947",
     "dependencies": []
   },
   {
@@ -803,7 +803,7 @@
     "path": "jazidas.js",
     "type": "other",
     "group": "engine",
-    "version": "67f6f006f13a8bef",
+    "version": "12e2ae11f091969b",
     "dependencies": []
   },
   {
@@ -811,7 +811,7 @@
     "path": "jogo.js",
     "type": "other",
     "group": "engine",
-    "version": "e9ba132d0a84336a",
+    "version": "171f32f061adb8dc",
     "dependencies": []
   },
   {
@@ -875,7 +875,7 @@
     "path": "lockstep.js",
     "type": "other",
     "group": "engine",
-    "version": "de92a9226dbc54d7",
+    "version": "63b45154e7bb58c3",
     "dependencies": []
   },
   {
@@ -952,7 +952,7 @@
     "path": "multijogador.js",
     "type": "other",
     "group": "engine",
-    "version": "7d476adc48cb6b39",
+    "version": "80980f0a5d178a5e",
     "dependencies": []
   },
   {
@@ -984,7 +984,7 @@
     "path": "navegacao.js",
     "type": "other",
     "group": "engine",
-    "version": "7c016a761c27ba0e",
+    "version": "f90ce6dbfa521860",
     "dependencies": []
   },
   {
@@ -1024,7 +1024,7 @@
     "path": "pecuaria.js",
     "type": "other",
     "group": "engine",
-    "version": "7a32c330984f2375",
+    "version": "833985a30a5ba5bf",
     "dependencies": []
   },
   {
@@ -1040,7 +1040,7 @@
     "path": "pescaria-ui.js",
     "type": "other",
     "group": "engine",
-    "version": "34519f1ddc516654",
+    "version": "ba52911a737b15f0",
     "dependencies": []
   },
   {
@@ -1056,7 +1056,7 @@
     "path": "pescaria.js",
     "type": "other",
     "group": "engine",
-    "version": "866aedfefb71c660",
+    "version": "846c7e66a9301c8f",
     "dependencies": []
   },
   {
@@ -1264,7 +1264,7 @@
     "path": "postos.js",
     "type": "other",
     "group": "engine",
-    "version": "facb0dd45d953f80",
+    "version": "245e58d4d3c67013",
     "dependencies": []
   },
   {
@@ -1328,7 +1328,7 @@
     "path": "salvar.js",
     "type": "other",
     "group": "engine",
-    "version": "9d0b202177f24ad2",
+    "version": "1ec975ad3707d604",
     "dependencies": []
   },
   {
@@ -4848,7 +4848,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "2d0f9b8f64517b7e",
+    "version": "6e018202e427765e",
     "dependencies": []
   },
   {
@@ -4888,7 +4888,7 @@
     "path": "trabalhadores-ui.js",
     "type": "other",
     "group": "engine",
-    "version": "d1d0054f8167b23b",
+    "version": "9aa1dd81345671b0",
     "dependencies": []
   },
   {
@@ -4962,7 +4962,7 @@
     "path": "protocolo-rede.js",
     "type": "other",
     "group": "engine",
-    "version": "6d342d322ab2bb5e",
+    "version": "7979128fbd70f8cf",
     "dependencies": []
   },
   {

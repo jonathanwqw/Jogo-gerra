@@ -52,6 +52,7 @@
   const previousInterface = updateInterface;
   updateInterface = function (...args) { const result = previousInterface(...args); refresh(); return result; };
   const manual = fn => function (...args) {
+    if (typeof Lockstep !== "undefined" && Lockstep.ativo) return fn(...args);
     const previous = village.manualWorkOrder; village.manualWorkOrder = true;
     try { return fn(...args); } finally { village.manualWorkOrder = previous; }
   };

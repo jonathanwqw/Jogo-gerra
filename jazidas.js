@@ -56,12 +56,20 @@ function jazidaIndex(root) {
 }
 function jzCenter(dep) { let x = 0, y = 0; for (const n of dep.nodes) { x += n.x + .5; y += n.y + .5; } dep.cx = x / dep.nodes.length; dep.cy = y / dep.nodes.length; }
 function jazidaOf(root, node) { const reg = jazidaIndex(root); return reg ? reg.byNode.get(node) || null : null; }
+function jazidaVisivel(base, node) {
+  const root = base.world || base;
+  if (typeof Lockstep === "undefined" || !Lockstep.ativo) return node ? jazidaOf(root, node) : null;
+  return jzAlive(root, node) ? root.jazidas?.byNode.get(node) || null : null;
+}
 function jzRemaining(dep) { let s = 0; for (const n of dep.nodes) s += Math.max(0, n.amount); return s; }
 function jzAlive(base, n) { return n && n.amount > 0 && base.nodes.get(indexOfTile(n.x, n.y)) === n; }
 function jzTeam(dep, base) { const k = jzTeamKey(base); return dep.teams[k] || (dep.teams[k] = { members: [] }); }
+function jzMembersVisiveis(dep, base) {
+  return (dep.teams[jzTeamKey(base)]?.members || []).filter(w => !w.dead && w.jz === dep && w.task === "coletar");
+}
 function jzMembers(dep, base) {
   const t = jzTeam(dep, base);
-  t.members = t.members.filter(w => !w.dead && w.jz === dep && w.task === "coletar");
+  t.members = jzMembersVisiveis(dep, base);
   return t.members;
 }
 function jzLeave(base, w) {
@@ -78,10 +86,15 @@ function jzSpareFirst(list) { return list; }
   const P = Village.prototype, gatherPrev = P.gather, updatePrev = P.updateWorker, clearPrev = P.clear;
   P.jazidaSlots = function () { return jazidaSlots(this); };
   P.jazidaInfo = function (node) {
-    const root = this.world || this, dep = node && jazidaOf(root, node); if (!dep) return null;
-    const m = jzMembers(dep, this);
-    return { dep, type: dep.type, name: JAZIDA.name[dep.type], sources: dep.nodes.length, remaining: jzRemaining(dep), members: m.slice(), slots: jazidaSlots(this) };
+    const dep = jazidaVisivel(this, node); if (!dep) return null;
+    return { dep, type: dep.type, name: JAZIDA.name[dep.type], sources: dep.nodes.length, remaining: jzRemaining(dep), members: jzMembersVisiveis(dep, this), slots: jazidaSlots(this) };
   };
+  Ganchos.camada(P, "update", "jazidas:registro-online", update => function (dt) {
+    const resultado = update.call(this, dt);
+    // No multiplayer, só a simulação atualiza o índice que decide as vagas de coleta.
+    if (typeof Lockstep !== "undefined" && Lockstep.dentro && !this.world) jazidaIndex(this);
+    return resultado;
+  });
   P.gather = function (w, node) {
     if (!node || node.amount <= 0) return gatherPrev.call(this, w, node);
     const root = this.world || this;

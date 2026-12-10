@@ -31,6 +31,20 @@ function postPlayer(v) { return (!v.world && v.team !== "rival") || Boolean(v.hu
 
 (() => {
   const P = Village.prototype, gather = P.gather, drop = P.dropSiteFor, deposit = P.deposit, updateWorker = P.updateWorker, clear = P.clear;
+  // A preferência de posto faz parte da ordem do aldeão.
+  P.coletarNoPosto = function (w, post) {
+    if (!w || w.dead || w.transport || !postEnforced(this, w) || !postAlive(this, post)) return false;
+    const atuais = postWorkers(this, post);
+    if (atuais.includes(w)) return true;
+    if (atuais.length >= POSTO.slots) return false;
+    const node = this.nearestResource(BUILDINGS[post.kind].post, post.x + 1, post.y + 1, 14);
+    if (!node) return false;
+    const anterior = w.post;
+    w.post = post;
+    if (this.gather(w, node)) return true;
+    w.post = anterior;
+    return false;
+  };
   // ---------- coleta: precisa de posto com vaga ----------
   P.gather = function (w, node) {
     const type = node?.type;

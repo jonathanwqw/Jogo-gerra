@@ -207,6 +207,10 @@ const ProtocoloRede=(()=>{
  for(const m of ['clear'])rules[m]=a=>a.length===1&&worker(a[0]);
  for(const m of ['move'])rules[m]=a=>a.length===3&&worker(a[0])&&finite(a[1])&&finite(a[2]);
  rules.walk=a=>a.length>=2&&a.length<=3&&worker(a[0])&&points(a[1])&&optional(a[2],x=>['parar','entregar','construir','coletar','pecuaria','alquimia','abater','cultivar','transporte-levar','transporte-buscar','alquimia-fonte','alquimia-entrega'].includes(x));
+ const quantidade = n => Number.isSafeInteger(n) && n >= 1 && n <= 200;
+ rules.coletarNoPosto = a => a.length === 2 && worker(a[0]) && building(a[1]);
+ rules.capturarParaCurral = a => a.length === 2 && reference(a[0], ['$o']) && quantidade(a[1]);
+ rules.abaterNoCurral = a => a.length === 2 && building(a[0]) && quantidade(a[1]);
  rules.gather=a=>a.length===2&&worker(a[0])&&node(a[1]);
  rules.hunt=a=>a.length===2&&worker(a[0])&&reference(a[1],['$o']);
  for(const m of ['sendToBuild','assignFarm'])rules[m]=a=>a.length===2&&worker(a[0])&&building(a[1]);
@@ -526,7 +530,7 @@ const Lockstep = (() => {
     patrol squad formation breach breachDone waterBlocked waterRetryAt slow lastAim lastAttackerTeam camp
     _navigationPending _navigationFailed _navMove _navWalk _navReturnTargets _navFailure
     moveIntent walkIntent motionWatch motionRetryAfter motionChaseBlocked chaseMotionTries chaseMotionTarget
-    refuge refugeSlot refugeDanger refugeRetry refugeAntes refugeSafeSince noCentro _dropTarget _waitPost transport carrying
+    refuge refugeSlot refugeDanger refugeRetry refugeAntes refugeSafeSince noCentro post _dropTarget _waitPost transport carrying
     alchemyJob alchemyBag pecJob gnomo embarked boat dockId school auto castTime
     _frozen _congelado _rooted _shock _fury _haste _hiddenUntil _poison _poisonIn _queima _queimaDe _queimaTick
     _healAt _inHeal _aguaAcc _fogoAcc _molhado _arrastado _empurrado _sink _sinkAt _sinkSlow _sinkSpeed _noCubo
@@ -15900,13 +15904,14 @@ Object.assign(Village.prototype, {
     return null;
   },
   dockLanding(x,y,size=BUILDINGS.cais.size) {
-    if(!this.water||!this.aquatic)return null;
+    const {water,aquatic}=this.world||this;
+    if(!water||!aquatic)return null;
     const candidates=[];
     for(const [dx,dy] of [[0,-1],[1,0],[0,1],[-1,0]])for(let i=0;i<size;i++){
       const lx=dx===1?x+size-1:dx===-1?x:x+i,ly=dy===1?y+size-1:dy===-1?y:y+i;
-      const wx=lx+dx,wy=ly+dy;if(!inside(wx,wy)||!this.water.waterAt(wx,wy))continue;
-      const component=this.aquatic.labels[indexOfTile(wx,wy)];
-      if(!this.aquatic.groups.some(g=>g.id===component&&g.tiles.length>=45))continue;
+      const wx=lx+dx,wy=ly+dy;if(!inside(wx,wy)||!water.waterAt(wx,wy))continue;
+      const component=aquatic.labels[indexOfTile(wx,wy)];
+      if(!aquatic.groups.some(g=>g.id===component&&g.tiles.length>=45))continue;
       candidates.push({x:wx+.5,y:wy+.5,landX:lx,landY:ly,component,dx,dy,distance:Math.abs(i-(size-1)/2)});
     }
     return candidates.sort((a,b)=>a.distance-b.distance)[0]||null;
@@ -15925,9 +15930,9 @@ Object.assign(Village.prototype, {
     dock=this.fishingDock(dock);if(!dock?.boatQueue)return;
     dock.boatQueue--;if(!dock.boatQueue)dock.boatTraining=0;this.pay(FISHING_BOAT.cost,true);
   },
-  spawnFishingBoat(dock) {
+  spawnFishingBoat(dock,team="jogador") {
     const home=dock?.landing||this.findFishingLanding();if(!home)return null;
-    const b={id:this.nextBoatId++,team:"jogador",x:home.x,y:home.y,hp:FISHING_BOAT.hp,maxHp:FISHING_BOAT.hp,home:{...home},dockId:dock?.id,route:[],state:"parado",cargo:0,castTime:0,school:null,auto:true,heading:0,dead:false};
+    const b={id:this.nextBoatId++,team,x:home.x,y:home.y,hp:FISHING_BOAT.hp,maxHp:FISHING_BOAT.hp,home:{...home},dockId:dock?.id,route:[],state:"parado",cargo:0,castTime:0,school:null,auto:true,heading:0,dead:false};
     this.boats.push(b);this.autoFish(b);return b;
   },
   boatPath(boat,x,y) {
@@ -15936,7 +15941,9 @@ Object.assign(Village.prototype, {
   },
   routeBoat(boat,x,y,state) {
     const route=this.boatPath(boat,x,y);if(!route)return false;
-    boat.route=route.slice(1);boat.state=state;boat.castTime=0;return true;
+    boat.route=route.slice(1);boat.state=state;boat.castTime=0;
+    if(state==="indo")boat.auto=false;
+    return true;
   },
   orderFishing(boat,school) {
     if(!school||school.amount<=0||school.component!==boat.home.component)return false;
@@ -15947,6 +15954,7 @@ Object.assign(Village.prototype, {
     boat.school=school;boat.auto=true;return true;
   },
   autoFish(boat) {
+    boat.auto=true;
     const candidates=this.fishSchools.filter(s=>s.amount>0&&s.component===boat.home.component).sort((a,b)=>{
       const assigned=s=>this.boats.filter(other=>other!==boat&&other.school===s&&other.auto).length;
       return distanceSq(boat.x,boat.y,a.x,a.y)*(1+assigned(a)*.3)-distanceSq(boat.x,boat.y,b.x,b.y)*(1+assigned(b)*.3);
@@ -15955,22 +15963,27 @@ Object.assign(Village.prototype, {
     boat.state="aguardando_cardume";boat.route=[];return false;
   },
   returnFishingBoat(boat) {
-    if(!this.routeBoat(boat,boat.home.x,boat.home.y,"voltando"))return false;
-    return true;
+    boat.auto=false;
+    return this.routeBoat(boat,boat.home.x,boat.home.y,"voltando");
   },
   stopFishingBoat(boat) { boat.auto=false;boat.route=[];boat.castTime=0;boat.state="parado"; },
   depositFish(boat) {
-    const amount=Math.min(boat.cargo,Math.max(0,this.level.storage-this.stock.comida));
-    if(amount){this.stock.comida+=amount;this.total.comida+=amount;this.deliveries.push({time:this.time,type:"comida",amount});boat.cargo-=amount;this.effect(boat.x,boat.y,"+"+amount+" peixe",RESOURCE.comida.color,42);this.sound("deposit",boat.x,boat.y);}
+    const vila=boat.team==="rival"?this.rival:this;
+    const amount=Math.min(boat.cargo,Math.max(0,vila.level.storage-vila.stock.comida));
+    if(amount){vila.stock.comida+=amount;vila.total.comida+=amount;vila.deliveries.push({time:this.time,type:"comida",amount});boat.cargo-=amount;this.effect(boat.x,boat.y,"+"+amount+" peixe",RESOURCE.comida.color,42);this.sound("deposit",boat.x,boat.y);}
     if(boat.cargo){boat.state="armazem_cheio";return;}
     if(boat.auto)this.autoFish(boat);else boat.state="parado";
   },
   updateFishing(dt) {
     if(!this.boats)return;
-    for(const dock of this.buildings){
-      if(dock.kind!=="cais"||!dock.done||dock.dead||!dock.boatQueue||this.population>=this.popCap)continue;
+    const vilas=this.rival?.humano?[this,this.rival]:[this];
+    for(const vila of vilas)for(const dock of vila.buildings){
+      if(dock.kind!=="cais"||!dock.done||dock.dead||!dock.boatQueue||vila.population>=vila.popCap)continue;
       dock.boatTraining=(dock.boatTraining||0)+dt;
-      if(dock.boatTraining>=FISHING_BOAT.time){const boat=this.spawnFishingBoat(dock);if(boat){dock.boatQueue--;dock.boatTraining=dock.boatQueue?dock.boatTraining-FISHING_BOAT.time:0;this.onMessage("Barco pesqueiro pronto no cais: procurando cardumes.");}}
+      if(dock.boatTraining>=FISHING_BOAT.time){
+        const boat=this.spawnFishingBoat(dock,vila.team);
+        if(boat){dock.boatQueue--;dock.boatTraining=dock.boatQueue?dock.boatTraining-FISHING_BOAT.time:0;vila.onMessage("Barco pesqueiro pronto no cais: procurando cardumes.");}
+      }
     }
     for(const b of this.boats){
       if(b.dead||b._navigationPending)continue;
@@ -15981,13 +15994,13 @@ Object.assign(Village.prototype, {
       if(b.state==="indo_pescar"){b.state="pescando";b.castTime=0;}
       else if(b.state==="voltando"){this.depositFish(b);continue;}
       else if(b.state==="indo"){b.state="parado";continue;}
-      else if(b.state==="armazem_cheio"){if(this.stock.comida<this.level.storage)this.depositFish(b);continue;}
+      else if(b.state==="armazem_cheio"){this.depositFish(b);continue;}
       if(b.state!=="pescando")continue;
-      if(!b.school||b.school.amount<=0){if(b.cargo)this.returnFishingBoat(b);else if(b.auto)this.autoFish(b);continue;}
+      if(!b.school||b.school.amount<=0){if(b.cargo)this.routeBoat(b,b.home.x,b.home.y,"voltando");else if(b.auto)this.autoFish(b);continue;}
       b.castTime+=dt;
       if(b.castTime>=FISHING_BOAT.castTime){
         b.castTime-=FISHING_BOAT.castTime;const amount=Math.min(FISHING_BOAT.catch,b.school.amount,FISHING_BOAT.capacity-b.cargo);b.school.amount-=amount;b.cargo+=amount;
-        if(b.cargo>=FISHING_BOAT.capacity||b.school.amount<=0)this.returnFishingBoat(b);
+        if(b.cargo>=FISHING_BOAT.capacity||b.school.amount<=0)this.routeBoat(b,b.home.x,b.home.y,"voltando");
       }
     }
   }
@@ -15996,7 +16009,11 @@ Object.assign(Village.prototype, {
 (() => {
   const start=Village.prototype.startRival;
   const population=Object.getOwnPropertyDescriptor(Village.prototype,"population").get;
-  Object.defineProperty(Village.prototype,"population",{get(){return population.call(this)+(this.boats?this.boats.filter(b=>!b.dead).length:0);},configurable:true});
+  Object.defineProperty(Village.prototype,"population",{get(){
+    const barcos=(this.world||this).boats;
+    const time=this.team||"jogador";
+    return population.call(this)+(barcos?.filter(b=>!b.dead&&b.team===time).length||0);
+  },configurable:true});
   Village.prototype.startRival=function(...args){const result=start.apply(this,args);this.setupFishing();return result;};
   Ganchos.camada(Village.prototype, "update", "pescaria:pesca", update => function (dt) {const result=update.call(this,dt);if(!this.world&&!this.result)this.updateFishing(dt);return result;});
 })();
@@ -16011,7 +16028,7 @@ Object.assign(Village.prototype, {
   Village.prototype.placeBuilding=function(kind,x,y,...args){
     if(kind==="cais"){const problem=this.placementProblem(x,y,BUILDINGS.cais.size,kind);if(problem)return problem;}
     const b=place.call(this,kind,x,y,...args);
-    if(kind==="cais"&&typeof b!=="string"){b.landing=this.dockLanding(x,y,b.size);b.boatQueue=0;b.boatTraining=0;}
+    if(kind==="cais"&&b&&typeof b==="object"){b.landing=this.dockLanding(x,y,b.size);b.boatQueue=0;b.boatTraining=0;}
     return b;
   };
   Village.prototype.removeBuilding=function(b){
@@ -16413,9 +16430,11 @@ Object.assign(Village.prototype,{
       // Componentes diferentes nunca têm caminho; não aceita a ordem impossível.
       if(this.aquatic.labels[indexOfTile(tx,ty)]!==this.aquatic.labels[indexOfTile(Math.floor(boat.x),Math.floor(boat.y))])return false;
       boat.route=[];boat.castTime=0;boat.state=state;
-      return this.navigationQueue().request(this.boatTerrain,boat,[[tx,ty]],{kind:"boat",domain:"water",priority:0,
+      const enviada=this.navigationQueue().request(this.boatTerrain,boat,[[tx,ty]],{kind:"boat",domain:"water",priority:0,
         valid:()=>this.boats.includes(boat),apply:route=>{boat.route=route?route.slice(1):[];if(!route){boat.state="parado";boat.auto=false;}}
       });
+      if(enviada&&state==="indo")boat.auto=false;
+      return enviada;
     };
     const stopBoat=Village.prototype.stopFishingBoat;
     Village.prototype.stopFishingBoat=function(boat){this.cancelNavigation(boat);return stopBoat.call(this,boat);};
@@ -18583,13 +18602,61 @@ function livestockOrder(v,s,count){
  const job={w,a,b,phase:"ida",left:120};w.pecJob=a.pecJob=job;w.task="pecuaria";w.target=a;(v.pecJobs??=[]).push(job);sent++;
  }v.onMessage(sent?sent+" aldeão(ões) enviados para ordenhar.":"Sem aldeões, recursos, ovelhas livres ou vagas no curral.");
 }
+Village.prototype.capturarParaCurral = function (ovelha, quantidade) {
+  if (!this.sheep.includes(ovelha) || !Number.isSafeInteger(quantidade) || quantidade < 1 || quantidade > POP_MAX) return false;
+  livestockOrder(this, ovelha, quantidade);
+  return true;
+};
+Village.prototype.abaterNoCurral = function (curral, quantidade) {
+  if (!pens(this).includes(curral) || !Number.isSafeInteger(quantidade) || quantidade < 1) return false;
+  const pendentes = curral.pecSlaughter || 0;
+  const n = Math.min(curralCount(curral) - pendentes, quantidade);
+  if (n <= 0) return false;
+  if (!pendentes) curral.pecTimer = 15;
+  curral.pecSlaughter = pendentes + n;
+  return true;
+};
 function finishPec(v,j,success){const {w,a,b}=j;b.reserved=Math.max(0,(b.reserved||0)-1);delete w.pecJob;delete a.pecJob;if(success){b.animals=curralCount(b)+1;const i=v.sheep.indexOf(a);if(i>=0)v.sheep.splice(i,1);v.onMessage("Ovelha acomodada no curral.");}else{v.pay({madeira:5,comida:25},true);if(!v.sheep.includes(a))v.sheep.push(a);}if(w.task==="pecuaria")v.clear(w);j.finished=true;}
 const pecWorker=Village.prototype.updateWorker;
 Village.prototype.updateWorker=function(w,dt){const j=w.pecJob;if(!j||w.task!=="pecuaria")return pecWorker.call(this,w,dt);if(w._navigationPending)return;if(w.route.length){let d=dt*WORKER.speed;while(w.route.length&&d>0){const [x,y]=w.route[0],r=Math.hypot(x-w.x,y-w.y);if(r<=d){w.x=x;w.y=y;d-=r;w.route.shift();}else{w.x+=(x-w.x)*d/r;w.y+=(y-w.y)*d/r;d=0;}}}if(j.phase==="transporte"){j.a.x=w.x+.3;j.a.y=w.y+.3;}if(w.route.length)return;if(j.phase==="ida"){j.phase="ordenha";w.state="ordenhando";}else if(j.phase==="ordenha"){j.left-=dt;if(j.left<=0){if(!this.walk(w,this.around(j.b.x,j.b.y,j.b.size),"pecuaria")){finishPec(this,j,false);return;}j.phase="transporte";w.state="andando";}}else finishPec(this,j,true);};
 const pecSheep=Village.prototype.updateSheep;
 Village.prototype.updateSheep=function(a,dt){if(a.pecJob){a.state="capturada";a.vx=a.vy=0;return;}return pecSheep.call(this,a,dt);};
 const pecHunt=Village.prototype.hunt;Village.prototype.hunt=function(w,a){return !a.pecJob&&pecHunt.call(this,w,a);};
-Ganchos.camada(Village.prototype, "update", "pecuaria:trabalhos", pecUpdate => function (dt) {for(const j of this.pecJobs||[])if(!j.finished&&(!this.workers.includes(j.w)||j.w.task!=="pecuaria"||!pens(this).includes(j.b)||!this.sheep.includes(j.a)))finishPec(this,j,false);const r=pecUpdate.call(this,dt);this.pecJobs=(this.pecJobs||[]).filter(j=>!j.finished);for(const b of pens(this)){if(b.pecUpgrade){b.pecUpgrade-=dt;if(b.pecUpgrade<=0){b.pecUpgrade=0;b.pecLevel=curralLevel(b)+1;}}if(b.pecSlaughter>0){b.pecTimer=(b.pecTimer??15)-dt;if(b.pecTimer<=0){if(this.stock.comida+125>this.level.storage){b.pecTimer=0;continue;}b.animals--;b.pecSlaughter--;b.pecTimer=15;this.stock.comida+=125;this.effect(b.x+1.5,b.y+1.5,"+125",RESOURCE.comida.color);this.sound("butcher",b.x,b.y);}}}return r;});
+function cancelarPecuariaInvalida(vila) {
+  for (const j of vila.pecJobs || []) {
+    if (!j.finished && (!vila.workers.includes(j.w) || j.w.task !== "pecuaria" ||
+        !pens(vila).includes(j.b) || !vila.sheep.includes(j.a))) finishPec(vila, j, false);
+  }
+}
+function atualizarCurrais(vila, dt) {
+  vila.pecJobs = (vila.pecJobs || []).filter(j => !j.finished);
+  for (const curral of pens(vila)) {
+    if (curral.pecUpgrade) {
+      curral.pecUpgrade -= dt;
+      if (curral.pecUpgrade <= 0) { curral.pecUpgrade = 0; curral.pecLevel = curralLevel(curral) + 1; }
+    }
+    if (!(curral.pecSlaughter > 0)) continue;
+    curral.pecTimer = (curral.pecTimer ?? 15) - dt;
+    if (curral.pecTimer > 0) continue;
+    if (vila.stock.comida + 125 > vila.level.storage) { curral.pecTimer = 0; continue; }
+    curral.animals--;
+    curral.pecSlaughter--;
+    curral.pecTimer = 15;
+    vila.stock.comida += 125;
+    vila.effect(curral.x + 1.5, curral.y + 1.5, "+125", RESOURCE.comida.color);
+    vila.sound("butcher", curral.x, curral.y);
+  }
+}
+Ganchos.camada(Village.prototype, "update", "pecuaria:trabalhos", pecUpdate => function (dt) {
+  // O motor atualiza os aldeões rivais pelo método base; os currais também avançam para o jogador 2.
+  const rival = typeof Lockstep !== "undefined" && Lockstep.dentro && this.rival?.humano ? this.rival : null;
+  cancelarPecuariaInvalida(this);
+  if (rival) cancelarPecuariaInvalida(rival);
+  const r = pecUpdate.call(this, dt);
+  atualizarCurrais(this, dt);
+  if (rival) atualizarCurrais(rival, dt);
+  return r;
+});
 Ganchos.tipo(globalThis,"drawStructure","pecuaria:curral","curral",function(ctx,b,ghost=null){const {x,y}=b;ctx.save();if(ghost)ctx.globalAlpha=.65;polygon(ctx,diamond(x,y,3),ghost==="bad"?"#a65b50":"#82794a","#4b3925",1);if(b.done||ghost){for(const [ax,ay,bx,by] of [[x,y,x+3,y],[x,y,x,y+3],[x+3,y,x+3,y+3],[x,y+3,x+3,y+3]]){for(let i=0;i<=6;i++){const px=ax+(bx-ax)*i/6,py=ay+(by-ay)*i/6;line(ctx,[project(px,py),project(px,py,13)],"#634326",4);line(ctx,[project(px,py,13),project(px,py,15)],"#b58b50",3);}for(const z of [5,11])line(ctx,[project(ax,ay,z),project(bx,by,z)],"#a77a45",3);}for(let i=0;i<curralCount(b);i++){const px=x+.45+(i%4)*.65,py=y+.55+Math.floor(i/4)*.75;drawSheep(ctx,{x:px,y:py,id:i,vx:0,vy:0,step:0,face:1,state:"pastando",bleat:0},0,false);}}ctx.restore();return diamond(x,y,3);}); // V103: gancho
 
 // ===== alquimia-definicoes.js =====
@@ -18798,12 +18865,20 @@ function jazidaIndex(root) {
 }
 function jzCenter(dep) { let x = 0, y = 0; for (const n of dep.nodes) { x += n.x + .5; y += n.y + .5; } dep.cx = x / dep.nodes.length; dep.cy = y / dep.nodes.length; }
 function jazidaOf(root, node) { const reg = jazidaIndex(root); return reg ? reg.byNode.get(node) || null : null; }
+function jazidaVisivel(base, node) {
+  const root = base.world || base;
+  if (typeof Lockstep === "undefined" || !Lockstep.ativo) return node ? jazidaOf(root, node) : null;
+  return jzAlive(root, node) ? root.jazidas?.byNode.get(node) || null : null;
+}
 function jzRemaining(dep) { let s = 0; for (const n of dep.nodes) s += Math.max(0, n.amount); return s; }
 function jzAlive(base, n) { return n && n.amount > 0 && base.nodes.get(indexOfTile(n.x, n.y)) === n; }
 function jzTeam(dep, base) { const k = jzTeamKey(base); return dep.teams[k] || (dep.teams[k] = { members: [] }); }
+function jzMembersVisiveis(dep, base) {
+  return (dep.teams[jzTeamKey(base)]?.members || []).filter(w => !w.dead && w.jz === dep && w.task === "coletar");
+}
 function jzMembers(dep, base) {
   const t = jzTeam(dep, base);
-  t.members = t.members.filter(w => !w.dead && w.jz === dep && w.task === "coletar");
+  t.members = jzMembersVisiveis(dep, base);
   return t.members;
 }
 function jzLeave(base, w) {
@@ -18820,10 +18895,15 @@ function jzSpareFirst(list) { return list; }
   const P = Village.prototype, gatherPrev = P.gather, updatePrev = P.updateWorker, clearPrev = P.clear;
   P.jazidaSlots = function () { return jazidaSlots(this); };
   P.jazidaInfo = function (node) {
-    const root = this.world || this, dep = node && jazidaOf(root, node); if (!dep) return null;
-    const m = jzMembers(dep, this);
-    return { dep, type: dep.type, name: JAZIDA.name[dep.type], sources: dep.nodes.length, remaining: jzRemaining(dep), members: m.slice(), slots: jazidaSlots(this) };
+    const dep = jazidaVisivel(this, node); if (!dep) return null;
+    return { dep, type: dep.type, name: JAZIDA.name[dep.type], sources: dep.nodes.length, remaining: jzRemaining(dep), members: jzMembersVisiveis(dep, this), slots: jazidaSlots(this) };
   };
+  Ganchos.camada(P, "update", "jazidas:registro-online", update => function (dt) {
+    const resultado = update.call(this, dt);
+    // No multiplayer, só a simulação atualiza o índice que decide as vagas de coleta.
+    if (typeof Lockstep !== "undefined" && Lockstep.dentro && !this.world) jazidaIndex(this);
+    return resultado;
+  });
   P.gather = function (w, node) {
     if (!node || node.amount <= 0) return gatherPrev.call(this, w, node);
     const root = this.world || this;
@@ -18878,7 +18958,6 @@ const JZV = {
   color: { pedra: ["#d8d6cc", "#a9a79f", "#8d8c86"], ouro: ["#a58a55", "#f3cf5a", "#7d6a4a"], madeira: ["#e4c98f", "#c99b5c", "#9c6d3a"] }
 };
 const jzRand = (() => { let s = 0x6d2b79f5; return () => { s = Math.imul(s ^ (s >>> 15), 1 | s); s ^= s + Math.imul(s ^ (s >>> 7), 61 | s); return ((s ^ (s >>> 14)) >>> 0) / 4294967296; }; })();
-const jzSwingSeen = new WeakMap();
 
 function jzChips(view) { return view.jzChips || (view.jzChips = []); }
 function jzChip(view, type, x, y, delay) {
@@ -18896,16 +18975,19 @@ function jzStrikes(view) {
   for (const w of root.workers) {
     if (w.dead || w.state !== "coletando" || w.route.length) continue;
     const n = w.target, type = n?.type; if ((type !== "pedra" && type !== "ouro") || n.kind === "ovelha") continue;
-    const dep = (typeof jazidaOf === "function" && jazidaOf(root, n)) || n;
+    const dep = jazidaVisivel(root, n) || n;
     (groups.get(dep) || groups.set(dep, []).get(dep)).push(w);
   }
   if (!groups.size) return;
   const alive = new Map(); for (const p of jzChips(view)) if (p.dep) alive.set(p.dep, (alive.get(p.dep) || 0) + 1);
+  const emissores = view.jzEmissores ||= new WeakMap();
   for (const [dep, ws] of groups) {
-    if ((alive.get(dep) || 0) >= JZ_EMIT.max || t < (dep._chipNext ?? -Infinity)) continue;
-    const w = ws[(dep._chipTurn = ((dep._chipTurn ?? -1) + 1)) % ws.length], n = w.target;
+    const anterior = emissores.get(dep);
+    if ((alive.get(dep) || 0) >= JZ_EMIT.max || t < (anterior?.proximo ?? -Infinity)) continue;
+    const turno = (anterior?.turno ?? -1) + 1;
+    const w = ws[turno % ws.length], n = w.target;
     const ix = (n.x + .5 + w.x) / 2, iy = (n.y + .5 + w.y) / 2, [sx, sy] = project(ix, iy);
-    dep._chipNext = t + JZ_EMIT.every;
+    emissores.set(dep, { turno, proximo: t + JZ_EMIT.every });
     if (!view.effectVisible(sx, sy, 40, 40)) continue;
     const list = jzChips(view), before = list.length; jzChip(view, n.type, ix, iy, 0);
     if (list.length > before) list[list.length - 1].dep = dep;
@@ -18933,8 +19015,9 @@ function jzBareTree(canvas) {
 function jzTreeFalls(ctx, view) {
   const root = view.village, t = root.time;
   const watch = view.jzTreeWatch || (view.jzTreeWatch = new Map()), falls = view.jzFalls || (view.jzFalls = []);
+  const derrubadas = view.jzArvoresDerrubadas ||= new WeakSet();
   for (const w of root.workers) {
-    const n = w.target; if (w.dead || w.task !== "coletar" || n?.type !== "madeira" || n._fell) continue;
+    const n = w.target; if (w.dead || w.task !== "coletar" || n?.type !== "madeira" || derrubadas.has(n)) continue;
     const e = watch.get(n) || {}; e.wx = w.x; e.wy = w.y; e.seen = t;
     if (!e.sprite && n.renderSprite) e.sprite = n.renderSprite;
     watch.set(n, e);
@@ -18942,7 +19025,7 @@ function jzTreeFalls(ctx, view) {
   for (const [n, e] of watch) {
     const gone = n.amount <= 0 || !root.nodes.has(indexOfTile(n.x, n.y));
     if (gone) {
-      watch.delete(n); n._fell = true; // cai uma vez só
+      watch.delete(n); derrubadas.add(n);
       const sprite = e.sprite || n.renderSprite; if (!sprite) continue;
       const [bx, by] = project(n.x + .5, n.y + .5); if (!view.effectVisible(bx, by, 120, 140)) continue;
       const [wx] = project(e.wx, e.wy);
@@ -18993,14 +19076,13 @@ function jzDraw(ctx, view) {
 }
 // jazida selecionada: contorno tracejado em volta e anel sob os aldeões dela
 function jzHighlight(ctx, view) {
-  const sel = view.jzSelection; if (!sel || sel.kind !== "node" || typeof jazidaOf !== "function") return;
-  const dep = jazidaOf(view.village, sel.node); if (!dep || !dep.nodes.length) return;
+  const sel = view.jzSelection; if (!sel || sel.kind !== "node") return;
+  const dep = jazidaVisivel(view.village, sel.node); if (!dep || !dep.nodes.length) return;
   let r = 0; for (const n of dep.nodes) r = Math.max(r, Math.hypot(n.x + .5 - dep.cx, n.y + .5 - dep.cy));
   const [x, y] = project(dep.cx, dep.cy), R = (r + 1.1) * 46;
   ctx.save(); ctx.setLineDash([7, 6]); ctx.lineDashOffset = -(view.village.time || 0) * 12;
   oval(ctx, x, y, R, R * .5, null, "rgba(255,228,161,.9)", 2); ctx.restore();
-  const team = dep.teams[view.village.team || "jogador"];
-  if (team) for (const w of team.members) { const [wx, wy] = project(w.x, w.y); oval(ctx, wx, wy, 13, 6.5, null, "rgba(255,228,161,.85)", 1.6); }
+  for (const w of jzMembersVisiveis(dep, view.village)) { const [wx, wy] = project(w.x, w.y); oval(ctx, wx, wy, 13, 6.5, null, "rgba(255,228,161,.85)", 1.6); }
 }
 
 (() => {
@@ -19719,7 +19801,10 @@ function captureUISummary(){
   const summary={idle:0,builders:0,houses:0,sites:0,farmers:0,farms:0,activeFarms:0,buildersByTarget:new Map(),collectors:new Map(),structures:[]};
   for(const a of village.workers){if(a.state==="ocioso")summary.idle++;if(a.state==="construindo"){summary.builders++;summary.buildersByTarget.set(a.target,(summary.buildersByTarget.get(a.target)||0)+1);}if(a.task==="cultivar")summary.farmers++;if(a.state==="coletando")summary.collectors.set(a.target,(summary.collectors.get(a.target)||0)+1);}
   for(const b of village.buildings){if(!b.done)summary.sites++;if(b.kind==="casa"&&b.done)summary.houses++;if(b.kind==="fazenda"&&b.done){summary.farms++;if(!b.exhausted)summary.activeFarms++;}summary.structures.push(b,b.kind,b.done,b.exhausted,b.x,b.y);}
-  summary.population=village.workers.length;for(const u of village.units)if(u.team===(globalThis.EQUIPE_LOCAL || "jogador"))summary.population++;for(const b of village.boats||[])if(!b.dead)summary.population++;
+  const equipe = globalThis.EQUIPE_LOCAL || "jogador";
+  summary.population = village.workers.length;
+  for (const u of village.units) if (u.team === equipe) summary.population++;
+  for (const b of village.boats || []) if (!b.dead && (b.team ?? "jogador") === equipe) summary.population++;
   summary.popCap=Math.min(POP_MAX,village.level.pop+summary.houses*currentHousePop());summary.populationBlocked=village.hall.queue>0&&summary.population>=summary.popCap;
   return summary;
 }
@@ -20090,8 +20175,8 @@ function changeSpeed(value) {
 
 // V73: painel da jazida (mata, pedreira, veio de ouro)
 function jazidaRivalCount(node) {
-  const dep = typeof jazidaOf === "function" ? jazidaOf(village, node) : null;
-  return dep && village.rival && typeof jzMembers === "function" ? jzMembers(dep, village.rival).length : 0;
+  const dep = jazidaVisivel(village, node);
+  return dep && village.rival ? jzMembersVisiveis(dep, village.rival).length : 0;
 }
 function jazidaMarkup(node) {
   const jz = village.jazidaInfo(node), type = jz.type;
@@ -20124,16 +20209,25 @@ function postAssign(b, n) {
     if (sent >= want) break;
     const node = village.nearestResource(type, cx, cy, 14);
     if (!node) { showToast("Não há " + RESOURCE[type].name.toLowerCase() + " perto deste posto."); return; }
-    w.post = b; if (village.gather(w, node)) sent++;
+    if (village.coletarNoPosto(w, b)) sent++;
   }
-  showToast(sent ? sent + (sent === 1 ? " aldeão foi" : " aldeões foram") + " para a " + BUILDINGS[b.kind].name.toLowerCase() + "." : "Nenhum aldeão disponível.");
+  const nome = BUILDINGS[b.kind].name.toLowerCase();
+  showToast(sent ? Lockstep.ativo ? "Ordem enviada para a " + nome + "."
+    : sent + (sent === 1 ? " aldeão foi" : " aldeões foram") + " para a " + nome + "." : "Nenhum aldeão disponível.");
+}
+function quantidadeDaOrdem(id) {
+  return Math.min(POP_MAX, Math.max(1, Math.floor(Number(byId(id).value) || 1)));
 }
 const panelActions = {
   "post-assign": () => postAssign(selection.building, Math.max(1, Math.floor(Number(byId("cp-count").value) || 1))),
   "post-select": () => { const ws = postWorkers(village, selection.building); if (ws.length) setSelection({ kind: "workers", workers: ws }); },
   "jz-select":()=>{const jz=village.jazidaInfo?.(selection.node);if(jz&&jz.members.length)setSelection({kind:"workers",workers:jz.members.filter(w=>village.workers.includes(w))});},
-  "pec-order":()=>livestockOrder(village,selection.sheep,Math.max(1,Math.floor(Number(byId("pec-workers").value)||1))),
-  "pec-abate":()=>{const b=selection.building,n=Math.min(curralCount(b)-(b.pecSlaughter||0),Math.max(1,Math.floor(Number(byId("pec-count").value)||1)));if(n>0){if(!b.pecSlaughter)b.pecTimer=15;b.pecSlaughter=(b.pecSlaughter||0)+n;}else showToast("Sem ovelhas disponíveis.");},
+  "pec-order": () => village.capturarParaCurral(selection.sheep, quantidadeDaOrdem("pec-workers")),
+  "pec-abate": () => {
+    const b = selection.building;
+    if (curralCount(b) <= (b.pecSlaughter || 0)) return showToast("Sem ovelhas disponíveis.");
+    village.abaterNoCurral(b, quantidadeDaOrdem("pec-count"));
+  },
   "pec-upgrade":()=>{const b=selection.building,l=curralLevel(b),cost={madeira:60*l};if(l>=4||b.pecUpgrade||!village.canPay(cost))return showToast("Evolução indisponível.");village.evoluirCurral(b,cost,30*l);},
   bandeira: () => { if (typeof EditorBandeira !== "undefined") EditorBandeira.abrir(); }, // V175
   "bandeira-sortear": () => { if (typeof Bandeiras === "undefined") return; village.bandeira = Bandeiras.sortear(); try { localStorage.setItem("aldeia-bandeira", JSON.stringify(village.bandeira)); } catch (e) { /* sem armazenamento */ } globalThis.dispatchEvent?.(new Event("bandeira-atualizada")); showToast("Nova bandeira hasteada!"); }, // V176
@@ -20352,18 +20446,18 @@ function useMap(x, y, modifier, touch = false) {
     const postTarget = target.building?.done && BUILDINGS[target.building.kind]?.post && (target.building.team || "jogador") === (globalThis.EQUIPE_LOCAL || "jogador") ? target.building : null;
     if (postTarget) {
       const type = BUILDINGS[postTarget.kind].post, have = postWorkers(village, postTarget), cx = postTarget.x + 1, cy = postTarget.y + 1;
-      let sent = 0, full = false, none = false;
+      let sent = 0, novas = 0, full = false, none = false;
       for (const worker of selection.workers) {
         if (have.includes(worker)) { sent++; continue; }
-        if (postWorkers(village, postTarget).length >= POSTO.slots) { full = true; break; }
+        if ((Lockstep.ativo ? have.length + novas : postWorkers(village, postTarget).length) >= POSTO.slots) { full = true; break; }
         const node = village.nearestResource(type, cx, cy, 14);
         if (!node) { none = true; break; }
-        const before = worker.post; worker.post = postTarget;
-        if (village.gather(worker, node)) sent++; else worker.post = before;
+        if (village.coletarNoPosto(worker, postTarget)) { sent++; novas++; }
       }
       const name = BUILDINGS[postTarget.kind].name.toLowerCase(), n = postWorkers(village, postTarget).length;
       if (sent) { sound.ui("ack"); view.showDestination(cx, cy); orderDone(touch); }
       showToast(none ? "Não há " + RESOURCE[type].name.toLowerCase() + " perto desta " + name + "."
+        : Lockstep.ativo && novas ? "Ordem enviada para a " + name + "."
         : full ? (sent ? sent + " foram para a " + name + ". " : "") + "A " + name + " está cheia (" + n + "/" + POSTO.slots + "). Construa outra."
         : sent + (sent === 1 ? " aldeão trabalhando" : " aldeões trabalhando") + " na " + name + " (" + n + "/" + POSTO.slots + ").");
       updateInterface();
@@ -20581,11 +20675,13 @@ function frameBody(now) {
   if(!paused&&document.visibilityState!=="hidden")view.observeRenderFrame((now-lastFrame)/1000);
   const hidden=document.visibilityState==="hidden";
   const realDt = Math.min(Math.max((now - lastFrame) / 1000, 0), .25);
-  if (village.navigationQueue) village.navigationQueue().beginFrame();
-  if (village.ai) village.ai.beginFrame();
   let carregandoMP = false;
   if (typeof Lockstep !== "undefined" && Lockstep.ativo) { carregandoMP = Lockstep.partidaAtual && Lockstep.avancarNaTela ? Lockstep.avancarNaTela(Lockstep.partidaAtual) : true; } // multiplayer: só o servidor dita o ritmo (nada anda antes da sala)
-  else gameClock.tick(now, speed, paused || hidden, step=>village.update(step));
+  else {
+    if (village.navigationQueue) village.navigationQueue().beginFrame();
+    if (village.ai) village.ai.beginFrame();
+    gameClock.tick(now, speed, paused || hidden, step=>village.update(step));
+  }
   if (Lockstep.ativo && !tutorialColetaMostrado && !carregandoMP) {
     if (village.time < 3) mostrarTutorialColeta();
     else tutorialColetaMostrado = true;
@@ -20745,6 +20841,7 @@ byId("rival-base").addEventListener("click", () => {
   const previousInterface = updateInterface;
   updateInterface = function (...args) { const result = previousInterface(...args); refresh(); return result; };
   const manual = fn => function (...args) {
+    if (typeof Lockstep !== "undefined" && Lockstep.ativo) return fn(...args);
     const previous = village.manualWorkOrder; village.manualWorkOrder = true;
     try { return fn(...args); } finally { village.manualWorkOrder = previous; }
   };
@@ -20808,21 +20905,27 @@ function finishRectangleSelection(rect,mode,add=false){
   panelActions["train-boat"]=()=>{const problem=village.trainFishingBoat(selection.kind==="building"?selection.building:null);if(problem)showToast(problem);};
   panelActions["cancel-boat"]=()=>village.cancelFishingBoat(selection.kind==="building"?selection.building:null);
   let boatFocusIndex=-1;
-  panelActions["select-boat"]=()=>{if(!village.boats.length){showToast("Nenhum barco construído ainda.");return;}boatFocusIndex=(boatFocusIndex+1)%village.boats.length;const boat=village.boats[boatFocusIndex];setSelection({kind:"boat",boat});view.centerOn(boat.x,boat.y);};
+  const meuBarco = barco => barco.team === (village.team || "jogador") && !barco.dead;
+  panelActions["select-boat"]=()=>{
+    const barcos=village.boats.filter(meuBarco);
+    if(!barcos.length){showToast("Nenhum barco construído ainda.");return;}
+    boatFocusIndex=(boatFocusIndex+1)%barcos.length;
+    const boat=barcos[boatFocusIndex];setSelection({kind:"boat",boat});view.centerOn(boat.x,boat.y);
+  };
   panelActions["boat-stop"]=()=>{if(selection.kind==="boat")village.stopFishingBoat(selection.boat);};
-  panelActions["boat-return"]=()=>{if(selection.kind==="boat"){selection.boat.auto=false;village.returnFishingBoat(selection.boat);}};
-  panelActions["boat-auto"]=()=>{if(selection.kind==="boat"){selection.boat.auto=true;village.autoFish(selection.boat);}};
+  panelActions["boat-return"]=()=>{if(selection.kind==="boat")village.returnFishingBoat(selection.boat);};
+  panelActions["boat-auto"]=()=>{if(selection.kind==="boat")village.autoFish(selection.boat);};
   Ganchos.camada(globalThis, "useMap", "pescaria-ui:barcos", previousMap => function (x,y,modifier,touch=false) {
     if(placing)return previousMap(x,y,modifier,touch);
     const hit=view.selectAt(x,y,false,touch),[wx,wy]=unproject(...view.worldAt(x,y));
-    if(hit.boat){setSelection({kind:"boat",boat:hit.boat});updateInterface();return;}
+    if(hit.boat&&meuBarco(hit.boat)){setSelection({kind:"boat",boat:hit.boat});updateInterface();return;}
     const fish=village.fishSchools.find(s=>s.amount>0&&fishContains(s,wx,wy));
     if(selection.kind==="boat"){
       const boat=selection.boat;
       if(fish){if(!village.orderFishing(boat,fish))showToast("Esse cardume não é alcançável por este barco.");else{view.showDestination(fish.x,fish.y);sound.ui("ack");}updateInterface();return;}
-      if(hit.hall){boat.auto=false;village.returnFishingBoat(boat);updateInterface();return;}
+      if(hit.hall){village.returnFishingBoat(boat);updateInterface();return;}
       if(!hit.worker&&!hit.unit&&!hit.building&&inside(Math.floor(wx),Math.floor(wy))&&village.water.waterAt(Math.floor(wx),Math.floor(wy))){
-        if(village.routeBoat(boat,wx,wy,"indo")){boat.auto=false;view.showDestination(wx,wy);sound.ui("ack");}else showToast("Não há caminho pela água até esse ponto.");updateInterface();return;
+        if(village.routeBoat(boat,wx,wy,"indo")){view.showDestination(wx,wy);sound.ui("ack");}else showToast("Não há caminho pela água até esse ponto.");updateInterface();return;
       }
     }
     if(fish&&!hit.worker&&!hit.unit&&!hit.building){setSelection({kind:"fish",fish});updateInterface();return;}
@@ -20859,7 +20962,7 @@ function dockMarkup(dock){
 }
 function updateDockPanel(dock){
   uiWrite(byId("dock-hp"),"textContent",format(dock.hp)+"/"+format(dock.maxHp));
-  uiWrite(byId("dock-boats"),"textContent",village.boats.filter(b=>b.dockId===dock.id&&!b.dead).length);
+  uiWrite(byId("dock-boats"),"textContent",village.boats.filter(b=>b.team===(village.team||"jogador")&&b.dockId===dock.id&&!b.dead).length);
   uiWrite(byId("boat-training-progress"),"hidden",!dock.boatQueue);uiWrite(byId("boat-training-progress"),"value",dock.boatTraining||0);
   uiWrite(byId("boat-training-note"),"textContent",dock.boatQueue?(uiSummary.population>=uiSummary.popCap?"Fila aguardando população livre":"Fila: "+dock.boatQueue+" · "+Math.ceil(FISHING_BOAT.time-(dock.boatTraining||0))+" s para o próximo"):"75 madeira · 40 s · 1 população");
   uiWrite(byId("action-train-boat"),"disabled",village.hall.level<2||!village.canPay(FISHING_BOAT.cost)||(dock.boatQueue||0)>=FISHING_BOAT.queueLimit);
@@ -21632,6 +21735,20 @@ function postPlayer(v) { return (!v.world && v.team !== "rival") || Boolean(v.hu
 
 (() => {
   const P = Village.prototype, gather = P.gather, drop = P.dropSiteFor, deposit = P.deposit, updateWorker = P.updateWorker, clear = P.clear;
+  // A preferência de posto faz parte da ordem do aldeão.
+  P.coletarNoPosto = function (w, post) {
+    if (!w || w.dead || w.transport || !postEnforced(this, w) || !postAlive(this, post)) return false;
+    const atuais = postWorkers(this, post);
+    if (atuais.includes(w)) return true;
+    if (atuais.length >= POSTO.slots) return false;
+    const node = this.nearestResource(BUILDINGS[post.kind].post, post.x + 1, post.y + 1, 14);
+    if (!node) return false;
+    const anterior = w.post;
+    w.post = post;
+    if (this.gather(w, node)) return true;
+    w.post = anterior;
+    return false;
+  };
   // ---------- coleta: precisa de posto com vaga ----------
   P.gather = function (w, node) {
     const type = node?.type;
@@ -31147,7 +31264,7 @@ if (!(typeof Lockstep !== "undefined" && Lockstep.ativo)) {
 // =========================================================
 const VERSAO_JOGO = "V187";
 // Atualizar quando mudarem o protocolo ou as regras que os clientes simulam em conjunto.
-const VERSAO_REDE = "V187-sincronia-4";
+const VERSAO_REDE = "V187-sincronia-5";
 const VERSAO_SAVE = "V187"; // V191 mantém o formato e lê partidas locais da V187.
 const SAVE = { banco: "aldeia-cc", loja: "saves", chave: "continuar", autosave: 120, manter: new Set(["decos", "listeners"]),
   // classes que são só "máquina" (filas de caminho, áreas de trabalho): ficam as da partida nova, vazias
@@ -32518,10 +32635,13 @@ const Multijogador = (() => {
     "trainSquad", "cancelSquad", "moveSquad", "attackWith", "stopSquad", "setStance", "orderMove", "startPatrol", "leavePatrol", "addPatrolPoint",
     "buyPotion", "throwPotion", "assignAlchemy", "removeAlchemyWorker", "retirarAldeoes",
     "trainFishingBoat", "cancelFishingBoat", "orderFishing", "returnFishingBoat", "stopFishingBoat", "routeBoat", "autoFish",
-    "definirEncontro", "evoluirCurral", "comprarIngrediente"];
+    "definirEncontro", "evoluirCurral", "comprarIngrediente", "coletarNoPosto", "capturarParaCurral", "abaterNoCurral"];
   const DEVOLVE_ERRO = new Set(["trainSquad", "buyPotion", "placeBuilding", "placeWall", "trainFishingBoat", "comprarIngrediente"]); // a tela mostra o texto se vier string
   // ações sobre tropas rodam no mundo (é lá que vivem tropas e esquadrões); as de economia, na vila de quem mandou
-  const NO_MUNDO = new Set(["moveSquad", "attackWith", "stopSquad", "orderMove"]); // posturas e rondas rodam na vila de quem mandou (time certo)
+  const NO_MUNDO = new Set(["moveSquad", "attackWith", "stopSquad", "orderMove",
+    "orderFishing", "returnFishingBoat", "stopFishingBoat", "routeBoat", "autoFish"]);
+  const ORDENS_MANUAIS = new Set(["move", "walk", "gather", "hunt", "sendToBuild", "sendToHall", "assignFarm", "clear",
+    "placeBuilding", "placeWall", "coletarNoPosto", "capturarParaCurral"]); // posturas e rondas rodam na vila de quem mandou (time certo)
   let aplicando = false, MUNDO = null, EU = 1;
   let ultimoAviso = null;
   function avisarDoJogador(numero, mensagem, som) {
@@ -32603,7 +32723,7 @@ const Multijogador = (() => {
   });
 
   // ------------------------------------------------------------------ interceptar
-  const online = v => typeof Lockstep !== "undefined" && Lockstep.ativo && Lockstep.partidaAtual && !Lockstep.dentro && !aplicando && MUNDO && (v === MUNDO || v === MUNDO.rival) && globalThis.salaAtual;
+  const online = v => typeof Lockstep !== "undefined" && Lockstep.ativo && !Lockstep.dentro && !aplicando && MUNDO && (v === MUNDO || v === MUNDO.rival);
   // cada ação vira ordem; instalado só nas duas vilas da partida online (o jogo solo nem passa aqui)
   function interceptar(vila) {
     for (const m of METODOS) {
@@ -32613,7 +32733,7 @@ const Multijogador = (() => {
         const base = propria || Object.getPrototypeOf(this)[m];
         if (!online(this)) return base.apply(this, a);
         let args; try { args = a.map(x => ref(MUNDO, x)); } catch (e) { console.warn("ação sem rede:", m, e.message); return DEVOLVE_ERRO.has(m) ? "Ação indisponível no multijogador." : false; }
-        const enviada = salaAtual.ordem({ t: "chamar", m, a: args });
+        const enviada = Lockstep.partidaAtual && globalThis.salaAtual?.ordem({ t: "chamar", m, a: args });
         if (!enviada) return DEVOLVE_ERRO.has(m) ? "Reconectando à sala. Tente a ação novamente quando voltar." : false;
         return DEVOLVE_ERRO.has(m) ? (m === "placeBuilding" ? true : null) : true;
       };
@@ -32631,9 +32751,14 @@ const Multijogador = (() => {
     if (o.m === "placeWall") args[5] = args[5] || [];
     if (o.m === "trainSquad") args[2] = null; // financiamento externo é exclusivo da simulação
     if (o.m === "evoluirCurral") args.length = 1; // custo e duração são do motor
+    const manual = ORDENS_MANUAIS.has(o.m), anterior = lado.manualWorkOrder;
     aplicando = true;
+    if (manual) lado.manualWorkOrder = true;
     try { lado[o.m](...args); return true; }
-    finally { aplicando = false; }
+    finally {
+      if (manual) lado.manualWorkOrder = anterior;
+      aplicando = false;
+    }
   };
   function validarExecucao(v, j, m, a) {
     const mine = j === 2 ? v.rival : v, team = j === 2 ? "rival" : "jogador";
@@ -32656,6 +32781,9 @@ const Multijogador = (() => {
       case "move": return worker(a[0]) && coord(a[1]) && coord(a[2]);
       case "walk": return worker(a[0]) && a[1].every(point);
       case "gather": return worker(a[0]) && node(a[1]);
+      case "coletarNoPosto": return worker(a[0]) && building(a[1]) && Boolean(BUILDINGS[a[1].kind]?.post);
+      case "capturarParaCurral": return alive(a[0]) && (v.sheep || []).includes(a[0]);
+      case "abaterNoCurral": return building(a[0]) && a[0].kind === "curral";
       case "hunt": return worker(a[0]) && alive(a[1]) && (v.sheep || []).includes(a[1]);
       case "sendToBuild": return worker(a[0]) && building(a[1]);
       case "assignFarm": return worker(a[0]) && building(a[1]) && a[1].kind === "fazenda";

@@ -75,8 +75,9 @@ const MenuInicial = (() => {
       const compativel = info && info.compativel !== false;
       const avisoVersao = info && !compativel ? `<p class="mi-aviso" role="status">Há uma partida salva da versão <b>${esc(info.versao || "desconhecida")}</b>. Ela não pode ser continuada nesta versão (<b>${esc(info.versaoAtual || VERSAO_JOGO)}</b>). O save foi preservado.</p>` : "";
       const resumo = compativel ? `<small class="mi-info">${esc(new Date(info.quando).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }))} · ${Math.floor(info.tempo / 60)} min de jogo${info.objetivo ? "<br>" + esc(info.objetivo) : ""}</small>` : "";
+      const online = Boolean(globalThis.salaAtual);
       p.innerHTML = noJogo
-        ? botao("voltar-jogo", "Continuar jogando", "autofocus") + botao("salvar", "Salvar agora") + botao("config", "Configurações") + botao("salvar-sair", "Salvar e voltar ao menu")
+        ? botao("voltar-jogo", "Continuar jogando", "autofocus") + (online ? "" : botao("salvar", "Salvar agora")) + botao("config", "Configurações") + botao("salvar-sair", "Salvar e voltar ao menu")
         : avisoVersao + (compativel ? botao("continuar", "Continuar" + resumo, "autofocus") : "") + botao("novo", "Novo jogo", compativel ? "" : "autofocus") + (typeof Multijogador !== "undefined" ? botao("mp", "⚔️ Multijogador") : "") + botao("config", "Configurações") + botao("sair", "Sair") +
           ((typeof Salvar === "undefined" || !(await Salvar.disponivel())) ? '<p class="mi-aviso">Este navegador não deixa salvar a partida (aba anônima ou página incorporada). Dá para jogar, mas o progresso não fica guardado.</p>' : "");
     } else if (tela === "novo") {
@@ -122,6 +123,19 @@ const MenuInicial = (() => {
     if (id === "voltar-jogo") return fechar();
     if (id === "salvar") { const m = await Salvar.salvar("manual"); avisar(m ? "Jogo salvo" : "Não foi possível salvar"); return fechar(); }
     if (id === "salvar-sair") {
+      const partida = globalThis.salaAtual;
+      if (partida) {
+        if (!confirm("Deseja sair e abandonar a partida online? Você não poderá voltar a esta partida.")) return;
+        const painel = $("#mi-painel");
+        if (painel) painel.innerHTML = '<p class="mi-texto" role="status">Saindo da partida…</p>';
+        if (await partida.abandonar()) {
+          partida.fechar();
+          return location.assign(location.pathname);
+        }
+        if (painel) painel.innerHTML = '<p class="mi-texto">O servidor ainda não confirmou a saída.</p>' +
+          botao("salvar-sair", "Tentar sair novamente") + botao("voltar-jogo", "Voltar ao jogo");
+        return;
+      }
       const p = $("#mi-painel"); if (p) p.innerHTML = '<p class="mi-texto">Salvando…</p>';
       const m = await Salvar.salvar("menu");
       if (m) return location.reload();

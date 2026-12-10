@@ -1334,6 +1334,10 @@ function frameBody(now) {
   let carregandoMP = false;
   if (typeof Lockstep !== "undefined" && Lockstep.ativo) { carregandoMP = Lockstep.partidaAtual && Lockstep.avancarNaTela ? Lockstep.avancarNaTela(Lockstep.partidaAtual) : true; } // multiplayer: só o servidor dita o ritmo (nada anda antes da sala)
   else gameClock.tick(now, speed, paused || hidden, step=>village.update(step));
+  if (typeof Rede !== "undefined") {
+    const modoAtivo = !paused && !hidden && !village.result && !carregandoMP ? (Lockstep.ativo ? "online" : "solo") : null;
+    Rede.atividadeJogo(modoAtivo, realDt, now);
+  }
   const auditUpdate=audit?performance.now()-auditStart:0;
   lastFrame = now;
   if(selectionDirtyV49){selectionDirtyV49=false;updateInterface();}

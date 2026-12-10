@@ -691,6 +691,7 @@ const Rede = (() => {
     try { const u = new URL(url); urlBase = (u.protocol === "wss:" ? "https://" : "http://") + u.host; } catch (e) { urlBase = ""; }
     const fila = [], info = { codigo: null, voce: null, semente: null, chave: null, jogadores: [], partida: null, alinharAte: null, alinhadoEnviado: false, esperandoSeguir: false, progressoOutro: null };
     let ws = null, fechadoDePropósito = false, tentativas = 0, voltarPedido = null, mundo = null, ultimoProgresso = 0;
+    let resolverAbandono = null;
     let proximaTentativa = null, pulso = null, desconectouEm = null, ultimaResposta = 0;
     const emitir = (nome, dado) => { try { eventos[nome] && eventos[nome](dado, info); } catch (e) { console.warn("evento", nome, e); } };
     const mandar = m => { if (info.encerrada || info.reconstruindo) return false; const t = JSON.stringify(m); if (ws?.readyState === 1 && (!voltarPedido || info.retomada)) { ws.send(t); return true; }
@@ -853,6 +854,7 @@ const Rede = (() => {
             Object.assign(info, { codigo: m.codigo, voce: m.voce, semente: m.semente, jogadores: m.jogadores });
             info.motivoDesconexao = null; info.versaoEsperada = null;
             tentativas = 0;
+            if (resolverAbandono) mandar({ t: "abandonar" });
             // V193: com cópia a adotar, nada anda (nem os turnos de antes dela) até adotar
             if (m.base && info.baseAdotada !== m.base.passo && info.partida) { info.partida.espera = true; info.baseAPegar = m.base.turno; }
             receberHistorico(m);
@@ -870,7 +872,11 @@ const Rede = (() => {
             info.jogadores = m.jogadores || info.jogadores; info.alinharAte = null; info.esperandoSeguir = false; info.progressoOutro = null; info.copiando = false;
             if (typeof Multijogador !== "undefined") Multijogador.dessinc = false;
             break;
-          case "fim": encerrar(m); break;
+          case "fim":
+            if (m.motivo === "abandono" && m.perdedor === info.voce) m.mensagem = "Você abandonou a partida.";
+            encerrar(m);
+            resolverAbandono?.(true);
+            break;
           case "progresso": info.progressoOutro = m.fracao; break;
           case "refazer": reconstruir(m); break;
           case "foto": info.copiando = true; enviarFoto(m); break;
@@ -918,6 +924,18 @@ const Rede = (() => {
           } else if (socket.readyState === 1) socket.send(JSON.stringify({ t: "ping" }));
         }, PULSO_MS);
       },
+      atividade: (tempos, solo = false, nome) => mandar({ t: "atividade", tempos, solo, nome }),
+      abandonar() {
+        if (info.encerrada) return Promise.resolve(true);
+        if (resolverAbandono) return Promise.resolve(false);
+        return new Promise(resolve => {
+          const timeout = setTimeout(() => resolverAbandono?.(false), 8000);
+          resolverAbandono = confirmado => {
+            clearTimeout(timeout); resolverAbandono = null; resolve(confirmado);
+          };
+          if (!mandar({ t: "abandonar" })) reavaliar();
+        });
+      },
       ordem: ordem => mandar({ t: "ordem", ordem }),
       hash: (passo, h) => mandar({ t: "hash", passo, h }),
       progresso: fracao => { const agora = Date.now(); if (agora - ultimoProgresso > 300) { ultimoProgresso = agora; mandar({ t: "progresso", fracao }); } },
@@ -952,7 +970,55 @@ const Rede = (() => {
   function salaDaURL() {
     try { const q = new URLSearchParams(location.search); return q.get("sala") && q.get("chave") ? { codigo: q.get("sala"), chave: q.get("chave"), semente: +q.get("semente"), eu: +q.get("eu") === 2 ? 2 : 1 } : null; } catch (e) { return null; }
   }
-  return { conectar, urlPadrao, urlDaPartida, salaDaURL };
+  const chaveTempo = "aldeia-tempo-de-jogo";
+  let pendente = { solo: 0, online: 0 }, ultimoEnvio = -Infinity, modoAnterior = null, solo = null;
+  function temposDeJogo() {
+    try {
+      const t = JSON.parse(localStorage.getItem(chaveTempo)) || {};
+      return { solo: Number.isFinite(t.solo) && t.solo >= 0 ? t.solo : 0,
+        online: Number.isFinite(t.online) && t.online >= 0 ? t.online : 0 };
+    } catch (e) { return { solo: 0, online: 0 }; }
+  }
+  let totais = temposDeJogo();
+  function salvarTempos() {
+    const gravado = temposDeJogo();
+    for (const k of ["solo", "online"]) totais[k] = Math.max(gravado[k], totais[k]) + pendente[k];
+    pendente = { solo: 0, online: 0 };
+    try { localStorage.setItem(chaveTempo, JSON.stringify(totais)); } catch (e) { /* memória da sessão */ }
+    return { solo: Math.floor(totais.solo), online: Math.floor(totais.online) };
+  }
+  function nomeSolo() {
+    try {
+      const nome = localStorage.getItem("aldeia-nome");
+      if (nome) return nome;
+      let visitante = localStorage.getItem("aldeia-nome-visitante");
+      if (!visitante) {
+        visitante = "Rei " + (1000 + Math.floor(sorteioDaTela() * 9000));
+        localStorage.setItem("aldeia-nome-visitante", visitante);
+      }
+      return visitante;
+    } catch (e) { return "Rei visitante"; }
+  }
+  function atividadeJogo(modo, dt, agora) {
+    if (modo) pendente[modo] += dt;
+    if (modo === modoAnterior && (!modo || agora - ultimoEnvio < 5000)) return;
+    modoAnterior = modo; ultimoEnvio = agora;
+    const tempos = salvarTempos();
+    if (modo === "online") globalThis.salaAtual?.atividade(tempos);
+    if (modo !== "solo") { solo?.fechar(); solo = null; return; }
+    if (!solo) {
+      try {
+        const conexao = conectar(undefined, { fechada: () => { if (solo === conexao) solo = null; } });
+        solo = conexao;
+        solo.atividade(tempos, true, nomeSolo());
+      } catch (e) { /* o jogo solo também funciona sem servidor */ }
+    } else if (solo.aberta) solo.atividade(tempos, true, nomeSolo());
+  }
+  globalThis.addEventListener?.("pagehide", () => atividadeJogo(null, 0, 0));
+  globalThis.document?.addEventListener?.("visibilitychange", () => {
+    if (document.visibilityState === "hidden") atividadeJogo(null, 0, 0);
+  });
+  return { conectar, urlPadrao, urlDaPartida, salaDaURL, atividadeJogo, temposDeJogo };
 })();
 // Página aberta com ?semente=&sala=&chave=: entra direto na partida (começo ou reconexão).
 if (typeof document !== "undefined" && typeof innerWidth === "number" && typeof location !== "undefined") {
@@ -19979,6 +20045,10 @@ function frameBody(now) {
   let carregandoMP = false;
   if (typeof Lockstep !== "undefined" && Lockstep.ativo) { carregandoMP = Lockstep.partidaAtual && Lockstep.avancarNaTela ? Lockstep.avancarNaTela(Lockstep.partidaAtual) : true; } // multiplayer: só o servidor dita o ritmo (nada anda antes da sala)
   else gameClock.tick(now, speed, paused || hidden, step=>village.update(step));
+  if (typeof Rede !== "undefined") {
+    const modoAtivo = !paused && !hidden && !village.result && !carregandoMP ? (Lockstep.ativo ? "online" : "solo") : null;
+    Rede.atividadeJogo(modoAtivo, realDt, now);
+  }
   const auditUpdate=audit?performance.now()-auditStart:0;
   lastFrame = now;
   if(selectionDirtyV49){selectionDirtyV49=false;updateInterface();}
@@ -30878,8 +30948,9 @@ const MenuInicial = (() => {
       const compativel = info && info.compativel !== false;
       const avisoVersao = info && !compativel ? `<p class="mi-aviso" role="status">Há uma partida salva da versão <b>${esc(info.versao || "desconhecida")}</b>. Ela não pode ser continuada nesta versão (<b>${esc(info.versaoAtual || VERSAO_JOGO)}</b>). O save foi preservado.</p>` : "";
       const resumo = compativel ? `<small class="mi-info">${esc(new Date(info.quando).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }))} · ${Math.floor(info.tempo / 60)} min de jogo${info.objetivo ? "<br>" + esc(info.objetivo) : ""}</small>` : "";
+      const online = Boolean(globalThis.salaAtual);
       p.innerHTML = noJogo
-        ? botao("voltar-jogo", "Continuar jogando", "autofocus") + botao("salvar", "Salvar agora") + botao("config", "Configurações") + botao("salvar-sair", "Salvar e voltar ao menu")
+        ? botao("voltar-jogo", "Continuar jogando", "autofocus") + (online ? "" : botao("salvar", "Salvar agora")) + botao("config", "Configurações") + botao("salvar-sair", "Salvar e voltar ao menu")
         : avisoVersao + (compativel ? botao("continuar", "Continuar" + resumo, "autofocus") : "") + botao("novo", "Novo jogo", compativel ? "" : "autofocus") + (typeof Multijogador !== "undefined" ? botao("mp", "⚔️ Multijogador") : "") + botao("config", "Configurações") + botao("sair", "Sair") +
           ((typeof Salvar === "undefined" || !(await Salvar.disponivel())) ? '<p class="mi-aviso">Este navegador não deixa salvar a partida (aba anônima ou página incorporada). Dá para jogar, mas o progresso não fica guardado.</p>' : "");
     } else if (tela === "novo") {
@@ -30925,6 +30996,19 @@ const MenuInicial = (() => {
     if (id === "voltar-jogo") return fechar();
     if (id === "salvar") { const m = await Salvar.salvar("manual"); avisar(m ? "Jogo salvo" : "Não foi possível salvar"); return fechar(); }
     if (id === "salvar-sair") {
+      const partida = globalThis.salaAtual;
+      if (partida) {
+        if (!confirm("Deseja sair e abandonar a partida online? Você não poderá voltar a esta partida.")) return;
+        const painel = $("#mi-painel");
+        if (painel) painel.innerHTML = '<p class="mi-texto" role="status">Saindo da partida…</p>';
+        if (await partida.abandonar()) {
+          partida.fechar();
+          return location.assign(location.pathname);
+        }
+        if (painel) painel.innerHTML = '<p class="mi-texto">O servidor ainda não confirmou a saída.</p>' +
+          botao("salvar-sair", "Tentar sair novamente") + botao("voltar-jogo", "Voltar ao jogo");
+        return;
+      }
       const p = $("#mi-painel"); if (p) p.innerHTML = '<p class="mi-texto">Salvando…</p>';
       const m = await Salvar.salvar("menu");
       if (m) return location.reload();
@@ -31761,6 +31845,13 @@ const Multijogador = (() => {
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const btn = (id, t, extra = "") => `<button type="button" class="mi-b" data-mi="${id}" ${extra}>${t}</button>`;
   const mini = (id, t, cls = "") => `<button type="button" class="mp-mini ${cls}" data-mi="${id}">${t}</button>`;
+  function tempoTexto(segundos) {
+    const min = Math.floor((segundos || 0) / 60);
+    return min >= 60 ? Math.floor(min / 60) + " h " + (min % 60) + " min" : min + " min";
+  }
+  function linhaTempos(t) {
+    return "Solo " + tempoTexto(t?.solo) + " · Online " + tempoTexto(t?.online);
+  }
   function tela(estado) {
     estadoTela = estado || estadoTela; const p = painel; if (!p || !p.isConnected) return;
     if (estadoTela === "nome") {
@@ -31772,9 +31863,14 @@ const Multijogador = (() => {
     if (estadoTela === "conectando") { p.innerHTML = `<p class="mi-texto">Conectando ao servidor…</p>` + btn("mp-cancelar", "Cancelar"); return; }
     if (estadoTela === "saguao") {
       const conv = recebidos.map(c => `<li class="mp-convite">⚔️ <b>${esc(c.de.nome)}</b> te desafiou!<span>${mini("mp-aceitar:" + c.cid, "Aceitar", "ok")}${mini("mp-recusar:" + c.cid, "Recusar")}</span></li>`).join("");
-      const lista = quemOnline.length ? quemOnline.map(j => `<li>🛡️ ${esc(j.nome)}<span>${j.jogando ? '<i>Jogando</i><button type="button" class="mp-mini" disabled>Desafiar</button>' : [...enviados.values()].includes(j.id) ? "<i>convite enviado…</i>" : mini("mp-convidar:" + j.id, "Desafiar", "ok")}</span></li>`).join("")
-        : `<li class="mp-vazio">Ninguém online agora. Chame um amigo para abrir o jogo e entrar em Multijogador.</li>`;
-      p.innerHTML = `<p class="mi-texto">Você está online como <b>${esc(meuNome)}</b></p>` +
+      const lista = quemOnline.length ? quemOnline.map(j => {
+        const estado = j.solo ? "Jogando solo" : j.jogando ? "Jogando" : null;
+        const botao = estado ? '<button type="button" class="mp-mini" disabled>Desafiar</button>'
+          : [...enviados.values()].includes(j.id) ? "<i>convite enviado…</i>" : mini("mp-convidar:" + j.id, "Desafiar", "ok");
+        return `<li><div class="mp-jogador">🛡️ ${esc(j.nome)}${estado ? `<small>${estado}</small>` : ""}${j.tempos ? `<small>${linhaTempos(j.tempos)}</small>` : ""}</div><span>${botao}</span></li>`;
+      }).join("") : '<li class="mp-vazio">Ninguém online agora. Chame um amigo para abrir o jogo e entrar em Multijogador.</li>';
+
+      p.innerHTML = `<p class="mi-texto">Você está online como <b>${esc(meuNome)}</b></p><p class="mp-tempos">Seu tempo · ${linhaTempos(Rede.temposDeJogo())}</p>` +
         (aviso ? `<p class="mi-aviso">${esc(aviso)}</p>` : "") +
         (conv ? `<ul class="mp-lista">${conv}</ul>` : "") +
         `<p class="mp-titulo">Online agora</p><ul class="mp-lista">${lista}</ul>` +
@@ -31795,7 +31891,7 @@ const Multijogador = (() => {
     tela("conectando");
     try {
       conexao = Rede.conectar(undefined, {
-        "bem-vindo": m => { meuNome = m.nome; aviso = ""; tela("saguao"); },
+        "bem-vindo": m => { meuNome = m.nome; aviso = ""; conexao?.atividade(Rede.temposDeJogo()); tela("saguao"); },
         online: m => { quemOnline = m.jogadores || []; tela(); },
         convite: m => { recebidos = recebidos.filter(c => c.de.id !== m.de.id).concat(m); try { typeof sound !== "undefined" && sound.ui?.("ack"); } catch (e) { /* ok */ } tela(); },
         "convite-enviado": m => { enviados.set(m.cid, m.para.id); tela(); },
@@ -31971,7 +32067,7 @@ const Multijogador = (() => {
 .mp-lista{list-style:none;margin:8px 0;padding:0;display:grid;gap:4px}.mp-lista li{padding:6px 10px;border:2px solid #0c0704;border-radius:4px;background:#00000040;color:#f4e8c8;font-size:14px}
 .mp-campo{display:grid;gap:4px;margin:6px 0;color:#f4e8c8;font-size:14px}.mp-campo input{padding:9px 10px;border:3px solid #0c0704;border-radius:4px;background:#f4e8c8;color:#2a1808;font:700 18px/1 system-ui,sans-serif}
 .mp-titulo{margin:10px 0 0;color:#f2d08a;font-size:13px;letter-spacing:.08em;text-transform:uppercase}
-.mp-lista li{display:flex;align-items:center;justify-content:space-between;gap:8px}.mp-lista li span{display:flex;gap:6px;flex:none}.mp-lista i{color:#c2ad86;font-size:12px}
+.mp-lista li{display:flex;align-items:center;justify-content:space-between;gap:8px}.mp-lista li span{display:flex;gap:6px;flex:none}.mp-jogador{min-width:0;overflow-wrap:anywhere}.mp-jogador small{display:block}.mp-tempos,.mp-jogador small{color:#c2ad86;font-size:12px}.mp-lista i{color:#c2ad86;font-size:12px}
 .mp-convite{background:#5a2a1a99!important;border-color:#f2d08a!important;animation:mp-pisca 1s ease-in-out 3}@keyframes mp-pisca{50%{filter:brightness(1.5)}}
 .mp-vazio{color:#c2ad86!important;font-size:13px!important;justify-content:center!important;text-align:center}
 .mp-mini{padding:5px 10px;border:2px solid #0c0704;border-radius:4px;background:#6b5539;color:#fff;font:700 13px/1 system-ui,sans-serif;cursor:pointer}.mp-mini:disabled{background:#525257;color:#ddd;cursor:default}.mp-mini.ok{background:linear-gradient(#e9c66f,#b9832f);color:#2a1808}

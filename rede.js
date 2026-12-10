@@ -19,6 +19,7 @@ const Rede = (() => {
     try { const u = new URL(url); urlBase = (u.protocol === "wss:" ? "https://" : "http://") + u.host; } catch (e) { urlBase = ""; }
     const fila = [], info = { codigo: null, voce: null, semente: null, chave: null, jogadores: [], partida: null, alinharAte: null, alinhadoEnviado: false, esperandoSeguir: false, progressoOutro: null };
     let ws = null, fechadoDePropósito = false, tentativas = 0, voltarPedido = null, mundo = null, ultimoProgresso = 0;
+    let resolverAbandono = null;
     let proximaTentativa = null, pulso = null, desconectouEm = null, ultimaResposta = 0;
     const emitir = (nome, dado) => { try { eventos[nome] && eventos[nome](dado, info); } catch (e) { console.warn("evento", nome, e); } };
     const mandar = m => { if (info.encerrada || info.reconstruindo) return false; const t = JSON.stringify(m); if (ws?.readyState === 1 && (!voltarPedido || info.retomada)) { ws.send(t); return true; }
@@ -181,6 +182,7 @@ const Rede = (() => {
             Object.assign(info, { codigo: m.codigo, voce: m.voce, semente: m.semente, jogadores: m.jogadores });
             info.motivoDesconexao = null; info.versaoEsperada = null;
             tentativas = 0;
+            if (resolverAbandono) mandar({ t: "abandonar" });
             // V193: com cópia a adotar, nada anda (nem os turnos de antes dela) até adotar
             if (m.base && info.baseAdotada !== m.base.passo && info.partida) { info.partida.espera = true; info.baseAPegar = m.base.turno; }
             receberHistorico(m);
@@ -198,7 +200,11 @@ const Rede = (() => {
             info.jogadores = m.jogadores || info.jogadores; info.alinharAte = null; info.esperandoSeguir = false; info.progressoOutro = null; info.copiando = false;
             if (typeof Multijogador !== "undefined") Multijogador.dessinc = false;
             break;
-          case "fim": encerrar(m); break;
+          case "fim":
+            if (m.motivo === "abandono" && m.perdedor === info.voce) m.mensagem = "Você abandonou a partida.";
+            encerrar(m);
+            resolverAbandono?.(true);
+            break;
           case "progresso": info.progressoOutro = m.fracao; break;
           case "refazer": reconstruir(m); break;
           case "foto": info.copiando = true; enviarFoto(m); break;
@@ -246,6 +252,18 @@ const Rede = (() => {
           } else if (socket.readyState === 1) socket.send(JSON.stringify({ t: "ping" }));
         }, PULSO_MS);
       },
+      atividade: (tempos, solo = false, nome) => mandar({ t: "atividade", tempos, solo, nome }),
+      abandonar() {
+        if (info.encerrada) return Promise.resolve(true);
+        if (resolverAbandono) return Promise.resolve(false);
+        return new Promise(resolve => {
+          const timeout = setTimeout(() => resolverAbandono?.(false), 8000);
+          resolverAbandono = confirmado => {
+            clearTimeout(timeout); resolverAbandono = null; resolve(confirmado);
+          };
+          if (!mandar({ t: "abandonar" })) reavaliar();
+        });
+      },
       ordem: ordem => mandar({ t: "ordem", ordem }),
       hash: (passo, h) => mandar({ t: "hash", passo, h }),
       progresso: fracao => { const agora = Date.now(); if (agora - ultimoProgresso > 300) { ultimoProgresso = agora; mandar({ t: "progresso", fracao }); } },
@@ -280,7 +298,55 @@ const Rede = (() => {
   function salaDaURL() {
     try { const q = new URLSearchParams(location.search); return q.get("sala") && q.get("chave") ? { codigo: q.get("sala"), chave: q.get("chave"), semente: +q.get("semente"), eu: +q.get("eu") === 2 ? 2 : 1 } : null; } catch (e) { return null; }
   }
-  return { conectar, urlPadrao, urlDaPartida, salaDaURL };
+  const chaveTempo = "aldeia-tempo-de-jogo";
+  let pendente = { solo: 0, online: 0 }, ultimoEnvio = -Infinity, modoAnterior = null, solo = null;
+  function temposDeJogo() {
+    try {
+      const t = JSON.parse(localStorage.getItem(chaveTempo)) || {};
+      return { solo: Number.isFinite(t.solo) && t.solo >= 0 ? t.solo : 0,
+        online: Number.isFinite(t.online) && t.online >= 0 ? t.online : 0 };
+    } catch (e) { return { solo: 0, online: 0 }; }
+  }
+  let totais = temposDeJogo();
+  function salvarTempos() {
+    const gravado = temposDeJogo();
+    for (const k of ["solo", "online"]) totais[k] = Math.max(gravado[k], totais[k]) + pendente[k];
+    pendente = { solo: 0, online: 0 };
+    try { localStorage.setItem(chaveTempo, JSON.stringify(totais)); } catch (e) { /* memória da sessão */ }
+    return { solo: Math.floor(totais.solo), online: Math.floor(totais.online) };
+  }
+  function nomeSolo() {
+    try {
+      const nome = localStorage.getItem("aldeia-nome");
+      if (nome) return nome;
+      let visitante = localStorage.getItem("aldeia-nome-visitante");
+      if (!visitante) {
+        visitante = "Rei " + (1000 + Math.floor(sorteioDaTela() * 9000));
+        localStorage.setItem("aldeia-nome-visitante", visitante);
+      }
+      return visitante;
+    } catch (e) { return "Rei visitante"; }
+  }
+  function atividadeJogo(modo, dt, agora) {
+    if (modo) pendente[modo] += dt;
+    if (modo === modoAnterior && (!modo || agora - ultimoEnvio < 5000)) return;
+    modoAnterior = modo; ultimoEnvio = agora;
+    const tempos = salvarTempos();
+    if (modo === "online") globalThis.salaAtual?.atividade(tempos);
+    if (modo !== "solo") { solo?.fechar(); solo = null; return; }
+    if (!solo) {
+      try {
+        const conexao = conectar(undefined, { fechada: () => { if (solo === conexao) solo = null; } });
+        solo = conexao;
+        solo.atividade(tempos, true, nomeSolo());
+      } catch (e) { /* o jogo solo também funciona sem servidor */ }
+    } else if (solo.aberta) solo.atividade(tempos, true, nomeSolo());
+  }
+  globalThis.addEventListener?.("pagehide", () => atividadeJogo(null, 0, 0));
+  globalThis.document?.addEventListener?.("visibilitychange", () => {
+    if (document.visibilityState === "hidden") atividadeJogo(null, 0, 0);
+  });
+  return { conectar, urlPadrao, urlDaPartida, salaDaURL, atividadeJogo, temposDeJogo };
 })();
 // Página aberta com ?semente=&sala=&chave=: entra direto na partida (começo ou reconexão).
 if (typeof document !== "undefined" && typeof innerWidth === "number" && typeof location !== "undefined") {

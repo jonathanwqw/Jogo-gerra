@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "b52a65fc79b90f9f",
+    "version": "609c879ee359aa25",
     "dependencies": []
   },
   {
@@ -553,7 +553,7 @@
     "path": "ia.js",
     "type": "other",
     "group": "engine",
-    "version": "f2d1130c71f0d4b0",
+    "version": "c5334e26becbf9ff",
     "dependencies": []
   },
   {
@@ -875,7 +875,7 @@
     "path": "lockstep.js",
     "type": "other",
     "group": "engine",
-    "version": "4c8d8bb6ecc000ee",
+    "version": "de92a9226dbc54d7",
     "dependencies": []
   },
   {
@@ -952,7 +952,7 @@
     "path": "multijogador.js",
     "type": "other",
     "group": "engine",
-    "version": "c6e2eb6aadc91d83",
+    "version": "874ca2009119ff71",
     "dependencies": []
   },
   {
@@ -984,7 +984,7 @@
     "path": "navegacao.js",
     "type": "other",
     "group": "engine",
-    "version": "f927a135b405bf63",
+    "version": "7c016a761c27ba0e",
     "dependencies": []
   },
   {
@@ -1304,7 +1304,7 @@
     "path": "rede.js",
     "type": "other",
     "group": "engine",
-    "version": "a5082c6f33182fff",
+    "version": "17b701c9fa568d5f",
     "dependencies": []
   },
   {
@@ -1328,7 +1328,7 @@
     "path": "salvar.js",
     "type": "other",
     "group": "engine",
-    "version": "bfed1eb084c710e6",
+    "version": "c87ec1e8718adeb5",
     "dependencies": []
   },
   {
@@ -4848,7 +4848,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "30480b31527143b2",
+    "version": "a5803b41445935e2",
     "dependencies": []
   },
   {
@@ -4954,7 +4954,7 @@
     "path": "vila-gnoma.js",
     "type": "other",
     "group": "engine",
-    "version": "c10fe60288b9d458",
+    "version": "d20c2119825f9331",
     "dependencies": []
   },
   {

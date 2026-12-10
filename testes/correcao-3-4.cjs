@@ -120,6 +120,21 @@ test('alinhamento ignora uma confirmação velha, reenvia após falta de avanço
   f.tick();assert.equal(f.room.turno,1);
  }finally{await f.close();}
 });
+test('falha dos dois motores pausa a sala, tenta o histórico uma vez e encerra se repetir',async()=>{
+ const f=serverFixture();try{
+  f.reconnect(1);f.reconnect(2);
+  for(const player of [f.one,f.two])f.send(player,{t:'alinhado',passo:0,h:'igual'});
+  f.tick();assert.equal(f.room.turno,1);
+  const erro={t:'erro-sim',passo:0,msg:'falhou durante a atualização'};
+  f.send(f.one,{...erro,passo:2});assert.equal(f.room.alinhamento,null);
+  f.send(f.one,erro);f.send(f.two,erro);
+  assert.equal(f.one.messages.at(-1).t,'refazer');assert.equal(f.two.messages.at(-1).t,'refazer');
+  f.tick();assert.equal(f.room.turno,1);
+  f.reconnect(1);f.reconnect(2);f.send(f.one,erro);f.send(f.two,erro);
+  assert.equal(f.one.messages.at(-1).t,'fim');assert.equal(f.two.messages.at(-1).t,'fim');
+  f.tick();assert.equal(f.room.turno,1);
+ }finally{await f.close();}
+});
 test('alinhamento: após duas reconstruções diferentes e a cópia do estado recusada (V193), termina sem seguir falso nem turnos posteriores',async()=>{
  const f=serverFixture();try{
   f.reconnect(1);

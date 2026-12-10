@@ -18,9 +18,13 @@ class SlicedFlood {
   }
   step(ms = IA_FATIA_MS) {
     if (this.done) return true;
-    const v = this.v, map = this.map, q = this.queue, corner = this.corner, end = ms === Infinity ? Infinity : performance.now() + ms;
+    const passoOnline = typeof Lockstep !== "undefined" && Lockstep.dentro;
+    const v = this.v, map = this.map, q = this.queue, corner = this.corner;
+    const end = passoOnline || ms === Infinity ? Infinity : performance.now() + ms;
+    // A grade limita as expansões de uma inundação na simulação online.
+    const limite = passoOnline ? map.length : Infinity;
     let n = 0;
-    while (this.head < this.tail) {
+    while (this.head < this.tail && n < limite) {
       const i = q[this.head++], x = i % SIZE, y = (i / SIZE) | 0;
       for (const [dx, dy] of STEPS) {
         const xx = x + dx, yy = y + dy;
@@ -30,9 +34,9 @@ class SlicedFlood {
         if (corner && dx && dy && (v.blocked(xx, y) || v.blocked(x, yy))) continue;
         map[j] = 1; q[this.tail++] = j;
       }
-      if ((++n & 31) === 0 && performance.now() >= end) return false;
+      if ((++n & 31) === 0 && end !== Infinity && performance.now() >= end) return false;
     }
-    this.done = true; return true;
+    this.done = this.head === this.tail; return this.done;
   }
   has(x, y) { return inside(x, y) && this.map[indexOfTile(x, y)] === 1; }
 }
@@ -310,15 +314,16 @@ class AIProximity {
       if(this.thinkIn<=0&&!this.decisionJob){this.thinkIn=3;this.decisionJob=this.decisionSteps();}
       if(this.commandIn<=0&&!this.commandJob){this.commandIn=this.attackProfile.commandInterval;this.commandJob=this.commandSteps();}
       const limit=this.frameManaged?6-this.frameSlices:6;
-      const deadline=this.frameManaged?(this.frameDeadline??(this.frameDeadline=performance.now()+1.2)):performance.now()+1.2;
-      if(limit<=0||performance.now()>=deadline)return;
+      const passoOnline=typeof Lockstep!=="undefined"&&Lockstep.dentro;
+      const deadline=passoOnline?Infinity:this.frameManaged?(this.frameDeadline??(this.frameDeadline=performance.now()+1.2)):performance.now()+1.2;
+      if(limit<=0||(!passoOnline&&performance.now()>=deadline))return;
       let slices=0;
       for(;slices<limit;slices++){
         this.jobTurn=!this.jobTurn;
         const key=this.jobTurn?(this.commandJob?"commandJob":"decisionJob"):(this.decisionJob?"decisionJob":"commandJob");
         const job=this[key];if(!job)break;
         if(job.next().done)this[key]=null;
-        if(performance.now()>=deadline){slices++;break;}
+        if(!passoOnline&&performance.now()>=deadline){slices++;break;}
       }
       if(this.frameManaged)this.frameSlices+=slices;
       this.stats.slices+=slices;this.stats.peakFrameSlices=Math.max(this.stats.peakFrameSlices,this.frameManaged?this.frameSlices:slices);

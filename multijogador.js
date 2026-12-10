@@ -27,6 +27,7 @@ const Multijogador = (() => {
     if (equipe === "jogador" || equipe === "rival") avisarDoJogador(equipe === "rival" ? 2 : 1, mensagem, som);
   }
   function resultadoLocal() {
+    if (Lockstep.partidaAtual?.falhaSimulacao) return null;
     const resultado = MUNDO?.result;
     if (!resultado || EU === 1) return resultado;
     return /^Vitória/.test(resultado) ? "Derrota. Seu Centro da Cidade foi destruído." : "Vitória! Você destruiu o Centro da Cidade do adversário.";
@@ -512,6 +513,10 @@ const Multijogador = (() => {
       mostrarCarga(.99, resta !== null ? "Se ele não voltar em " + resta + " s, você vence por abandono." : "A partida começa assim que ele entrar.", "Esperando o adversário ficar online…");
       return true;
     }
+    if (p.falhaSimulacao) {
+      mostrarCarga(.99, "Recuperando o estado da partida com o servidor.", "Restaurando a partida…");
+      return true;
+    }
     if (info.esperandoSeguir) {
       const po = info.progressoOutro;
       if (po !== null && po !== undefined && po < 1) mostrarCarga(.99, "Ele está em " + Math.round(po * 100) + "% — vocês voltam juntos, no mesmo ponto.", "Esperando o adversário terminar de carregar…");
@@ -545,7 +550,7 @@ const Multijogador = (() => {
     const on = conexoes(), info = r?.info;
     const falta = p.passosDisponiveis;
     const ajustando = !on.eu || !on.outro || info?.esperandoSeguir || info?.adotando || p.pedindoFalta ||
-      falta > 12 || Multijogador.dessinc;
+      p.falhaSimulacao || falta > 12 || Multijogador.dessinc;
     if (ajustando) interrupcaoEm ??= performance.now();
     else interrupcaoEm = null;
     const breve = !recentrar && ajustando && !on.versaoIncompativel && performance.now() - interrupcaoEm < JANELA_DISCRETA_MS;
@@ -669,7 +674,8 @@ const Multijogador = (() => {
     const atualizar = () => {
       atualizarSocial();
       // fim de partida visto do lado de lá: a vitória de um é a derrota do outro
-      if (MUNDO?.result) { try { localStorage.removeItem("aldeia-partida-online"); } catch (e) { /* ok */ } } // V185: acabou, não há para onde voltar
+      if (resultadoLocal()) { try { localStorage.removeItem("aldeia-partida-online"); } catch (e) { /* ok */ } }
+      if (Lockstep.partidaAtual?.falhaSimulacao) ultimoAviso = null;
       if (ultimoAviso && estadoSincronia === "estavel" && typeof showToast === "function") {
         const { mensagem, som } = ultimoAviso;
         ultimoAviso = null;

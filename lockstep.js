@@ -159,6 +159,11 @@ const Lockstep = (() => {
     if (a.tipo === "b") return lado.buildings.find(b => b.id === a.id && !b.dead) || null;
     return null;
   }
+  let premiosDoPasso = null;
+  function confirmarPremio(id, entregue) {
+    if (premiosDoPasso) premiosDoPasso.push([id, entregue]);
+    else Lockstep.aoPremioCasa?.(id, entregue);
+  }
   const ORDENS = {
     treinarAldeao: (v) => v.train(),
     melhorarCentro: (v) => v.upgrade(),
@@ -170,7 +175,7 @@ const Lockstep = (() => {
       const casa = perto ? lado.placeBuilding("casa", o.x, o.y, [], true, false, true) : null;
       const colocada = Boolean(casa && typeof casa === "object");
       if (colocada) { casa.hp = casa.maxHp; lado.completeHouse(casa); }
-      Lockstep.aoPremioCasa?.(o.id, colocada);
+      confirmarPremio(o.id, colocada);
       return colocada;
     },
     kitCampeonato(v, o) {
@@ -184,7 +189,7 @@ const Lockstep = (() => {
         lado.spawnSquad({ x: lado.hall.x, y: lado.hall.y, size: HALL_SIZE }, o.tropa);
         entregue = true;
       }
-      Lockstep.aoPremioCasa?.(o.id, entregue);
+      confirmarPremio(o.id, entregue);
       return entregue;
     },
     construir: (v, o) => { const b = v.placeBuilding(o.tipo, o.x, o.y, [], true); if (b && typeof b === "object") for (const w of acharAldeoes(v, o.aldeoes)) v.sendToBuild(w, b); return b; },
@@ -194,44 +199,61 @@ const Lockstep = (() => {
     atacar: (v, o) => { const alvo = acharAlvo(v, o.alvo); if (alvo) for (const s of esquadroes(v, o.esquadrao)) v.attackWith(s, alvo); },
     pararTropa: (v, o) => { for (const s of esquadroes(v, o.esquadrao)) v.stopSquad(s); }
   };
-  function aplicar(v, ordem) {
+  function aplicar(v, ordem, emPartida = false) {
     // Rotas antigas permanecem para testes/solo; não são uma entrada de rede.
     if (ordem && ordem.j !== undefined && ordem.t !== "chamar" && ordem.t !== "casaCampeonato" && ordem.t !== "kitCampeonato") return false;
     const f = Object.prototype.hasOwnProperty.call(ORDENS, ordem && ordem.t) ? ORDENS[ordem.t] : null;
     if (!f) return false;
+    if (emPartida) return f(v, ordem) !== false;
     try { return f(v, ordem) !== false; } catch (e) { if (typeof console !== "undefined") console.warn("ordem falhou", ordem.t, e); return false; }
   }
 
   // Um passo da simulação: zera as cotas por passo (caminhos e IA), aplica ordens, anda PASSO s.
-  function passo(v, ordens = []) {
+  function passo(v, ordens = [], aoFalhar = null) {
     if (typeof LOCKSTEP_DEPURAR !== "undefined" && LOCKSTEP_DEPURAR && estado.ultimoResumo) { // depuração: o mundo mudou fora da simulação?
       const agora = resumo(v); if (agora !== estado.ultimoResumo) { const a = estado.ultimoResumo.split("|"), b = agora.split("|"); let i = 0; while (i < a.length && a[i] === b[i]) i++;
         (globalThis.__fora || (globalThis.__fora = [])).push("passo " + estado.passo + ": " + a.slice(Math.max(0, i - 6), i + 1).join("|") + " -> " + b[i] + " | ultimo evento: " + (globalThis.__ultimoEvento || "?")); } }
-    const r = passo0(v, ordens);
-    if (typeof LOCKSTEP_DEPURAR !== "undefined" && LOCKSTEP_DEPURAR) estado.ultimoResumo = resumo(v);
+    const r = passo0(v, ordens, aoFalhar);
+    if (r && typeof LOCKSTEP_DEPURAR !== "undefined" && LOCKSTEP_DEPURAR) estado.ultimoResumo = resumo(v);
     return r;
   }
-  function passo0(v, ordens = []) {
-    return executar(() => {
-      globalThis.POCAO_TIME = undefined; // nada da tela vaza para a simulação
-      if (v.navigationQueue) v.navigationQueue().beginFrame();
-      if (v.ai && v.ai.beginFrame) v.ai.beginFrame();
-      for (const o of ordens) aplicar(v, o);
-      // V193: um erro de programação no meio do passo não pode congelar a partida (o mesmo passo
-      // repetido para sempre) nem separar os aparelhos (cada um repetiria um número diferente de vezes).
-      // O erro acontece igual nos dois (mesmo estado, mesmo código): o passo termina e a partida segue.
-      try { v.update(PASSO); } catch (e) { erroNoPasso("update", e); }
-      if (typeof LOCKSTEP_DEPURAR !== "undefined" && LOCKSTEP_DEPURAR && estado.passo < 400) (globalThis.__trilha || (globalThis.__trilha = [])).push(estado.sorte.estado() + ":" + v.units.filter(u => u.team === "fera").map(u => u.x.toFixed(4) + "," + u.y.toFixed(4)).join(";"));
-      estado.passo++;
-    });
+  function passo0(v, ordens, aoFalhar) {
+    let onde = "preparação";
+    try {
+      return executar(() => {
+        globalThis.POCAO_TIME = undefined; // nada da tela vaza para a simulação
+        if (v.navigationQueue) v.navigationQueue().beginFrame();
+        if (v.ai && v.ai.beginFrame) v.ai.beginFrame();
+        for (const o of ordens) {
+          onde = "ordem " + (o?.t === "chamar" ? o.m : o?.t);
+          aplicar(v, o, Boolean(aoFalhar));
+        }
+        onde = "update";
+        if (aoFalhar) v.update(PASSO);
+        else {
+          try { v.update(PASSO); } catch (e) { erroNoPasso(onde, e); }
+        }
+        if (typeof LOCKSTEP_DEPURAR !== "undefined" && LOCKSTEP_DEPURAR && estado.passo < 400) (globalThis.__trilha || (globalThis.__trilha = [])).push(estado.sorte.estado() + ":" + v.units.filter(u => u.team === "fera").map(u => u.x.toFixed(4) + "," + u.y.toFixed(4)).join(";"));
+        estado.passo++;
+        return true;
+      });
+    } catch (e) {
+      if (!aoFalhar) throw e;
+      erroNoPasso(onde, e, aoFalhar);
+      return false;
+    }
   }
 
   const errosSim = { total: 0, vistos: new Map() };
-  function erroNoPasso(onde, e) {
+  function erroNoPasso(onde, e, aoFalhar) {
     errosSim.total++;
     const msg = onde + ": " + String(e && e.message || e).slice(0, 120), n = (errosSim.vistos.get(msg) || 0) + 1;
     errosSim.vistos.set(msg, n);
-    if (n === 1) { if (typeof console !== "undefined") console.error("Erro na simulação (passo " + estado.passo + ", a partida segue):", e); try { if (Lockstep.aoErro) Lockstep.aoErro(estado.passo, msg); } catch (x) { /* ok */ } }
+    if (aoFalhar) aoFalhar(Object.freeze({ passo: estado.passo, msg }));
+    if (n === 1 && typeof console !== "undefined") console.error("Erro na simulação (passo " + estado.passo + "):", e);
+    if (aoFalhar || n === 1) {
+      try { Lockstep.aoErro?.(estado.passo, msg); } catch (x) { /* diagnóstico não altera o estado da partida */ }
+    }
   }
   // ---------------------------------------------------------------- resumo do estado
   function fnv(texto) {
@@ -348,10 +370,12 @@ const Lockstep = (() => {
   // V193: cópia do estado (último recurso quando dois aparelhos não se alinham nem refazendo a partida).
   // Os DOIS adotam a mesma cópia: o que não cabe numa cópia (buscas de caminho pela metade, caches)
   // se perde igual nos dois, e a partida segue idêntica dali em diante.
+  const estadoDePartida = new WeakMap();
   const TIPOS_FOTO = new Map([Uint8Array, Uint8ClampedArray, Uint16Array, Uint32Array,
     Int8Array, Int16Array, Int32Array, Float32Array, Float64Array].map(Tipo => [Tipo.name, Tipo]));
   function foto(v) {
     if (typeof Salvar === "undefined") throw new Error("sem Salvar");
+    if (estadoDePartida.get(v)?.falha) throw new Error("estado da partida incompleto");
     const nav = v.navigation;
     const nos = executar(() => Salvar.serializar(v));
     for (const no of nos) if (no.t === "ta") no.v = Array.from(no.v, valor => {
@@ -362,7 +386,8 @@ const Lockstep = (() => {
       nav: nav ? { clock: nav.clock, serial: nav.serial } : null, nos };
   }
   function adotar(v, f) {
-    if (!f || f.esquema !== HASH_SCHEMA || f.semente !== estado.semente || !Array.isArray(f.nos)) return false;
+    if (!f || f.esquema !== HASH_SCHEMA || f.semente !== estado.semente ||
+        !Number.isSafeInteger(f.passo) || f.passo < 0 || !Array.isArray(f.nos)) return false;
     const nos = [];
     for (const no of f.nos) {
       if (no?.t !== "ta" || ArrayBuffer.isView(no.v)) { nos.push(no); continue; }
@@ -372,17 +397,26 @@ const Lockstep = (() => {
       const valores = Array.isArray(no.v) ? no.v : Object.values(no.v);
       nos.push({ ...no, v: Tipo.from(valores) });
     }
-    executar(() => {
-      Salvar.restaurar(nos, v);
-      // fila de caminhos nova, com o mesmo relógio: buscas pela metade recomeçam iguais nos dois
-      v.combatSectors = null; // grade de combate refeita do zero nos dois (o contador dela não vai na cópia)
-      for (const w of [v, v.rival, v.gnomes, v.gnomes2]) for (const e of [...((w && w.workers) || []), ...(w === v ? v.units || [] : [])]) delete e._sectorStamp;
-      v.navigation = null; const q = v.navigationQueue ? v.navigationQueue() : null;
-      if (q && f.nav) { q.clock = f.nav.clock; q.serial = f.nav.serial; }
-      for (const w of [v, v.rival, v.gnomes, v.gnomes2]) for (const e of (w && w.workers) || []) reabrir(w, e);
-      for (const u of v.units || []) if (u._navigationPending) { u._navigationPending = false; u._navigationFailed = false; }
-    });
-    estado.passo = f.passo; if (estado.sorte) estado.sorte.restaurar(f.sorte);
+    const passoAnterior = estado.passo, sorteAnterior = estado.sorte?.estado();
+    estado.passo = f.passo; estado.sorte?.restaurar(f.sorte);
+    try {
+      executar(() => {
+        Salvar.restaurar(nos, v);
+        // fila de caminhos nova, com o mesmo relógio: buscas pela metade recomeçam iguais nos dois
+        v.combatSectors = null; // grade de combate refeita do zero nos dois (o contador dela não vai na cópia)
+        for (const w of [v, v.rival, v.gnomes, v.gnomes2]) for (const e of [...((w && w.workers) || []), ...(w === v ? v.units || [] : [])]) delete e._sectorStamp;
+        v.navigation = null; const q = v.navigationQueue ? v.navigationQueue() : null;
+        if (q && f.nav) { q.clock = f.nav.clock; q.serial = f.nav.serial; }
+        for (const w of [v, v.rival, v.gnomes, v.gnomes2]) for (const e of (w && w.workers) || []) reabrir(w, e);
+        for (const u of v.units || []) if (u._navigationPending) { u._navigationPending = false; u._navigationFailed = false; }
+      });
+    } catch (e) {
+      estado.passo = passoAnterior; estado.sorte?.restaurar(sorteAnterior);
+      throw e;
+    }
+    estado.sorte?.restaurar(f.sorte);
+    const partida = estadoDePartida.get(v);
+    if (partida?.falha) partida.passoAdotado = f.passo;
     return true;
   }
   function reabrir(dono, e) { // quem esperava um caminho pede de novo (como ao carregar um save)
@@ -420,30 +454,49 @@ const Lockstep = (() => {
   const HASH_A_CADA = 40;
   function partida(v, { enviarHash = null, aoAvancar = null, aoResultado = null } = {}) {
     const turnos = new Map(); let ultimo = -1, interrompida = false;
+    const situacao = { falha: null, passoAdotado: null };
+    estadoDePartida.set(v, situacao);
+    const impedirAvanco = falha => { situacao.falha = falha; };
     const ate = () => Math.min((ultimo + 1) * PASSOS_POR_TURNO, p.limiteAlinhamento ?? Infinity);
     const p = {
       // V183: só conta como recebido até o último turno CONTÍNUO (um turno que falta nunca vira "turno vazio")
       receber(n, ordens) { if (interrompida || n <= ultimo || turnos.has(n)) return; turnos.set(n, ordens || []); while (turnos.has(ultimo + 1)) ultimo++; },
-      get passosDisponiveis() { return p.espera ? 0 : Math.max(0, ate() - estado.passo); },
+      get passosDisponiveis() { return interrompida || p.espera || situacao.falha ? 0 : Math.max(0, ate() - estado.passo); },
+      get falhaSimulacao() { return situacao.falha; },
       get turnoRecebido() { return ultimo; },
       interromper() { interrompida = true; },
       // V193: a partida passou a valer a partir de uma cópia do estado (turno n já está dentro dela)
       // (turnos depois da cópia que já chegaram continuam guardados; os de antes ficam dentro dela)
-      base(n) { if (!Number.isSafeInteger(n) || n < -1) return false; for (const k of [...turnos.keys()]) if (k <= n) turnos.delete(k); ultimo = n; while (turnos.has(ultimo + 1)) ultimo++; return true; },
+      base(n) {
+        if (!Number.isSafeInteger(n) || n < -1) return false;
+        if (situacao.falha && situacao.passoAdotado !== (n + 1) * PASSOS_POR_TURNO) return false;
+        for (const k of turnos.keys()) if (k <= n) turnos.delete(k);
+        ultimo = n;
+        while (turnos.has(ultimo + 1)) ultimo++;
+        situacao.falha = null; situacao.passoAdotado = null;
+        return true;
+      },
       espera: false, // V193: enquanto adota uma cópia do estado, não anda
       limiteAlinhamento: null, // em passos; mantém os turnos recebidos enquanto aguarda a confirmação
       get interrompida() { return interrompida; },
       // anda no máximo `limite` passos (atrasado, alcança aos poucos sem travar a tela)
       avancar(limite = 6) {
-        if (interrompida || p.espera) return 0;
+        if (interrompida || p.espera || situacao.falha) return 0;
         let feitos = 0;
         const fim = ate();
         while (feitos < limite && estado.passo < fim) {
           const n = Math.floor(estado.passo / PASSOS_POR_TURNO), primeiro = estado.passo % PASSOS_POR_TURNO === 0;
           const ordens = primeiro ? (turnos.get(n) || []) : [];
-          if (primeiro) turnos.delete(n);
           const jaTerminou = Boolean(v.result);
-          passo(v, ordens); feitos++;
+          const premios = [];
+          let concluiu;
+          premiosDoPasso = premios;
+          try { concluiu = passo(v, ordens, impedirAvanco); }
+          finally { premiosDoPasso = null; }
+          if (!concluiu) break;
+          if (primeiro) turnos.delete(n);
+          feitos++;
+          for (const [id, entregue] of premios) Lockstep.aoPremioCasa?.(id, entregue);
           if (!jaTerminou && v.result && aoResultado) aoResultado(estado.passo, /^Vitória/.test(v.result) ? 1 : 2);
           if (estado.passo % HASH_A_CADA === 0) {
             if (typeof LOCKSTEP_DEPURAR !== "undefined" && LOCKSTEP_DEPURAR) (globalThis.__resumos || (globalThis.__resumos = {}))[estado.passo] = resumo(v);

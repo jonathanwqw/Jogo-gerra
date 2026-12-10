@@ -62,8 +62,10 @@ class NavigationQueue {
   pump(dt) {
     this.clock+=Math.max(0,dt);
     const limit=this.frameManaged?16-this.frameQuanta:16;
-    const deadline=this.frameManaged?(this.frameDeadline??(this.frameDeadline=performance.now()+2)):performance.now()+2;
-    if(limit<=0||performance.now()>=deadline)return;
+    const passoOnline=typeof Lockstep!=="undefined"&&Lockstep.dentro;
+    // Cada turno online avança a mesma quantidade de trabalho, em qualquer aparelho.
+    const deadline=passoOnline?Infinity:this.frameManaged?(this.frameDeadline??(this.frameDeadline=performance.now()+2)):performance.now()+2;
+    if(limit<=0||(!passoOnline&&performance.now()>=deadline))return;
     let quanta=0,finished=0;
     while(quanta<limit&&finished<32){
       let job=this.current;
@@ -89,7 +91,7 @@ class NavigationQueue {
         this.stats.completed++;if(!route)this.stats.failed++;finished++;
         job.apply(route,job.revision);
       }
-      if(performance.now()>=deadline)break;
+      if(!passoOnline&&performance.now()>=deadline)break;
     }
     if(this.frameManaged)this.frameQuanta+=quanta;
     this.stats.quanta+=quanta;this.stats.peakQuanta=Math.max(this.stats.peakQuanta,quanta);

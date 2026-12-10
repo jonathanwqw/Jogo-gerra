@@ -115,8 +115,9 @@ class GnomeVillage extends Village {
   }
   if(this.world.time>=this.postsAfter){this.postsAfter=this.world.time+8;this.strategy.planCamps();}
   if(!this.job&&this.world.time>=this.thinkAfter){this.job=this.commander.decisionSteps();this.thinkAfter=this.world.time+2;}
-  const end=performance.now()+.5;let steps=0;
-  while(this.job&&steps++<6&&performance.now()<end)if(this.job.next().done)this.job=null;
+  const passoOnline=typeof Lockstep!=="undefined"&&Lockstep.dentro;
+  const end=passoOnline?Infinity:performance.now()+.5;let steps=0;
+  while(this.job&&steps++<6&&(passoOnline||performance.now()<end))if(this.job.next().done)this.job=null;
  }
 }
 const VilaGnoma=(()=>{

@@ -54,6 +54,15 @@ const Rede = (() => {
       info.partida?.interromper(); fechadoDePropósito = true; pararRecuperacao();
       if (!m.podeRetomar) try { localStorage.removeItem("aldeia-partida-online"); } catch (e) { /* sem armazenamento */ }
     }
+    let falhaReportada = null, falhaReportadaEm = 0;
+    function avisarFalhaSimulacao(passo, msg) {
+      const agora = Date.now();
+      if (falhaReportada === passo && agora - falhaReportadaEm < 5_000) return;
+      if (mandar({ t: "erro-sim", passo, msg: String(msg).slice(0, 160) })) {
+        falhaReportada = passo;
+        falhaReportadaEm = agora;
+      }
+    }
     let alinhamento = null, hashAlinhamento = null, hashEnviadoEm = null, ultimoPassoAvisado = -20;
     function definirAlinhamento(id, ate) {
       if (!Number.isSafeInteger(id) || id < 1 || !Number.isSafeInteger(ate) || ate < -1) return false;
@@ -68,8 +77,12 @@ const Rede = (() => {
     // Confirma só o passo exato pedido. Uma confirmação perdida pode ser reenviada sem mudar a partida.
     function verificarAlinhamento() {
       const p = info.partida;
-      if (info.encerrada || info.reconstruindo || info.adotando || !p || p.espera ||
-          alinhamento === null || !info.esperandoSeguir || !Number.isSafeInteger(info.alinharAte)) return;
+      if (info.encerrada || info.reconstruindo || info.adotando || !p || p.espera) return;
+      if (p.falhaSimulacao) {
+        avisarFalhaSimulacao(p.falhaSimulacao.passo, p.falhaSimulacao.msg);
+        return;
+      }
+      if (alinhamento === null || !info.esperandoSeguir || !Number.isSafeInteger(info.alinharAte)) return;
       const passo = Lockstep.numeroPasso;
       if (passo < (info.alinharAte + 1) * Lockstep.PASSOS_POR_TURNO) {
         if (passo >= ultimoPassoAvisado + 20 && mandar({ t: "progresso-alinhamento", alinhamento, passo })) ultimoPassoAvisado = passo;
@@ -244,7 +257,7 @@ const Rede = (() => {
     }
     function tratarQueda(socket, evento) {
       if (socket !== ws) return;
-      ws = null; entradaEm = null; pedidoLote = null; info.retomada = false; info.jogadores = [];
+      ws = null; entradaEm = null; pedidoLote = null; falhaReportada = null; info.retomada = false; info.jogadores = [];
       emitir("fechada");
       if (fechadoDePropósito || !voltarPedido) return;
       desconectouEm ??= Date.now();
@@ -444,7 +457,7 @@ const Rede = (() => {
             mandar(resultado);
           } });
         info.partida.mundo = v; Lockstep.partidaAtual = info.partida;
-        let avisados = 0; Lockstep.aoErro = (passo, msg) => { if (avisados++ < 5) mandar({ t: "erro-sim", passo, msg: String(msg).slice(0, 160) }); }; // V193: vai para o diário da sala
+        Lockstep.aoErro = avisarFalhaSimulacao;
         return info.partida;
       },
       fechar: () => { fechadoDePropósito = true; pararRecuperacao(); try { ws?.close(); } catch (e) { /* ok */ } },

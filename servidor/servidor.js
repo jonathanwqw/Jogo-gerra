@@ -370,7 +370,7 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
     A.inicio ??= agora;
     const retomar = [];
     for (const j of sala.jogadores) {
-      if (j.alinhado || sala.reconstruindo?.has(j.numero)) continue;
+      if (j.alinhado || sala.reconstruindo?.has(j.numero) || sala.falhasSimulacao?.has(j.numero)) continue;
       const P = A.progresso.get(j.numero);
       const semAvanco = agora - (P?.desde ?? A.faseDesde);
       if (semAvanco >= REFAZER_SEM_AVANCO_MS && !j.refezSemAvanco) retomar.push(j);
@@ -385,6 +385,47 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
       enviar(j.ws, { t: "refazer", semente: sala.semente, voce: j.numero });
     }
   }
+  function limparPedidoDeFoto(sala) {
+    clearTimeout(sala.prazoFoto);
+    sala.esperandoFoto = null;
+  }
+  function pedirFoto(sala, jogador, passo, copiaDireta, porErro = false) {
+    const A = sala.alinhamento;
+    sala.fotoTentada = true;
+    sala.esperandoFoto = { passo, numero: jogador.numero, ate: A.ate, copiaDireta, porErro };
+    for (const j of sala.jogadores) j.alinhado = false;
+    A.hashes.clear();
+    anotar(sala, "pedindo cópia do estado ao jogador", jogador.numero, "no passo", passo);
+    enviar(jogador.ws, { t: "foto", passo });
+    paraTodos(sala, { t: "jogadores", jogadores: resumoSala(sala), copiando: true });
+    sala.prazoFoto = setTimeout(() => falhaDaCopia(sala, "A cópia do estado não chegou a tempo."), copiaDireta ? ESPERA_VOLTA_MS : PRAZO_FOTO_MS);
+  }
+  function reconstruirAposFalha(sala, motivo) {
+    limparPedidoDeFoto(sala);
+    if (sala.refezAposFalha) return desistir(sala, "A simulação falhou de novo após reconstruir o histórico.");
+    sala.refezAposFalha = true;
+    sala.falhasSimulacao.clear();
+    pedirAlinhamento(sala);
+    sala.reconstruindo = new Set(sala.jogadores.map(j => j.numero));
+    anotar(sala, "falha de simulação; refazendo histórico", motivo);
+    for (const j of sala.jogadores) enviar(j.ws, { t: "refazer", semente: sala.semente, voce: j.numero });
+  }
+  function receberFalhaSimulacao(sala, jogador, m) {
+    if (sala.estado !== "jogando" || !naPartida(jogador) || sala.reconstruindo?.has(jogador.numero) ||
+        !Number.isSafeInteger(m.passo) || m.passo < 0 || m.passo >= sala.turno * 2 ||
+        (sala.base && m.passo < sala.base.passo) || typeof m.msg !== "string") return;
+    sala.falhasSimulacao ||= new Set();
+    if (sala.falhasSimulacao.has(jogador.numero)) return;
+    sala.falhasSimulacao.add(jogador.numero);
+    anotar(sala, "erro na simulação", "jogador", jogador.numero, "passo", m.passo, m.msg.slice(0, 160));
+    const anterior = jogador.falhaRecente;
+    const total = anterior && m.passo - anterior.passo < 40 ? anterior.total + 1 : 1;
+    jogador.falhaRecente = { passo: m.passo, total };
+    if (total > 2) return desistir(sala, "A mesma falha da simulação voltou após a recuperação.");
+    if (sala.falhasSimulacao.size === sala.jogadores.length) return reconstruirAposFalha(sala, "os dois aparelhos falharam");
+    limparPedidoDeFoto(sala);
+    pedirAlinhamento(sala);
+  }
   function receberAlinhado(sala, jogador, passo, h, partes, alinhamento) {
     if (sala.estado !== "jogando" || !naPartida(jogador)) return;
     const A = sala.alinhamento;
@@ -395,10 +436,14 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
       }
       return;
     }
-    if (alinhamento !== A.id || sala.reconstruindo?.has(jogador.numero) || sala.esperandoFoto ||
+    if (alinhamento !== A.id || sala.reconstruindo?.has(jogador.numero) || sala.falhasSimulacao?.has(jogador.numero) || sala.esperandoFoto ||
         passo !== (A.ate + 1) * 2 || typeof h !== "string" || !h.length || h.length > 128) return;
     A.hashes.set(jogador.numero, h); jogador.alinhado = true; if (partesValidas(partes)) (A.partes || (A.partes = new Map())).set(jogador.numero, partes);
     paraTodos(sala, { t: "jogadores", jogadores: resumoSala(sala) });
+    if (sala.falhasSimulacao?.size) {
+      pedirFoto(sala, jogador, passo, true, true);
+      return;
+    }
     if (!sala.jogadores.every(j => naPartida(j) && j.alinhado && A.hashes.has(j.numero))) return;
     const iguais = new Set(A.hashes.values()).size === 1;
     if (!iguais) { const qual = partesDiferentes(A.partes?.get(1), A.partes?.get(2)); anotar(sala, "alinhamento diferente", "tentativa", (sala.refeitos || 0) + 1, "partes", qual); if (qual) registrar("alinhamento diferente", sala.codigo, qual.join(",")); }
@@ -420,16 +465,7 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
     if (!iguais && !sala.fotoTentada) {
       // O jogador 1 envia o estado no ponto congelado. Os hashes são conferidos após a adoção.
       const um = sala.jogadores.find(j => j.numero === 1);
-      if (um && naPartida(um)) {
-        sala.fotoTentada = true; sala.esperandoFoto = { passo, numero: 1, ate: A.ate, copiaDireta };
-        for (const j of sala.jogadores) j.alinhado = false;
-        A.hashes.clear();
-        anotar(sala, "pedindo cópia do estado ao jogador 1 no passo", passo);
-        enviar(um.ws, { t: "foto", passo });
-        paraTodos(sala, { t: "jogadores", jogadores: resumoSala(sala), copiando: true });
-        sala.prazoFoto = setTimeout(() => falhaDaCopia(sala, "A cópia do estado não chegou a tempo."), copiaDireta ? ESPERA_VOLTA_MS : PRAZO_FOTO_MS);
-        return;
-      }
+      if (um && naPartida(um)) return pedirFoto(sala, um, passo, copiaDireta);
     }
     if (!iguais) return desistir(sala, "Os estados divergiram mesmo após a recuperação.");
     sala.inicioConfirmado = true;
@@ -437,11 +473,13 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
     sala.ultimoConferido = passo;
     sala.alinhamento = null; sala.reconstruindo = null; sala.refeitos = 0; sala.fotoTentada = false; anotar(sala, "alinhados no passo", passo);
     for (const j of sala.jogadores) j.refezSemAvanco = false;
+    sala.refezAposFalha = false;
     sala.ultimaConferencia = { t: "seguir", alinhamento: A.id, passo, conferido: true };
     paraTodos(sala, { ...sala.ultimaConferencia, jogadores: resumoSala(sala) });
   }
   function falhaDaCopia(sala, motivo) {
     if (sala.estado !== "jogando" || !sala.esperandoFoto) return;
+    if (sala.esperandoFoto.porErro) return reconstruirAposFalha(sala, motivo);
     if (!sala.esperandoFoto.copiaDireta) return desistir(sala, motivo);
     clearTimeout(sala.prazoFoto);
     sala.esperandoFoto = null;
@@ -493,6 +531,7 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
       if (!armazenamento.salvar(sala, base)) return responder(503, { erro: "não foi possível guardar a cópia agora" });
       clearTimeout(sala.prazoFoto); sala.esperandoFoto = null;
       sala.base = base;
+      sala.falhasSimulacao?.clear();
       anotar(sala, "cópia recebida", dados.length, E.copiaDireta ? "bytes; adoção na mesma página" : "bytes; os dois recarregam e adotam");
       registrar("cópia do estado", sala.codigo, dados.length);
       responder(200, { ok: true });
@@ -732,7 +771,7 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
         case "voltar": if (!sala) voltar(ws, m.codigo, m.chave, m.desde, m.versao, m); break;
         case "alinhado": if (sala) receberAlinhado(sala, jogador, m.passo, m.h, m.partes, m.alinhamento); break;
         case "progresso-alinhamento": if (sala) progressoDeAlinhamento(sala, jogador, m); break;
-        case "erro-sim": if (sala && typeof m.msg === "string" && (jogador.errosSim = (jogador.errosSim || 0) + 1) <= 10) anotar(sala, "erro na simulação (jogador " + jogador.numero + ", passo " + (Number(m.passo) || 0) + "): " + m.msg.slice(0, 160)); break;
+        case "erro-sim": if (sala) receberFalhaSimulacao(sala, jogador, m); break;
         case "foto-falhou": if (sala && sala.esperandoFoto && sala.esperandoFoto.numero === jogador.numero) falhaDaCopia(sala, "O jogador 1 não conseguiu enviar a cópia do estado."); break;
         case "progresso": if (sala && Number.isFinite(m.fracao)) for (const j of sala.jogadores) if (j !== jogador) enviar(j.ws, { t: "progresso", numero: jogador.numero, fracao: Math.max(0, Math.min(1, m.fracao)) }); break;
         // turnos de antes de uma cópia do estado nunca são mandados (estão dentro dela)

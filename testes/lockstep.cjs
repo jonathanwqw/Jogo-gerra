@@ -3,8 +3,14 @@
 // "de fora" (visual, menus, carregamento) DIFERENTE, recebendo as mesmas ordens nos
 // mesmos passos, têm de terminar idênticos. Com semente diferente, têm de divergir.
 const assert=require('assert');const {boot}=require('./interface.cjs');
-function partida(sementePartida, sementeFora, ruido){
- const app=boot(undefined,undefined,{seed:sementeFora,globals:{LOCKSTEP_SEMENTE:sementePartida}});
+function partida(sementePartida, sementeFora, ruido, passoRelogio=0){
+ const globals={LOCKSTEP_SEMENTE:sementePartida};
+ if(passoRelogio){
+  // Em um navegador onde o motor não consegue substituir performance.now, o tempo real continua passando.
+  let ms=0;
+  globals.performance=Object.defineProperty({},'now',{value:()=>ms+=passoRelogio});
+ }
+ const app=boot(undefined,undefined,{seed:sementeFora,globals});
  app.run(`globalThis.__mp={hashes:[]};`);
  return {app,
   rodar:(passos,ordensPorPasso)=>app.run(`(()=>{const v=village;const O=${JSON.stringify(ordensPorPasso)};
@@ -18,7 +24,7 @@ function partida(sementePartida, sementeFora, ruido){
   ler:code=>app.run(code)};
 }
 // ordens montadas a partir do mundo do jogo A (ids e coordenadas valem nos dois)
-const A=partida(777,1,0),B=partida(777,99991,7),C=partida(778,1,0);
+const A=partida(777,1,0),B=partida(777,99991,7,250),C=partida(778,1,0);
 assert.equal(A.ler('Lockstep.ativo'),true,'lockstep ligado pela semente');
 assert.equal(A.ler('Lockstep.hash(village)'),B.ler('Lockstep.hash(village)'),'mesmo mapa na largada');
 assert.notEqual(A.ler('Lockstep.hash(village)'),C.ler('Lockstep.hash(village)'),'semente diferente, mapa diferente');
@@ -88,5 +94,47 @@ C.ler(`(()=>{
  assert.equal(p.turnoRecebido,turno+1,'os turnos depois do limite continuam guardados');
  p.limiteAlinhamento=null;
  assert.equal(p.avancar(6),2,'ao liberar, consome os turnos guardados');
+})()`);
+C.ler(`(()=>{
+ const v=village, inicio=Lockstep.numeroPasso, turno=inicio/Lockstep.PASSOS_POR_TURNO;
+ const foto=JSON.parse(JSON.stringify(Lockstep.foto(v)));
+ const p=Lockstep.partida(v,{enviarHash:()=>assert.fail('o passo incompleto não rende hash')});
+ assert(p.base(turno-1));
+ const antes=v.stock.madeira;
+ p.receber(turno,[{t:'kitCampeonato',j:1,id:'teste',recursos:{madeira:10}},{t:'treinarAldeao'}]);
+ p.receber(turno+1,[]);
+ const treinar=Lockstep.ORDENS.treinarAldeao, avisos=[], premios=[];
+ Lockstep.aoErro=(passo,msg)=>{assert.equal(p.falhaSimulacao?.passo,passo);avisos.push(msg);};
+ Lockstep.aoPremioCasa=(id,entregue)=>premios.push([id,entregue]);
+ let chamadas=0;
+ Lockstep.ORDENS.treinarAldeao=(w)=>{chamadas++;w.stock.madeira+=3;throw Error('ordem incompleta no teste');};
+ assert.equal(p.avancar(6),0);
+ assert.equal(p.avancar(6),0);
+ assert.equal(Lockstep.numeroPasso,inicio);
+ assert.equal(chamadas,1);
+ assert.equal(avisos.length,1);
+ assert.match(avisos[0],/ordem treinarAldeao/);
+ assert.equal(p.passosDisponiveis,0);
+ assert.equal(p.turnoRecebido,turno+1);
+ assert.throws(()=>Lockstep.foto(v),/incompleto/);
+ assert.equal(p.base(turno-1),false,'sem uma cópia íntegra, a partida permanece congelada');
+ assert.deepEqual(premios,[],'a ordem anterior ao erro ainda não confirmou o kit');
+ Lockstep.ORDENS.treinarAldeao=treinar;
+ assert(Lockstep.adotar(v,foto));
+ assert(p.base(turno-1));
+ assert.equal(p.falhaSimulacao,null);
+ assert.equal(v.stock.madeira,antes);
+ assert.equal(p.avancar(2),2);
+ assert.equal(v.stock.madeira,antes+10);
+ assert.deepEqual(premios,[['teste',true]]);
+
+ const atualizar=v.update;
+ v.update=function(){this.stock.madeira+=5;throw Error('atualização incompleta no teste');};
+ assert.equal(p.avancar(1),0);
+ assert.equal(Lockstep.numeroPasso,inicio+2);
+ assert.match(p.falhaSimulacao.msg,/update/);
+ assert.equal(avisos.length,2);
+ v.update=atualizar;
+ Lockstep.aoErro=null; Lockstep.aoPremioCasa=null;
 })()`);
 console.log('LOCKSTEP: '+PASSOS+' passos ('+(PASSOS*0.05)+' s de jogo), '+ra.hashes.length+' pontos conferidos, hash '+ra.hash+' igual nos dois; outra semente '+rc.hash+' | obras '+fim.obras+' | aldeões '+fim.ald+' | rival '+fim.rival+' | tropas '+fim.tropas+' x '+fim.inimigos+' | '+ms+' ms');

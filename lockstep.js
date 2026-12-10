@@ -164,6 +164,15 @@ const Lockstep = (() => {
     melhorarCentro: (v) => v.upgrade(),
     coletar: (v, o) => { const n = acharNo(v, o.x, o.y); if (n) for (const w of acharAldeoes(v, o.aldeoes)) v.gather(w, n); },
     andar: (v, o) => { for (const w of acharAldeoes(v, o.aldeoes)) v.walk(w, [[o.x, o.y]]); },
+    casaCampeonato(v, o) {
+      const lado = o.j === 1 ? v : o.j === 2 ? v.rival : null;
+      const perto = lado && distanceSq(o.x, o.y, lado.hall.x, lado.hall.y) <= 12 ** 2;
+      const casa = perto ? lado.placeBuilding("casa", o.x, o.y, [], true, false, true) : null;
+      const colocada = Boolean(casa && typeof casa === "object");
+      if (colocada) { casa.hp = casa.maxHp; lado.completeHouse(casa); }
+      Lockstep.aoPremioCasa?.(o.id, colocada);
+      return colocada;
+    },
     construir: (v, o) => { const b = v.placeBuilding(o.tipo, o.x, o.y, [], true); if (b && typeof b === "object") for (const w of acharAldeoes(v, o.aldeoes)) v.sendToBuild(w, b); return b; },
     ajudarObra: (v, o) => { const b = acharPredio(v, o.predio); if (b) for (const w of acharAldeoes(v, o.aldeoes)) v.sendToBuild(w, b); },
     treinarTropa: (v, o) => { const b = acharPredio(v, o.predio); if (b) v.trainSquad(b, o.tropa); },
@@ -173,7 +182,7 @@ const Lockstep = (() => {
   };
   function aplicar(v, ordem) {
     // Rotas antigas permanecem para testes/solo; não são uma entrada de rede.
-    if (ordem && ordem.j !== undefined && ordem.t !== "chamar") return false;
+    if (ordem && ordem.j !== undefined && ordem.t !== "chamar" && ordem.t !== "casaCampeonato") return false;
     const f = Object.prototype.hasOwnProperty.call(ORDENS, ordem && ordem.t) ? ORDENS[ordem.t] : null;
     if (!f) return false;
     try { return f(v, ordem) !== false; } catch (e) { if (typeof console !== "undefined") console.warn("ordem falhou", ordem.t, e); return false; }

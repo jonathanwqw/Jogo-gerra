@@ -40,7 +40,7 @@ const Rede = (() => {
     const Ws = typeof WebSocket !== "undefined" ? WebSocket : null;
     if (!Ws || !url) throw new Error("Sem WebSocket neste ambiente.");
     try { const u = new URL(url); urlBase = (u.protocol === "wss:" ? "https://" : "http://") + u.host; } catch (e) { urlBase = ""; }
-    const fila = [], info = { codigo: null, voce: null, semente: null, chave: null, jogadores: [], partida: null, alinharAte: null, alinhadoEnviado: false, esperandoSeguir: false, progressoOutro: null };
+    const fila = [], info = { codigo: null, voce: null, semente: null, chave: null, jogadores: [], partida: null, chat: [], casasCampeonato: 0, alinharAte: null, alinhadoEnviado: false, esperandoSeguir: false, progressoOutro: null };
     let ws = null, fechadoDePropósito = false, tentativas = 0, voltarPedido = null, mundo = null, ultimoProgresso = 0;
     let resolverAbandono = null, resultado = null;
     let proximaTentativa = null, pulso = null, desconectouEm = null, ultimaResposta = 0, sondagemEm = null, entradaEm = null;
@@ -254,7 +254,13 @@ const Rede = (() => {
         switch (m.t) {
           case "copia-trofeus": case "trofeu":
             if (typeof DriveJogador !== "undefined") DriveJogador.guardarTrofeus(m.recibo);
-            if (m.t === "trofeu") info.ganhouTrofeu = true;
+            if (m.t === "trofeu") { info.ganhouTrofeu = true; info.casasGanhas = m.premio || 0; }
+            break;
+          case "chat-historico": info.chat = m.mensagens || []; break;
+          case "chat": info.chat = [...info.chat.slice(-39), m.mensagem]; break;
+          case "bau-campeonato": info.casasCampeonato = m.casas; break;
+          case "casa-campeonato-aviso":
+            if (typeof showToast === "function") showToast(m.mensagem);
             break;
           case "copia-presenca": if (typeof DriveJogador !== "undefined") DriveJogador.receberRecibo(m.recibo); break;
           case "sala":
@@ -373,6 +379,8 @@ const Rede = (() => {
           if (!mandar({ t: "abandonar" })) reavaliar();
         });
       },
+      chat: texto => mandar({ t: "chat", texto }),
+      casaCampeonato: (x, y) => mandar({ t: "casa-campeonato", x, y }),
       ordem: ordem => mandar({ t: "ordem", ordem }),
       hash: (passo, h) => mandar({ t: "hash", passo, h }),
       progresso: fracao => { const agora = Date.now(); if (agora - ultimoProgresso > 300) { ultimoProgresso = agora; mandar({ t: "progresso", fracao }); } },
@@ -381,6 +389,7 @@ const Rede = (() => {
       jogar(v) {
         if (typeof Multijogador !== "undefined" && Multijogador.mundo) v = Multijogador.mundo;
         mundo = v;
+        Lockstep.aoPremioCasa = (id, colocada) => mandar({ t: "casa-colocada", id, colocada });
         info.partida = Lockstep.partida(v, { enviarHash: (p, h, partes) => mandar({ t: "hash", passo: p, h, partes }), aoAvancar: () => verificarAlinhamento(),
           aoResultado: (passo, vencedor) => {
             if (typeof DriveJogador === "undefined" || !DriveJogador.ticketRanking) return;

@@ -1594,3 +1594,70 @@ dialog .note { color: #7c6b54; }
 .tutorial-coleta-acoes small { display: block; font-weight: 500; }
 #placement-confirmar-tutorial { width: auto; height: auto; min-height: 38px; padding: 4px 8px; white-space: normal; font-size: 13px; }
 #placement-confirmar-tutorial[hidden] { display: none; }
+
+.mi-campeonato[hidden], .mp-social[hidden], .mp-social [hidden] { display: none !important; }
+#menu-inicial.mi-com-campeonato .mi-conteudo {
+  display: grid;
+  grid-template-columns: minmax(0, 360px) minmax(0, 360px);
+  align-content: start;
+  align-items: start;
+  justify-content: center;
+  gap: 16px 24px;
+}
+.mi-com-campeonato .mi-logo { grid-column: 1 / -1; justify-self: center; }
+.mi-com-campeonato .mi-painel { width: 100%; }
+
+.mi-campeonato {
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  padding: 18px;
+  color: #edf8f5;
+  border: 1px solid #568b85;
+  border-radius: 16px;
+  background: radial-gradient(ellipse at top right, #247275cc, transparent 68%), linear-gradient(155deg, #1e383f, #121c2a 80%);
+  box-shadow: 0 14px 32px #0009, inset 0 1px #e7ffff30;
+  font: 500 14px/1.43 system-ui, sans-serif;
+  animation: campeonato-entrada .38s ease-out both;
+}
+.mi-campeonato::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background: repeating-linear-gradient(135deg, transparent 0 9px, #aad4d011 9px 10px);
+  mask-image: linear-gradient(#000, transparent 80%);
+  pointer-events: none;
+}
+.mi-campeonato header { display: flex; gap: 10px; align-items: center; }
+.mi-campeonato header span { display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid #62aba4; border-radius: 10px; background: linear-gradient(150deg, #366969, #1b3b40); font-size: 22px; }
+.mi-campeonato h2 { margin: 0; font: 700 clamp(19px, 4vw, 25px)/1.1 system-ui, sans-serif; }
+.mi-campeonato p { margin: 8px 0; overflow-wrap: anywhere; }
+.mi-campeonato ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; list-style: none; padding: 0; margin: 0; }
+.mi-campeonato li { display: grid; gap: 2px; padding: 7px 3px; text-align: center; border: 1px solid #507472; border-radius: 7px; background: #0d252dbb; overflow-wrap: anywhere; }
+.mi-campeonato li.ativa { border-color: #9be7bd; box-shadow: inset 0 0 12px #9be7bd2c; }
+.mi-campeonato time { color: #c5f8df; font-weight: 800; font-size: 17px; }
+.mi-campeonato-premio { margin-top: 12px; padding: 9px 10px; border: 1px solid #4d7875; border-radius: 8px; background: #142b33; }
+.mi-campeonato-premio p { margin-bottom: 0; }
+.mi-campeonato button, .mp-social button { min-height: 38px; border: 1px solid #6ba29c; padding: 5px 9px; border-radius: 7px; color: #e8fff8; background: linear-gradient(150deg,#326964,#183639); font: 700 13px system-ui, sans-serif; cursor: pointer; }
+.mi-campeonato button { width: 100%; min-height: 43px; transition: filter .16s, transform .16s; }
+.mi-campeonato button:hover, .mi-campeonato button:focus-visible { filter: brightness(1.22); transform: translateY(-1px); }
+@keyframes campeonato-entrada { from { opacity: .4; transform: translateY(9px); } to { opacity: 1; transform: translateY(0); } }
+@media (max-width: 680px) {
+  #menu-inicial.mi-com-campeonato .mi-conteudo { grid-template-columns: minmax(0, 440px); gap: 12px; }
+  .mi-com-campeonato .mi-logo { grid-column: 1; }
+  .mi-campeonato { grid-row: 2; padding: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { .mi-campeonato { animation: none; } .mi-campeonato button { transition: none; } }
+
+.mp-social { position: fixed; z-index: 65; right: max(10px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom)); width: min(300px, calc(100vw - 20px)); color: #f3f3f3; font: 500 14px system-ui,sans-serif; pointer-events: none; }
+.mp-social-acoes { display: flex; justify-content: flex-end; gap: 6px; }
+.mp-social button, #mp-chat { pointer-events: auto; }
+#mp-chat { margin-top: 6px; padding: 10px; border: 1px solid #626262; border-radius: 10px; background: linear-gradient(145deg,#343434,#191919); box-shadow: 0 10px 32px #000a; }
+#mp-chat ol { box-sizing: border-box; display: grid; align-content: start; gap: 6px; min-height: 70px; max-height: min(210px, 31vh); overflow: auto; margin: 0 0 8px; padding: 0; list-style: none; }
+#mp-chat li { padding: 6px; border-radius: 5px; background: #1c1c1c; overflow-wrap: anywhere; }
+#mp-chat form { display: flex; gap: 6px; }
+#mp-chat input { flex: 1; min-width: 0; padding: 6px; border: 1px solid #777; border-radius: 6px; background: #161616; color: white; font: 16px system-ui,sans-serif; }
+#mp-chat small:not(:empty) { display: block; margin: 6px 0 0; }
+body:has(.tutorial-coleta) .mp-social { top: calc(48px + env(safe-area-inset-top)); bottom: auto; }

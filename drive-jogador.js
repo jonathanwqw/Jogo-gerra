@@ -15,7 +15,9 @@ const DriveJogador = (() => {
   } catch { /* o ranking continua disponível após autenticar */ }
   function guardarTrofeus(valor) {
     if (!ranking || !Number.isSafeInteger(valor?.trofeus) || valor.trofeus < 1 || !/^[a-f0-9]{64}$/.test(valor.assinatura || "")) return;
-    if (valor.trofeus <= (reciboRanking?.trofeus || 0)) return;
+    const mudancas = r => (r?.premio?.rodadas?.length || 0) + (r?.premio?.usadas || 0) + (r?.premio?.estornos || 0);
+    if (valor.trofeus < (reciboRanking?.trofeus || 0) ||
+        valor.trofeus === reciboRanking?.trofeus && mudancas(valor) <= mudancas(reciboRanking)) return;
     reciboRanking = valor;
     try { localStorage.setItem("aldeia-trofeus-" + ranking.id, JSON.stringify(valor)); } catch { /* próxima cópia no Drive */ }
     sincronizar();

@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "0521235a4d72cdfb",
+    "version": "04bc91a21887188c",
     "dependencies": []
   },
   {
@@ -370,7 +370,7 @@
     "path": "estilo.css",
     "type": "other",
     "group": "engine",
-    "version": "fac6512dab4828cf",
+    "version": "5b2585745d042fbd",
     "dependencies": []
   },
   {
@@ -811,7 +811,7 @@
     "path": "jogo.js",
     "type": "other",
     "group": "engine",
-    "version": "b6b7dc927caceb5a",
+    "version": "24fb3bfac64af355",
     "dependencies": []
   },
   {
@@ -875,7 +875,7 @@
     "path": "lockstep.js",
     "type": "other",
     "group": "engine",
-    "version": "dfa234572c424622",
+    "version": "c16e071e8aa9a497",
     "dependencies": []
   },
   {
@@ -920,7 +920,7 @@
     "path": "menu.js",
     "type": "other",
     "group": "engine",
-    "version": "7c8cf426069c25de",
+    "version": "40e209c2375fdec1",
     "dependencies": []
   },
   {
@@ -952,7 +952,7 @@
     "path": "multijogador.js",
     "type": "other",
     "group": "engine",
-    "version": "a6abda200316676f",
+    "version": "a026fcc212a9305a",
     "dependencies": []
   },
   {
@@ -960,7 +960,7 @@
     "path": "mundo.js",
     "type": "other",
     "group": "engine",
-    "version": "76d35b4b6d96551d",
+    "version": "eb24ae369f527c65",
     "dependencies": []
   },
   {
@@ -1304,7 +1304,7 @@
     "path": "rede.js",
     "type": "other",
     "group": "engine",
-    "version": "2370bd05d13b9567",
+    "version": "8dea86cad3dda1f7",
     "dependencies": []
   },
   {
@@ -1328,7 +1328,7 @@
     "path": "salvar.js",
     "type": "other",
     "group": "engine",
-    "version": "94e54398e6329a7a",
+    "version": "e50aa3f44d2fa715",
     "dependencies": []
   },
   {
@@ -4848,7 +4848,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "41532dd07a5d2fe4",
+    "version": "c4949cf59e0e1aaf",
     "dependencies": []
   },
   {
@@ -4970,7 +4970,7 @@
     "path": "drive-jogador.js",
     "type": "other",
     "group": "engine",
-    "version": "ce967a4ce6480285",
+    "version": "38d07d45c89e26da",
     "dependencies": []
   }
 ]

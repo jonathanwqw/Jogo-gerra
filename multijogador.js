@@ -567,12 +567,69 @@ const Multijogador = (() => {
   if (typeof Lockstep !== "undefined") Lockstep.avancarNaTela = avancarNaTela;
 
   // ------------------------------------------------------------------ selo da partida online
+  function painelDaPartida() {
+    const el = document.createElement("aside");
+    el.className = "mp-social";
+    el.innerHTML = `<div class="mp-social-acoes">
+      <button type="button" data-bau hidden></button>
+      <button type="button" data-chat aria-controls="mp-chat" aria-expanded="false">Chat da partida</button>
+    </div>
+    <section id="mp-chat" hidden aria-label="Chat entre jogadores">
+      <ol data-mensagens role="log" aria-live="polite"></ol>
+      <form><input aria-label="Mensagem para o adversário" maxlength="240" autocomplete="off" placeholder="Mensagem"><button>Enviar</button></form>
+      <small data-chat-status role="status"></small>
+    </section>`;
+    document.body.appendChild(el);
+    const caixa = el.querySelector("#mp-chat"), lista = el.querySelector("[data-mensagens]");
+    const abrir = el.querySelector("[data-chat]"), bau = el.querySelector("[data-bau]");
+    const campo = el.querySelector("input"), status = el.querySelector("[data-chat-status]");
+    let ultimo = null, naoLidas = 0, enviouEm = 0;
+    abrir.onclick = () => {
+      caixa.hidden = !caixa.hidden;
+      abrir.setAttribute("aria-expanded", String(!caixa.hidden));
+      if (!caixa.hidden) { naoLidas = 0; abrir.textContent = "Chat da partida"; campo.focus(); }
+    };
+    bau.onclick = () => iniciarCasaCampeonato();
+    el.querySelector("form").addEventListener("submit", e => {
+      e.preventDefault();
+      const texto = campo.value.trim(), agora = Date.now();
+      if (!texto) return;
+      if (agora - enviouEm < 850) { status.textContent = "Aguarde um instante antes de enviar."; return; }
+      if (!globalThis.salaAtual?.chat(texto)) { status.textContent = "Aguarde a reconexão para enviar."; return; }
+      enviouEm = agora; campo.value = ""; status.textContent = ""; campo.focus();
+    });
+    return () => {
+      const r = globalThis.salaAtual;
+      el.hidden = !r?.info.retomada || r.info.encerrada;
+      const casas = r?.info.casasCampeonato || 0;
+      bau.hidden = !(casas > 0 && Lockstep.numeroPasso < 2400);
+      bau.textContent = "▦ Baú · " + casas;
+      const mensagens = r?.info.chat;
+      if (!mensagens || mensagens === ultimo) return;
+      const visto = ultimo?.at(-1)?.id || 0;
+      if (caixa.hidden) {
+        naoLidas += mensagens.filter(m => m.id > visto && m.numero !== r.info.voce).length;
+        abrir.textContent = naoLidas ? "Chat (" + naoLidas + ")" : "Chat da partida";
+      }
+      lista.replaceChildren(...mensagens.map(m => {
+        const item = document.createElement("li"), nome = document.createElement("strong");
+        nome.textContent = m.numero === r.info.voce ? "Você" : m.nome;
+        item.append(nome, document.createTextNode(" " + m.texto));
+        return item;
+      }));
+      lista.scrollTop = lista.scrollHeight;
+      ultimo = mensagens;
+    };
+  }
+
   function selo() {
     if (typeof document === "undefined" || typeof innerWidth !== "number" || !Lockstep.ativo) return;
     const s = Rede.salaDaURL(); if (!s) return;
     const el = document.createElement("div"); el.id = "mp-selo"; el.className = "mp-selo"; el.setAttribute("aria-live", "polite");
     document.body.appendChild(el);
+    const atualizarSocial = painelDaPartida();
     const atualizar = () => {
+      atualizarSocial();
       // fim de partida visto do lado de lá: a vitória de um é a derrota do outro
       if (MUNDO?.result) { try { localStorage.removeItem("aldeia-partida-online"); } catch (e) { /* ok */ } } // V185: acabou, não há para onde voltar
       if (EU === 2 && MUNDO?.result && !village.result) village.result = /^Vitória/.test(MUNDO.result) ? "Derrota. Seu Centro da Cidade foi destruído." : "Vitória! Você destruiu o Centro da Cidade do adversário.";
@@ -580,7 +637,7 @@ const Multijogador = (() => {
       if (resultado && globalThis.salaAtual?.info.ganhouTrofeu && !resultado.querySelector(".mp-trofeu")) {
         const trofeu = document.createElement("p");
         trofeu.className = "mp-trofeu";
-        trofeu.textContent = "🏆 +1 troféu";
+        trofeu.textContent = "🏆 +1 troféu" + (globalThis.salaAtual.info.casasGanhas ? " · Baú com 2 casas" : "");
         resultado.insertBefore(trofeu, resultado.querySelector("button"));
       }
       const on = conexoes();

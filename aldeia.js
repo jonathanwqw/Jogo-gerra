@@ -415,6 +415,15 @@ const Lockstep = (() => {
     melhorarCentro: (v) => v.upgrade(),
     coletar: (v, o) => { const n = acharNo(v, o.x, o.y); if (n) for (const w of acharAldeoes(v, o.aldeoes)) v.gather(w, n); },
     andar: (v, o) => { for (const w of acharAldeoes(v, o.aldeoes)) v.walk(w, [[o.x, o.y]]); },
+    casaCampeonato(v, o) {
+      const lado = o.j === 1 ? v : o.j === 2 ? v.rival : null;
+      const perto = lado && distanceSq(o.x, o.y, lado.hall.x, lado.hall.y) <= 12 ** 2;
+      const casa = perto ? lado.placeBuilding("casa", o.x, o.y, [], true, false, true) : null;
+      const colocada = Boolean(casa && typeof casa === "object");
+      if (colocada) { casa.hp = casa.maxHp; lado.completeHouse(casa); }
+      Lockstep.aoPremioCasa?.(o.id, colocada);
+      return colocada;
+    },
     construir: (v, o) => { const b = v.placeBuilding(o.tipo, o.x, o.y, [], true); if (b && typeof b === "object") for (const w of acharAldeoes(v, o.aldeoes)) v.sendToBuild(w, b); return b; },
     ajudarObra: (v, o) => { const b = acharPredio(v, o.predio); if (b) for (const w of acharAldeoes(v, o.aldeoes)) v.sendToBuild(w, b); },
     treinarTropa: (v, o) => { const b = acharPredio(v, o.predio); if (b) v.trainSquad(b, o.tropa); },
@@ -424,7 +433,7 @@ const Lockstep = (() => {
   };
   function aplicar(v, ordem) {
     // Rotas antigas permanecem para testes/solo; não são uma entrada de rede.
-    if (ordem && ordem.j !== undefined && ordem.t !== "chamar") return false;
+    if (ordem && ordem.j !== undefined && ordem.t !== "chamar" && ordem.t !== "casaCampeonato") return false;
     const f = Object.prototype.hasOwnProperty.call(ORDENS, ordem && ordem.t) ? ORDENS[ordem.t] : null;
     if (!f) return false;
     try { return f(v, ordem) !== false; } catch (e) { if (typeof console !== "undefined") console.warn("ordem falhou", ordem.t, e); return false; }
@@ -714,7 +723,7 @@ const Rede = (() => {
     const Ws = typeof WebSocket !== "undefined" ? WebSocket : null;
     if (!Ws || !url) throw new Error("Sem WebSocket neste ambiente.");
     try { const u = new URL(url); urlBase = (u.protocol === "wss:" ? "https://" : "http://") + u.host; } catch (e) { urlBase = ""; }
-    const fila = [], info = { codigo: null, voce: null, semente: null, chave: null, jogadores: [], partida: null, alinharAte: null, alinhadoEnviado: false, esperandoSeguir: false, progressoOutro: null };
+    const fila = [], info = { codigo: null, voce: null, semente: null, chave: null, jogadores: [], partida: null, chat: [], casasCampeonato: 0, alinharAte: null, alinhadoEnviado: false, esperandoSeguir: false, progressoOutro: null };
     let ws = null, fechadoDePropósito = false, tentativas = 0, voltarPedido = null, mundo = null, ultimoProgresso = 0;
     let resolverAbandono = null, resultado = null;
     let proximaTentativa = null, pulso = null, desconectouEm = null, ultimaResposta = 0, sondagemEm = null, entradaEm = null;
@@ -928,7 +937,13 @@ const Rede = (() => {
         switch (m.t) {
           case "copia-trofeus": case "trofeu":
             if (typeof DriveJogador !== "undefined") DriveJogador.guardarTrofeus(m.recibo);
-            if (m.t === "trofeu") info.ganhouTrofeu = true;
+            if (m.t === "trofeu") { info.ganhouTrofeu = true; info.casasGanhas = m.premio || 0; }
+            break;
+          case "chat-historico": info.chat = m.mensagens || []; break;
+          case "chat": info.chat = [...info.chat.slice(-39), m.mensagem]; break;
+          case "bau-campeonato": info.casasCampeonato = m.casas; break;
+          case "casa-campeonato-aviso":
+            if (typeof showToast === "function") showToast(m.mensagem);
             break;
           case "copia-presenca": if (typeof DriveJogador !== "undefined") DriveJogador.receberRecibo(m.recibo); break;
           case "sala":
@@ -1047,6 +1062,8 @@ const Rede = (() => {
           if (!mandar({ t: "abandonar" })) reavaliar();
         });
       },
+      chat: texto => mandar({ t: "chat", texto }),
+      casaCampeonato: (x, y) => mandar({ t: "casa-campeonato", x, y }),
       ordem: ordem => mandar({ t: "ordem", ordem }),
       hash: (passo, h) => mandar({ t: "hash", passo, h }),
       progresso: fracao => { const agora = Date.now(); if (agora - ultimoProgresso > 300) { ultimoProgresso = agora; mandar({ t: "progresso", fracao }); } },
@@ -1055,6 +1072,7 @@ const Rede = (() => {
       jogar(v) {
         if (typeof Multijogador !== "undefined" && Multijogador.mundo) v = Multijogador.mundo;
         mundo = v;
+        Lockstep.aoPremioCasa = (id, colocada) => mandar({ t: "casa-colocada", id, colocada });
         info.partida = Lockstep.partida(v, { enviarHash: (p, h, partes) => mandar({ t: "hash", passo: p, h, partes }), aoAvancar: () => verificarAlinhamento(),
           aoResultado: (passo, vencedor) => {
             if (typeof DriveJogador === "undefined" || !DriveJogador.ticketRanking) return;
@@ -1699,10 +1717,10 @@ class Village {
     return !this.usouMadeireiraTutorial && !this.buildings.some(b => b.kind === "madeireira" && !b.dead);
   }
 
-  placeBuilding(kind, x, y, workers = [], quiet = false, tutorial = false) {
+  placeBuilding(kind, x, y, workers = [], quiet = false, tutorial = false, premioCasa = false) {
     const spec = BUILDINGS[kind];
     if (tutorial && (kind !== "madeireira" || !this.podeUsarMadeireiraTutorial())) return "A planta grátis da Madeireira já não está disponível.";
-    const cost = tutorial ? {} : this.buildingCost(kind);
+    const cost = tutorial || premioCasa && kind === "casa" ? {} : this.buildingCost(kind);
     if (!this.canPay(cost)) return "Recursos insuficientes: " + Object.entries(cost).map(([t, n]) => n + " de " + RESOURCE[t].name.toLowerCase()).join(" + ") + ".";
     const requirement = this.buildRequirement(kind);
     if (requirement) return requirement;
@@ -19718,6 +19736,19 @@ function confirmarMadeireiraTutorial() {
   stopPlacement();
 }
 
+function iniciarCasaCampeonato() {
+  if (!globalThis.salaAtual?.info.casasCampeonato) return;
+  placing = { kind: "casa", campeonato: true };
+  view.placement = null;
+  canvas.classList.add("placing");
+  updateInterface();
+}
+
+function localCasaCampeonato(x, y) {
+  return distanceSq(x, y, village.hall.x, village.hall.y) <= 12 ** 2 &&
+    !village.placementProblem(x, y, BUILDINGS.casa.size, "casa");
+}
+
 function stopPlacement() {
   placing = null;
   view.placement = null;
@@ -19731,9 +19762,13 @@ function updatePlacementBanner() {
   uiWrite(byId("placement-confirmar-tutorial"), "hidden", !placing?.tutorial);
   if (!placing) return;
   const spec = BUILDINGS[placing.kind];
-  const affordable = placing.tutorial || village.canPay(village.buildingCost(placing.kind));
-  if(!uiChanged("placement",[placing.kind,village.hall.level,Boolean(placing.start),coarse,affordable,Boolean(placing.tutorial)]))return;
+  const affordable = placing.tutorial || placing.campeonato || village.canPay(village.buildingCost(placing.kind));
+  if(!uiChanged("placement",[placing.kind,village.hall.level,Boolean(placing.start),coarse,affordable,Boolean(placing.tutorial),Boolean(placing.campeonato)]))return;
   uiWrite(byId("placement").querySelector(".placement-icon"), "innerHTML", icon(BUILDING_ICONS[placing.kind]));
+  if (placing.campeonato) {
+    uiWrite(byId("placement-text"), "innerHTML", "<strong>Casa do Campeonato · grátis</strong><small>Escolha um terreno livre perto do seu Centro.</small>");
+    return;
+  }
   if (placing.tutorial) {
     uiWrite(byId("placement-text"), "innerHTML", "<strong>Madeireira · planta grátis</strong><small>Confirme o local sugerido ou escolha outro no mapa.</small>");
     return;
@@ -19972,6 +20007,16 @@ function placeAt(x, y, modifier, confirmTouch) {
     return;
   }
   const previous = view.placement;
+  if (placing.campeonato) {
+    if (confirmTouch && !(previous?.x === tx && previous?.y === ty)) {
+      view.placement = { x: tx, y: ty, kind: "casa", valid: localCasaCampeonato(tx, ty) };
+      return;
+    }
+    if (!localCasaCampeonato(tx, ty)) { showToast("Escolha um terreno livre perto do seu Centro."); return; }
+    if (!globalThis.salaAtual?.casaCampeonato(tx, ty)) { showToast("Reconectando à sala. Tente novamente."); return; }
+    stopPlacement();
+    return;
+  }
   if (confirmTouch && !(previous && previous.x === tx && previous.y === ty)) {
     // Toque: o primeiro toque posiciona, o segundo no mesmo lugar confirma.
     view.placement = { x: tx, y: ty, kind: placing.kind, valid: !village.placementProblem(tx, ty, spec.size, placing.kind) };
@@ -20165,7 +20210,7 @@ canvas.addEventListener("pointermove", event => {
     const spec = BUILDINGS[placing.kind];
     const [fx, fy] = view.footprintAt(event.clientX - rect.left, event.clientY - rect.top, spec.size);
     if (spec.wall) wallPreview(fx, fy);
-    else view.placement = { x: fx, y: fy, kind: placing.kind, valid: !village.placementProblem(fx, fy, spec.size, placing.kind) && village.canPay(village.buildingCost(placing.kind)) };
+    else view.placement = { x: fx, y: fy, kind: placing.kind, valid: placing.campeonato ? localCasaCampeonato(fx, fy) : !village.placementProblem(fx, fy, spec.size, placing.kind) && village.canPay(village.buildingCost(placing.kind)) };
   }
   if (!gesture || event.pointerId !== gesture.id) return;
   if (!gesture.moved && Math.hypot(event.clientX - gesture.startX, event.clientY - gesture.startY) < 7) return;
@@ -20219,7 +20264,7 @@ canvas.addEventListener("wheel", event => {
   view.zoom(event.deltaY < 0 ? 1.09 : 1 / 1.09, event.clientX - rect.left, event.clientY - rect.top);
 }, { passive: false });
 document.addEventListener("keydown", event => {
-  if (byId("instructions").open || event.altKey || event.ctrlKey || event.metaKey || event.repeat) return;
+  if (event.target?.closest?.("input, textarea, [contenteditable=true]") || byId("instructions").open || event.altKey || event.ctrlKey || event.metaKey || event.repeat) return;
   const key = event.key.toLowerCase();
   if (key === " " && event.target.tagName !== "BUTTON") {
     event.preventDefault();
@@ -30835,7 +30880,7 @@ if (typeof village !== "undefined" && village && !village.world) { if (!(typeof 
 //             nova. Objetos que só existem no save nascem com a classe certa.
 // =========================================================
 const VERSAO_JOGO = "V187";
-const VERSAO_REDE = "V187-recuperacao-1";
+const VERSAO_REDE = "V187-campeonato-1";
 const VERSAO_SAVE = "V187"; // V191 mantém o formato e lê partidas locais da V187.
 const SAVE = { banco: "aldeia-cc", loja: "saves", chave: "continuar", autosave: 120, manter: new Set(["decos", "listeners"]),
   // classes que são só "máquina" (filas de caminho, áreas de trabalho): ficam as da partida nova, vazias
@@ -31143,7 +31188,9 @@ const DriveJogador = (() => {
   } catch { /* o ranking continua disponível após autenticar */ }
   function guardarTrofeus(valor) {
     if (!ranking || !Number.isSafeInteger(valor?.trofeus) || valor.trofeus < 1 || !/^[a-f0-9]{64}$/.test(valor.assinatura || "")) return;
-    if (valor.trofeus <= (reciboRanking?.trofeus || 0)) return;
+    const mudancas = r => (r?.premio?.rodadas?.length || 0) + (r?.premio?.usadas || 0) + (r?.premio?.estornos || 0);
+    if (valor.trofeus < (reciboRanking?.trofeus || 0) ||
+        valor.trofeus === reciboRanking?.trofeus && mudancas(valor) <= mudancas(reciboRanking)) return;
     reciboRanking = valor;
     try { localStorage.setItem("aldeia-trofeus-" + ranking.id, JSON.stringify(valor)); } catch { /* próxima cópia no Drive */ }
     sincronizar();
@@ -31379,12 +31426,20 @@ const MenuInicial = (() => {
       <div class="mi-conteudo">
         <img class="mi-logo" src="${ARTE("logo")}" alt="Aldeia CC">
         <div class="mi-painel" id="mi-painel"></div>
+        <aside class="mi-campeonato" aria-labelledby="mi-campeonato-titulo" hidden>
+          <header><span aria-hidden="true">🏆</span><h2 id="mi-campeonato-titulo">Campeonato</h2></header>
+          <div data-campeonato-agenda>Horário de Brasília</div>
+          <div class="mi-campeonato-premio"><b>Baú de construção</b><p>Ganhe 1 troféu por vitória confirmada. Na primeira vitória em uma partida iniciada na rodada, leve também 2 casas grátis.</p></div>
+          <p class="mi-campeonato-conta" data-campeonato-conta></p>
+          <button type="button" data-mi="campeonato-jogar">Jogar multiplayer</button>
+        </aside>
       </div>
       <footer class="mi-rodape"><span>${esc(typeof VERSAO_JOGO !== "undefined" ? VERSAO_JOGO : "")}</span><span>·</span><span>Estúdios Mercury</span></footer>`;
     document.body.appendChild(raiz);
     raiz.addEventListener("click", e => { const b = e.target.closest("[data-mi]"); if (b && !b.disabled) { clique(); acao(b.dataset.mi, b); } });
     raiz.addEventListener("input", e => mudou(e.target)); raiz.addEventListener("change", e => mudou(e.target));
     addEventListener("resize", ajustar);
+    globalThis.setInterval?.(atualizarCampeonato, 30_000);
     ajustar();
     // botão "Menu" na barra de cima do jogo
     // fica no topo da coluna de atalhos da esquerda (sempre visível)
@@ -31430,8 +31485,45 @@ const MenuInicial = (() => {
   globalThis.addEventListener?.("aldeia-drive-restaurado", () => {
     if ($("#mi-drive") && !noJogo && tela === "principal") render();
   });
+  let agenda = null, atualizandoAgenda = false;
+  const diaDaRodada = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "long" });
+  function atualizarCampeonato() {
+    const card = $(".mi-campeonato");
+    if (!card || card.hidden) return;
+    const pacote = agenda?.rodadas || [];
+    const agora = agenda ? agenda.agora + Date.now() - agenda.recebida : Date.now();
+    const recibo = typeof DriveJogador !== "undefined" ? DriveJogador.reciboRanking : null;
+    const premio = recibo?.premio;
+    const titulo = pacote.length ? diaDaRodada.format(pacote[0].inicio) + " · Brasília · Rodadas de 1 h" : "Horário de Brasília · Rodadas de 1 h";
+    const horarios = pacote.length ? pacote : [12, 16, 18].map(hora => ({ hora }));
+    $("[data-campeonato-agenda]").innerHTML = `<p>${esc(titulo)}</p><ul>${horarios.map(r => {
+      const ativa = agora >= r.inicio && agora < r.fim;
+      const estado = premio?.rodadas?.includes(r.id) ? "Meta concluída" : ativa ? "Em andamento" : agora >= r.fim ? "Encerrada" : "Meta: 1 vitória";
+      return `<li class="${ativa ? "ativa" : ""}"><time>${Number(r.hora)}h</time><small>${estado}</small></li>`;
+    }).join("")}</ul>`;
+    const saldo = Math.max(0, (premio?.rodadas?.length || 0) * 2 - (premio?.usadas || 0) + (premio?.estornos || 0));
+    $("[data-campeonato-conta]").textContent = typeof DriveJogador !== "undefined" && DriveJogador.ticketRanking
+      ? "Seu baú · " + saldo + (saldo === 1 ? " casa" : " casas") + " para usar nos primeiros 2 min da próxima partida."
+      : "Entre com Google para disputar troféus e guardar seus baús.";
+    if (!atualizandoAgenda && typeof fetch === "function" && (!agenda || Date.now() - agenda.recebida >= 60_000)) {
+      atualizandoAgenda = true;
+      fetch("/campeonato", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(dados => {
+        agenda = { ...dados, recebida: Date.now() };
+        atualizarCampeonato();
+      }).catch(() => {}).finally(() => { atualizandoAgenda = false; });
+    }
+  }
+  function mostrarCampeonato(visivel) {
+    const bloco = $(".mi-campeonato");
+    if (!bloco) return;
+    bloco.hidden = !visivel;
+    raiz.classList.toggle("mi-com-campeonato", visivel);
+    if (visivel) atualizarCampeonato();
+  }
+  globalThis.addEventListener?.("aldeia-ranking-vinculado", atualizarCampeonato);
   async function render() {
     const p = $("#mi-painel"); if (!p) return;
+    mostrarCampeonato(tela === "principal" && !noJogo);
     p.classList?.remove("mp-painel"); raiz.classList?.remove("mi-multijogador");
     if (tela === "principal") {
       if (!noJogo) info = typeof Salvar !== "undefined" ? await Salvar.info() : null;
@@ -31473,7 +31565,10 @@ const MenuInicial = (() => {
   }
   async function acao(id) {
     if (id === "google-entrar") return DriveJogador.entrar();
-    if (id === "mp" || id.startsWith("mp-")) return Multijogador.acao(id, $("#mi-painel")); // V179: saguão PvP
+    if (id === "mp" || id === "campeonato-jogar" || id.startsWith("mp-")) {
+      mostrarCampeonato(false);
+      return Multijogador.acao(id === "campeonato-jogar" ? "mp" : id, $("#mi-painel"));
+    } // V179: saguão PvP
     if (id.startsWith("config")) { tela = id === "config" ? "config:graficos" : id; return render(); }
     if (id === "principal") { tela = "principal"; return render(); }
     if (id === "novo") { if (info) { tela = "novo"; return render(); } if (typeof Salvar !== "undefined") Salvar.novaPartida(); fechar(); if (typeof mostrarTutorialColeta === "function") mostrarTutorialColeta(); return; }
@@ -32686,12 +32781,69 @@ const Multijogador = (() => {
   if (typeof Lockstep !== "undefined") Lockstep.avancarNaTela = avancarNaTela;
 
   // ------------------------------------------------------------------ selo da partida online
+  function painelDaPartida() {
+    const el = document.createElement("aside");
+    el.className = "mp-social";
+    el.innerHTML = `<div class="mp-social-acoes">
+      <button type="button" data-bau hidden></button>
+      <button type="button" data-chat aria-controls="mp-chat" aria-expanded="false">Chat da partida</button>
+    </div>
+    <section id="mp-chat" hidden aria-label="Chat entre jogadores">
+      <ol data-mensagens role="log" aria-live="polite"></ol>
+      <form><input aria-label="Mensagem para o adversário" maxlength="240" autocomplete="off" placeholder="Mensagem"><button>Enviar</button></form>
+      <small data-chat-status role="status"></small>
+    </section>`;
+    document.body.appendChild(el);
+    const caixa = el.querySelector("#mp-chat"), lista = el.querySelector("[data-mensagens]");
+    const abrir = el.querySelector("[data-chat]"), bau = el.querySelector("[data-bau]");
+    const campo = el.querySelector("input"), status = el.querySelector("[data-chat-status]");
+    let ultimo = null, naoLidas = 0, enviouEm = 0;
+    abrir.onclick = () => {
+      caixa.hidden = !caixa.hidden;
+      abrir.setAttribute("aria-expanded", String(!caixa.hidden));
+      if (!caixa.hidden) { naoLidas = 0; abrir.textContent = "Chat da partida"; campo.focus(); }
+    };
+    bau.onclick = () => iniciarCasaCampeonato();
+    el.querySelector("form").addEventListener("submit", e => {
+      e.preventDefault();
+      const texto = campo.value.trim(), agora = Date.now();
+      if (!texto) return;
+      if (agora - enviouEm < 850) { status.textContent = "Aguarde um instante antes de enviar."; return; }
+      if (!globalThis.salaAtual?.chat(texto)) { status.textContent = "Aguarde a reconexão para enviar."; return; }
+      enviouEm = agora; campo.value = ""; status.textContent = ""; campo.focus();
+    });
+    return () => {
+      const r = globalThis.salaAtual;
+      el.hidden = !r?.info.retomada || r.info.encerrada;
+      const casas = r?.info.casasCampeonato || 0;
+      bau.hidden = !(casas > 0 && Lockstep.numeroPasso < 2400);
+      bau.textContent = "▦ Baú · " + casas;
+      const mensagens = r?.info.chat;
+      if (!mensagens || mensagens === ultimo) return;
+      const visto = ultimo?.at(-1)?.id || 0;
+      if (caixa.hidden) {
+        naoLidas += mensagens.filter(m => m.id > visto && m.numero !== r.info.voce).length;
+        abrir.textContent = naoLidas ? "Chat (" + naoLidas + ")" : "Chat da partida";
+      }
+      lista.replaceChildren(...mensagens.map(m => {
+        const item = document.createElement("li"), nome = document.createElement("strong");
+        nome.textContent = m.numero === r.info.voce ? "Você" : m.nome;
+        item.append(nome, document.createTextNode(" " + m.texto));
+        return item;
+      }));
+      lista.scrollTop = lista.scrollHeight;
+      ultimo = mensagens;
+    };
+  }
+
   function selo() {
     if (typeof document === "undefined" || typeof innerWidth !== "number" || !Lockstep.ativo) return;
     const s = Rede.salaDaURL(); if (!s) return;
     const el = document.createElement("div"); el.id = "mp-selo"; el.className = "mp-selo"; el.setAttribute("aria-live", "polite");
     document.body.appendChild(el);
+    const atualizarSocial = painelDaPartida();
     const atualizar = () => {
+      atualizarSocial();
       // fim de partida visto do lado de lá: a vitória de um é a derrota do outro
       if (MUNDO?.result) { try { localStorage.removeItem("aldeia-partida-online"); } catch (e) { /* ok */ } } // V185: acabou, não há para onde voltar
       if (EU === 2 && MUNDO?.result && !village.result) village.result = /^Vitória/.test(MUNDO.result) ? "Derrota. Seu Centro da Cidade foi destruído." : "Vitória! Você destruiu o Centro da Cidade do adversário.";
@@ -32699,7 +32851,7 @@ const Multijogador = (() => {
       if (resultado && globalThis.salaAtual?.info.ganhouTrofeu && !resultado.querySelector(".mp-trofeu")) {
         const trofeu = document.createElement("p");
         trofeu.className = "mp-trofeu";
-        trofeu.textContent = "🏆 +1 troféu";
+        trofeu.textContent = "🏆 +1 troféu" + (globalThis.salaAtual.info.casasGanhas ? " · Baú com 2 casas" : "");
         resultado.insertBefore(trofeu, resultado.querySelector("button"));
       }
       const on = conexoes();

@@ -20,11 +20,15 @@ function criarRanking(arquivo, segredo, registrar, agora = Date.now) {
   let revisao = 0;
   const contaValida = x => typeof x === "string" && /^[a-f0-9]{64}$/.test(x);
   const totalValido = x => Number.isSafeInteger(x) && x > 0;
+  const contar = x => Number.isSafeInteger(x) && x >= 0 ? x : 0;
+  const rodadasValidas = xs => [...new Set(Array.isArray(xs) ? xs.filter(x => typeof x === "string" && /^\d{4}-\d{2}-\d{2}:(12|16|18)$/.test(x)).slice(-90) : [])].sort();
+  const saldo = p => p ? p.rodadas.length * 2 - p.usadas + p.estornos : 0;
+  const normalizar = p => ({ rodadas: rodadasValidas(p?.rodadas), usadas: contar(p?.usadas), estornos: contar(p?.estornos) });
   const nomePublico = x => typeof x === "string" ? x.replace(/[\p{Cc}\p{Cf}<>]/gu, "").trim().slice(0, 20) || "Rei" : "Rei";
   if (arquivo && fs.existsSync(arquivo)) {
     try {
       for (const [conta, dado] of JSON.parse(fs.readFileSync(arquivo, "utf8"))) {
-        if (contaValida(conta) && totalValido(dado?.trofeus)) perfis.set(conta, { nome: nomePublico(dado.nome), trofeus: dado.trofeus });
+        if (contaValida(conta) && totalValido(dado?.trofeus)) perfis.set(conta, { nome: nomePublico(dado.nome), trofeus: dado.trofeus, ...normalizar(dado) });
       }
     } catch (erro) { registrar("ranking indisponível", erro.message); }
   }
@@ -55,27 +59,51 @@ function criarRanking(arquivo, segredo, registrar, agora = Date.now) {
     return conferir("sessao", id + "." + prazo, assinatura) ? id : null;
   }
   function recibo(conta) {
-    const trofeus = perfis.get(conta)?.trofeus;
-    return segredo && trofeus ? { trofeus, assinatura: assinar("trofeus", conta + ":" + trofeus) } : null;
+    const perfil = perfis.get(conta);
+    if (!segredo || !perfil) return null;
+    const { trofeus, rodadas, usadas, estornos } = perfil;
+    const assinatura = assinar("trofeus", conta + ":" + trofeus);
+    const premio = { rodadas, usadas, estornos };
+    return rodadas.length ? { trofeus, assinatura, premio: { ...premio,
+      assinatura: assinar("premio", conta + ":" + JSON.stringify(premio)) } } : { trofeus, assinatura };
   }
   function recuperar(conta, reciboRecebido, nome) {
     const total = reciboRecebido?.trofeus;
     if (!contaValida(conta) || !totalValido(total) || !conferir("trofeus", conta + ":" + total, reciboRecebido.assinatura)) return false;
-    if (total <= (perfis.get(conta)?.trofeus || 0)) return false;
-    perfis.set(conta, { nome: nomePublico(nome), trofeus: total });
+    const anterior = perfis.get(conta);
+    const atual = normalizar(anterior), novo = normalizar(reciboRecebido.premio);
+    if (conferir("premio", conta + ":" + JSON.stringify(novo), reciboRecebido.premio?.assinatura)) {
+      atual.rodadas = rodadasValidas([...atual.rodadas, ...novo.rodadas]);
+      atual.usadas = Math.max(atual.usadas, novo.usadas);
+      atual.estornos = Math.max(atual.estornos, novo.estornos);
+    }
+    const trofeus = Math.max(anterior?.trofeus || 0, total);
+    if (trofeus === anterior?.trofeus && JSON.stringify(atual) === JSON.stringify(normalizar(anterior))) return false;
+    perfis.set(conta, { nome: nomePublico(nome), trofeus, ...atual });
     salvar();
     return true;
   }
-  function vitoria(conta, nome) {
+  function vitoria(conta, nome, rodada) {
     if (!segredo || !contaValida(conta)) return null;
-    perfis.set(conta, { nome: nomePublico(nome), trofeus: (perfis.get(conta)?.trofeus || 0) + 1 });
+    const anterior = perfis.get(conta), premio = normalizar(anterior);
+    if (rodada) premio.rodadas = rodadasValidas([...premio.rodadas, rodada]);
+    perfis.set(conta, { nome: nomePublico(nome), trofeus: (anterior?.trofeus || 0) + 1, ...premio });
     salvar();
     return recibo(conta);
+  }
+  function gastarCasa(conta) {
+    const p = perfis.get(conta);
+    if (saldo(p) < 1) return false;
+    p.usadas++; salvar(); return true;
+  }
+  function estornarCasa(conta) {
+    const p = perfis.get(conta);
+    if (p && p.estornos < p.usadas) { p.estornos++; salvar(); }
   }
   function tabela() {
     return [...perfis].sort(([idA, a], [idB, b]) => b.trofeus - a.trofeus || a.nome.localeCompare(b.nome, "pt-BR") || idA.localeCompare(idB));
   }
-  return { sessao, autenticar, recuperar, recibo, vitoria, tabela, ativo: Boolean(segredo), get revisao() { return revisao; } };
+  return { sessao, autenticar, recuperar, recibo, vitoria, tabela, gastarCasa, estornarCasa, casas: conta => Math.max(0, saldo(perfis.get(conta))), ativo: Boolean(segredo), get revisao() { return revisao; } };
 }
 
 module.exports = { criarRanking, verificarContaGoogle };

@@ -29,12 +29,20 @@ const MenuInicial = (() => {
       <div class="mi-conteudo">
         <img class="mi-logo" src="${ARTE("logo")}" alt="Aldeia CC">
         <div class="mi-painel" id="mi-painel"></div>
+        <aside class="mi-campeonato" aria-labelledby="mi-campeonato-titulo" hidden>
+          <header><span aria-hidden="true">🏆</span><h2 id="mi-campeonato-titulo">Campeonato</h2></header>
+          <div data-campeonato-agenda>Horário de Brasília</div>
+          <div class="mi-campeonato-premio"><b>Baú de construção</b><p>Ganhe 1 troféu por vitória confirmada. Na primeira vitória em uma partida iniciada na rodada, leve também 2 casas grátis.</p></div>
+          <p class="mi-campeonato-conta" data-campeonato-conta></p>
+          <button type="button" data-mi="campeonato-jogar">Jogar multiplayer</button>
+        </aside>
       </div>
       <footer class="mi-rodape"><span>${esc(typeof VERSAO_JOGO !== "undefined" ? VERSAO_JOGO : "")}</span><span>·</span><span>Estúdios Mercury</span></footer>`;
     document.body.appendChild(raiz);
     raiz.addEventListener("click", e => { const b = e.target.closest("[data-mi]"); if (b && !b.disabled) { clique(); acao(b.dataset.mi, b); } });
     raiz.addEventListener("input", e => mudou(e.target)); raiz.addEventListener("change", e => mudou(e.target));
     addEventListener("resize", ajustar);
+    globalThis.setInterval?.(atualizarCampeonato, 30_000);
     ajustar();
     // botão "Menu" na barra de cima do jogo
     // fica no topo da coluna de atalhos da esquerda (sempre visível)
@@ -80,8 +88,45 @@ const MenuInicial = (() => {
   globalThis.addEventListener?.("aldeia-drive-restaurado", () => {
     if ($("#mi-drive") && !noJogo && tela === "principal") render();
   });
+  let agenda = null, atualizandoAgenda = false;
+  const diaDaRodada = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "long" });
+  function atualizarCampeonato() {
+    const card = $(".mi-campeonato");
+    if (!card || card.hidden) return;
+    const pacote = agenda?.rodadas || [];
+    const agora = agenda ? agenda.agora + Date.now() - agenda.recebida : Date.now();
+    const recibo = typeof DriveJogador !== "undefined" ? DriveJogador.reciboRanking : null;
+    const premio = recibo?.premio;
+    const titulo = pacote.length ? diaDaRodada.format(pacote[0].inicio) + " · Brasília · Rodadas de 1 h" : "Horário de Brasília · Rodadas de 1 h";
+    const horarios = pacote.length ? pacote : [12, 16, 18].map(hora => ({ hora }));
+    $("[data-campeonato-agenda]").innerHTML = `<p>${esc(titulo)}</p><ul>${horarios.map(r => {
+      const ativa = agora >= r.inicio && agora < r.fim;
+      const estado = premio?.rodadas?.includes(r.id) ? "Meta concluída" : ativa ? "Em andamento" : agora >= r.fim ? "Encerrada" : "Meta: 1 vitória";
+      return `<li class="${ativa ? "ativa" : ""}"><time>${Number(r.hora)}h</time><small>${estado}</small></li>`;
+    }).join("")}</ul>`;
+    const saldo = Math.max(0, (premio?.rodadas?.length || 0) * 2 - (premio?.usadas || 0) + (premio?.estornos || 0));
+    $("[data-campeonato-conta]").textContent = typeof DriveJogador !== "undefined" && DriveJogador.ticketRanking
+      ? "Seu baú · " + saldo + (saldo === 1 ? " casa" : " casas") + " para usar nos primeiros 2 min da próxima partida."
+      : "Entre com Google para disputar troféus e guardar seus baús.";
+    if (!atualizandoAgenda && typeof fetch === "function" && (!agenda || Date.now() - agenda.recebida >= 60_000)) {
+      atualizandoAgenda = true;
+      fetch("/campeonato", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(dados => {
+        agenda = { ...dados, recebida: Date.now() };
+        atualizarCampeonato();
+      }).catch(() => {}).finally(() => { atualizandoAgenda = false; });
+    }
+  }
+  function mostrarCampeonato(visivel) {
+    const bloco = $(".mi-campeonato");
+    if (!bloco) return;
+    bloco.hidden = !visivel;
+    raiz.classList.toggle("mi-com-campeonato", visivel);
+    if (visivel) atualizarCampeonato();
+  }
+  globalThis.addEventListener?.("aldeia-ranking-vinculado", atualizarCampeonato);
   async function render() {
     const p = $("#mi-painel"); if (!p) return;
+    mostrarCampeonato(tela === "principal" && !noJogo);
     p.classList?.remove("mp-painel"); raiz.classList?.remove("mi-multijogador");
     if (tela === "principal") {
       if (!noJogo) info = typeof Salvar !== "undefined" ? await Salvar.info() : null;
@@ -123,7 +168,10 @@ const MenuInicial = (() => {
   }
   async function acao(id) {
     if (id === "google-entrar") return DriveJogador.entrar();
-    if (id === "mp" || id.startsWith("mp-")) return Multijogador.acao(id, $("#mi-painel")); // V179: saguão PvP
+    if (id === "mp" || id === "campeonato-jogar" || id.startsWith("mp-")) {
+      mostrarCampeonato(false);
+      return Multijogador.acao(id === "campeonato-jogar" ? "mp" : id, $("#mi-painel"));
+    } // V179: saguão PvP
     if (id.startsWith("config")) { tela = id === "config" ? "config:graficos" : id; return render(); }
     if (id === "principal") { tela = "principal"; return render(); }
     if (id === "novo") { if (info) { tela = "novo"; return render(); } if (typeof Salvar !== "undefined") Salvar.novaPartida(); fechar(); if (typeof mostrarTutorialColeta === "function") mostrarTutorialColeta(); return; }

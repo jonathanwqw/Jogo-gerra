@@ -32,9 +32,29 @@ test("ranking acumula vitórias, persiste e restaura apenas recibos da mesma con
   } finally { fs.rmSync(pasta, { recursive: true, force: true }); }
 });
 
+test("baú por rodada não acumula em vitórias repetidas e mantém gastos após recuperar", () => {
+  const criar = () => criarRanking(null, "segredo de teste", () => {});
+  const ranking = criar();
+  const conta = ranking.sessao("100").id, rodada = "2026-12-10:12";
+  ranking.vitoria(conta, "Rei A", rodada);
+  ranking.vitoria(conta, "Rei A", rodada);
+  assert.equal(ranking.casas(conta), 2);
+  assert.equal(ranking.gastarCasa(conta), true);
+  const velho = ranking.recibo(conta);
+  ranking.estornarCasa(conta);
+  assert.equal(ranking.casas(conta), 2);
+  ranking.gastarCasa(conta);
+  const reaberto = criar();
+  assert.equal(reaberto.recuperar(conta, ranking.recibo(conta), "Rei A"), true);
+  assert.equal(reaberto.recuperar(conta, velho, "Rei A"), false);
+  assert.equal(reaberto.casas(conta), 1);
+  reaberto.gastarCasa(conta);
+  assert.equal(reaberto.gastarCasa(conta), false);
+});
 test("sala real confirma uma vitória uma vez e atualiza o ranking do saguão", async () => {
   const clienteGoogle = "teste.apps.googleusercontent.com";
   const srv = criarServidor({ porta: 0, registrar() {}, clienteGoogle, segredoRanking: "teste",
+    dataCampeonato: "2026-12-10", agoraCampeonato: () => Date.parse("2026-12-10T15:30:00Z"),
     verificarConta: async (token, cliente) => cliente === clienteGoogle && /^\d+$/.test(token) ? token : null });
   const porta = await srv.ouvir();
   const abertas = [];
@@ -81,13 +101,23 @@ test("sala real confirma uma vitória uma vez e atualiza o ranking do saguão", 
       j.mandar({ t: "alinhado", passo: 0, h: "inicio" });
     }
     await jogoA.esperar("turno");
+    jogoA.mandar({ t: "chat", texto: "  Boa partida!  " });
+    assert.equal((await jogoB.esperar("chat")).mensagem.texto, "Boa partida!");
+    assert.equal((await jogoA.esperar("chat")).mensagem.numero, 1);
+    assert.equal(observador.mensagens.some(m => m.t === "chat" || m.t === "chat-historico"), false);
+    observador.mandar({ t: "chat", texto: "fora da partida" });
+    jogoA.mandar({ t: "casa-campeonato", x: 10, y: 10 });
+    await jogoA.esperar("casa-campeonato-aviso");
+    assert.equal(jogoB.mensagens.some(m => m.t === "chat" && m.mensagem.texto === "fora da partida"), false);
     const resultado = { t: "resultado", vencedor: 2, passo: 1, h: "ls2:01234567890abcde" };
     jogoA.mandar(resultado);
     jogoB.mandar({ ...resultado, h: "ls2:abcdef0123456789" });
     await jogoA.esperar("turno", m => m.n > 0);
     assert.equal(jogoB.mensagens.some(m => m.t === "trofeu"), false);
     jogoB.mandar(resultado);
-    const { recibo } = await jogoB.esperar("trofeu");
+    const { recibo, premio } = await jogoB.esperar("trofeu");
+    assert.equal(premio, 2);
+    assert.deepEqual(recibo.premio.rodadas, ["2026-12-10:12"]);
     assert.equal(recibo.trofeus, 1);
     jogoB.mandar(resultado);
     jogoA.mandar(resultado);
@@ -99,6 +129,30 @@ test("sala real confirma uma vitória uma vez e atualiza o ranking do saguão", 
     retorno.mandar({ t: "ola", nome: "Rei B", ticketRanking: contaB });
     assert.deepEqual((await retorno.esperar("copia-trofeus")).recibo, recibo);
     assert.deepEqual((await retorno.esperar("ranking")).entrada, { posicao: 1, trofeus: 1 });
+
+    retorno.mandar({ t: "criar", nome: "Rei B" });
+    const nova = await retorno.esperar("sala");
+    const visitante = await conectar();
+    visitante.mandar({ t: "entrar", codigo: nova.codigo, nome: "Rei C" });
+    const ladoVisitante = await visitante.esperar("sala");
+    retorno.mandar({ t: "pronto" }); visitante.mandar({ t: "pronto" });
+    await retorno.esperar("comecar");
+    const rei = await conectar(), rival = await conectar();
+    rei.mandar({ t: "voltar", codigo: nova.codigo, chave: nova.chave, ticketRanking: contaB });
+    rival.mandar({ t: "voltar", codigo: nova.codigo, chave: ladoVisitante.chave });
+    assert.deepEqual((await rei.esperar("chat-historico")).mensagens, []);
+    for (const j of [rei, rival]) {
+      await j.esperar("alinhar");
+      j.mandar({ t: "alinhado", passo: 0, h: "inicio" });
+    }
+    await rei.esperar("turno");
+    rei.mandar({ t: "casa-campeonato", x: 12, y: 13 });
+    const turno = await rival.esperar("turno", m => m.ordens.some(o => o.t === "casaCampeonato"));
+    const casa = turno.ordens.find(o => o.t === "casaCampeonato");
+    assert.deepEqual({ ...casa, id: undefined }, { id: undefined, t: "casaCampeonato", j: 1, x: 12, y: 13 });
+    await rei.esperar("bau-campeonato", m => m.casas === 1);
+    for (const j of [rei, rival]) j.mandar({ t: "casa-colocada", id: casa.id, colocada: false });
+    await rei.esperar("casa-campeonato-aviso", m => /voltou ao baú/.test(m.mensagem));
   } finally {
     for (const ws of abertas) ws.terminate();
     await srv.fechar();

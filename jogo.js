@@ -853,6 +853,19 @@ function confirmarMadeireiraTutorial() {
   stopPlacement();
 }
 
+function iniciarCasaCampeonato() {
+  if (!globalThis.salaAtual?.info.casasCampeonato) return;
+  placing = { kind: "casa", campeonato: true };
+  view.placement = null;
+  canvas.classList.add("placing");
+  updateInterface();
+}
+
+function localCasaCampeonato(x, y) {
+  return distanceSq(x, y, village.hall.x, village.hall.y) <= 12 ** 2 &&
+    !village.placementProblem(x, y, BUILDINGS.casa.size, "casa");
+}
+
 function stopPlacement() {
   placing = null;
   view.placement = null;
@@ -866,9 +879,13 @@ function updatePlacementBanner() {
   uiWrite(byId("placement-confirmar-tutorial"), "hidden", !placing?.tutorial);
   if (!placing) return;
   const spec = BUILDINGS[placing.kind];
-  const affordable = placing.tutorial || village.canPay(village.buildingCost(placing.kind));
-  if(!uiChanged("placement",[placing.kind,village.hall.level,Boolean(placing.start),coarse,affordable,Boolean(placing.tutorial)]))return;
+  const affordable = placing.tutorial || placing.campeonato || village.canPay(village.buildingCost(placing.kind));
+  if(!uiChanged("placement",[placing.kind,village.hall.level,Boolean(placing.start),coarse,affordable,Boolean(placing.tutorial),Boolean(placing.campeonato)]))return;
   uiWrite(byId("placement").querySelector(".placement-icon"), "innerHTML", icon(BUILDING_ICONS[placing.kind]));
+  if (placing.campeonato) {
+    uiWrite(byId("placement-text"), "innerHTML", "<strong>Casa do Campeonato · grátis</strong><small>Escolha um terreno livre perto do seu Centro.</small>");
+    return;
+  }
   if (placing.tutorial) {
     uiWrite(byId("placement-text"), "innerHTML", "<strong>Madeireira · planta grátis</strong><small>Confirme o local sugerido ou escolha outro no mapa.</small>");
     return;
@@ -1107,6 +1124,16 @@ function placeAt(x, y, modifier, confirmTouch) {
     return;
   }
   const previous = view.placement;
+  if (placing.campeonato) {
+    if (confirmTouch && !(previous?.x === tx && previous?.y === ty)) {
+      view.placement = { x: tx, y: ty, kind: "casa", valid: localCasaCampeonato(tx, ty) };
+      return;
+    }
+    if (!localCasaCampeonato(tx, ty)) { showToast("Escolha um terreno livre perto do seu Centro."); return; }
+    if (!globalThis.salaAtual?.casaCampeonato(tx, ty)) { showToast("Reconectando à sala. Tente novamente."); return; }
+    stopPlacement();
+    return;
+  }
   if (confirmTouch && !(previous && previous.x === tx && previous.y === ty)) {
     // Toque: o primeiro toque posiciona, o segundo no mesmo lugar confirma.
     view.placement = { x: tx, y: ty, kind: placing.kind, valid: !village.placementProblem(tx, ty, spec.size, placing.kind) };
@@ -1300,7 +1327,7 @@ canvas.addEventListener("pointermove", event => {
     const spec = BUILDINGS[placing.kind];
     const [fx, fy] = view.footprintAt(event.clientX - rect.left, event.clientY - rect.top, spec.size);
     if (spec.wall) wallPreview(fx, fy);
-    else view.placement = { x: fx, y: fy, kind: placing.kind, valid: !village.placementProblem(fx, fy, spec.size, placing.kind) && village.canPay(village.buildingCost(placing.kind)) };
+    else view.placement = { x: fx, y: fy, kind: placing.kind, valid: placing.campeonato ? localCasaCampeonato(fx, fy) : !village.placementProblem(fx, fy, spec.size, placing.kind) && village.canPay(village.buildingCost(placing.kind)) };
   }
   if (!gesture || event.pointerId !== gesture.id) return;
   if (!gesture.moved && Math.hypot(event.clientX - gesture.startX, event.clientY - gesture.startY) < 7) return;
@@ -1354,7 +1381,7 @@ canvas.addEventListener("wheel", event => {
   view.zoom(event.deltaY < 0 ? 1.09 : 1 / 1.09, event.clientX - rect.left, event.clientY - rect.top);
 }, { passive: false });
 document.addEventListener("keydown", event => {
-  if (byId("instructions").open || event.altKey || event.ctrlKey || event.metaKey || event.repeat) return;
+  if (event.target?.closest?.("input, textarea, [contenteditable=true]") || byId("instructions").open || event.altKey || event.ctrlKey || event.metaKey || event.repeat) return;
   const key = event.key.toLowerCase();
   if (key === " " && event.target.tagName !== "BUTTON") {
     event.preventDefault();

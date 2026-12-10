@@ -170,10 +170,10 @@ class Village {
     return !this.usouMadeireiraTutorial && !this.buildings.some(b => b.kind === "madeireira" && !b.dead);
   }
 
-  placeBuilding(kind, x, y, workers = [], quiet = false, tutorial = false) {
+  placeBuilding(kind, x, y, workers = [], quiet = false, tutorial = false, premioCasa = false) {
     const spec = BUILDINGS[kind];
     if (tutorial && (kind !== "madeireira" || !this.podeUsarMadeireiraTutorial())) return "A planta grátis da Madeireira já não está disponível.";
-    const cost = tutorial ? {} : this.buildingCost(kind);
+    const cost = tutorial || premioCasa && kind === "casa" ? {} : this.buildingCost(kind);
     if (!this.canPay(cost)) return "Recursos insuficientes: " + Object.entries(cost).map(([t, n]) => n + " de " + RESOURCE[t].name.toLowerCase()).join(" + ") + ".";
     const requirement = this.buildRequirement(kind);
     if (requirement) return requirement;

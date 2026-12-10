@@ -48,7 +48,7 @@ async function vincularContaDeTeste(pagina, url, sub) {
       await pagina.goto(url);
       const card = pagina.getByRole("complementary", { name: "Coroa de Aço" });
       await card.getByText("Em andamento").waitFor();
-      assert(await card.getByRole("heading", { name: "Dossiê de metas" }).isVisible());
+      assert(await card.getByRole("heading", { name: "Cardápio de prêmios" }).isVisible());
       assert(await card.getByText("Faltam 7 vitórias para o próximo baú").isVisible());
       assert.deepEqual(await card.evaluate(el => [...el.querySelectorAll("time")].map(t => t.textContent)), ["12h", "16h", "18h"]);
       for (const texto of ["Meta 0/5", "Bônus 0/7", "Meta 0/7", "Bônus 0/9", "Meta 0/15"]) {

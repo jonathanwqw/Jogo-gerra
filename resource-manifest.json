@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "8ff8b2dcfe8862d1",
+    "version": "42b074d66a7cdb73",
     "dependencies": []
   },
   {
@@ -370,7 +370,7 @@
     "path": "estilo.css",
     "type": "other",
     "group": "engine",
-    "version": "453d706b5d631f7e",
+    "version": "e4f75a48970f04a8",
     "dependencies": []
   },
   {
@@ -920,7 +920,7 @@
     "path": "menu.js",
     "type": "other",
     "group": "engine",
-    "version": "e40a4669140ae50a",
+    "version": "cb376bbf85f0c1fc",
     "dependencies": []
   },
   {
@@ -4848,7 +4848,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "aceb791abaa382ca",
+    "version": "f8c4e28a1ca98a39",
     "dependencies": []
   },
   {

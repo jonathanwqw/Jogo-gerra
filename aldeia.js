@@ -31447,7 +31447,7 @@ const MenuInicial = (() => {
         <div class="mi-painel" id="mi-painel"></div>
         <aside class="mi-campeonato" aria-labelledby="mi-campeonato-titulo" hidden>
           <header><span class="mi-copa-escudo" aria-hidden="true">♜</span><div><p>Campeonato multiplayer</p><h2 id="mi-campeonato-titulo">Coroa de Aço</h2></div></header>
-          <section class="mi-copa-dossie" aria-labelledby="mi-copa-dossie-titulo"><h3 id="mi-copa-dossie-titulo">Dossiê de metas</h3><div data-campeonato-agenda>Horário de Brasília</div></section>
+          <section class="mi-copa-dossie" aria-labelledby="mi-copa-dossie-titulo"><h3 id="mi-copa-dossie-titulo">Cardápio de prêmios</h3><div data-campeonato-agenda>Horário de Brasília</div></section>
           <div class="mi-campeonato-premio"><b>Como liberar os baús</b><p>O placar conta vitórias confirmadas de partidas iniciadas na rodada. Resgate casas e até um kit nos primeiros 2 minutos de uma partida futura.</p></div>
           <p class="mi-campeonato-conta" data-campeonato-conta></p>
           <button type="button" data-mi="campeonato-jogar">Jogar multiplayer</button>
@@ -31525,14 +31525,18 @@ const MenuInicial = (() => {
         const metas = r.metas.map((m, i) => {
           const concluida = atingida(m, i);
           const progresso = concluida ? m.vitorias : Math.min(vitorias, m.vitorias);
-          const kit = catalogo[m.kit]?.texto;
-          return `<li class="${concluida ? "concluida" : i === proxima ? "proxima" : ""}"><b>${i ? "Bônus" : "Meta"} ${progresso}/${Number(m.vitorias)}${concluida ? " ✓" : ""}</b><span>${Number(m.casas)} casas${kit ? " · " + esc(kit) : ""}</span></li>`;
+          const kit = catalogo[m.kit];
+          return `<li class="${concluida ? "concluida" : i === proxima ? "proxima" : ""}">
+            <div class="mi-premio-meta"><b>${i ? "Bônus" : "Meta"} ${progresso}/${Number(m.vitorias)}${concluida ? " ✓" : ""}</b><small>vitórias</small></div>
+            <div class="mi-premio-conteudo"><strong>${esc(kit?.nome || "Construção")}</strong>
+              <span class="mi-premio-itens"><span>▦ ${Number(m.casas)} casas</span>${kit ? `<span>${esc(kit.texto)}</span>` : ""}</span>
+            </div></li>`;
         }).join("");
         const alvo = r.metas[proxima]?.vitorias;
         const falta = alvo ? Math.max(1, alvo - vitorias) : 0;
         const resumo = !alvo ? "Todas as metas concluídas" : agora >= r.fim ? "Rodada encerrada" :
           falta === 1 ? "Falta 1 vitória para o próximo baú" : "Faltam " + falta + " vitórias para o próximo baú";
-        return `<li class="mi-copa-rodada${ativa ? " ativa" : ""}"><div><time>${Number(r.hora)}h</time><small>${estado}</small></div><div class="mi-copa-progresso"><p>${resumo}</p><ul class="mi-copa-metas">${metas}</ul></div></li>`;
+        return `<li class="mi-copa-rodada${ativa ? " ativa" : ""}"><div class="mi-rodada-horario"><b><time>${Number(r.hora)}h</time><span>–${Number(r.hora) + 1}h</span></b><small>${estado}</small></div><div class="mi-copa-progresso"><p>${resumo}</p><ul class="mi-copa-metas">${metas}</ul></div></li>`;
       }).join("")}</ul>`
       : "<p>Carregando horários e metas…</p>");
     const saldo = Math.max(0, premio?.casas ?? ((premio?.rodadas?.length || 0) * 2 - (premio?.usadas || 0) + (premio?.estornos || 0)));

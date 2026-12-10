@@ -9,7 +9,7 @@ const http = require("http"), fs = require("fs"), path = require("path"), crypto
 const { WebSocketServer } = require("ws");
 const { criarPresenca } = require("./presenca.cjs");
 const { criarRanking, verificarContaGoogle } = require("./ranking.cjs");
-const { nomeCampeonato, kits, fases } = require("./campeonato.cjs");
+const { nomeCampeonato, kits, agendaCampeonato } = require("./campeonato.cjs");
 const ProtocoloRede = require("../protocolo-rede.js");
 
 const RAIZ = path.resolve(process.env.RAIZ_JOGO || path.join(__dirname, ".."));
@@ -37,15 +37,10 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
   const ranking = criarRanking(arquivoRanking, segredoRanking, registrar);
   let ultimoFechamento = presenca.fechamento();
   const salas = new Map();
-  const rodadas = Object.entries(fases).map(([horario, metas]) => {
-    const hora = Number(horario);
-    const inicio = Date.parse(dataCampeonato + "T" + hora + ":00:00-03:00");
-    return { id: dataCampeonato + ":" + hora, hora, inicio, fim: inicio + 3600_000, metas };
-  }).filter(r => Number.isFinite(r.inicio));
   const catalogoCampeonato = Object.fromEntries(Object.entries(kits).map(([id, { nome, texto }]) => [id, { nome, texto }]));
   const rodadaAtual = () => {
     const agora = agoraCampeonato();
-    return rodadas.find(r => agora >= r.inicio && agora < r.fim)?.id;
+    return agendaCampeonato(dataCampeonato, agora).rodadas.find(r => agora >= r.inicio && agora < r.fim)?.id;
   };
 
   // ------------------------------------------------------------------ HTTP: arquivos do jogo
@@ -59,7 +54,8 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
     }
     if (caminho === "campeonato" && req.method === "GET") {
       res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
-      return res.end(JSON.stringify({ nome: nomeCampeonato, kits: catalogoCampeonato, rodadas, agora: agoraCampeonato() }));
+      const agora = agoraCampeonato();
+      return res.end(JSON.stringify({ nome: nomeCampeonato, kits: catalogoCampeonato, ...agendaCampeonato(dataCampeonato, agora), agora }));
     }
     if (caminho === "ranking-sessao" && req.method === "POST") {
       const responder = (codigo, dados) => {

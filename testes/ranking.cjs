@@ -9,6 +9,19 @@ const { WebSocket } = require(require.resolve("ws", { paths: [path.join(__dirnam
 const { criarRanking } = require("../servidor/ranking.cjs");
 const { criarServidor } = require("../servidor/servidor.js");
 
+test("campeonato de sete dias repete as janelas de Brasília com as mesmas metas", () => {
+  const { agendaCampeonato } = require("../servidor/campeonato.cjs");
+  const agenda = instante => agendaCampeonato("2026-12-10", Date.parse(instante));
+  const a = agenda("2026-12-10T12:20:00-03:00");
+  const b = agenda("2026-12-16T12:20:00-03:00");
+  assert.equal(a.rodadas[0].id, b.rodadas[0].id);
+  assert.equal(b.rodadas[0].inicio - a.rodadas[0].inicio, 6 * 24 * 3600_000);
+  assert.equal(a.edicao.dias, 7);
+  assert.equal(a.edicao.fim, Date.parse("2026-12-16T19:00:00-03:00"));
+  assert.equal(agenda("2026-12-11T13:00:00-03:00").rodadas[0].inicio, Date.parse("2026-12-12T12:00:00-03:00"));
+  const fora = Date.parse("2026-12-17T12:20:00-03:00");
+  assert(agenda("2026-12-17T12:20:00-03:00").rodadas.every(r => r.fim < fora));
+});
 test("ranking acumula vitórias, persiste e restaura apenas recibos da mesma conta", () => {
   const pasta = fs.mkdtempSync(path.join(os.tmpdir(), "aldeia-ranking-"));
   const arquivo = path.join(pasta, "ranking.json");
@@ -107,7 +120,7 @@ test("sala real confirma uma vitória uma vez e atualiza o ranking do saguão", 
   const jogadorB = anterior.sessao("200").id;
   for (let i = 0; i < 4; i++) anterior.vitoria(jogadorB, "Rei B", "2026-12-10:12");
   const srv = criarServidor({ porta: 0, registrar() {}, clienteGoogle, segredoRanking: "teste",
-    dataCampeonato: "2026-12-10", agoraCampeonato: () => Date.parse("2026-12-10T15:30:00Z"),
+    dataCampeonato: "2026-12-10", agoraCampeonato: () => Date.parse("2026-12-16T15:30:00Z"),
     verificarConta: async (token, cliente) => cliente === clienteGoogle && /^\d+$/.test(token) ? token : null });
   const porta = await srv.ouvir();
   const abertas = [];

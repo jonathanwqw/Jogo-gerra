@@ -32,7 +32,7 @@ const MenuInicial = (() => {
         <aside class="mi-campeonato" aria-labelledby="mi-campeonato-titulo" hidden>
           <header><span class="mi-copa-escudo" aria-hidden="true">♜</span><div><p>Campeonato multiplayer</p><h2 id="mi-campeonato-titulo">Coroa de Aço</h2></div></header>
           <section class="mi-copa-dossie" aria-labelledby="mi-copa-dossie-titulo"><h3 id="mi-copa-dossie-titulo">Cardápio de prêmios</h3><div data-campeonato-agenda>Horário de Brasília</div></section>
-          <div class="mi-campeonato-premio"><b>Como liberar os baús</b><p>O placar conta vitórias confirmadas de partidas iniciadas na rodada. Resgate casas e até um kit nos primeiros 2 minutos de uma partida futura.</p></div>
+          <div class="mi-campeonato-premio"><b>Como liberar os baús</b><p>As vitórias confirmadas somam na meta do mesmo horário durante os sete dias. Resgate casas e até um kit nos primeiros 2 minutos de uma partida futura.</p></div>
           <p class="mi-campeonato-conta" data-campeonato-conta></p>
           <button type="button" data-mi="campeonato-jogar">Jogar multiplayer</button>
         </aside>
@@ -98,11 +98,13 @@ const MenuInicial = (() => {
     const agora = agenda ? agenda.agora + Date.now() - agenda.recebida : Date.now();
     const recibo = typeof DriveJogador !== "undefined" ? DriveJogador.reciboRanking : null;
     const premio = recibo?.premio;
-    const titulo = pacote.length ? diaDaRodada.format(pacote[0].inicio) + " · Brasília · Rodadas de 1 h" : "Horário de Brasília · Rodadas de 1 h";
+    const edicao = agenda?.edicao;
+    const titulo = edicao ? diaDaRodada.format(edicao.inicio) + " a " + diaDaRodada.format(edicao.ultimoDia) + " · Brasília · " + edicao.dias + " dias"
+      : "Horário de Brasília · Rodadas diárias";
     $("[data-campeonato-agenda]").innerHTML = `<p>${esc(titulo)}</p>` + (pacote.length
       ? `<ul>${pacote.map(r => {
         const ativa = agora >= r.inicio && agora < r.fim;
-        const estado = ativa ? "Em andamento" : agora >= r.fim ? "Encerrada" : "A seguir";
+        const estado = ativa ? "Em andamento" : agora >= r.fim ? "Encerrada" : diaDaRodada.format(r.inicio);
         const vitorias = Number(premio?.vitorias?.[r.id]) || 0;
         const atingida = (m, i) => vitorias >= m.vitorias || i === 0 && premio?.rodadas?.includes(r.id);
         const proxima = r.metas.findIndex((m, i) => !atingida(m, i));

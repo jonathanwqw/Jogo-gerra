@@ -254,11 +254,13 @@ const Rede = (() => {
         switch (m.t) {
           case "copia-trofeus": case "trofeu":
             if (typeof DriveJogador !== "undefined") DriveJogador.guardarTrofeus(m.recibo);
-            if (m.t === "trofeu") { info.ganhouTrofeu = true; info.casasGanhas = m.premio || 0; }
+            if (m.t === "trofeu") { info.ganhouTrofeu = true; info.casasGanhas = m.premio || 0; info.kitsGanhos = m.bonus || []; }
             break;
           case "chat-historico": info.chat = m.mensagens || []; break;
           case "chat": info.chat = [...info.chat.slice(-39), m.mensagem]; break;
-          case "bau-campeonato": info.casasCampeonato = m.casas; break;
+          case "bau-campeonato":
+            info.casasCampeonato = m.casas; info.kitsCampeonato = m.kits;
+            info.catalogoCampeonato = m.catalogo; info.kitUsado = m.kitUsado; break;
           case "casa-campeonato-aviso":
             if (typeof showToast === "function") showToast(m.mensagem);
             break;
@@ -380,6 +382,7 @@ const Rede = (() => {
         });
       },
       chat: texto => mandar({ t: "chat", texto }),
+      kitCampeonato: tipo => mandar({ t: "kit-campeonato", tipo }),
       casaCampeonato: (x, y) => mandar({ t: "casa-campeonato", x, y }),
       ordem: ordem => mandar({ t: "ordem", ordem }),
       hash: (passo, h) => mandar({ t: "hash", passo, h }),

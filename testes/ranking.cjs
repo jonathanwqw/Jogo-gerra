@@ -75,6 +75,21 @@ test("metas 5/7/15, baús bônus e progresso assinado de cada fase", () => {
   outro.recuperar(conta, adulterado, "Rei A");
   assert.equal(outro.casas(conta), 0);
 });
+test("kits de recursos e tropas acumulam por meta e o gasto volta do Drive", () => {
+  const criar = () => criarRanking(null, "segredo de teste", () => {});
+  const ranking = criar(), conta = ranking.sessao("100").id;
+  for (let i = 0; i < 10; i++) ranking.vitoria(conta, "Rei A", "2026-12-10:12");
+  assert.deepEqual(ranking.kits(conta), { suprimentos: 1, lanceiros: 1 });
+  assert.equal(ranking.gastarKit(conta, "lanceiros"), true);
+  assert.equal(ranking.gastarKit(conta, "lanceiros"), false);
+  ranking.devolverKit(conta, "lanceiros");
+  assert.equal(ranking.kits(conta).lanceiros, 1);
+  assert.equal(ranking.gastarKit(conta, "suprimentos"), true);
+  const voltou = criar();
+  voltou.recuperar(conta, ranking.recibo(conta), "Rei A");
+  assert.deepEqual(voltou.kits(conta), { suprimentos: 0, lanceiros: 1 });
+  assert.equal(voltou.casas(conta), 9);
+});
 test("baú concedido antes da atualização continua válido", () => {
   const segredo = "segredo de teste";
   const ranking = criarRanking(null, segredo, () => {});

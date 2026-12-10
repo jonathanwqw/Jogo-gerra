@@ -1611,13 +1611,13 @@ dialog .note { color: #7c6b54; }
   position: relative;
   isolation: isolate;
   min-width: 0;
-  padding: 18px;
-  color: #edf8f5;
-  border: 1px solid #568b85;
-  border-radius: 16px;
-  background: radial-gradient(ellipse at top right, #247275cc, transparent 68%), linear-gradient(155deg, #1e383f, #121c2a 80%);
-  box-shadow: 0 14px 32px #0009, inset 0 1px #e7ffff30;
-  font: 500 14px/1.43 system-ui, sans-serif;
+  padding: clamp(12px, 2vw, 20px);
+  color: #f1f6fb;
+  border: 1px solid #8195a9;
+  border-radius: 14px;
+  background: radial-gradient(ellipse at 76% 0%, #7e99b342, transparent 58%), linear-gradient(150deg, #27374a, #10212a 56%, #0c151e);
+  box-shadow: 0 15px 32px #000a, inset 0 0 0 3px #081019a8, inset 0 0 0 4px #71889c30;
+  font: 500 13px/1.38 system-ui, sans-serif;
   animation: campeonato-entrada .38s ease-out both;
 }
 .mi-campeonato::before {
@@ -1626,20 +1626,27 @@ dialog .note { color: #7c6b54; }
   z-index: -1;
   inset: 0;
   border-radius: inherit;
-  background: repeating-linear-gradient(135deg, transparent 0 9px, #aad4d011 9px 10px);
-  mask-image: linear-gradient(#000, transparent 80%);
+  background: repeating-linear-gradient(135deg, transparent 0 14px, #b8d2e511 14px 15px);
+  mask-image: linear-gradient(#000, transparent 78%);
   pointer-events: none;
 }
-.mi-campeonato header { display: flex; gap: 10px; align-items: center; }
-.mi-campeonato header span { display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid #62aba4; border-radius: 10px; background: linear-gradient(150deg, #366969, #1b3b40); font-size: 22px; }
-.mi-campeonato h2 { margin: 0; font: 700 clamp(19px, 4vw, 25px)/1.1 system-ui, sans-serif; }
+.mi-campeonato header { display: flex; gap: 12px; align-items: center; min-width: 0; padding: 6px 3px 10px; border-bottom: 1px solid #8ea7ba66; }
+.mi-campeonato header p { margin: 0 0 3px; color: #bacada; font-size: 10px; text-transform: uppercase; letter-spacing: .12em; }
+.mi-copa-escudo { display: grid; place-items: center; flex: 0 0 45px; height: 52px; padding-bottom: 7px; color: #d7f6f5; background: linear-gradient(140deg,#6c9baa,#133a47 62%); border: 1px solid #b8d3dd; clip-path: polygon(0 0,100% 0,100% 70%,50% 100%,0 70%); font: 27px Georgia,serif; }
+.mi-campeonato h2 { margin: 0; font: 700 clamp(22px, 4vw, 31px)/1.02 Georgia,serif; text-shadow: 0 3px 8px #0008; }
 .mi-campeonato p { margin: 8px 0; overflow-wrap: anywhere; }
-.mi-campeonato ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; list-style: none; padding: 0; margin: 0; }
-.mi-campeonato li { display: grid; gap: 2px; padding: 7px 3px; text-align: center; border: 1px solid #507472; border-radius: 7px; background: #0d252dbb; overflow-wrap: anywhere; }
-.mi-campeonato li.ativa { border-color: #9be7bd; box-shadow: inset 0 0 12px #9be7bd2c; }
-.mi-campeonato time { color: #c5f8df; font-weight: 800; font-size: 17px; }
-.mi-campeonato-premio { margin-top: 12px; padding: 9px 10px; border: 1px solid #4d7875; border-radius: 8px; background: #142b33; }
-.mi-campeonato-premio p { margin-bottom: 0; }
+.mi-campeonato [data-campeonato-agenda] > ul { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; }
+.mi-copa-rodada { display: grid; grid-template-columns: 55px minmax(0,1fr); gap: 7px; align-items: start; padding: 6px; border: 1px solid #576f83; border-radius: 7px; background: #122130d9; }
+.mi-copa-rodada.ativa { border-color: #8bdbcb; box-shadow: inset 0 0 12px #70d5c226; }
+.mi-copa-rodada > div { display: grid; align-content: start; gap: 2px; text-align: center; }
+.mi-copa-rodada small { font-size: 10px; color: #b1c5d1; }
+.mi-copa-rodada time { color: #bce9e7; font: 800 18px/1.05 system-ui,sans-serif; }
+.mi-copa-metas { display: grid; list-style: none; padding: 0; margin: 0; gap: 3px; }
+.mi-copa-metas li { display: grid; grid-template-columns: minmax(65px, max-content) minmax(0, 1fr); gap: 5px; font-size: 11px; padding: 2px 4px; border-radius: 3px; background: #0d1722; overflow-wrap: anywhere; align-items: baseline; }
+.mi-copa-metas b { color: #d0e1ed; }
+.mi-copa-metas .concluida b { color: #9ef2c8; }
+.mi-campeonato-premio { margin-top: 9px; padding: 7px 9px; border: 1px solid #576d81; border-radius: 7px; background: #142330; }
+.mi-campeonato-premio p { margin: 2px 0 0; }
 .mi-campeonato button, .mp-social button { min-height: 38px; border: 1px solid #6ba29c; padding: 5px 9px; border-radius: 7px; color: #e8fff8; background: linear-gradient(150deg,#326964,#183639); font: 700 13px system-ui, sans-serif; cursor: pointer; }
 .mi-campeonato button { width: 100%; min-height: 43px; transition: filter .16s, transform .16s; }
 .mi-campeonato button:hover, .mi-campeonato button:focus-visible { filter: brightness(1.22); transform: translateY(-1px); }
@@ -1653,7 +1660,7 @@ dialog .note { color: #7c6b54; }
 
 .mp-social { position: fixed; z-index: 65; right: max(10px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom)); width: min(300px, calc(100vw - 20px)); color: #f3f3f3; font: 500 14px system-ui,sans-serif; pointer-events: none; }
 .mp-social-acoes { display: flex; justify-content: flex-end; gap: 6px; }
-.mp-social button, #mp-chat { pointer-events: auto; }
+.mp-social button, #mp-chat, #mp-kits { pointer-events: auto; }
 #mp-chat { margin-top: 6px; padding: 10px; border: 1px solid #626262; border-radius: 10px; background: linear-gradient(145deg,#343434,#191919); box-shadow: 0 10px 32px #000a; }
 #mp-chat ol { box-sizing: border-box; display: grid; align-content: start; gap: 6px; min-height: 70px; max-height: min(210px, 31vh); overflow: auto; margin: 0 0 8px; padding: 0; list-style: none; }
 #mp-chat li { padding: 6px; border-radius: 5px; background: #1c1c1c; overflow-wrap: anywhere; }
@@ -1661,3 +1668,7 @@ dialog .note { color: #7c6b54; }
 #mp-chat input { flex: 1; min-width: 0; padding: 6px; border: 1px solid #777; border-radius: 6px; background: #161616; color: white; font: 16px system-ui,sans-serif; }
 #mp-chat small:not(:empty) { display: block; margin: 6px 0 0; }
 body:has(.tutorial-coleta) .mp-social { top: calc(48px + env(safe-area-inset-top)); bottom: auto; }
+
+#mp-kits { display: grid; gap: 6px; padding: 10px; margin-top: 6px; border: 1px solid #7a97a4; border-radius: 9px; background: #152630; box-shadow: 0 8px 20px #0009; }
+#mp-kits h3 { margin: 0; font-size: 15px; }
+#mp-kits button { display: grid; gap: 2px; text-align: left; }

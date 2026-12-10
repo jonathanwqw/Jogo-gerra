@@ -173,6 +173,20 @@ const Lockstep = (() => {
       Lockstep.aoPremioCasa?.(o.id, colocada);
       return colocada;
     },
+    kitCampeonato(v, o) {
+      const lado = o.j === 1 ? v : o.j === 2 ? v.rival : null;
+      let entregue = false;
+      if (lado && !lado.hall.dead && o.recursos) {
+        for (const [tipo, valor] of Object.entries(o.recursos)) lado.stock[tipo] += valor;
+        entregue = true;
+      } else if (lado && !lado.hall.dead && o.tropa && lado.population + SQUADS[o.tropa].count <= lado.popCap &&
+        lado.around(lado.hall.x, lado.hall.y, HALL_SIZE).length) {
+        lado.spawnSquad({ x: lado.hall.x, y: lado.hall.y, size: HALL_SIZE }, o.tropa);
+        entregue = true;
+      }
+      Lockstep.aoPremioCasa?.(o.id, entregue);
+      return entregue;
+    },
     construir: (v, o) => { const b = v.placeBuilding(o.tipo, o.x, o.y, [], true); if (b && typeof b === "object") for (const w of acharAldeoes(v, o.aldeoes)) v.sendToBuild(w, b); return b; },
     ajudarObra: (v, o) => { const b = acharPredio(v, o.predio); if (b) for (const w of acharAldeoes(v, o.aldeoes)) v.sendToBuild(w, b); },
     treinarTropa: (v, o) => { const b = acharPredio(v, o.predio); if (b) v.trainSquad(b, o.tropa); },
@@ -182,7 +196,7 @@ const Lockstep = (() => {
   };
   function aplicar(v, ordem) {
     // Rotas antigas permanecem para testes/solo; não são uma entrada de rede.
-    if (ordem && ordem.j !== undefined && ordem.t !== "chamar" && ordem.t !== "casaCampeonato") return false;
+    if (ordem && ordem.j !== undefined && ordem.t !== "chamar" && ordem.t !== "casaCampeonato" && ordem.t !== "kitCampeonato") return false;
     const f = Object.prototype.hasOwnProperty.call(ORDENS, ordem && ordem.t) ? ORDENS[ordem.t] : null;
     if (!f) return false;
     try { return f(v, ordem) !== false; } catch (e) { if (typeof console !== "undefined") console.warn("ordem falhou", ordem.t, e); return false; }

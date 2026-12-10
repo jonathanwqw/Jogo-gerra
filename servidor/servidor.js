@@ -9,7 +9,7 @@ const http = require("http"), fs = require("fs"), path = require("path"), crypto
 const { WebSocketServer } = require("ws");
 const { criarPresenca } = require("./presenca.cjs");
 const { criarRanking, verificarContaGoogle } = require("./ranking.cjs");
-const { fases } = require("./campeonato.cjs");
+const { nomeCampeonato, kits, fases } = require("./campeonato.cjs");
 const ProtocoloRede = require("../protocolo-rede.js");
 
 const RAIZ = path.resolve(process.env.RAIZ_JOGO || path.join(__dirname, ".."));
@@ -42,6 +42,7 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
     const inicio = Date.parse(dataCampeonato + "T" + hora + ":00:00-03:00");
     return { id: dataCampeonato + ":" + hora, hora, inicio, fim: inicio + 3600_000, metas };
   }).filter(r => Number.isFinite(r.inicio));
+  const catalogoCampeonato = Object.fromEntries(Object.entries(kits).map(([id, { nome, texto }]) => [id, { nome, texto }]));
   const rodadaAtual = () => {
     const agora = agoraCampeonato();
     return rodadas.find(r => agora >= r.inicio && agora < r.fim)?.id;
@@ -58,7 +59,7 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
     }
     if (caminho === "campeonato" && req.method === "GET") {
       res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
-      return res.end(JSON.stringify({ rodadas, agora: agoraCampeonato() }));
+      return res.end(JSON.stringify({ nome: nomeCampeonato, kits: catalogoCampeonato, rodadas, agora: agoraCampeonato() }));
     }
     if (caminho === "ranking-sessao" && req.method === "POST") {
       const responder = (codigo, dados) => {
@@ -190,11 +191,13 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
     sala.valeTrofeu = false;
     sala.resultadoConfirmado = true;
     const rei = sala.jogadores.find(j => j.numero === m.vencedor);
-    const antes = ranking.casas(rei.contaRanking);
+    const antes = ranking.casas(rei.contaRanking), kitsAntes = ranking.kits(rei.contaRanking);
     const recibo = ranking.vitoria(rei.contaRanking, rei.nome, sala.rodadaCampeonato);
     const premio = ranking.casas(rei.contaRanking) - antes;
     anotar(sala, "vitória confirmada", "jogador", rei.numero, "passo", m.passo);
-    if (recibo && rei.ws?.contaRanking === rei.contaRanking) enviar(rei.ws, { t: "trofeu", recibo, premio });
+    const bonus = Object.entries(ranking.kits(rei.contaRanking)).filter(([id, n]) => n > (kitsAntes[id] || 0))
+      .map(([id]) => kits[id].texto);
+    if (recibo && rei.ws?.contaRanking === rei.contaRanking) enviar(rei.ws, { t: "trofeu", recibo, premio, bonus });
     avisarSaguao();
   }
 
@@ -203,7 +206,7 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
     if (!conta) return;
     const recibo = ranking.recibo(conta);
     if (recibo) enviar(ws, { t: "copia-trofeus", recibo });
-    enviar(ws, { t: "bau-campeonato", casas: ranking.casas(conta) });
+    enviar(ws, { t: "bau-campeonato", kitUsado: Boolean(ws.jogador?.kitResgatado), casas: ranking.casas(conta), kits: ranking.kits(conta), catalogo: catalogoCampeonato });
   }
 
   function enviarChat(sala, jogador, texto) {
@@ -220,18 +223,28 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
     for (const j of sala.jogadores) if (naPartida(j)) enviar(j.ws, { t: "chat", mensagem });
   }
 
-  function pedirCasa(sala, jogador, m) {
+  function pedirPremio(sala, jogador, m, tipo) {
     const conta = jogador.contaRanking;
-    const valido = sala.estado === "jogando" && sala.turno > 0 && sala.turno <= 1200 && !sala.resultadoConfirmado && !sala.alinhamento &&
-      sala.jogadores.every(j => naPartida(j) && j.alinhado) && conta && jogador.ws.contaRanking === conta &&
-      Number.isSafeInteger(m.x) && Number.isSafeInteger(m.y) && m.x >= 0 && m.y >= 0 && m.x < 512 && m.y < 512;
+    const podeResgatar = sala.estado === "jogando" && sala.turno > 0 && sala.turno <= 1200 && !sala.resultadoConfirmado && !sala.alinhamento &&
+      sala.jogadores.every(j => naPartida(j) && j.alinhado) && conta && jogador.ws.contaRanking === conta;
+    const valido = tipo === "casa"
+      ? [m.x, m.y].every(n => Number.isSafeInteger(n) && n >= 0 && n < 512)
+      : typeof tipo === "string" && Object.hasOwn(kits, tipo) && !jogador.kitResgatado;
     const pedidos = sala.casasCampeonato ||= new Map();
-    if (!valido || [...pedidos.values()].some(p => p.jogador === jogador && p.respostas.size < 2) || !ranking.gastarCasa(conta)) {
-      return enviar(jogador.ws, { t: "casa-campeonato-aviso", mensagem: "Casa indisponível. Confira seu saldo e tente no início da partida." });
+    if (!podeResgatar || !valido || [...pedidos.values()].some(p => p.jogador === jogador && p.respostas.size < 2) ||
+        !(tipo === "casa" ? ranking.gastarCasa(conta) : ranking.gastarKit(conta, tipo))) {
+      return enviar(jogador.ws, { t: "casa-campeonato-aviso",
+        mensagem: tipo === "casa" ? "Casa indisponível. Confira seu saldo e tente no início da partida." :
+          "Kit indisponível. Você pode resgatar um kit nos primeiros dois minutos." });
     }
     const id = pedidos.size + 1;
-    pedidos.set(id, { jogador, respostas: new Map() });
-    sala.pendentes.push({ t: "casaCampeonato", id, j: jogador.numero, x: m.x, y: m.y });
+    pedidos.set(id, { jogador, tipo, respostas: new Map() });
+    if (tipo === "casa") sala.pendentes.push({ t: "casaCampeonato", id, j: jogador.numero, x: m.x, y: m.y });
+    else {
+      jogador.kitResgatado = true;
+      const { tropa, recursos } = kits[tipo];
+      sala.pendentes.push({ t: "kitCampeonato", id, j: jogador.numero, tropa, recursos });
+    }
     enviarSaldo(jogador.ws);
   }
 
@@ -240,9 +253,16 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
     if (!pedido || pedido.respostas.has(jogador.numero) || typeof m.colocada !== "boolean") return;
     pedido.respostas.set(jogador.numero, m.colocada);
     if (pedido.respostas.size === 2 && [...pedido.respostas.values()].every(ok => !ok)) {
-      ranking.estornarCasa(pedido.jogador.contaRanking);
+      const casa = pedido.tipo === "casa";
+      if (casa) ranking.estornarCasa(pedido.jogador.contaRanking);
+      else {
+        ranking.devolverKit(pedido.jogador.contaRanking, pedido.tipo);
+        pedido.jogador.kitResgatado = false;
+      }
       enviarSaldo(pedido.jogador.ws);
-      enviar(pedido.jogador.ws, { t: "casa-campeonato-aviso", mensagem: "Local ocupado ou longe do seu Centro. A casa voltou ao baú." });
+      enviar(pedido.jogador.ws, { t: "casa-campeonato-aviso", mensagem: casa
+        ? "Local ocupado ou longe do seu Centro. A casa voltou ao baú."
+        : "Sem capacidade ou espaço perto do Centro. O kit voltou ao baú." });
     }
   }
 
@@ -610,7 +630,8 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
           break;
         case "ordem": if (sala) receberOrdem(sala, jogador, m.ordem); break;
         case "chat": if (sala) enviarChat(sala, jogador, m.texto); break;
-        case "casa-campeonato": if (sala) pedirCasa(sala, jogador, m); break;
+        case "casa-campeonato": if (sala) pedirPremio(sala, jogador, m, "casa"); break;
+        case "kit-campeonato": if (sala) pedirPremio(sala, jogador, m, m.tipo === "casa" ? null : m.tipo); break;
         case "casa-colocada": if (sala && naPartida(jogador)) conferirCasa(sala, jogador, m); break;
         case "resultado": if (sala) confirmarVitoria(sala, jogador, m); break;
         case "hash": if (sala) receberHash(sala, jogador, m.passo, m.h, m.partes); break;

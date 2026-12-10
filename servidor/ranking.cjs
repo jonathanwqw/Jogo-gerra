@@ -3,7 +3,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
-const { fasesDaRodada } = require("./campeonato.cjs");
+const { fasesDaRodada, kits } = require("./campeonato.cjs");
 
 // O token do Drive também tem o escopo openid. Confira o cliente OAuth e a identidade no Google.
 async function verificarContaGoogle(token, cliente) {
@@ -29,11 +29,25 @@ function criarRanking(arquivo, segredo, registrar, agora = Date.now) {
       .sort(([a], [b]) => a.localeCompare(b)).slice(-45)
       .map(([id, n]) => [id, Math.min(n, fasesDaRodada(id).at(-1).vitorias)]));
   }
+  const normalizarKits = dados => Object.fromEntries(Object.keys(kits)
+    .filter(tipo => contar(dados?.[tipo]) > 0).map(tipo => [tipo, dados[tipo]]));
   const normalizar = p => ({ rodadas: rodadasValidas(p?.rodadas), usadas: contar(p?.usadas), estornos: contar(p?.estornos),
-    vitorias: normalizarVitorias(p?.vitorias) });
+    vitorias: normalizarVitorias(p?.vitorias), resgatados: normalizarKits(p?.resgatados), devolvidos: normalizarKits(p?.devolvidos) });
   const saldo = p => p ? p.rodadas.length * 2 - p.usadas + p.estornos +
     Object.entries(p.vitorias).reduce((total, [id, n]) =>
       total + fasesDaRodada(id).slice(1).filter(fase => n >= fase.vitorias).reduce((bonus, fase) => bonus + fase.casas, 0), 0) : 0;
+  function saldoKits(p) {
+    if (!p) return {};
+    const ganhos = {};
+    for (const [id, vitorias] of Object.entries(p.vitorias)) {
+      for (const fase of fasesDaRodada(id)) {
+        if (fase.kit && vitorias >= fase.vitorias) ganhos[fase.kit] = (ganhos[fase.kit] || 0) + 1;
+      }
+    }
+    return Object.fromEntries(Object.keys(ganhos).map(tipo => [
+      tipo, Math.max(0, ganhos[tipo] - (p.resgatados[tipo] || 0) + (p.devolvidos[tipo] || 0))
+    ]));
+  }
   const nomePublico = x => typeof x === "string" ? x.replace(/[\p{Cc}\p{Cf}<>]/gu, "").trim().slice(0, 20) || "Rei" : "Rei";
   if (arquivo && fs.existsSync(arquivo)) {
     try {
@@ -76,21 +90,30 @@ function criarRanking(arquivo, segredo, registrar, agora = Date.now) {
     const premio = normalizar(perfil);
     if (!premio.rodadas.length && !Object.keys(premio.vitorias).length) return { trofeus, assinatura };
     return { trofeus, assinatura, premio: { ...premio, casas: Math.max(0, saldo(perfil)),
-      assinatura: assinar("premio-v2", conta + ":" + JSON.stringify(premio)) } };
+      kits: saldoKits(perfil), assinatura: assinar("premio-v3", conta + ":" + JSON.stringify(premio)) } };
   }
   function recuperar(conta, reciboRecebido, nome) {
     const total = reciboRecebido?.trofeus;
     if (!contaValida(conta) || !totalValido(total) || !conferir("trofeus", conta + ":" + total, reciboRecebido.assinatura)) return false;
     const anterior = perfis.get(conta);
     const atual = normalizar(anterior), novo = normalizar(reciboRecebido.premio);
-    const validaV2 = conferir("premio-v2", conta + ":" + JSON.stringify(novo), reciboRecebido.premio?.assinatura);
-    if (validaV2 || conferir("premio", conta + ":" + JSON.stringify({ rodadas: novo.rodadas, usadas: novo.usadas, estornos: novo.estornos }), reciboRecebido.premio?.assinatura)) {
-      atual.rodadas = rodadasValidas([...atual.rodadas, ...novo.rodadas]);
-      atual.usadas = Math.max(atual.usadas, novo.usadas);
-      atual.estornos = Math.max(atual.estornos, novo.estornos);
-      if (validaV2) {
-        for (const [id, n] of Object.entries(novo.vitorias)) atual.vitorias[id] = Math.max(atual.vitorias[id] || 0, n);
+    const { rodadas, usadas, estornos, vitorias } = novo;
+    const assinatura = reciboRecebido.premio?.assinatura;
+    const validaV3 = conferir("premio-v3", conta + ":" + JSON.stringify(novo), assinatura);
+    const validaV2 = conferir("premio-v2", conta + ":" + JSON.stringify({ rodadas, usadas, estornos, vitorias }), assinatura);
+    if (validaV3 || validaV2 || conferir("premio", conta + ":" + JSON.stringify({ rodadas, usadas, estornos }), assinatura)) {
+      atual.rodadas = rodadasValidas([...atual.rodadas, ...rodadas]);
+      atual.usadas = Math.max(atual.usadas, usadas);
+      atual.estornos = Math.max(atual.estornos, estornos);
+      if (validaV3 || validaV2) {
+        for (const [id, n] of Object.entries(vitorias)) atual.vitorias[id] = Math.max(atual.vitorias[id] || 0, n);
         atual.vitorias = normalizarVitorias(atual.vitorias);
+      }
+      if (validaV3) {
+        for (const campo of ["resgatados", "devolvidos"]) {
+          for (const [tipo, n] of Object.entries(novo[campo])) atual[campo][tipo] = Math.max(atual[campo][tipo] || 0, n);
+          atual[campo] = normalizarKits(atual[campo]);
+        }
       }
     }
     const trofeus = Math.max(anterior?.trofeus || 0, total);
@@ -120,10 +143,23 @@ function criarRanking(arquivo, segredo, registrar, agora = Date.now) {
     const p = perfis.get(conta);
     if (p && p.estornos < p.usadas) { p.estornos++; salvar(); }
   }
+  function gastarKit(conta, tipo) {
+    const p = perfis.get(conta);
+    if (!Object.hasOwn(kits, tipo) || !saldoKits(p)[tipo]) return false;
+    p.resgatados[tipo] = (p.resgatados[tipo] || 0) + 1;
+    salvar();
+    return true;
+  }
+  function devolverKit(conta, tipo) {
+    const p = perfis.get(conta);
+    if (!p || (p.devolvidos[tipo] || 0) >= (p.resgatados[tipo] || 0)) return;
+    p.devolvidos[tipo] = (p.devolvidos[tipo] || 0) + 1;
+    salvar();
+  }
   function tabela() {
     return [...perfis].sort(([idA, a], [idB, b]) => b.trofeus - a.trofeus || a.nome.localeCompare(b.nome, "pt-BR") || idA.localeCompare(idB));
   }
-  return { sessao, autenticar, recuperar, recibo, vitoria, tabela, gastarCasa, estornarCasa, casas: conta => Math.max(0, saldo(perfis.get(conta))), ativo: Boolean(segredo), get revisao() { return revisao; } };
+  return { sessao, autenticar, recuperar, recibo, vitoria, tabela, gastarCasa, estornarCasa, gastarKit, devolverKit, kits: conta => saldoKits(perfis.get(conta)), casas: conta => Math.max(0, saldo(perfis.get(conta))), ativo: Boolean(segredo), get revisao() { return revisao; } };
 }
 
 module.exports = { criarRanking, verificarContaGoogle };

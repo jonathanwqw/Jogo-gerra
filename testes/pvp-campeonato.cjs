@@ -28,7 +28,9 @@ async function vincularContaDeTeste(pagina, url, sub) {
   const arquivoRanking = path.join(pasta, "ranking.json"), segredoRanking = "campeonato-teste";
   const ranking = criarRanking(arquivoRanking, segredoRanking, () => {});
   const contaPremiada = ranking.sessao("100").id;
-  for (let i = 0; i < 5; i++) ranking.vitoria(contaPremiada, "Rei A", "2026-12-10:12");
+  for (let i = 0; i < 7; i++) ranking.vitoria(contaPremiada, "Rei A", "2026-12-10:12");
+  const contaArqueiros = ranking.sessao("101").id;
+  for (let i = 0; i < 9; i++) ranking.vitoria(contaArqueiros, "Rei B", "2026-12-10:16");
   const servidor = criarServidor({
     porta: 0, registrar() {}, arquivoRanking, segredoRanking,
     clienteGoogle: "teste.apps.googleusercontent.com", verificarConta: async token => token,
@@ -44,12 +46,14 @@ async function vincularContaDeTeste(pagina, url, sub) {
       pagina.on("pageerror", e => erros.push(e.message));
       await vincularContaDeTeste(pagina, url, String(i + 100));
       await pagina.goto(url);
-      const card = pagina.getByRole("complementary", { name: "Campeonato" });
+      const card = pagina.getByRole("complementary", { name: "Copa da Coroa de Aço" });
       await card.getByText("Em andamento").waitFor();
       assert.deepEqual(await card.evaluate(el => [...el.querySelectorAll("time")].map(t => t.textContent)), ["12h", "16h", "18h"]);
       for (const texto of ["Meta 0/5", "Bônus 0/7", "Meta 0/7", "Bônus 0/9", "Meta 0/15"]) {
         assert(await card.getByText(texto, { exact: false }).isVisible());
       }
+      assert(await card.getByText("120 madeira + 80 comida", { exact: false }).first().isVisible());
+      assert(await card.getByText("5 lanceiros", { exact: false }).isVisible());
       assert(await card.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
       await pagina.locator('[data-mi="mp"]').click();
       assert.equal(await card.isVisible(), false);
@@ -80,7 +84,16 @@ async function vincularContaDeTeste(pagina, url, sub) {
       }
       throw Error("Sem espaço para casa");
     });
+    const antesMadeira = await a.evaluate(() => Lockstep.partidaAtual.mundo.stock.madeira);
+    await a.getByRole("button", { name: "Kits do baú" }).click();
+    await a.getByRole("button", { name: /Suprimentos/ }).click();
+    await b.getByRole("button", { name: "Kits do baú" }).click();
+    await b.getByRole("button", { name: /Arqueiros/ }).click();
     for (const p of jogadores) {
+      await p.waitForFunction(n => {
+        const mundo = Lockstep.partidaAtual.mundo;
+        return mundo.stock.madeira === n + 120 && mundo.units.filter(u => u.type === "arqueiro" && u.team === "rival").length === 2;
+      }, antesMadeira);
       await p.waitForFunction(() => Lockstep.partidaAtual.mundo.buildings.some(b =>
         b.kind === "casa" && b.done && Object.keys(b.paidCost).length === 0));
       await p.getByRole("button", { name: /Chat/ }).click();
@@ -90,7 +103,7 @@ async function vincularContaDeTeste(pagina, url, sub) {
     await b.getByText("<b>Boa partida</b>").waitFor();
     assert.equal(await b.locator("#mp-chat li b").count(), 0);
     assert.deepEqual(erros, []);
-    console.log("PVP-CAMPEONATO: agenda responsiva, chat sem HTML e casa do baú construída grátis nos dois lados.");
+    console.log("PVP-CAMPEONATO: Copa responsiva, chat, casa, suprimentos e arqueiros confirmados nos dois lados.");
   } finally {
     if (navegador) await navegador.close();
     await servidor.fechar();

@@ -424,6 +424,20 @@ const Lockstep = (() => {
       Lockstep.aoPremioCasa?.(o.id, colocada);
       return colocada;
     },
+    kitCampeonato(v, o) {
+      const lado = o.j === 1 ? v : o.j === 2 ? v.rival : null;
+      let entregue = false;
+      if (lado && !lado.hall.dead && o.recursos) {
+        for (const [tipo, valor] of Object.entries(o.recursos)) lado.stock[tipo] += valor;
+        entregue = true;
+      } else if (lado && !lado.hall.dead && o.tropa && lado.population + SQUADS[o.tropa].count <= lado.popCap &&
+        lado.around(lado.hall.x, lado.hall.y, HALL_SIZE).length) {
+        lado.spawnSquad({ x: lado.hall.x, y: lado.hall.y, size: HALL_SIZE }, o.tropa);
+        entregue = true;
+      }
+      Lockstep.aoPremioCasa?.(o.id, entregue);
+      return entregue;
+    },
     construir: (v, o) => { const b = v.placeBuilding(o.tipo, o.x, o.y, [], true); if (b && typeof b === "object") for (const w of acharAldeoes(v, o.aldeoes)) v.sendToBuild(w, b); return b; },
     ajudarObra: (v, o) => { const b = acharPredio(v, o.predio); if (b) for (const w of acharAldeoes(v, o.aldeoes)) v.sendToBuild(w, b); },
     treinarTropa: (v, o) => { const b = acharPredio(v, o.predio); if (b) v.trainSquad(b, o.tropa); },
@@ -433,7 +447,7 @@ const Lockstep = (() => {
   };
   function aplicar(v, ordem) {
     // Rotas antigas permanecem para testes/solo; não são uma entrada de rede.
-    if (ordem && ordem.j !== undefined && ordem.t !== "chamar" && ordem.t !== "casaCampeonato") return false;
+    if (ordem && ordem.j !== undefined && ordem.t !== "chamar" && ordem.t !== "casaCampeonato" && ordem.t !== "kitCampeonato") return false;
     const f = Object.prototype.hasOwnProperty.call(ORDENS, ordem && ordem.t) ? ORDENS[ordem.t] : null;
     if (!f) return false;
     try { return f(v, ordem) !== false; } catch (e) { if (typeof console !== "undefined") console.warn("ordem falhou", ordem.t, e); return false; }
@@ -937,11 +951,13 @@ const Rede = (() => {
         switch (m.t) {
           case "copia-trofeus": case "trofeu":
             if (typeof DriveJogador !== "undefined") DriveJogador.guardarTrofeus(m.recibo);
-            if (m.t === "trofeu") { info.ganhouTrofeu = true; info.casasGanhas = m.premio || 0; }
+            if (m.t === "trofeu") { info.ganhouTrofeu = true; info.casasGanhas = m.premio || 0; info.kitsGanhos = m.bonus || []; }
             break;
           case "chat-historico": info.chat = m.mensagens || []; break;
           case "chat": info.chat = [...info.chat.slice(-39), m.mensagem]; break;
-          case "bau-campeonato": info.casasCampeonato = m.casas; break;
+          case "bau-campeonato":
+            info.casasCampeonato = m.casas; info.kitsCampeonato = m.kits;
+            info.catalogoCampeonato = m.catalogo; info.kitUsado = m.kitUsado; break;
           case "casa-campeonato-aviso":
             if (typeof showToast === "function") showToast(m.mensagem);
             break;
@@ -1063,6 +1079,7 @@ const Rede = (() => {
         });
       },
       chat: texto => mandar({ t: "chat", texto }),
+      kitCampeonato: tipo => mandar({ t: "kit-campeonato", tipo }),
       casaCampeonato: (x, y) => mandar({ t: "casa-campeonato", x, y }),
       ordem: ordem => mandar({ t: "ordem", ordem }),
       hash: (passo, h) => mandar({ t: "hash", passo, h }),
@@ -30880,7 +30897,7 @@ if (typeof village !== "undefined" && village && !village.world) { if (!(typeof 
 //             nova. Objetos que só existem no save nascem com a classe certa.
 // =========================================================
 const VERSAO_JOGO = "V187";
-const VERSAO_REDE = "V187-campeonato-1";
+const VERSAO_REDE = "V187-copa-1";
 const VERSAO_SAVE = "V187"; // V191 mantém o formato e lê partidas locais da V187.
 const SAVE = { banco: "aldeia-cc", loja: "saves", chave: "continuar", autosave: 120, manter: new Set(["decos", "listeners"]),
   // classes que são só "máquina" (filas de caminho, áreas de trabalho): ficam as da partida nova, vazias
@@ -31189,7 +31206,8 @@ const DriveJogador = (() => {
   function guardarTrofeus(valor) {
     if (!ranking || !Number.isSafeInteger(valor?.trofeus) || valor.trofeus < 1 || !/^[a-f0-9]{64}$/.test(valor.assinatura || "")) return;
     const mudancas = r => (r?.premio?.rodadas?.length || 0) + (r?.premio?.usadas || 0) + (r?.premio?.estornos || 0) +
-      Object.values(r?.premio?.vitorias || {}).reduce((total, n) => total + (Number.isSafeInteger(n) ? n : 0), 0);
+      ["vitorias", "resgatados", "devolvidos"].flatMap(campo => Object.values(r?.premio?.[campo] || {}))
+        .reduce((total, n) => total + (Number.isSafeInteger(n) ? n : 0), 0) + Number(Boolean(r?.premio?.kits));
     if (valor.trofeus < (reciboRanking?.trofeus || 0) ||
         valor.trofeus === reciboRanking?.trofeus && mudancas(valor) <= mudancas(reciboRanking)) return;
     reciboRanking = valor;
@@ -31428,9 +31446,9 @@ const MenuInicial = (() => {
         <img class="mi-logo" src="${ARTE("logo")}" alt="Aldeia CC">
         <div class="mi-painel" id="mi-painel"></div>
         <aside class="mi-campeonato" aria-labelledby="mi-campeonato-titulo" hidden>
-          <header><span aria-hidden="true">🏆</span><h2 id="mi-campeonato-titulo">Campeonato</h2></header>
+          <header><span class="mi-copa-escudo" aria-hidden="true">♜</span><div><p>Campeonato multiplayer</p><h2 id="mi-campeonato-titulo">Copa da Coroa de Aço</h2></div></header>
           <div data-campeonato-agenda>Horário de Brasília</div>
-          <div class="mi-campeonato-premio"><b>Baú de construção</b><p>Ganhe 1 troféu por vitória confirmada. Cumpra a primeira meta para ganhar 2 casas grátis. Depois, as fases com bônus liberam metas com baús maiores.</p></div>
+          <div class="mi-campeonato-premio"><b>Baús da Copa</b><p>Ganhe 1 troféu por vitória confirmada. As metas liberam casas, suprimentos e tropas para resgatar numa partida futura.</p></div>
           <p class="mi-campeonato-conta" data-campeonato-conta></p>
           <button type="button" data-mi="campeonato-jogar">Jogar multiplayer</button>
         </aside>
@@ -31492,6 +31510,7 @@ const MenuInicial = (() => {
     const card = $(".mi-campeonato");
     if (!card || card.hidden) return;
     const pacote = agenda?.rodadas || [];
+    const catalogo = agenda?.kits || {};
     const agora = agenda ? agenda.agora + Date.now() - agenda.recebida : Date.now();
     const recibo = typeof DriveJogador !== "undefined" ? DriveJogador.reciboRanking : null;
     const premio = recibo?.premio;
@@ -31504,14 +31523,16 @@ const MenuInicial = (() => {
         const metas = r.metas.map((m, i) => {
           const concluida = vitorias >= m.vitorias || i === 0 && premio?.rodadas?.includes(r.id);
           const progresso = concluida ? m.vitorias : Math.min(vitorias, m.vitorias);
-          return `<small>${i ? "Bônus" : "Meta"} ${progresso}/${Number(m.vitorias)} · ${Number(m.casas)} casas${concluida ? " ✓" : ""}</small>`;
+          const kit = catalogo[m.kit]?.texto;
+          return `<li${concluida ? ' class="concluida"' : ""}><b>${i ? "Bônus" : "Meta"} ${progresso}/${Number(m.vitorias)}${concluida ? " ✓" : ""}</b><span>${Number(m.casas)} casas${kit ? " · " + esc(kit) : ""}</span></li>`;
         }).join("");
-        return `<li class="${ativa ? "ativa" : ""}"><time>${Number(r.hora)}h</time><small>${estado}</small>${metas}</li>`;
+        return `<li class="mi-copa-rodada${ativa ? " ativa" : ""}"><div><time>${Number(r.hora)}h</time><small>${estado}</small></div><ul class="mi-copa-metas">${metas}</ul></li>`;
       }).join("")}</ul>`
       : "<p>Carregando horários e metas…</p>");
     const saldo = Math.max(0, premio?.casas ?? ((premio?.rodadas?.length || 0) * 2 - (premio?.usadas || 0) + (premio?.estornos || 0)));
+    const quantosKits = Object.values(premio?.kits || {}).reduce((total, n) => total + (Number.isSafeInteger(n) ? n : 0), 0);
     $("[data-campeonato-conta]").textContent = typeof DriveJogador !== "undefined" && DriveJogador.ticketRanking
-      ? "Seu baú · " + saldo + (saldo === 1 ? " casa" : " casas") + " para usar nos primeiros 2 min da próxima partida."
+      ? "Seu baú · " + saldo + (saldo === 1 ? " casa" : " casas") + " · " + quantosKits + (quantosKits === 1 ? " kit" : " kits") + ". Resgate nos primeiros 2 minutos."
       : "Entre com Google para disputar troféus e guardar seus baús.";
     if (!atualizandoAgenda && typeof fetch === "function" && (!agenda || Date.now() - agenda.recebida >= 60_000)) {
       atualizandoAgenda = true;
@@ -32794,8 +32815,10 @@ const Multijogador = (() => {
     el.className = "mp-social";
     el.innerHTML = `<div class="mp-social-acoes">
       <button type="button" data-bau hidden></button>
+      <button type="button" data-kits aria-controls="mp-kits" aria-expanded="false" hidden>Kits do baú</button>
       <button type="button" data-chat aria-controls="mp-chat" aria-expanded="false">Chat da partida</button>
     </div>
+    <section id="mp-kits" aria-label="Kits do campeonato" hidden></section>
     <section id="mp-chat" hidden aria-label="Chat entre jogadores">
       <ol data-mensagens role="log" aria-live="polite"></ol>
       <form><input aria-label="Mensagem para o adversário" maxlength="240" autocomplete="off" placeholder="Mensagem"><button>Enviar</button></form>
@@ -32804,14 +32827,25 @@ const Multijogador = (() => {
     document.body.appendChild(el);
     const caixa = el.querySelector("#mp-chat"), lista = el.querySelector("[data-mensagens]");
     const abrir = el.querySelector("[data-chat]"), bau = el.querySelector("[data-bau]");
+    const abrirKits = el.querySelector("[data-kits]"), listaKits = el.querySelector("#mp-kits");
     const campo = el.querySelector("input"), status = el.querySelector("[data-chat-status]");
-    let ultimo = null, naoLidas = 0, enviouEm = 0;
+    let ultimo = null, ultimosKits = null, naoLidas = 0, enviouEm = 0;
     abrir.onclick = () => {
       caixa.hidden = !caixa.hidden;
       abrir.setAttribute("aria-expanded", String(!caixa.hidden));
-      if (!caixa.hidden) { naoLidas = 0; abrir.textContent = "Chat da partida"; campo.focus(); }
+      if (!caixa.hidden) { listaKits.hidden = true; abrirKits.setAttribute("aria-expanded", "false"); naoLidas = 0; abrir.textContent = "Chat da partida"; campo.focus(); }
     };
     bau.onclick = () => iniciarCasaCampeonato();
+    abrirKits.onclick = () => {
+      listaKits.hidden = !listaKits.hidden;
+      abrirKits.setAttribute("aria-expanded", String(!listaKits.hidden));
+      if (!listaKits.hidden) { caixa.hidden = true; abrir.setAttribute("aria-expanded", "false"); }
+    };
+    listaKits.addEventListener("click", e => {
+      const botao = e.target.closest("[data-kit]");
+      if (!botao) return;
+      if (!globalThis.salaAtual?.kitCampeonato(botao.dataset.kit)) showToast("Reconectando à sala. Tente novamente.");
+    });
     el.querySelector("form").addEventListener("submit", e => {
       e.preventDefault();
       const texto = campo.value.trim(), agora = Date.now();
@@ -32826,6 +32860,15 @@ const Multijogador = (() => {
       const casas = r?.info.casasCampeonato || 0;
       bau.hidden = !(casas > 0 && Lockstep.numeroPasso < 2400);
       bau.textContent = "▦ Baú · " + casas;
+      const saldoKits = r?.info.kitsCampeonato, catalogo = r?.info.catalogoCampeonato || {};
+      const temKits = saldoKits && Object.values(saldoKits).some(n => n > 0);
+      abrirKits.hidden = !(temKits && Lockstep.numeroPasso < 2400 && !r.info.kitUsado);
+      if (abrirKits.hidden) { listaKits.hidden = true; abrirKits.setAttribute("aria-expanded", "false"); }
+      if (saldoKits && saldoKits !== ultimosKits) {
+        listaKits.innerHTML = '<h3>Baús da Copa</h3>' + Object.entries(saldoKits).filter(([id, n]) => n > 0 && catalogo[id])
+          .map(([id, n]) => `<button type="button" data-kit="${esc(id)}"><b>${esc(catalogo[id].nome)} ×${n}</b><small>${esc(catalogo[id].texto)}</small></button>`).join("");
+        ultimosKits = saldoKits;
+      }
       const mensagens = r?.info.chat;
       if (!mensagens || mensagens === ultimo) return;
       const visto = ultimo?.at(-1)?.id || 0;
@@ -32859,7 +32902,8 @@ const Multijogador = (() => {
       if (resultado && globalThis.salaAtual?.info.ganhouTrofeu && !resultado.querySelector(".mp-trofeu")) {
         const trofeu = document.createElement("p");
         trofeu.className = "mp-trofeu";
-        trofeu.textContent = "🏆 +1 troféu" + (globalThis.salaAtual.info.casasGanhas ? " · Baú com " + globalThis.salaAtual.info.casasGanhas + " casas" : "");
+        const { casasGanhas, kitsGanhos } = globalThis.salaAtual.info;
+        trofeu.textContent = ["🏆 +1 troféu", casasGanhas ? "+" + casasGanhas + " casas" : "", ...(kitsGanhos || [])].filter(Boolean).join(" · ");
         resultado.insertBefore(trofeu, resultado.querySelector("button"));
       }
       const on = conexoes();

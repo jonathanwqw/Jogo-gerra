@@ -30,9 +30,9 @@ const MenuInicial = (() => {
         <img class="mi-logo" src="${ARTE("logo")}" alt="Aldeia CC">
         <div class="mi-painel" id="mi-painel"></div>
         <aside class="mi-campeonato" aria-labelledby="mi-campeonato-titulo" hidden>
-          <header><span aria-hidden="true">🏆</span><h2 id="mi-campeonato-titulo">Campeonato</h2></header>
+          <header><span class="mi-copa-escudo" aria-hidden="true">♜</span><div><p>Campeonato multiplayer</p><h2 id="mi-campeonato-titulo">Copa da Coroa de Aço</h2></div></header>
           <div data-campeonato-agenda>Horário de Brasília</div>
-          <div class="mi-campeonato-premio"><b>Baú de construção</b><p>Ganhe 1 troféu por vitória confirmada. Cumpra a primeira meta para ganhar 2 casas grátis. Depois, as fases com bônus liberam metas com baús maiores.</p></div>
+          <div class="mi-campeonato-premio"><b>Baús da Copa</b><p>Ganhe 1 troféu por vitória confirmada. As metas liberam casas, suprimentos e tropas para resgatar numa partida futura.</p></div>
           <p class="mi-campeonato-conta" data-campeonato-conta></p>
           <button type="button" data-mi="campeonato-jogar">Jogar multiplayer</button>
         </aside>
@@ -94,6 +94,7 @@ const MenuInicial = (() => {
     const card = $(".mi-campeonato");
     if (!card || card.hidden) return;
     const pacote = agenda?.rodadas || [];
+    const catalogo = agenda?.kits || {};
     const agora = agenda ? agenda.agora + Date.now() - agenda.recebida : Date.now();
     const recibo = typeof DriveJogador !== "undefined" ? DriveJogador.reciboRanking : null;
     const premio = recibo?.premio;
@@ -106,14 +107,16 @@ const MenuInicial = (() => {
         const metas = r.metas.map((m, i) => {
           const concluida = vitorias >= m.vitorias || i === 0 && premio?.rodadas?.includes(r.id);
           const progresso = concluida ? m.vitorias : Math.min(vitorias, m.vitorias);
-          return `<small>${i ? "Bônus" : "Meta"} ${progresso}/${Number(m.vitorias)} · ${Number(m.casas)} casas${concluida ? " ✓" : ""}</small>`;
+          const kit = catalogo[m.kit]?.texto;
+          return `<li${concluida ? ' class="concluida"' : ""}><b>${i ? "Bônus" : "Meta"} ${progresso}/${Number(m.vitorias)}${concluida ? " ✓" : ""}</b><span>${Number(m.casas)} casas${kit ? " · " + esc(kit) : ""}</span></li>`;
         }).join("");
-        return `<li class="${ativa ? "ativa" : ""}"><time>${Number(r.hora)}h</time><small>${estado}</small>${metas}</li>`;
+        return `<li class="mi-copa-rodada${ativa ? " ativa" : ""}"><div><time>${Number(r.hora)}h</time><small>${estado}</small></div><ul class="mi-copa-metas">${metas}</ul></li>`;
       }).join("")}</ul>`
       : "<p>Carregando horários e metas…</p>");
     const saldo = Math.max(0, premio?.casas ?? ((premio?.rodadas?.length || 0) * 2 - (premio?.usadas || 0) + (premio?.estornos || 0)));
+    const quantosKits = Object.values(premio?.kits || {}).reduce((total, n) => total + (Number.isSafeInteger(n) ? n : 0), 0);
     $("[data-campeonato-conta]").textContent = typeof DriveJogador !== "undefined" && DriveJogador.ticketRanking
-      ? "Seu baú · " + saldo + (saldo === 1 ? " casa" : " casas") + " para usar nos primeiros 2 min da próxima partida."
+      ? "Seu baú · " + saldo + (saldo === 1 ? " casa" : " casas") + " · " + quantosKits + (quantosKits === 1 ? " kit" : " kits") + ". Resgate nos primeiros 2 minutos."
       : "Entre com Google para disputar troféus e guardar seus baús.";
     if (!atualizandoAgenda && typeof fetch === "function" && (!agenda || Date.now() - agenda.recebida >= 60_000)) {
       atualizandoAgenda = true;

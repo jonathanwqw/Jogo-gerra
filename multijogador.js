@@ -572,8 +572,10 @@ const Multijogador = (() => {
     el.className = "mp-social";
     el.innerHTML = `<div class="mp-social-acoes">
       <button type="button" data-bau hidden></button>
+      <button type="button" data-kits aria-controls="mp-kits" aria-expanded="false" hidden>Kits do baú</button>
       <button type="button" data-chat aria-controls="mp-chat" aria-expanded="false">Chat da partida</button>
     </div>
+    <section id="mp-kits" aria-label="Kits do campeonato" hidden></section>
     <section id="mp-chat" hidden aria-label="Chat entre jogadores">
       <ol data-mensagens role="log" aria-live="polite"></ol>
       <form><input aria-label="Mensagem para o adversário" maxlength="240" autocomplete="off" placeholder="Mensagem"><button>Enviar</button></form>
@@ -582,14 +584,25 @@ const Multijogador = (() => {
     document.body.appendChild(el);
     const caixa = el.querySelector("#mp-chat"), lista = el.querySelector("[data-mensagens]");
     const abrir = el.querySelector("[data-chat]"), bau = el.querySelector("[data-bau]");
+    const abrirKits = el.querySelector("[data-kits]"), listaKits = el.querySelector("#mp-kits");
     const campo = el.querySelector("input"), status = el.querySelector("[data-chat-status]");
-    let ultimo = null, naoLidas = 0, enviouEm = 0;
+    let ultimo = null, ultimosKits = null, naoLidas = 0, enviouEm = 0;
     abrir.onclick = () => {
       caixa.hidden = !caixa.hidden;
       abrir.setAttribute("aria-expanded", String(!caixa.hidden));
-      if (!caixa.hidden) { naoLidas = 0; abrir.textContent = "Chat da partida"; campo.focus(); }
+      if (!caixa.hidden) { listaKits.hidden = true; abrirKits.setAttribute("aria-expanded", "false"); naoLidas = 0; abrir.textContent = "Chat da partida"; campo.focus(); }
     };
     bau.onclick = () => iniciarCasaCampeonato();
+    abrirKits.onclick = () => {
+      listaKits.hidden = !listaKits.hidden;
+      abrirKits.setAttribute("aria-expanded", String(!listaKits.hidden));
+      if (!listaKits.hidden) { caixa.hidden = true; abrir.setAttribute("aria-expanded", "false"); }
+    };
+    listaKits.addEventListener("click", e => {
+      const botao = e.target.closest("[data-kit]");
+      if (!botao) return;
+      if (!globalThis.salaAtual?.kitCampeonato(botao.dataset.kit)) showToast("Reconectando à sala. Tente novamente.");
+    });
     el.querySelector("form").addEventListener("submit", e => {
       e.preventDefault();
       const texto = campo.value.trim(), agora = Date.now();
@@ -604,6 +617,15 @@ const Multijogador = (() => {
       const casas = r?.info.casasCampeonato || 0;
       bau.hidden = !(casas > 0 && Lockstep.numeroPasso < 2400);
       bau.textContent = "▦ Baú · " + casas;
+      const saldoKits = r?.info.kitsCampeonato, catalogo = r?.info.catalogoCampeonato || {};
+      const temKits = saldoKits && Object.values(saldoKits).some(n => n > 0);
+      abrirKits.hidden = !(temKits && Lockstep.numeroPasso < 2400 && !r.info.kitUsado);
+      if (abrirKits.hidden) { listaKits.hidden = true; abrirKits.setAttribute("aria-expanded", "false"); }
+      if (saldoKits && saldoKits !== ultimosKits) {
+        listaKits.innerHTML = '<h3>Baús da Copa</h3>' + Object.entries(saldoKits).filter(([id, n]) => n > 0 && catalogo[id])
+          .map(([id, n]) => `<button type="button" data-kit="${esc(id)}"><b>${esc(catalogo[id].nome)} ×${n}</b><small>${esc(catalogo[id].texto)}</small></button>`).join("");
+        ultimosKits = saldoKits;
+      }
       const mensagens = r?.info.chat;
       if (!mensagens || mensagens === ultimo) return;
       const visto = ultimo?.at(-1)?.id || 0;
@@ -637,7 +659,8 @@ const Multijogador = (() => {
       if (resultado && globalThis.salaAtual?.info.ganhouTrofeu && !resultado.querySelector(".mp-trofeu")) {
         const trofeu = document.createElement("p");
         trofeu.className = "mp-trofeu";
-        trofeu.textContent = "🏆 +1 troféu" + (globalThis.salaAtual.info.casasGanhas ? " · Baú com " + globalThis.salaAtual.info.casasGanhas + " casas" : "");
+        const { casasGanhas, kitsGanhos } = globalThis.salaAtual.info;
+        trofeu.textContent = ["🏆 +1 troféu", casasGanhas ? "+" + casasGanhas + " casas" : "", ...(kitsGanhos || [])].filter(Boolean).join(" · ");
         resultado.insertBefore(trofeu, resultado.querySelector("button"));
       }
       const on = conexoes();

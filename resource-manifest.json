@@ -44,7 +44,7 @@
     "path": "aldeia.js",
     "type": "other",
     "group": "engine",
-    "version": "30447fbeb45df897",
+    "version": "632f6b46e63e2d99",
     "dependencies": []
   },
   {
@@ -370,7 +370,7 @@
     "path": "estilo.css",
     "type": "other",
     "group": "engine",
-    "version": "5b2585745d042fbd",
+    "version": "d41b38fdd371ed18",
     "dependencies": []
   },
   {
@@ -875,7 +875,7 @@
     "path": "lockstep.js",
     "type": "other",
     "group": "engine",
-    "version": "c16e071e8aa9a497",
+    "version": "1ef74d34cb3732fc",
     "dependencies": []
   },
   {
@@ -920,7 +920,7 @@
     "path": "menu.js",
     "type": "other",
     "group": "engine",
-    "version": "a9fd47659602ea02",
+    "version": "24d3a17689af6617",
     "dependencies": []
   },
   {
@@ -952,7 +952,7 @@
     "path": "multijogador.js",
     "type": "other",
     "group": "engine",
-    "version": "bbd621f1ecd98812",
+    "version": "980505b915036df7",
     "dependencies": []
   },
   {
@@ -1304,7 +1304,7 @@
     "path": "rede.js",
     "type": "other",
     "group": "engine",
-    "version": "8dea86cad3dda1f7",
+    "version": "271cc286c93bd4ca",
     "dependencies": []
   },
   {
@@ -1328,7 +1328,7 @@
     "path": "salvar.js",
     "type": "other",
     "group": "engine",
-    "version": "e50aa3f44d2fa715",
+    "version": "688ebdc9657687aa",
     "dependencies": []
   },
   {
@@ -4848,7 +4848,7 @@
     "path": "sw.js",
     "type": "other",
     "group": "engine",
-    "version": "99ea7e5e8b615d40",
+    "version": "78f4cc2050b7c978",
     "dependencies": []
   },
   {
@@ -4970,7 +4970,7 @@
     "path": "drive-jogador.js",
     "type": "other",
     "group": "engine",
-    "version": "cbf390e7bc11765c",
+    "version": "0f375bcfb572b7cb",
     "dependencies": []
   }
 ]

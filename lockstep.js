@@ -296,7 +296,7 @@ const Lockstep = (() => {
       // As consultas dos painéis criam esses estoques vazios. A presença do cache não é uma diferença.
       data.potions = w.potions || Object.fromEntries(Object.keys(typeof POCOES !== 'undefined' ? POCOES.tipos : {}).map(k=>[k,w.world || w.isGnomeFaction ? 0 : POCOES.inicialTeste || 0]));
       data.ingredients = estoque(w,'ingredients',typeof ALQUIMIA !== 'undefined' ? ALQUIMIA.materiais : {});
-      data.missoes = campos(w.missoes,['ativas','nivel','seq','feitas','trocadas','ultimoPasso']); // fila de comemoração pertence à tela
+      data.missoes = campos(w.missoes,['ativas','nivel','seq','feitas','trocadas','ultimoPasso','ultimoOlho']); // fila de comemoração pertence à tela
       return [nome,data,campos(w.hall,CAMPOS_ENTIDADE),projetar(w.workers),projetar(w.buildings),projetar(w.patrols)];
     };
     const nav = v.navigation;

@@ -547,7 +547,7 @@ const Lockstep = (() => {
       // As consultas dos painéis criam esses estoques vazios. A presença do cache não é uma diferença.
       data.potions = w.potions || Object.fromEntries(Object.keys(typeof POCOES !== 'undefined' ? POCOES.tipos : {}).map(k=>[k,w.world || w.isGnomeFaction ? 0 : POCOES.inicialTeste || 0]));
       data.ingredients = estoque(w,'ingredients',typeof ALQUIMIA !== 'undefined' ? ALQUIMIA.materiais : {});
-      data.missoes = campos(w.missoes,['ativas','nivel','seq','feitas','trocadas','ultimoPasso']); // fila de comemoração pertence à tela
+      data.missoes = campos(w.missoes,['ativas','nivel','seq','feitas','trocadas','ultimoPasso','ultimoOlho']); // fila de comemoração pertence à tela
       return [nome,data,campos(w.hall,CAMPOS_ENTIDADE),projetar(w.workers),projetar(w.buildings),projetar(w.patrols)];
     };
     const nav = v.navigation;
@@ -749,7 +749,7 @@ const Rede = (() => {
       info.encerrada = true; info.esperandoSeguir = true;
       info.motivoFim = m.mensagem || (m.motivo === "abandono" ? "O adversário abandonou a partida." : "Fim de partida.");
       info.partida?.interromper(); fechadoDePropósito = true; pararRecuperacao();
-      try { localStorage.removeItem("aldeia-partida-online"); } catch (e) { /* sem armazenamento */ }
+      if (!m.podeRetomar) try { localStorage.removeItem("aldeia-partida-online"); } catch (e) { /* sem armazenamento */ }
     }
     // peneira: só avisa "alinhado" quando chegou exatamente ao último turno pedido
     function verificarAlinhamento() {
@@ -774,7 +774,7 @@ const Rede = (() => {
       }
       if (agora < pedidoLote.repetirEm) return;
       if (agora - pedidoLote.comecouEm >= PRAZO_VOLTA_MS) {
-        const fim = { t: "fim", motivo: "conexao", mensagem: "A sala não conseguiu recuperar os turnos pendentes. Volte ao menu." };
+        const fim = { t: "fim", motivo: "conexao", podeRetomar: true, mensagem: "Os turnos pendentes demoraram. Volte ao menu para tentar retomar." };
         encerrar(fim); emitir("fim", fim); ws?.close(); return;
       }
       if (pedidoLote.tentativas >= MAX_PEDIDOS_LOTE) {
@@ -919,7 +919,7 @@ const Rede = (() => {
       desconectouEm ??= Date.now();
       if (evento?.code === 4001 || Date.now() - desconectouEm >= PRAZO_VOLTA_MS) {
         const mensagem = evento?.code === 4001 ? "Esta partida foi aberta em outra aba ou aparelho." : "A sala ficou sem conexão por muito tempo. Volte ao menu para verificar a partida.";
-        const fim = { t: "fim", motivo: "conexao", mensagem };
+        const fim = { t: "fim", motivo: "conexao", podeRetomar: evento?.code !== 4001, mensagem };
         encerrar(fim); emitir("fim", fim); return;
       }
       const espera = Math.min(2000, 200 * 2 ** Math.min(tentativas++, 4)) + Math.floor(Math.random() * 100);
@@ -981,6 +981,7 @@ const Rede = (() => {
             const sala = salaDaURL();
             if (sala && (sala.semente !== m.semente || sala.eu !== m.voce)) { reconstruir(m); return; }
             info.retomada = true; entradaEm = null;
+            info.recuperandoSala = m.recuperando === true;
             desconectouEm = null;
             if (!m.alinhamentoPendente) { info.alinharAte = null; info.esperandoSeguir = false; info.alinhadoEnviado = false; }
             Object.assign(info, { codigo: m.codigo, voce: m.voce, semente: m.semente, jogadores: m.jogadores });
@@ -1002,7 +1003,7 @@ const Rede = (() => {
               const fim = { t: "fim", motivo: "dessincronia", mensagem: "A sincronização não foi confirmada. Volte ao menu para iniciar outra partida." };
               encerrar(fim); emitir("fim", fim); return;
             }
-            info.jogadores = m.jogadores || info.jogadores; info.alinharAte = null; info.esperandoSeguir = false; info.progressoOutro = null; info.copiando = false;
+            info.jogadores = m.jogadores || info.jogadores; info.alinharAte = null; info.esperandoSeguir = false; info.progressoOutro = null; info.copiando = false; info.recuperandoSala = false;
             if (resultado) mandar(resultado);
             if (typeof Multijogador !== "undefined") Multijogador.dessinc = false;
             break;
@@ -1210,7 +1211,7 @@ if (typeof document !== "undefined" && typeof innerWidth === "number" && typeof 
       if (typeof village === "undefined") return;
       const r = Rede.conectar(undefined, {
         dessincronia: m => { console.error("Dessincronia no passo", m.passo, m.hashes); if (typeof Multijogador !== "undefined") Multijogador.dessinc = true; },
-        fim: m => { try { localStorage.removeItem("aldeia-partida-online"); } catch (e) { /* ok */ } if (typeof showToast === "function") showToast(m.mensagem || (m.motivo === "abandono" ? "O adversário abandonou a partida." : "Fim de partida.")); },
+        fim: m => { if (!m.podeRetomar) try { localStorage.removeItem("aldeia-partida-online"); } catch (e) { /* ok */ } if (typeof showToast === "function") showToast(m.mensagem || (m.motivo === "abandono" ? "O adversário abandonou a partida." : "Fim de partida.")); },
         caiu: m => typeof showToast === "function" && showToast("O outro jogador caiu. A partida espera por ele."),
         voltou: m => m.numero !== globalThis.salaAtual?.info.voce && typeof showToast === "function" && showToast("O outro jogador voltou."),
         erro: m => typeof showToast === "function" && showToast(m.motivo)
@@ -30496,6 +30497,14 @@ const Missoes = (() => {
   const nomeRes = k => (RESOURCE[k]?.name || k);
   const nomeIng = k => (ALQUIMIA?.materiais?.[k]?.nome || k);
   const rnd = a => a[Math.floor(Math.random() * a.length)];
+  function sortearSemRepetir(opcoes, n) {
+    const restantes = [...opcoes], sorteadas = [];
+    for (let i = 0; i < n && restantes.length; i++) {
+      const indice = Math.floor(Math.random() * restantes.length);
+      sorteadas.push(restantes.splice(indice, 1)[0]);
+    }
+    return sorteadas;
+  }
 
   // ------------------------------------------------------------ estado (fica na própria vila)
   function estado(v) {
@@ -30504,6 +30513,10 @@ const Missoes = (() => {
   }
   // V181: o inimigo de cada vila (no PvP a vila de lá também tem missões, contra a de cá)
   const MP = () => typeof Lockstep !== "undefined" && Lockstep.ativo;
+  const avisosPvP = new WeakMap();
+  function avisoPvP(v, mensagem) {
+    if (typeof village !== "undefined" && v === village) avisosPvP.set(v, mensagem);
+  }
   const inimigo = v => v.opponent || v.rival;
   const timeInimigo = v => inimigo(v)?.team || "rival";
   const nomeInimigo = () => MP() ? "do adversário" : "do Caldrogo";
@@ -30568,10 +30581,10 @@ const Missoes = (() => {
     const nv = estado(v).nivel[c.chave] || 0, base = MISSOES.valor[c.tipo] * (1 + nv * .55);
     const p = { recursos: {}, ingredientes: {}, pocao: null };
     // um ou dois recursos
-    const rs = [...TYPES].sort(() => Math.random() - .5).slice(0, nv >= 2 ? 2 : 1);
+    const rs = sortearSemRepetir(TYPES, nv >= 2 ? 2 : 1);
     for (const r of rs) p.recursos[r] = Math.round(base * (r === "ouro" ? .9 : 1.3) / 5) * 5;
     // ingredientes do Comandante: sempre (o prêmio principal)
-    const is = [...ING].sort(() => Math.random() - .5).slice(0, nv >= 1 ? 2 : 1);
+    const is = sortearSemRepetir(ING, nv >= 1 ? 2 : 1);
     for (const k of is) p.ingredientes[k] = Math.max(4, Math.round(base / 7));
     // às vezes uma poção (a partir do 2º nível)
     if (nv >= 2 && Math.random() < .35) p.pocao = rnd(["cura", "furia", "celeridade", "gelo", "raio", "raizes", "nevoa"].filter(k => POCOES.tipos[k]));
@@ -30614,6 +30627,10 @@ const Missoes = (() => {
     const E = estado(v); m.feita = true; m.feitaEm = v.time;
     E.nivel[m.chave] = (E.nivel[m.chave] || 0) + 1; E.feitas++;
     darPremio(v, m.premio);
+    if (MP()) {
+      avisoPvP(v, "Missão cumprida · " + m.titulo + " · prêmio creditado");
+      return;
+    }
     v.sound?.("complete");
     if (typeof document !== "undefined" && typeof village !== "undefined" && v === village) { E.fila.push(m); Tela.celebrar(v); }
   }
@@ -30633,7 +30650,9 @@ const Missoes = (() => {
       if (!m.feita && v.time >= m.fim) {
         const n = nova(v, [m.chave]); E.trocadas++;
         if (n) E.ativas[i] = n; else E.ativas.splice(i--, 1);
-        if (typeof village === "undefined" || v === village) (typeof showToast === "function" ? showToast : (t => v.onMessage?.(t)))("⌛ Missão expirada: " + m.titulo + ". Uma nova missão chegou."); // só na tela do dono
+        const aviso = "⌛ Missão expirada: " + m.titulo + ". Uma nova missão chegou.";
+        if (MP()) avisoPvP(v, aviso);
+        else if (typeof village === "undefined" || v === village) (typeof showToast === "function" ? showToast : (t => v.onMessage?.(t)))(aviso);
         trocou = true;
       }
     }
@@ -30641,7 +30660,7 @@ const Missoes = (() => {
     const ok = new Set(candidatas(v).map(c => c.chave));
     for (let i = 0; i < E.ativas.length; i++) if (!E.ativas[i].feita && !ok.has(E.ativas[i].chave) && E.ativas[i].prog === 0) { E.ativas.splice(i--, 1); trocou = true; }
     completar(v);
-    if (trocou && typeof document !== "undefined") Tela.render();
+    if (trocou && !MP() && typeof document !== "undefined") Tela.render();
   }
 
   // ------------------------------------------------------------ ligações com o jogo
@@ -30658,7 +30677,7 @@ const Missoes = (() => {
     for (const b of inimigo(v)?.buildings || []) if (!b.dead && !b.isHall) O.predios.add(b);
     // treino
     for (const s of v.squads || []) {
-      if (O.squads.has(s.id)) continue; O.squads.add(s.id);
+      if ((MP() && s.members?.[0]?.team !== v.team) || O.squads.has(s.id)) continue; O.squads.add(s.id);
       const key = s.key; if (!SQUADS[key]) continue;
       if (MAGICAS.includes(key)) avancar(v, "magica", key, 1); else avancar(v, "treinar", key, SQUADS[key].count);
     }
@@ -30737,6 +30756,11 @@ const Missoes = (() => {
     function atualizar() {
       if (typeof village === "undefined" || !village.missoes) return;
       montar();
+      const conclusao = avisosPvP.get(village);
+      if (conclusao) {
+        avisosPvP.delete(village);
+        if (typeof showToast === "function") showToast(conclusao);
+      }
       const E = village.missoes, aviso = botao?.querySelector(".ms-aviso");
       if (aviso) { const perto = E.ativas.filter(m => !m.feita && m.prog / m.meta >= .75).length; aviso.hidden = !perto; aviso.textContent = perto ? "!" : ""; }
       if (!aberto) return;
@@ -30897,7 +30921,7 @@ if (typeof village !== "undefined" && village && !village.world) { if (!(typeof 
 //             nova. Objetos que só existem no save nascem com a classe certa.
 // =========================================================
 const VERSAO_JOGO = "V187";
-const VERSAO_REDE = "V187-copa-1";
+const VERSAO_REDE = "V187-missoes-1";
 const VERSAO_SAVE = "V187"; // V191 mantém o formato e lê partidas locais da V187.
 const SAVE = { banco: "aldeia-cc", loja: "saves", chave: "continuar", autosave: 120, manter: new Set(["decos", "listeners"]),
   // classes que são só "máquina" (filas de caminho, áreas de trabalho): ficam as da partida nova, vazias
@@ -32758,6 +32782,10 @@ const Multijogador = (() => {
       return true;
     }
     if (!on.outro) {
+      if (info.recuperandoSala && !on.versaoIncompativel) {
+        mostrarCarga(.99, "A sala foi recuperada do registro. A partida continua quando os dois voltarem.", "Retomando a partida…");
+        return true;
+      }
       if (on.versaoIncompativel || info.motivoDesconexao === "versao") {
         const esperada = info.versaoEsperada || (typeof VERSAO_JOGO !== "undefined" ? VERSAO_JOGO : "mais recente");
         mostrarCarga(.99, "O adversário precisa atualizar para a versão " + esperada + ". A partida só começa quando os dois usam a mesma versão.", "Atualização necessária");
@@ -33042,7 +33070,7 @@ const Multijogador = (() => {
     let g = null; try { g = JSON.parse(localStorage.getItem("aldeia-partida-online") || "null"); } catch (e) { g = null; }
     if (!g || !g.busca || !g.codigo || Date.now() - (g.quando || 0) > 6 * 3600_000) return;
     let ativa = false;
-    try { const r = await fetch("sala-ativa?codigo=" + encodeURIComponent(g.codigo) + "&chave=" + encodeURIComponent(g.chave), { cache: "no-store" }); ativa = r.ok && (await r.json()).ativa; } catch (e) { return; } // sem servidor: não decide nada
+    try { const r = await fetch("sala-ativa?codigo=" + encodeURIComponent(g.codigo) + "&chave=" + encodeURIComponent(g.chave), { cache: "no-store" }); if (!r.ok) return; ativa = (await r.json()).ativa; } catch (e) { return; } // sem servidor: não decide nada
     if (!ativa) { try { localStorage.removeItem("aldeia-partida-online"); } catch (e) { /* ok */ } return; }
     const el = document.createElement("div"); el.className = "mp-carga mp-volta"; el.id = "mp-volta";
     el.innerHTML = '<div class="mp-carga-caixa"><p class="mp-carga-titulo">Você está numa partida online</p><p class="mp-carga-nota">Sala <b>' + esc(g.codigo) + '</b> · ' + (g.eu === 2 ? "vila de lá" : "vila de cá") + '</p><p class="mp-carga-nota mp-volta-conta">Voltando em 3…</p>' +

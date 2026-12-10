@@ -35,6 +35,14 @@ const Missoes = (() => {
   const nomeRes = k => (RESOURCE[k]?.name || k);
   const nomeIng = k => (ALQUIMIA?.materiais?.[k]?.nome || k);
   const rnd = a => a[Math.floor(Math.random() * a.length)];
+  function sortearSemRepetir(opcoes, n) {
+    const restantes = [...opcoes], sorteadas = [];
+    for (let i = 0; i < n && restantes.length; i++) {
+      const indice = Math.floor(Math.random() * restantes.length);
+      sorteadas.push(restantes.splice(indice, 1)[0]);
+    }
+    return sorteadas;
+  }
 
   // ------------------------------------------------------------ estado (fica na própria vila)
   function estado(v) {
@@ -43,6 +51,10 @@ const Missoes = (() => {
   }
   // V181: o inimigo de cada vila (no PvP a vila de lá também tem missões, contra a de cá)
   const MP = () => typeof Lockstep !== "undefined" && Lockstep.ativo;
+  const avisosPvP = new WeakMap();
+  function avisoPvP(v, mensagem) {
+    if (typeof village !== "undefined" && v === village) avisosPvP.set(v, mensagem);
+  }
   const inimigo = v => v.opponent || v.rival;
   const timeInimigo = v => inimigo(v)?.team || "rival";
   const nomeInimigo = () => MP() ? "do adversário" : "do Caldrogo";
@@ -107,10 +119,10 @@ const Missoes = (() => {
     const nv = estado(v).nivel[c.chave] || 0, base = MISSOES.valor[c.tipo] * (1 + nv * .55);
     const p = { recursos: {}, ingredientes: {}, pocao: null };
     // um ou dois recursos
-    const rs = [...TYPES].sort(() => Math.random() - .5).slice(0, nv >= 2 ? 2 : 1);
+    const rs = sortearSemRepetir(TYPES, nv >= 2 ? 2 : 1);
     for (const r of rs) p.recursos[r] = Math.round(base * (r === "ouro" ? .9 : 1.3) / 5) * 5;
     // ingredientes do Comandante: sempre (o prêmio principal)
-    const is = [...ING].sort(() => Math.random() - .5).slice(0, nv >= 1 ? 2 : 1);
+    const is = sortearSemRepetir(ING, nv >= 1 ? 2 : 1);
     for (const k of is) p.ingredientes[k] = Math.max(4, Math.round(base / 7));
     // às vezes uma poção (a partir do 2º nível)
     if (nv >= 2 && Math.random() < .35) p.pocao = rnd(["cura", "furia", "celeridade", "gelo", "raio", "raizes", "nevoa"].filter(k => POCOES.tipos[k]));
@@ -153,6 +165,10 @@ const Missoes = (() => {
     const E = estado(v); m.feita = true; m.feitaEm = v.time;
     E.nivel[m.chave] = (E.nivel[m.chave] || 0) + 1; E.feitas++;
     darPremio(v, m.premio);
+    if (MP()) {
+      avisoPvP(v, "Missão cumprida · " + m.titulo + " · prêmio creditado");
+      return;
+    }
     v.sound?.("complete");
     if (typeof document !== "undefined" && typeof village !== "undefined" && v === village) { E.fila.push(m); Tela.celebrar(v); }
   }
@@ -172,7 +188,9 @@ const Missoes = (() => {
       if (!m.feita && v.time >= m.fim) {
         const n = nova(v, [m.chave]); E.trocadas++;
         if (n) E.ativas[i] = n; else E.ativas.splice(i--, 1);
-        if (typeof village === "undefined" || v === village) (typeof showToast === "function" ? showToast : (t => v.onMessage?.(t)))("⌛ Missão expirada: " + m.titulo + ". Uma nova missão chegou."); // só na tela do dono
+        const aviso = "⌛ Missão expirada: " + m.titulo + ". Uma nova missão chegou.";
+        if (MP()) avisoPvP(v, aviso);
+        else if (typeof village === "undefined" || v === village) (typeof showToast === "function" ? showToast : (t => v.onMessage?.(t)))(aviso);
         trocou = true;
       }
     }
@@ -180,7 +198,7 @@ const Missoes = (() => {
     const ok = new Set(candidatas(v).map(c => c.chave));
     for (let i = 0; i < E.ativas.length; i++) if (!E.ativas[i].feita && !ok.has(E.ativas[i].chave) && E.ativas[i].prog === 0) { E.ativas.splice(i--, 1); trocou = true; }
     completar(v);
-    if (trocou && typeof document !== "undefined") Tela.render();
+    if (trocou && !MP() && typeof document !== "undefined") Tela.render();
   }
 
   // ------------------------------------------------------------ ligações com o jogo
@@ -197,7 +215,7 @@ const Missoes = (() => {
     for (const b of inimigo(v)?.buildings || []) if (!b.dead && !b.isHall) O.predios.add(b);
     // treino
     for (const s of v.squads || []) {
-      if (O.squads.has(s.id)) continue; O.squads.add(s.id);
+      if ((MP() && s.members?.[0]?.team !== v.team) || O.squads.has(s.id)) continue; O.squads.add(s.id);
       const key = s.key; if (!SQUADS[key]) continue;
       if (MAGICAS.includes(key)) avancar(v, "magica", key, 1); else avancar(v, "treinar", key, SQUADS[key].count);
     }
@@ -276,6 +294,11 @@ const Missoes = (() => {
     function atualizar() {
       if (typeof village === "undefined" || !village.missoes) return;
       montar();
+      const conclusao = avisosPvP.get(village);
+      if (conclusao) {
+        avisosPvP.delete(village);
+        if (typeof showToast === "function") showToast(conclusao);
+      }
       const E = village.missoes, aviso = botao?.querySelector(".ms-aviso");
       if (aviso) { const perto = E.ativas.filter(m => !m.feita && m.prog / m.meta >= .75).length; aviso.hidden = !perto; aviso.textContent = perto ? "!" : ""; }
       if (!aberto) return;

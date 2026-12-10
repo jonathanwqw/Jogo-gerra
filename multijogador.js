@@ -503,6 +503,10 @@ const Multijogador = (() => {
       return true;
     }
     if (!on.outro) {
+      if (info.recuperandoSala && !on.versaoIncompativel) {
+        mostrarCarga(.99, "A sala foi recuperada do registro. A partida continua quando os dois voltarem.", "Retomando a partida…");
+        return true;
+      }
       if (on.versaoIncompativel || info.motivoDesconexao === "versao") {
         const esperada = info.versaoEsperada || (typeof VERSAO_JOGO !== "undefined" ? VERSAO_JOGO : "mais recente");
         mostrarCarga(.99, "O adversário precisa atualizar para a versão " + esperada + ". A partida só começa quando os dois usam a mesma versão.", "Atualização necessária");
@@ -787,7 +791,7 @@ const Multijogador = (() => {
     let g = null; try { g = JSON.parse(localStorage.getItem("aldeia-partida-online") || "null"); } catch (e) { g = null; }
     if (!g || !g.busca || !g.codigo || Date.now() - (g.quando || 0) > 6 * 3600_000) return;
     let ativa = false;
-    try { const r = await fetch("sala-ativa?codigo=" + encodeURIComponent(g.codigo) + "&chave=" + encodeURIComponent(g.chave), { cache: "no-store" }); ativa = r.ok && (await r.json()).ativa; } catch (e) { return; } // sem servidor: não decide nada
+    try { const r = await fetch("sala-ativa?codigo=" + encodeURIComponent(g.codigo) + "&chave=" + encodeURIComponent(g.chave), { cache: "no-store" }); if (!r.ok) return; ativa = (await r.json()).ativa; } catch (e) { return; } // sem servidor: não decide nada
     if (!ativa) { try { localStorage.removeItem("aldeia-partida-online"); } catch (e) { /* ok */ } return; }
     const el = document.createElement("div"); el.className = "mp-carga mp-volta"; el.id = "mp-volta";
     el.innerHTML = '<div class="mp-carga-caixa"><p class="mp-carga-titulo">Você está numa partida online</p><p class="mp-carga-nota">Sala <b>' + esc(g.codigo) + '</b> · ' + (g.eu === 2 ? "vila de lá" : "vila de cá") + '</p><p class="mp-carga-nota mp-volta-conta">Voltando em 3…</p>' +

@@ -52,7 +52,7 @@ const Rede = (() => {
       info.encerrada = true; info.esperandoSeguir = true;
       info.motivoFim = m.mensagem || (m.motivo === "abandono" ? "O adversário abandonou a partida." : "Fim de partida.");
       info.partida?.interromper(); fechadoDePropósito = true; pararRecuperacao();
-      try { localStorage.removeItem("aldeia-partida-online"); } catch (e) { /* sem armazenamento */ }
+      if (!m.podeRetomar) try { localStorage.removeItem("aldeia-partida-online"); } catch (e) { /* sem armazenamento */ }
     }
     // peneira: só avisa "alinhado" quando chegou exatamente ao último turno pedido
     function verificarAlinhamento() {
@@ -77,7 +77,7 @@ const Rede = (() => {
       }
       if (agora < pedidoLote.repetirEm) return;
       if (agora - pedidoLote.comecouEm >= PRAZO_VOLTA_MS) {
-        const fim = { t: "fim", motivo: "conexao", mensagem: "A sala não conseguiu recuperar os turnos pendentes. Volte ao menu." };
+        const fim = { t: "fim", motivo: "conexao", podeRetomar: true, mensagem: "Os turnos pendentes demoraram. Volte ao menu para tentar retomar." };
         encerrar(fim); emitir("fim", fim); ws?.close(); return;
       }
       if (pedidoLote.tentativas >= MAX_PEDIDOS_LOTE) {
@@ -222,7 +222,7 @@ const Rede = (() => {
       desconectouEm ??= Date.now();
       if (evento?.code === 4001 || Date.now() - desconectouEm >= PRAZO_VOLTA_MS) {
         const mensagem = evento?.code === 4001 ? "Esta partida foi aberta em outra aba ou aparelho." : "A sala ficou sem conexão por muito tempo. Volte ao menu para verificar a partida.";
-        const fim = { t: "fim", motivo: "conexao", mensagem };
+        const fim = { t: "fim", motivo: "conexao", podeRetomar: evento?.code !== 4001, mensagem };
         encerrar(fim); emitir("fim", fim); return;
       }
       const espera = Math.min(2000, 200 * 2 ** Math.min(tentativas++, 4)) + Math.floor(Math.random() * 100);
@@ -284,6 +284,7 @@ const Rede = (() => {
             const sala = salaDaURL();
             if (sala && (sala.semente !== m.semente || sala.eu !== m.voce)) { reconstruir(m); return; }
             info.retomada = true; entradaEm = null;
+            info.recuperandoSala = m.recuperando === true;
             desconectouEm = null;
             if (!m.alinhamentoPendente) { info.alinharAte = null; info.esperandoSeguir = false; info.alinhadoEnviado = false; }
             Object.assign(info, { codigo: m.codigo, voce: m.voce, semente: m.semente, jogadores: m.jogadores });
@@ -305,7 +306,7 @@ const Rede = (() => {
               const fim = { t: "fim", motivo: "dessincronia", mensagem: "A sincronização não foi confirmada. Volte ao menu para iniciar outra partida." };
               encerrar(fim); emitir("fim", fim); return;
             }
-            info.jogadores = m.jogadores || info.jogadores; info.alinharAte = null; info.esperandoSeguir = false; info.progressoOutro = null; info.copiando = false;
+            info.jogadores = m.jogadores || info.jogadores; info.alinharAte = null; info.esperandoSeguir = false; info.progressoOutro = null; info.copiando = false; info.recuperandoSala = false;
             if (resultado) mandar(resultado);
             if (typeof Multijogador !== "undefined") Multijogador.dessinc = false;
             break;
@@ -513,7 +514,7 @@ if (typeof document !== "undefined" && typeof innerWidth === "number" && typeof 
       if (typeof village === "undefined") return;
       const r = Rede.conectar(undefined, {
         dessincronia: m => { console.error("Dessincronia no passo", m.passo, m.hashes); if (typeof Multijogador !== "undefined") Multijogador.dessinc = true; },
-        fim: m => { try { localStorage.removeItem("aldeia-partida-online"); } catch (e) { /* ok */ } if (typeof showToast === "function") showToast(m.mensagem || (m.motivo === "abandono" ? "O adversário abandonou a partida." : "Fim de partida.")); },
+        fim: m => { if (!m.podeRetomar) try { localStorage.removeItem("aldeia-partida-online"); } catch (e) { /* ok */ } if (typeof showToast === "function") showToast(m.mensagem || (m.motivo === "abandono" ? "O adversário abandonou a partida." : "Fim de partida.")); },
         caiu: m => typeof showToast === "function" && showToast("O outro jogador caiu. A partida espera por ele."),
         voltou: m => m.numero !== globalThis.salaAtual?.info.voce && typeof showToast === "function" && showToast("O outro jogador voltou."),
         erro: m => typeof showToast === "function" && showToast(m.motivo)

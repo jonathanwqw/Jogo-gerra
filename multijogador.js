@@ -440,19 +440,11 @@ const Multijogador = (() => {
   }
 
   // ------------------------------------------------------------------ V182: "Carregando…" em vez de mostrar a partida acelerada
-  // Ao entrar (ou voltar) a partida pode estar adiantada: a simulação alcança por baixo de uma tela de
-  // carregamento, sem desenhar o mapa, e só devolve o controle quando estiver em dia.
+  // A reconstrução inicial pode ocupar a tela; durante a partida o atraso local é recuperado no mapa.
   const ATRASO_CARREGAR = 60, ORCAMENTO_MS = 30, JANELA_DISCRETA_MS = 3000;
   let carga = null, interrupcaoEm = null, estadoSincronia = "ajustando";
   function alcancar(p, orcamento, maximo) {
-    const limite = performance.now() + orcamento;
-    let feitos = 0;
-    while (p.passosDisponiveis > 0 && feitos < maximo && performance.now() < limite) {
-      const n = p.avancar(Math.min(8, maximo - feitos));
-      if (!n) break;
-      feitos += n;
-    }
-    return feitos;
+    return p.avancar(maximo, performance.now() + orcamento);
   }
   function telaCarga() {
     let el = document.getElementById("mp-carga");
@@ -568,9 +560,12 @@ const Multijogador = (() => {
       info?.fluxoTurnos || p.falhaSimulacao || falta > 12 || Multijogador.dessinc;
     if (ajustando) interrupcaoEm ??= performance.now();
     else interrupcaoEm = null;
+    const emPartida = !recentrar && on.eu && on.outro && !info.esperandoSeguir && !info.adotando &&
+      (!info.fluxoTurnos || info.fluxoTurnos === "ritmo") && !p.falhaSimulacao && !Multijogador.dessinc;
     const breve = !recentrar && ajustando && !on.versaoIncompativel && performance.now() - interrupcaoEm < JANELA_DISCRETA_MS;
+    const recuperandoTurnos = emPartida && (p.pedindoFalta || falta > 12);
     estadoSincronia = !ajustando ? "estavel" : breve || on.eu && on.outro ? "ajustando" : "pausada";
-    if (breve) {
+    if (breve || recuperandoTurnos) {
       // Só executa turnos contíguos já recebidos. O mapa permanece visível mesmo se não houver turnos.
       alcancar(p, 8, 32);
       r?.verificarAlinhamento?.();

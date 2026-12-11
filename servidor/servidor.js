@@ -16,6 +16,7 @@ const ProtocoloRede = require("../protocolo-rede.js");
 const RAIZ = path.resolve(process.env.RAIZ_JOGO || path.join(__dirname, ".."));
 const TURNO_MS = 100, MAX_JOGADORES = 2, ESPERA_VOLTA_MS = 5 * 60_000, SALA_VAZIA_MS = 10 * 60_000;
 const LIMITE_GRAVACAO_MS = 2_000, LIMITE_SEM_TURNOS_MS = 5_000;
+const MAX_TURNOS_ADIANTADOS = 30;
 const MAX_ORDENS_POR_SEGUNDO = 30, MAX_ORDENS_PENDENTES = 96, MAX_MENSAGEM = 4096, MAX_MENSAGEM_ORDEM = 24 * 1024;
 const idDeOrdem = id => typeof id === "string" && /^[a-f0-9]{32}$/.test(id);
 const LETRAS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // sem O/0, I/1
@@ -184,12 +185,17 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
   function podeProduzirTurnos(sala) {
     return sala.estado === "jogando" && !sala.alinhamento && sala.jogadores.every(j => naPartida(j) && j.alinhado);
   }
+  function ritmoLimitado(sala) {
+    return sala.jogadores.some(j => j.turnosAplicados != null && sala.turno - j.turnosAplicados >= MAX_TURNOS_ADIANTADOS);
+  }
   function falhaNoFluxo(sala, agora = Date.now()) {
     if (!podeProduzirTurnos(sala) || sala.fluxoDesde == null) return null;
     const ultimoAvanco = Math.max(sala.fluxoDesde, sala.ultimoTurnoEm ?? 0);
     if (sala.gravacaoDesde != null) {
       return agora - Math.max(sala.gravacaoDesde, sala.fluxoDesde) >= LIMITE_GRAVACAO_MS ? "gravacao" : null;
     }
+    if (ritmoLimitado(sala)) return "ritmo";
+    if (sala.alertaFluxo === "ritmo") return null;
     return agora - ultimoAvanco >= LIMITE_SEM_TURNOS_MS ? "sem-turnos" : null;
   }
   function saudeDosTurnos() {
@@ -197,7 +203,7 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
     const fluxo = { degradado: 0, gravacao: 0, semTurnos: 0 };
     for (const sala of salas.values()) {
       const falha = falhaNoFluxo(sala, agora);
-      if (!falha) continue;
+      if (!falha || falha === "ritmo") continue;
       fluxo.degradado++;
       if (falha === "gravacao") fluxo.gravacao++;
       else fluxo.semTurnos++;
@@ -207,7 +213,7 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
   function avisarFluxo(sala, estado) {
     if ((sala.alertaFluxo ?? null) === estado) return;
     sala.alertaFluxo = estado;
-    if (estado) {
+    if (estado && estado !== "ritmo") {
       anotar(sala, "fluxo de turnos interrompido", estado, "próximo turno", sala.turno);
       registrar("fluxo de turnos interrompido", sala.codigo, estado, sala.turno);
     }
@@ -227,6 +233,8 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
     if (!podeProduzirTurnos(sala)) return;
     const agora = Date.now();
     sala.fluxoDesde ??= agora;
+    if (ritmoLimitado(sala)) { avisarFluxo(sala, "ritmo"); return; }
+    if (sala.alertaFluxo === "ritmo") sala.fluxoDesde = agora;
     if (agora < (sala.tentarGravarEm ?? 0)) return;
     let inicio;
     if (sala.turno === 0) {
@@ -247,7 +255,7 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
       sala.valeTrofeu = inicio.valeTrofeu;
       sala.inicioPendente = null;
     }
-    if (sala.gravacaoDesde != null || sala.alertaFluxo) anotar(sala, "fluxo de turnos restabelecido", turno.n);
+    if (sala.gravacaoDesde != null || (sala.alertaFluxo && sala.alertaFluxo !== "ritmo")) anotar(sala, "fluxo de turnos restabelecido", turno.n);
     sala.ultimoTurnoEm = Date.now(); sala.gravacaoDesde = null; sala.tentarGravarEm = null;
     sala.falhasGravacao = 0; sala.rearmouFluxo = false;
     sala.turno++;
@@ -691,6 +699,7 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
     jogador.bandeira = ws.bandeira || jogador.bandeira;
     avisarSaguao();
     jogador.ws = ws;
+    jogador.turnosAplicados = undefined;
     jogador.copiaDireta = dados.copiaDireta === true;
     jogador.naPartida = false;
     if (anterior && anterior !== ws) { try { anterior.close(4001); } catch (e) { /* socket substituído */ } } jogador.saiuEm = null; jogador.versao = versaoCliente || jogador.versao; jogador.versaoIncompativel = false; ws.sala = sala; ws.jogador = jogador; sala.vaziaDesde = null;
@@ -924,7 +933,12 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
         case "atividade": registrarAtividade(ws, jogador, m); break;
         case "abandonar": if (sala) abandonar(sala, jogador); break;
         case "sair": if (sala) abandonar(sala, jogador); ws.close(); break;
-        case "ping": enviar(ws, { t: "pong", hora: m.hora, ate: sala ? sala.turno - 1 : undefined, fluxoTurnos: sala ? falhaNoFluxo(sala) : undefined, jogadores: sala ? resumoSala(sala) : undefined }); break;
+        case "ping":
+          if (sala && naPartida(jogador) && Number.isSafeInteger(m.turnosAplicados) &&
+              m.turnosAplicados >= (jogador.turnosAplicados ?? 0) && m.turnosAplicados <= sala.turno) {
+            jogador.turnosAplicados = m.turnosAplicados;
+          }
+          enviar(ws, { t: "pong", hora: m.hora, ate: sala ? sala.turno - 1 : undefined, fluxoTurnos: sala ? falhaNoFluxo(sala) : undefined, jogadores: sala ? resumoSala(sala) : undefined }); break;
         default: enviar(ws, { t: "erro", motivo: "Pedido desconhecido." });
       }
     });

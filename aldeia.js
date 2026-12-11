@@ -734,12 +734,12 @@ const Lockstep = (() => {
       espera: false, // V193: enquanto adota uma cópia do estado, não anda
       limiteAlinhamento: null, // em passos; mantém os turnos recebidos enquanto aguarda a confirmação
       get interrompida() { return interrompida; },
-      // anda no máximo `limite` passos (atrasado, alcança aos poucos sem travar a tela)
-      avancar(limite = 6) {
+      // O prazo de CPU só divide o trabalho entre quadros. Cada passo continua determinístico.
+      avancar(limite = 6, prazo = Infinity) {
         if (interrompida || p.espera || situacao.falha) return 0;
         let feitos = 0;
         const fim = ate();
-        while (feitos < limite && estado.passo < fim) {
+        while (feitos < limite && estado.passo < fim && (prazo === Infinity || feitos === 0 || performance.now() < prazo)) {
           const n = Math.floor(estado.passo / PASSOS_POR_TURNO), primeiro = estado.passo % PASSOS_POR_TURNO === 0;
           const ordens = primeiro ? (turnos.get(n) || []) : [];
           const jaTerminou = Boolean(v.result);
@@ -967,14 +967,14 @@ const Rede = (() => {
         encerrar(fim); emitir("fim", fim); ws?.close(); return;
       }
       if (pedidoLote.tentativas >= MAX_PEDIDOS_LOTE) {
-        pedidoLote.tentativas = 0;
         reiniciarTransporte(ws, "turnos sem resposta");
         return;
       }
       if (mandar({ t: "turnos", desde })) {
         p.pedindoFalta = true;
+        // Lotes atrasados podem chegar pelo mesmo socket. Aumenta a espera antes de trocar o transporte.
+        pedidoLote.repetirEm = agora + PRAZO_LOTE_MS * 2 ** pedidoLote.tentativas;
         pedidoLote.tentativas++;
-        pedidoLote.repetirEm = agora + PRAZO_LOTE_MS;
       }
     }
     function receberTurno(n, ordens) {
@@ -1090,13 +1090,17 @@ const Rede = (() => {
     function aoVoltarParaAba() {
       if (document.visibilityState === "visible") reavaliar();
     }
+    function sondar(socket) {
+      const turnosAplicados = info.partida && info.retomada ? Math.floor(Lockstep.numeroPasso / Lockstep.PASSOS_POR_TURNO) : undefined;
+      socket.send(JSON.stringify({ t: "ping", turnosAplicados }));
+    }
     function reavaliar() {
       if (fechadoDePropósito || !voltarPedido) return;
       sondagemEm = null;
       if (!ws || ws.readyState >= 2) {
         clearTimeout(proximaTentativa); proximaTentativa = null; abrir();
       } else if (ws.readyState === 1) {
-        ws.send(JSON.stringify({ t: "ping" }));
+        sondar(ws);
       }
     }
     function reiniciarTransporte(socket, motivo) {
@@ -1107,7 +1111,8 @@ const Rede = (() => {
     }
     function tratarQueda(socket, evento) {
       if (socket !== ws) return;
-      ws = null; entradaEm = null; pedidoLote = null; falhaReportada = null; info.retomada = false; info.jogadores = [];
+      ws = null; entradaEm = null; falhaReportada = null; info.retomada = false; info.jogadores = [];
+      if (pedidoLote) { pedidoLote.tentativas = 0; pedidoLote.repetirEm = Date.now(); }
       emitir("fechada");
       if (fechadoDePropósito || !voltarPedido) return;
       desconectouEm ??= Date.now();
@@ -1281,7 +1286,7 @@ const Rede = (() => {
           // Ao voltar de uma suspensão, dê ao socket uma sondagem nova antes de trocá-lo.
           if (sondagemEm !== null && agora - sondagemEm >= PRAZO_SONDAGEM_MS) {
             reiniciarTransporte(socket, "servidor sem resposta");
-          } else if (socket.readyState === 1) socket.send(JSON.stringify({ t: "ping" }));
+          } else if (socket.readyState === 1) sondar(socket);
         }, PULSO_MS);
       },
       atividade: (tempos, solo = false, nome) => mandar({ t: "atividade", tempos, solo, nome, ...perfilPresenca() }),
@@ -20670,6 +20675,7 @@ function frame(now) {
   }
   requestAnimationFrame(frame);
 }
+let ultimoDesenhoMP = -Infinity;
 function frameBody(now) {
   const audit=AuditBot.active, auditStart=audit?performance.now():0;
   if(!paused&&document.visibilityState!=="hidden")view.observeRenderFrame((now-lastFrame)/1000);
@@ -20695,7 +20701,11 @@ function frameBody(now) {
   lastFrame = now;
   if(selectionDirtyV49){selectionDirtyV49=false;updateInterface();}
   const auditDrawStart=audit?performance.now():0;
-  if (!carregandoMP) view.draw(selection); // V182: carregando a partida online — a tela de "Carregando" cobre e o mapa não é desenhado
+  // Durante a recuperação online, reserva tempo para a simulação mantendo o último quadro visível.
+  if (!carregandoMP && (!Lockstep.ativo || !Multijogador.recuperando || now - ultimoDesenhoMP >= 50)) {
+    view.draw(selection);
+    if (Lockstep.ativo) ultimoDesenhoMP = now;
+  }
   const auditDraw=audit?performance.now()-auditDrawStart:0;
   if (resultadoLocal && !byId("battle-result")) {
     const result = document.createElement("div");
@@ -33115,19 +33125,11 @@ const Multijogador = (() => {
   }
 
   // ------------------------------------------------------------------ V182: "Carregando…" em vez de mostrar a partida acelerada
-  // Ao entrar (ou voltar) a partida pode estar adiantada: a simulação alcança por baixo de uma tela de
-  // carregamento, sem desenhar o mapa, e só devolve o controle quando estiver em dia.
+  // A reconstrução inicial pode ocupar a tela; durante a partida o atraso local é recuperado no mapa.
   const ATRASO_CARREGAR = 60, ORCAMENTO_MS = 30, JANELA_DISCRETA_MS = 3000;
   let carga = null, interrupcaoEm = null, estadoSincronia = "ajustando";
   function alcancar(p, orcamento, maximo) {
-    const limite = performance.now() + orcamento;
-    let feitos = 0;
-    while (p.passosDisponiveis > 0 && feitos < maximo && performance.now() < limite) {
-      const n = p.avancar(Math.min(8, maximo - feitos));
-      if (!n) break;
-      feitos += n;
-    }
-    return feitos;
+    return p.avancar(maximo, performance.now() + orcamento);
   }
   function telaCarga() {
     let el = document.getElementById("mp-carga");
@@ -33243,9 +33245,12 @@ const Multijogador = (() => {
       info?.fluxoTurnos || p.falhaSimulacao || falta > 12 || Multijogador.dessinc;
     if (ajustando) interrupcaoEm ??= performance.now();
     else interrupcaoEm = null;
+    const emPartida = !recentrar && on.eu && on.outro && !info.esperandoSeguir && !info.adotando &&
+      (!info.fluxoTurnos || info.fluxoTurnos === "ritmo") && !p.falhaSimulacao && !Multijogador.dessinc;
     const breve = !recentrar && ajustando && !on.versaoIncompativel && performance.now() - interrupcaoEm < JANELA_DISCRETA_MS;
+    const recuperandoTurnos = emPartida && (p.pedindoFalta || falta > 12);
     estadoSincronia = !ajustando ? "estavel" : breve || on.eu && on.outro ? "ajustando" : "pausada";
-    if (breve) {
+    if (breve || recuperandoTurnos) {
       // Só executa turnos contíguos já recebidos. O mapa permanece visível mesmo se não houver turnos.
       alcancar(p, 8, 32);
       r?.verificarAlinhamento?.();

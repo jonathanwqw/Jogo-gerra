@@ -205,6 +205,25 @@ test('presença: servidor não fecha turno com um socket já fechado',async()=>{
   f.room.jogadores[1].ws.readyState=3;f.tick();assert.equal(f.room.turno,0);
  }finally{await f.close();}
 });
+test('servidor limita a diferença de turnos quando um aparelho fica lento e retoma quando ele avança',async()=>{
+ const f=serverFixture();try{
+  f.reconnect(1);f.reconnect(2);
+  for(const player of [f.one,f.two]) f.send(player,{t:'alinhado',passo:0,h:'igual'});
+  f.send(f.two,{t:'ping',turnosAplicados:0});
+  for(let i=0;i<45;i++)f.tick();
+  assert.equal(f.room.turno,30);
+  f.adiantar(8000);f.tick(5000);
+  assert(f.one.messages.some(m=>m.t==='fluxo-turnos'&&m.estado==='ritmo'));
+  assert(!f.one.messages.some(m=>m.t==='fluxo-turnos'&&m.estado==='sem-turnos'));
+  f.send(f.two,{t:'ping',turnosAplicados:31});f.tick();
+  assert.equal(f.room.turno,30);
+  f.send(f.two,{t:'ping',turnosAplicados:4});
+  for(let i=0;i<8;i++)f.tick();
+  assert.equal(f.room.turno,34);
+  f.send(f.two,{t:'ping',turnosAplicados:3});
+  assert.equal(f.room.jogadores[1].turnosAplicados,4);
+ }finally{await f.close();}
+});
 test('versão incompatível ao retomar: servidor avisa os dois lados e limpa a presença antiga',async()=>{
  const f=serverFixture();try{
   const anterior=f.two, recusado=f.reconnect(2,'V186');
@@ -312,6 +331,29 @@ test('cliente repete lote pendente e troca apenas o socket após três pedidos s
  assert.equal(novo.sent[0].desde,1);
  novo.onmessage({data:JSON.stringify({t:'retomar',codigo:'ABCD',voce:1,ate:3,turnos:[1,2,3].map(n=>({n,ordens:[]})),jogadores:[]})});
  vm.runInContext('check.equal(game.turnoRecebido,3); check.equal(Boolean(connection.info.encerrada),false); check.equal(location.reloadCount,undefined);',f.ctx);
+});
+test('cliente reaproveita o socket quando um lote demora mais de quatro segundos',()=>{
+ const f=clientFixture();
+ vm.runInContext('const inicio=Date.now(); let hora=inicio; Date.now=()=>hora; connection.voltar("ABCD","chave-teste");',f.ctx);
+ f.send({t:'retomar',codigo:'ABCD',voce:1,turnos:[{n:0,ordens:[]}],jogadores:[]});
+ f.send({t:'turno',n:2,ordens:[]});
+ for(const ms of [1000,2000,3000,4000]){
+  vm.runInContext(`hora=inicio+${ms}`,f.ctx);
+  f.send({t:'pong',ate:2});
+ }
+ assert.equal(f.ws.sent.filter(m=>m.t==='turnos').length,3);
+ assert.equal(f.ws.readyState,1);
+ f.send({t:'faltantes',ate:2,turnos:[{n:1,ordens:[]}]});
+ vm.runInContext('check.equal(game.turnoRecebido,2); check.equal(game.pedindoFalta,false); check.equal(game.avancar(),6);',f.ctx);
+ assert.equal(f.timers.length,0);
+});
+test('prazo por quadro deixa a simulação avançar mais tarde com o mesmo estado',()=>{
+ const normal=simulation(), lento=simulation({performance:{now:()=>10}});
+ const preparar='const jogo=Lockstep.partida(world); jogo.receber(0,[]); jogo.receber(1,[]);';
+ for(const ctx of [normal,lento])vm.runInContext(preparar,ctx);
+ vm.runInContext('check.equal(jogo.avancar(),4);',normal);
+ vm.runInContext('check.equal(jogo.avancar(32,9),1); check.equal(jogo.passosDisponiveis,3); check.equal(jogo.avancar(),3);',lento);
+ assert.equal(vm.runInContext('Lockstep.hash(world)',lento),vm.runInContext('Lockstep.hash(world)',normal));
 });
 test('cliente repete a ordem com o mesmo identificador e descarta confirmações atrasadas',()=>{
  const f=clientFixture(), ordem={t:'chamar',m:'train',a:[]};

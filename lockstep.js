@@ -479,12 +479,12 @@ const Lockstep = (() => {
       espera: false, // V193: enquanto adota uma cópia do estado, não anda
       limiteAlinhamento: null, // em passos; mantém os turnos recebidos enquanto aguarda a confirmação
       get interrompida() { return interrompida; },
-      // anda no máximo `limite` passos (atrasado, alcança aos poucos sem travar a tela)
-      avancar(limite = 6) {
+      // O prazo de CPU só divide o trabalho entre quadros. Cada passo continua determinístico.
+      avancar(limite = 6, prazo = Infinity) {
         if (interrompida || p.espera || situacao.falha) return 0;
         let feitos = 0;
         const fim = ate();
-        while (feitos < limite && estado.passo < fim) {
+        while (feitos < limite && estado.passo < fim && (prazo === Infinity || feitos === 0 || performance.now() < prazo)) {
           const n = Math.floor(estado.passo / PASSOS_POR_TURNO), primeiro = estado.passo % PASSOS_POR_TURNO === 0;
           const ordens = primeiro ? (turnos.get(n) || []) : [];
           const jaTerminou = Boolean(v.result);

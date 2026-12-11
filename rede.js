@@ -188,14 +188,14 @@ const Rede = (() => {
         encerrar(fim); emitir("fim", fim); ws?.close(); return;
       }
       if (pedidoLote.tentativas >= MAX_PEDIDOS_LOTE) {
-        pedidoLote.tentativas = 0;
         reiniciarTransporte(ws, "turnos sem resposta");
         return;
       }
       if (mandar({ t: "turnos", desde })) {
         p.pedindoFalta = true;
+        // Lotes atrasados podem chegar pelo mesmo socket. Aumenta a espera antes de trocar o transporte.
+        pedidoLote.repetirEm = agora + PRAZO_LOTE_MS * 2 ** pedidoLote.tentativas;
         pedidoLote.tentativas++;
-        pedidoLote.repetirEm = agora + PRAZO_LOTE_MS;
       }
     }
     function receberTurno(n, ordens) {
@@ -311,13 +311,17 @@ const Rede = (() => {
     function aoVoltarParaAba() {
       if (document.visibilityState === "visible") reavaliar();
     }
+    function sondar(socket) {
+      const turnosAplicados = info.partida && info.retomada ? Math.floor(Lockstep.numeroPasso / Lockstep.PASSOS_POR_TURNO) : undefined;
+      socket.send(JSON.stringify({ t: "ping", turnosAplicados }));
+    }
     function reavaliar() {
       if (fechadoDePropósito || !voltarPedido) return;
       sondagemEm = null;
       if (!ws || ws.readyState >= 2) {
         clearTimeout(proximaTentativa); proximaTentativa = null; abrir();
       } else if (ws.readyState === 1) {
-        ws.send(JSON.stringify({ t: "ping" }));
+        sondar(ws);
       }
     }
     function reiniciarTransporte(socket, motivo) {
@@ -328,7 +332,8 @@ const Rede = (() => {
     }
     function tratarQueda(socket, evento) {
       if (socket !== ws) return;
-      ws = null; entradaEm = null; pedidoLote = null; falhaReportada = null; info.retomada = false; info.jogadores = [];
+      ws = null; entradaEm = null; falhaReportada = null; info.retomada = false; info.jogadores = [];
+      if (pedidoLote) { pedidoLote.tentativas = 0; pedidoLote.repetirEm = Date.now(); }
       emitir("fechada");
       if (fechadoDePropósito || !voltarPedido) return;
       desconectouEm ??= Date.now();
@@ -502,7 +507,7 @@ const Rede = (() => {
           // Ao voltar de uma suspensão, dê ao socket uma sondagem nova antes de trocá-lo.
           if (sondagemEm !== null && agora - sondagemEm >= PRAZO_SONDAGEM_MS) {
             reiniciarTransporte(socket, "servidor sem resposta");
-          } else if (socket.readyState === 1) socket.send(JSON.stringify({ t: "ping" }));
+          } else if (socket.readyState === 1) sondar(socket);
         }, PULSO_MS);
       },
       atividade: (tempos, solo = false, nome) => mandar({ t: "atividade", tempos, solo, nome, ...perfilPresenca() }),

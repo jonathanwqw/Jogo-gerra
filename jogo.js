@@ -1450,6 +1450,7 @@ function frame(now) {
   }
   requestAnimationFrame(frame);
 }
+let ultimoDesenhoMP = -Infinity;
 function frameBody(now) {
   const audit=AuditBot.active, auditStart=audit?performance.now():0;
   if(!paused&&document.visibilityState!=="hidden")view.observeRenderFrame((now-lastFrame)/1000);
@@ -1475,7 +1476,11 @@ function frameBody(now) {
   lastFrame = now;
   if(selectionDirtyV49){selectionDirtyV49=false;updateInterface();}
   const auditDrawStart=audit?performance.now():0;
-  if (!carregandoMP) view.draw(selection); // V182: carregando a partida online — a tela de "Carregando" cobre e o mapa não é desenhado
+  // Durante a recuperação online, reserva tempo para a simulação mantendo o último quadro visível.
+  if (!carregandoMP && (!Lockstep.ativo || !Multijogador.recuperando || now - ultimoDesenhoMP >= 50)) {
+    view.draw(selection);
+    if (Lockstep.ativo) ultimoDesenhoMP = now;
+  }
   const auditDraw=audit?performance.now()-auditDrawStart:0;
   if (resultadoLocal && !byId("battle-result")) {
     const result = document.createElement("div");

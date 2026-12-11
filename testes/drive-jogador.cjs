@@ -12,14 +12,21 @@ test("Drive: autoriza pasta privada, recupera a cópia e envia o progresso tipad
     trofeus: { trofeus: 7, assinatura: "a".repeat(64) },
     save: { meta: { versao: "V187", quando: 5 }, nos: [{ t: "ta", c: "Uint8Array", v: [3, 7] }] } };
   const storage = { getItem: k => memoria.get(k) || null, setItem: (k, v) => memoria.set(k, v), removeItem: k => memoria.delete(k) };
-  let escopo, importado, tempos;
+  let escopo, importado, tempos, aberturas = 0, impedirLogin = true, scripts = 0;
   const ctx = vm.createContext({
     crypto, AbortSignal, URLSearchParams, Event, console, VERSAO_SAVE: "V187",
-    localStorage: storage, sessionStorage: storage, setInterval() {},
+    localStorage: storage, sessionStorage: storage, setInterval() {}, setTimeout, clearTimeout,
     addEventListener: (tipo, fn) => listeners.set(tipo, fn), dispatchEvent() {},
-    document: { createElement: () => ({}), head: { append: node => node.onload() } },
+    document: { createElement: () => ({}), head: { append: node => { scripts++; node.onload(); } } },
     google: { accounts: { oauth2: {
-      initTokenClient: op => { escopo = op.scope; return { requestAccessToken: () => op.callback({ access_token: "teste", expires_in: 3600 }) }; },
+      initTokenClient: op => {
+        escopo = op.scope;
+        return { requestAccessToken() {
+          aberturas++;
+          if (impedirLogin) op.error_callback({ type: "popup_closed" });
+          else op.callback({ access_token: "teste", expires_in: 3600 });
+        } };
+      },
       hasGrantedAllScopes: () => true
     } } },
     Rede: {
@@ -42,8 +49,15 @@ test("Drive: autoriza pasta privada, recupera a cópia e envia o progresso tipad
       throw Error(url);
     }
   });
-  vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "drive-jogador.js"), "utf8"), ctx);
-  await listeners.get("load")();
+  const codigo = fs.readFileSync(path.join(__dirname, "..", "drive-jogador.js"), "utf8");
+  vm.runInContext(codigo, ctx);
+  assert.equal(vm.runInContext("DriveJogador.etapaEntrada", ctx), "carregando");
+  await listeners.get("DOMContentLoaded")();
+  assert.equal(vm.runInContext("DriveJogador.etapaEntrada", ctx), "pedir");
+  assert.equal(aberturas, 0);
+  vm.runInContext("DriveJogador.entrar()", ctx);
+  assert.equal(vm.runInContext("DriveJogador.etapaEntrada", ctx), "erro");
+  impedirLogin = false;
   vm.runInContext("DriveJogador.entrar()", ctx);
   for (let i = 0; i < 30 && !pedidos.some(p => p.url.includes("uploadType")); i++) {
     await new Promise(resolve => setImmediate(resolve));
@@ -58,4 +72,7 @@ test("Drive: autoriza pasta privada, recupera a cópia e envia o progresso tipad
   assert.match(upload.options.body, /"trofeus":\{"trofeus":7/);
   assert.equal(pedidos[0].options.headers, undefined);
   assert.equal(vm.runInContext("DriveJogador.ativo", ctx), true);
+  assert.equal(vm.runInContext("DriveJogador.etapaEntrada", ctx), "pronto");
+  assert.equal(aberturas, 2);
+  assert.equal(scripts, 1);
 });

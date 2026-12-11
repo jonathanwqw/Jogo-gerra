@@ -77,11 +77,14 @@ const MenuInicial = (() => {
   // ------------------------------------------------------------ telas
   function botao(id, texto, extra = "") { return `<button type="button" class="mi-b" data-mi="${id}" ${extra}>${texto}</button>`; }
   function driveMarkup() {
-    if (typeof DriveJogador === "undefined" || !DriveJogador.configurado) return "";
-    return (DriveJogador.ativo ? "" : botao("google-entrar", "Entrar com Google")) +
-      `<p class="mi-nota" role="status">${esc(DriveJogador.status)}</p>`;
+    if (typeof DriveJogador === "undefined" || !DriveJogador.status || DriveJogador.etapaEntrada !== "pronto") return "";
+    return `<p class="mi-nota" role="status">${esc(DriveJogador.status)}</p>`;
   }
   globalThis.addEventListener?.("aldeia-drive-status", () => {
+    if (aberto && tela === "login") {
+      if (["pronto", "indisponivel"].includes(DriveJogador.etapaEntrada)) tela = "principal";
+      render(); return;
+    }
     const caixa = $("#mi-drive");
     if (caixa) caixa.innerHTML = driveMarkup();
   });
@@ -150,7 +153,18 @@ const MenuInicial = (() => {
     const p = $("#mi-painel"); if (!p) return;
     mostrarCampeonato(tela === "principal" && !noJogo);
     p.classList?.remove("mp-painel"); raiz.classList?.remove("mi-multijogador");
-    if (tela === "principal") {
+    if (tela === "login") {
+      const etapa = DriveJogador.etapaEntrada;
+      const erro = etapa === "erro";
+      const aguarde = etapa === "carregando" || etapa === "entrando";
+      p.innerHTML = `<section class="mi-login" aria-labelledby="mi-login-titulo">
+        <h1 id="mi-login-titulo">Entre na sua aldeia</h1>
+        <p>Use sua conta Google para recuperar seu progresso e guardar seus troféus.</p>
+        <p class="mi-login-status" role="status"${etapa === "pedir" ? " hidden" : ""}>${esc(DriveJogador.status || "Verificando sua sessão…")}</p>
+        ${botao("login-google", erro ? "Tentar com Google novamente" : "Continuar com Google", aguarde ? "disabled" : "autofocus")}
+        ${erro ? '<button type="button" class="mi-login-sem-conta" data-mi="login-sem-conta">Continuar sem Google</button>' : ""}
+      </section>`;
+    } else if (tela === "principal") {
       if (!noJogo) info = typeof Salvar !== "undefined" ? await Salvar.info() : null;
       const compativel = info && info.compativel !== false;
       const avisoVersao = info && !compativel ? `<p class="mi-aviso" role="status">Há uma partida salva da versão <b>${esc(info.versao || "desconhecida")}</b>. Ela não pode ser continuada nesta versão (<b>${esc(info.versaoAtual || VERSAO_JOGO)}</b>). O save foi preservado.</p>` : "";
@@ -189,7 +203,11 @@ const MenuInicial = (() => {
     else if (orig.checked !== el.checked) { orig.checked = el.checked; orig.dispatchEvent(new Event("change", { bubbles: true })); orig.dispatchEvent(new Event("input", { bubbles: true })); }
   }
   async function acao(id) {
-    if (id === "google-entrar") return DriveJogador.entrar();
+    if (tela === "login") {
+      if (id === "login-google") return DriveJogador.entrar();
+      if (id === "login-sem-conta" && DriveJogador.etapaEntrada === "erro") { tela = "principal"; return render(); }
+      return;
+    }
     if (id === "mp" || id === "campeonato-jogar" || id.startsWith("mp-")) {
       mostrarCampeonato(false);
       return Multijogador.acao(id === "campeonato-jogar" ? "mp" : id, $("#mi-painel"));
@@ -236,7 +254,11 @@ const MenuInicial = (() => {
   // ------------------------------------------------------------ abrir / fechar
   function abrir(dentroDoJogo = false) {
     montar(); if (!raiz) return;
-    noJogo = dentroDoJogo; tela = "principal"; aberto = true;
+    noJogo = dentroDoJogo; aberto = true;
+    const partidaOnline = typeof Rede !== "undefined" && Rede.salaDaURL?.();
+    const pedirLogin = !noJogo && !partidaOnline && typeof DriveJogador !== "undefined" &&
+      !["pronto", "indisponivel"].includes(DriveJogador.etapaEntrada);
+    tela = pedirLogin ? "login" : "principal";
     raiz.classList.toggle("mi-no-jogo", noJogo); raiz.hidden = false;
     if (typeof paused !== "undefined") { pausadoAntes = paused; paused = true; }
     if (typeof gameClock !== "undefined") gameClock.reset(performance.now());
@@ -335,6 +357,12 @@ const CSS_MENU = `
 .mi-ck input{width:22px;height:22px;accent-color:#e2a033}
 .mi-sl span{flex:0 0 110px}.mi-sl input{flex:1;accent-color:#e2a033}.mi-sl b{width:34px;text-align:right;font:13px "Tiny5",monospace}
 .mi-nota{margin:0;font-size:13px;color:#c9b98f}
+.mi-login{display:grid;gap:12px;padding:clamp(16px,4vw,28px);border:1px solid #737982;border-radius:12px;background:linear-gradient(155deg,#292e36,#14171b);box-shadow:0 12px 32px #0009;text-align:center;color:#f3f4f6}
+.mi-login h1{margin:0;font:700 clamp(19px,5vw,24px)/1.2 Cinzel,serif}
+.mi-login p{margin:0;line-height:1.35;color:#d7dbe0}
+.mi-login .mi-b{font:700 16px/1.3 "Alegreya Sans",system-ui,sans-serif;letter-spacing:0}
+.mi-login .mi-b:disabled{cursor:wait;opacity:.65;transform:none}
+.mi-login-sem-conta{justify-self:center;min-height:44px;padding:4px 12px;border:0;background:transparent;color:#e0e4ec;text-decoration:underline;cursor:pointer}
 .mi-rodape{position:absolute;left:0;right:0;bottom:10px;z-index:3;display:flex;justify-content:center;gap:8px;font:12px "Tiny5",monospace;letter-spacing:1px;color:#f6e7c4;text-shadow:1px 1px 0 #000;opacity:.85}
 #mi-salvo{position:fixed;right:14px;bottom:14px;z-index:4000;padding:8px 12px;background:#2b2036;color:#ffe9a8;border:2px solid #e7b04a;border-radius:4px;font:13px "Tiny5",monospace;opacity:0;transform:translateY(8px);transition:.3s;pointer-events:none}
 #mi-salvo.on{opacity:1;transform:none}

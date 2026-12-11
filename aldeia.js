@@ -31563,7 +31563,7 @@ const DriveJogador = (() => {
   const upload = "https://www.googleapis.com/upload/drive/v3";
   let idCliente = "", credencial = null, tokenClient, carregandoGoogle, fila, copias = [], recibo = null;
   const chaveRanking = "aldeia-ranking-sessao";
-  let estado = "", permitido = false, ranking = null, reciboRanking = null;
+  let estado = "", etapaEntrada = "carregando", permitido = false, ranking = null, reciboRanking = null;
   // A navegação do saguão até a partida reaproveita a sessão já verificada.
   try {
     const auth = JSON.parse(sessionStorage.getItem(sessao));
@@ -31600,8 +31600,9 @@ const DriveJogador = (() => {
       else sessionStorage.removeItem(sessao);
     } catch (e) { /* o acesso fica nesta página */ }
   }
-  function avisar(texto) {
+  function avisar(texto, etapa = etapaEntrada) {
     estado = texto;
+    etapaEntrada = etapa;
     globalThis.dispatchEvent?.(new Event("aldeia-drive-status"));
   }
   function vinculo() {
@@ -31620,12 +31621,12 @@ const DriveJogador = (() => {
   async function requisitar(url, options = {}) {
     if (!credencial || Date.now() >= credencial.expira) {
       credencial = null; permitido = false; guardarSessao();
-      throw Error("O acesso ao Drive expirou. Entre com Google novamente.");
+      throw Error("O acesso ao Drive expirou. Reabra o jogo para conectar sua conta.");
     }
     const res = await fetch(url, { signal: globalThis.AbortSignal?.timeout?.(15000), ...options, headers: { ...options.headers, Authorization: "Bearer " + credencial.token } });
     if (res.status === 401) {
       credencial = null; permitido = false; guardarSessao();
-      throw Error("O acesso ao Drive expirou. Entre com Google novamente.");
+      throw Error("O acesso ao Drive expirou. Reabra o jogo para conectar sua conta.");
     }
     if (!res.ok) throw Error("O Drive retornou " + res.status + ".");
     const texto = await res.text();
@@ -31720,62 +31721,86 @@ const DriveJogador = (() => {
       permitido = true;
       guardarSessao();
       globalThis.dispatchEvent?.(new Event("aldeia-ranking-vinculado"));
+      avisar("Conta Google conectada.", "pronto");
       await sincronizar();
+      return true;
     } catch (e) {
-      credencial = null; permitido = false; guardarSessao(); avisar(e.message);
+      credencial = null; permitido = false; guardarSessao(); avisar(e.message, "erro");
+      return false;
     }
   }
   function prepararGoogle() {
     return carregandoGoogle ||= new Promise((resolve, reject) => {
       const script = document.createElement("script");
       script.src = "https://accounts.google.com/gsi/client";
+      const falhar = () => {
+        clearTimeout(prazo);
+        script.remove();
+        reject(Error("Não foi possível carregar o login Google."));
+      };
+      const prazo = setTimeout(falhar, 8_000);
       script.onload = () => {
+        clearTimeout(prazo);
         try {
           tokenClient = google.accounts.oauth2.initTokenClient({ client_id: idCliente,
             scope: "openid https://www.googleapis.com/auth/drive.appdata",
             callback: t => {
               if (t.error || !google.accounts.oauth2.hasGrantedAllScopes(t, "https://www.googleapis.com/auth/drive.appdata")) {
-                avisar("O acesso ao Drive não foi autorizado."); return;
+                avisar("O acesso ao Google Drive não foi autorizado.", "erro"); return;
               }
+              avisar("Recuperando seu progresso…", "entrando");
               usarToken(t);
             },
-            error_callback: () => avisar("O login Google foi interrompido.")
+            error_callback: () => avisar("O login Google foi interrompido. Tente novamente.", "erro")
           });
           resolve();
-        } catch (e) { reject(e); }
+        } catch { falhar(); }
       };
-      script.onerror = () => { carregandoGoogle = null; reject(Error("Não foi possível carregar o login Google.")); };
+      script.onerror = falhar;
       document.head.append(script);
+    }).catch(erro => {
+      carregandoGoogle = null;
+      throw erro;
     });
+  }
+  async function prepararEntrada() {
+    avisar("Carregando login Google…", "carregando");
+    try {
+      await prepararGoogle();
+      avisar("", "pedir");
+    } catch (e) { avisar(e.message, "erro"); }
   }
   async function iniciar() {
     try {
-      const resposta = await fetch("/google-config", { cache: "no-store" });
-      if (!resposta.ok) return;
-      const dados = await resposta.json();
-      if (!/^[a-zA-Z0-9.-]+\.apps\.googleusercontent\.com$/.test(dados.clientId || "")) return;
+      const resposta = await fetch("/google-config", { cache: "no-store", signal: globalThis.AbortSignal?.timeout?.(7_000) });
+      const dados = resposta.ok ? await resposta.json() : null;
+      if (!/^[a-zA-Z0-9.-]+\.apps\.googleusercontent\.com$/.test(dados?.clientId || "")) {
+        avisar("", "indisponivel"); return;
+      }
       idCliente = dados.clientId;
       try { credencial = JSON.parse(sessionStorage.getItem(sessao)); } catch (e) { /* pede login */ }
       if (credencial?.token && credencial.expira > Date.now()) {
-        await usarToken({ access_token: credencial.token, expires_in: (credencial.expira - Date.now() + 30_000) / 1000 });
-      } else {
-        credencial = null; guardarSessao();
-        await prepararGoogle();
-        avisar("Entre com Google para recuperar seus dados do Drive.");
+        avisar("Recuperando seu progresso…", "entrando");
+        if (await usarToken({ access_token: credencial.token, expires_in: (credencial.expira - Date.now() + 30_000) / 1000 })) return;
       }
-    } catch (e) { avisar(e.message); }
+      credencial = null; guardarSessao();
+      await prepararEntrada();
+    } catch { avisar("", "indisponivel"); }
   }
   function entrar() {
-    if (tokenClient) { tokenClient.requestAccessToken({ prompt: vinculo() ? "" : "consent" }); return; }
-    prepararGoogle().then(() => avisar("Toque em Entrar com Google para continuar."), e => avisar(e.message));
+    if (etapaEntrada !== "pedir" && etapaEntrada !== "erro") return;
+    if (!tokenClient) return prepararEntrada();
+    avisar("Aguardando confirmação do Google…", "entrando");
+    try { tokenClient.requestAccessToken({ prompt: vinculo() ? "" : "consent" }); }
+    catch { avisar("Não foi possível abrir o login Google. Tente novamente.", "erro"); }
   }
   if (typeof document !== "undefined") {
-    addEventListener("load", iniciar);
+    addEventListener("DOMContentLoaded", iniciar, { once: true });
     addEventListener("save-local-atualizado", sincronizar);
     setInterval(sincronizar, 60_000);
   }
-  return { entrar, sincronizar, get configurado() { return Boolean(idCliente); }, get ativo() { return permitido && Boolean(credencial); },
-    get status() { return estado; }, get recibo() { return recibo; },
+  return { entrar, sincronizar, get ativo() { return permitido && Boolean(credencial); },
+    get etapaEntrada() { return etapaEntrada; }, get status() { return estado; }, get recibo() { return recibo; },
     get ticketRanking() { return ranking?.ticket; }, get reciboRanking() { return reciboRanking; }, guardarTrofeus,
     receberRecibo(valor) { recibo = valor; } };
 })();
@@ -31860,11 +31885,14 @@ const MenuInicial = (() => {
   // ------------------------------------------------------------ telas
   function botao(id, texto, extra = "") { return `<button type="button" class="mi-b" data-mi="${id}" ${extra}>${texto}</button>`; }
   function driveMarkup() {
-    if (typeof DriveJogador === "undefined" || !DriveJogador.configurado) return "";
-    return (DriveJogador.ativo ? "" : botao("google-entrar", "Entrar com Google")) +
-      `<p class="mi-nota" role="status">${esc(DriveJogador.status)}</p>`;
+    if (typeof DriveJogador === "undefined" || !DriveJogador.status || DriveJogador.etapaEntrada !== "pronto") return "";
+    return `<p class="mi-nota" role="status">${esc(DriveJogador.status)}</p>`;
   }
   globalThis.addEventListener?.("aldeia-drive-status", () => {
+    if (aberto && tela === "login") {
+      if (["pronto", "indisponivel"].includes(DriveJogador.etapaEntrada)) tela = "principal";
+      render(); return;
+    }
     const caixa = $("#mi-drive");
     if (caixa) caixa.innerHTML = driveMarkup();
   });
@@ -31933,7 +31961,18 @@ const MenuInicial = (() => {
     const p = $("#mi-painel"); if (!p) return;
     mostrarCampeonato(tela === "principal" && !noJogo);
     p.classList?.remove("mp-painel"); raiz.classList?.remove("mi-multijogador");
-    if (tela === "principal") {
+    if (tela === "login") {
+      const etapa = DriveJogador.etapaEntrada;
+      const erro = etapa === "erro";
+      const aguarde = etapa === "carregando" || etapa === "entrando";
+      p.innerHTML = `<section class="mi-login" aria-labelledby="mi-login-titulo">
+        <h1 id="mi-login-titulo">Entre na sua aldeia</h1>
+        <p>Use sua conta Google para recuperar seu progresso e guardar seus troféus.</p>
+        <p class="mi-login-status" role="status"${etapa === "pedir" ? " hidden" : ""}>${esc(DriveJogador.status || "Verificando sua sessão…")}</p>
+        ${botao("login-google", erro ? "Tentar com Google novamente" : "Continuar com Google", aguarde ? "disabled" : "autofocus")}
+        ${erro ? '<button type="button" class="mi-login-sem-conta" data-mi="login-sem-conta">Continuar sem Google</button>' : ""}
+      </section>`;
+    } else if (tela === "principal") {
       if (!noJogo) info = typeof Salvar !== "undefined" ? await Salvar.info() : null;
       const compativel = info && info.compativel !== false;
       const avisoVersao = info && !compativel ? `<p class="mi-aviso" role="status">Há uma partida salva da versão <b>${esc(info.versao || "desconhecida")}</b>. Ela não pode ser continuada nesta versão (<b>${esc(info.versaoAtual || VERSAO_JOGO)}</b>). O save foi preservado.</p>` : "";
@@ -31972,7 +32011,11 @@ const MenuInicial = (() => {
     else if (orig.checked !== el.checked) { orig.checked = el.checked; orig.dispatchEvent(new Event("change", { bubbles: true })); orig.dispatchEvent(new Event("input", { bubbles: true })); }
   }
   async function acao(id) {
-    if (id === "google-entrar") return DriveJogador.entrar();
+    if (tela === "login") {
+      if (id === "login-google") return DriveJogador.entrar();
+      if (id === "login-sem-conta" && DriveJogador.etapaEntrada === "erro") { tela = "principal"; return render(); }
+      return;
+    }
     if (id === "mp" || id === "campeonato-jogar" || id.startsWith("mp-")) {
       mostrarCampeonato(false);
       return Multijogador.acao(id === "campeonato-jogar" ? "mp" : id, $("#mi-painel"));
@@ -32019,7 +32062,11 @@ const MenuInicial = (() => {
   // ------------------------------------------------------------ abrir / fechar
   function abrir(dentroDoJogo = false) {
     montar(); if (!raiz) return;
-    noJogo = dentroDoJogo; tela = "principal"; aberto = true;
+    noJogo = dentroDoJogo; aberto = true;
+    const partidaOnline = typeof Rede !== "undefined" && Rede.salaDaURL?.();
+    const pedirLogin = !noJogo && !partidaOnline && typeof DriveJogador !== "undefined" &&
+      !["pronto", "indisponivel"].includes(DriveJogador.etapaEntrada);
+    tela = pedirLogin ? "login" : "principal";
     raiz.classList.toggle("mi-no-jogo", noJogo); raiz.hidden = false;
     if (typeof paused !== "undefined") { pausadoAntes = paused; paused = true; }
     if (typeof gameClock !== "undefined") gameClock.reset(performance.now());
@@ -32118,6 +32165,12 @@ const CSS_MENU = `
 .mi-ck input{width:22px;height:22px;accent-color:#e2a033}
 .mi-sl span{flex:0 0 110px}.mi-sl input{flex:1;accent-color:#e2a033}.mi-sl b{width:34px;text-align:right;font:13px "Tiny5",monospace}
 .mi-nota{margin:0;font-size:13px;color:#c9b98f}
+.mi-login{display:grid;gap:12px;padding:clamp(16px,4vw,28px);border:1px solid #737982;border-radius:12px;background:linear-gradient(155deg,#292e36,#14171b);box-shadow:0 12px 32px #0009;text-align:center;color:#f3f4f6}
+.mi-login h1{margin:0;font:700 clamp(19px,5vw,24px)/1.2 Cinzel,serif}
+.mi-login p{margin:0;line-height:1.35;color:#d7dbe0}
+.mi-login .mi-b{font:700 16px/1.3 "Alegreya Sans",system-ui,sans-serif;letter-spacing:0}
+.mi-login .mi-b:disabled{cursor:wait;opacity:.65;transform:none}
+.mi-login-sem-conta{justify-self:center;min-height:44px;padding:4px 12px;border:0;background:transparent;color:#e0e4ec;text-decoration:underline;cursor:pointer}
 .mi-rodape{position:absolute;left:0;right:0;bottom:10px;z-index:3;display:flex;justify-content:center;gap:8px;font:12px "Tiny5",monospace;letter-spacing:1px;color:#f6e7c4;text-shadow:1px 1px 0 #000;opacity:.85}
 #mi-salvo{position:fixed;right:14px;bottom:14px;z-index:4000;padding:8px 12px;background:#2b2036;color:#ffe9a8;border:2px solid #e7b04a;border-radius:4px;font:13px "Tiny5",monospace;opacity:0;transform:translateY(8px);transition:.3s;pointer-events:none}
 #mi-salvo.on{opacity:1;transform:none}

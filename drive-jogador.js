@@ -6,7 +6,7 @@ const DriveJogador = (() => {
   const upload = "https://www.googleapis.com/upload/drive/v3";
   let idCliente = "", credencial = null, tokenClient, carregandoGoogle, fila, copias = [], recibo = null;
   const chaveRanking = "aldeia-ranking-sessao";
-  let estado = "", permitido = false, ranking = null, reciboRanking = null;
+  let estado = "", etapaEntrada = "carregando", permitido = false, ranking = null, reciboRanking = null;
   // A navegação do saguão até a partida reaproveita a sessão já verificada.
   try {
     const auth = JSON.parse(sessionStorage.getItem(sessao));
@@ -43,8 +43,9 @@ const DriveJogador = (() => {
       else sessionStorage.removeItem(sessao);
     } catch (e) { /* o acesso fica nesta página */ }
   }
-  function avisar(texto) {
+  function avisar(texto, etapa = etapaEntrada) {
     estado = texto;
+    etapaEntrada = etapa;
     globalThis.dispatchEvent?.(new Event("aldeia-drive-status"));
   }
   function vinculo() {
@@ -63,12 +64,12 @@ const DriveJogador = (() => {
   async function requisitar(url, options = {}) {
     if (!credencial || Date.now() >= credencial.expira) {
       credencial = null; permitido = false; guardarSessao();
-      throw Error("O acesso ao Drive expirou. Entre com Google novamente.");
+      throw Error("O acesso ao Drive expirou. Reabra o jogo para conectar sua conta.");
     }
     const res = await fetch(url, { signal: globalThis.AbortSignal?.timeout?.(15000), ...options, headers: { ...options.headers, Authorization: "Bearer " + credencial.token } });
     if (res.status === 401) {
       credencial = null; permitido = false; guardarSessao();
-      throw Error("O acesso ao Drive expirou. Entre com Google novamente.");
+      throw Error("O acesso ao Drive expirou. Reabra o jogo para conectar sua conta.");
     }
     if (!res.ok) throw Error("O Drive retornou " + res.status + ".");
     const texto = await res.text();
@@ -163,62 +164,86 @@ const DriveJogador = (() => {
       permitido = true;
       guardarSessao();
       globalThis.dispatchEvent?.(new Event("aldeia-ranking-vinculado"));
+      avisar("Conta Google conectada.", "pronto");
       await sincronizar();
+      return true;
     } catch (e) {
-      credencial = null; permitido = false; guardarSessao(); avisar(e.message);
+      credencial = null; permitido = false; guardarSessao(); avisar(e.message, "erro");
+      return false;
     }
   }
   function prepararGoogle() {
     return carregandoGoogle ||= new Promise((resolve, reject) => {
       const script = document.createElement("script");
       script.src = "https://accounts.google.com/gsi/client";
+      const falhar = () => {
+        clearTimeout(prazo);
+        script.remove();
+        reject(Error("Não foi possível carregar o login Google."));
+      };
+      const prazo = setTimeout(falhar, 8_000);
       script.onload = () => {
+        clearTimeout(prazo);
         try {
           tokenClient = google.accounts.oauth2.initTokenClient({ client_id: idCliente,
             scope: "openid https://www.googleapis.com/auth/drive.appdata",
             callback: t => {
               if (t.error || !google.accounts.oauth2.hasGrantedAllScopes(t, "https://www.googleapis.com/auth/drive.appdata")) {
-                avisar("O acesso ao Drive não foi autorizado."); return;
+                avisar("O acesso ao Google Drive não foi autorizado.", "erro"); return;
               }
+              avisar("Recuperando seu progresso…", "entrando");
               usarToken(t);
             },
-            error_callback: () => avisar("O login Google foi interrompido.")
+            error_callback: () => avisar("O login Google foi interrompido. Tente novamente.", "erro")
           });
           resolve();
-        } catch (e) { reject(e); }
+        } catch { falhar(); }
       };
-      script.onerror = () => { carregandoGoogle = null; reject(Error("Não foi possível carregar o login Google.")); };
+      script.onerror = falhar;
       document.head.append(script);
+    }).catch(erro => {
+      carregandoGoogle = null;
+      throw erro;
     });
+  }
+  async function prepararEntrada() {
+    avisar("Carregando login Google…", "carregando");
+    try {
+      await prepararGoogle();
+      avisar("", "pedir");
+    } catch (e) { avisar(e.message, "erro"); }
   }
   async function iniciar() {
     try {
-      const resposta = await fetch("/google-config", { cache: "no-store" });
-      if (!resposta.ok) return;
-      const dados = await resposta.json();
-      if (!/^[a-zA-Z0-9.-]+\.apps\.googleusercontent\.com$/.test(dados.clientId || "")) return;
+      const resposta = await fetch("/google-config", { cache: "no-store", signal: globalThis.AbortSignal?.timeout?.(7_000) });
+      const dados = resposta.ok ? await resposta.json() : null;
+      if (!/^[a-zA-Z0-9.-]+\.apps\.googleusercontent\.com$/.test(dados?.clientId || "")) {
+        avisar("", "indisponivel"); return;
+      }
       idCliente = dados.clientId;
       try { credencial = JSON.parse(sessionStorage.getItem(sessao)); } catch (e) { /* pede login */ }
       if (credencial?.token && credencial.expira > Date.now()) {
-        await usarToken({ access_token: credencial.token, expires_in: (credencial.expira - Date.now() + 30_000) / 1000 });
-      } else {
-        credencial = null; guardarSessao();
-        await prepararGoogle();
-        avisar("Entre com Google para recuperar seus dados do Drive.");
+        avisar("Recuperando seu progresso…", "entrando");
+        if (await usarToken({ access_token: credencial.token, expires_in: (credencial.expira - Date.now() + 30_000) / 1000 })) return;
       }
-    } catch (e) { avisar(e.message); }
+      credencial = null; guardarSessao();
+      await prepararEntrada();
+    } catch { avisar("", "indisponivel"); }
   }
   function entrar() {
-    if (tokenClient) { tokenClient.requestAccessToken({ prompt: vinculo() ? "" : "consent" }); return; }
-    prepararGoogle().then(() => avisar("Toque em Entrar com Google para continuar."), e => avisar(e.message));
+    if (etapaEntrada !== "pedir" && etapaEntrada !== "erro") return;
+    if (!tokenClient) return prepararEntrada();
+    avisar("Aguardando confirmação do Google…", "entrando");
+    try { tokenClient.requestAccessToken({ prompt: vinculo() ? "" : "consent" }); }
+    catch { avisar("Não foi possível abrir o login Google. Tente novamente.", "erro"); }
   }
   if (typeof document !== "undefined") {
-    addEventListener("load", iniciar);
+    addEventListener("DOMContentLoaded", iniciar, { once: true });
     addEventListener("save-local-atualizado", sincronizar);
     setInterval(sincronizar, 60_000);
   }
-  return { entrar, sincronizar, get configurado() { return Boolean(idCliente); }, get ativo() { return permitido && Boolean(credencial); },
-    get status() { return estado; }, get recibo() { return recibo; },
+  return { entrar, sincronizar, get ativo() { return permitido && Boolean(credencial); },
+    get etapaEntrada() { return etapaEntrada; }, get status() { return estado; }, get recibo() { return recibo; },
     get ticketRanking() { return ranking?.ticket; }, get reciboRanking() { return reciboRanking; }, guardarTrofeus,
     receberRecibo(valor) { recibo = valor; } };
 })();

@@ -288,18 +288,27 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
     (sala.resultados ||= new Map()).set(jogador.numero, { vencedor: m.vencedor, passo: m.passo, h: m.h });
     const outro = sala.resultados.get(jogador.numero === 1 ? 2 : 1);
     if (!outro || outro.vencedor !== m.vencedor || outro.passo !== m.passo || outro.h !== m.h) return;
+    const rei = sala.jogadores.find(j => j.numero === m.vencedor);
+    gravarResultado(sala, rei, sala.rodadaCampeonato);
+    anotar(sala, "vitória confirmada", "jogador", rei.numero, "passo", m.passo);
+    avisarSaguao();
+  }
+
+  function gravarResultado(sala, rei, rodada) {
+    if (!rei || !sala.valeTrofeu || sala.resultadoConfirmado) {
+      armazenamento.salvar(sala);
+      return null;
+    }
     sala.valeTrofeu = false;
     sala.resultadoConfirmado = true;
-    const rei = sala.jogadores.find(j => j.numero === m.vencedor);
     const antes = ranking.casas(rei.contaRanking), kitsAntes = ranking.kits(rei.contaRanking);
-    const recibo = ranking.vitoria(rei.contaRanking, rei.nome, sala.rodadaCampeonato);
+    const recibo = ranking.vitoria(rei.contaRanking, rei.nome, rodada);
     armazenamento.salvar(sala);
     const premio = ranking.casas(rei.contaRanking) - antes;
-    anotar(sala, "vitória confirmada", "jogador", rei.numero, "passo", m.passo);
     const bonus = Object.entries(ranking.kits(rei.contaRanking)).filter(([id, n]) => n > (kitsAntes[id] || 0))
       .map(([id]) => kits[id].texto);
     if (recibo && rei.ws?.contaRanking === rei.contaRanking) enviar(rei.ws, { t: "trofeu", recibo, premio, bonus });
-    avisarSaguao();
+    return recibo;
   }
 
   function enviarSaldo(ws) {
@@ -411,12 +420,20 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
     sala.pendentes.push({ t: "chamar", m: ordem.m, a: ordem.a, j: jogador.numero }); // o servidor carimba quem mandou: ninguém manda pelo outro
   }
 
+  function marcarDesconectado(sala, jogador) {
+    jogador.ws = null;
+    jogador.naPartida = false;
+    if (jogador.saiuEm != null) return;
+    jogador.saiuEm = Date.now();
+    jogador.ordemSaida = sala.ordemSaida = (sala.ordemSaida || 0) + 1;
+  }
+
   function saiu(ws, motivo) {
     const sala = ws.sala, jogador = ws.jogador;
     if (!sala || !jogador || jogador.ws !== ws) return;
     const estavaNaPartida = jogador.naPartida;
     sala.fluxoDesde = null; sala.rearmouFluxo = false;
-    jogador.ws = null; jogador.naPartida = false; jogador.saiuEm = Date.now();
+    marcarDesconectado(sala, jogador);
     if (estavaNaPartida) {
       anotar(sala, "conexão perdida", "jogador", jogador.numero, "motivo", motivo);
       const recentes = (jogador.quedasRecentes || []).filter(instante => jogador.saiuEm - instante < 60_000);
@@ -589,6 +606,8 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
   }
   function desistir(sala, motivo) {
     if (sala.estado !== "jogando") return;
+    const desconectado = primeiroDesconectado(sala);
+    if (desconectado) return abandonar(sala, desconectado, "conexão perdida durante a recuperação");
     clearTimeout(sala.prazoFoto); sala.esperandoFoto = null;
     sala.estado = "fim"; sala.alinhamento = null; clearInterval(sala.relogio); armazenamento.salvar(sala); anotar(sala, "fim:", motivo);
     avisarSaguao();
@@ -657,7 +676,7 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
       jogador.versaoIncompativel = true;
       if (sala.estado === "jogando") {
         const anterior = jogador.ws;
-        jogador.ws = null; jogador.naPartida = false; jogador.saiuEm = Date.now();
+        marcarDesconectado(sala, jogador);
         if (anterior && anterior !== ws) { try { anterior.close(); } catch (e) { /* socket antigo */ } }
         enviar(ws, { t: "versao", atual: versao });
         paraTodos(sala, { t: "caiu", numero: jogador.numero, motivo: "versao", versaoEsperada: versao, jogadores: resumoSala(sala), esperaMs: ESPERA_VOLTA_MS });
@@ -799,18 +818,26 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
     } else if (livre(ws)) registrarPerfil(ws, m, ws.nome, ws.tempos);
     avisarSaguao();
   }
-  function abandonar(sala, jogador) {
+  function primeiroDesconectado(sala) {
+    return sala.jogadores.filter(j => !j.ws && j.saiuEm != null)
+      .sort((a, b) => a.ordemSaida - b.ordemSaida)[0];
+  }
+
+  function abandonar(sala, jogador, causa = "saída voluntária") {
     if (sala.estado !== "jogando") return;
+    const perdedor = primeiroDesconectado(sala) || jogador;
+    const vencedor = sala.jogadores.find(j => j !== perdedor);
     sala.estado = "fim";
     clearInterval(sala.relogio);
     clearTimeout(sala.prazoFoto);
     sala.esperandoFoto = null;
     sala.alinhamento = null;
     sala.base = null;
-    armazenamento.salvar(sala);
-    anotar(sala, "abandono voluntário", jogador.numero);
+    const recibo = gravarResultado(sala, vencedor);
+    anotar(sala, "abandono de batalha", "jogador", perdedor.numero, causa);
     avisarSaguao();
-    paraTodos(sala, { t: "fim", motivo: "abandono", perdedor: jogador.numero });
+    paraTodos(sala, { t: "fim", motivo: "abandono", perdedor: perdedor.numero, vencedor: vencedor?.numero,
+      mensagem: recibo ? "Você venceu por abandono de batalha e ganhou 1 troféu." : "O adversário abandonou a batalha." });
   }
   function entrarNoSaguao(ws, nome, dados) {
     if (!ws.idSaguao) { let id; do { id = crypto.randomBytes(4).toString("hex"); } while (saguao.has(id)); ws.idSaguao = id; }
@@ -896,7 +923,7 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
         case "hash": if (sala) receberHash(sala, jogador, m.passo, m.h, m.partes); break;
         case "atividade": registrarAtividade(ws, jogador, m); break;
         case "abandonar": if (sala) abandonar(sala, jogador); break;
-        case "sair": ws.close(); break;
+        case "sair": if (sala) abandonar(sala, jogador); ws.close(); break;
         case "ping": enviar(ws, { t: "pong", hora: m.hora, ate: sala ? sala.turno - 1 : undefined, fluxoTurnos: sala ? falhaNoFluxo(sala) : undefined, jogadores: sala ? resumoSala(sala) : undefined }); break;
         default: enviar(ws, { t: "erro", motivo: "Pedido desconhecido." });
       }
@@ -932,14 +959,18 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
     for (const [cid, c] of convites) if (agora - c.criado > 60_000) { convites.delete(cid); enviar(c.de, { t: "convite-cancelado", cid }); enviar(c.para, { t: "convite-cancelado", cid }); }
     for (const [codigo, sala] of salas) {
       vigiarAlinhamento(sala, agora);
-      if (sala.estado === "jogando" && !sala.recuperacaoAte) for (const j of sala.jogadores) if (!j.ws && j.saiuEm && agora - j.saiuEm > ESPERA_VOLTA_MS && sala.estado !== "fim") {
-        sala.estado = "fim"; clearInterval(sala.relogio); armazenamento.salvar(sala);
-        avisarSaguao();
-        paraTodos(sala, { t: "fim", motivo: "abandono", perdedor: j.numero });
+      const desconectado = sala.estado === "jogando" ? primeiroDesconectado(sala) : null;
+      if (!sala.recuperacaoAte && desconectado && agora - desconectado.saiuEm >= ESPERA_VOLTA_MS) {
+        abandonar(sala, desconectado, "conexão não restabelecida");
       }
       const expirouRecuperacao = sala.recuperacaoAte && agora >= sala.recuperacaoAte;
       if (expirouRecuperacao || (sala.vaziaDesde && agora - sala.vaziaDesde > SALA_VAZIA_MS) || agora - sala.criada > 6 * 3600_000) {
-        if (expirouRecuperacao) paraTodos(sala, { t: "fim", motivo: "conexao", mensagem: "A retomada expirou antes de os dois jogadores retornarem." });
+        if (expirouRecuperacao && sala.estado === "jogando") {
+          const presentes = sala.jogadores.filter(naPartida);
+          if (sala.turno > 0 && (desconectado || presentes.length === 1)) {
+            abandonar(sala, desconectado || sala.jogadores.find(j => j !== presentes[0]), "retomada expirada");
+          } else paraTodos(sala, { t: "fim", motivo: "conexao", mensagem: "A retomada expirou antes de os dois jogadores retornarem." });
+        }
         clearInterval(sala.relogio); clearTimeout(sala.prazoFoto);
         armazenamento.remover(codigo); salas.delete(codigo); avisarSaguao(); registrar("sala removida", codigo);
       }

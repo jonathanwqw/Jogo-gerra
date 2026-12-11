@@ -219,6 +219,36 @@ test("sala real confirma uma vitória uma vez e atualiza o ranking do saguão", 
     await rei.esperar("bau-campeonato", m => m.casas === 1);
     for (const j of [rei, rival]) j.mandar({ t: "casa-colocada", id: casa.id, colocada: false });
     await rei.esperar("casa-campeonato-aviso", m => /voltou ao baú/.test(m.mensagem));
+
+    const [menuA, menuB] = await Promise.all([conectar(), conectar()]);
+    menuA.mandar({ t: "criar", nome: "Rei A" });
+    const abandonoA = await menuA.esperar("sala");
+    menuB.mandar({ t: "entrar", codigo: abandonoA.codigo, nome: "Rei B" });
+    const abandonoB = await menuB.esperar("sala");
+    menuA.mandar({ t: "pronto" });
+    menuB.mandar({ t: "pronto" });
+    await menuA.esperar("comecar");
+    const [sainte, vencedor] = await Promise.all([conectar(), conectar()]);
+    sainte.mandar({ t: "voltar", codigo: abandonoA.codigo, chave: abandonoA.chave, ticketRanking: contaA });
+    vencedor.mandar({ t: "voltar", codigo: abandonoB.codigo, chave: abandonoB.chave, ticketRanking: contaB });
+    for (const j of [sainte, vencedor]) {
+      const pedido = await j.esperar("alinhar");
+      j.mandar({ t: "alinhado", alinhamento: pedido.alinhamento, passo: 0, h: "inicio" });
+    }
+    await vencedor.esperar("turno");
+    sainte.mandar({ t: "abandonar" });
+    sainte.mandar({ t: "abandonar" });
+    const fim = await vencedor.esperar("fim");
+    assert.equal(fim.motivo, "abandono");
+    assert.equal(fim.vencedor, 2);
+    assert.equal(fim.perdedor, 1);
+    const trofeuAbandono = await vencedor.esperar("trofeu");
+    assert.equal(trofeuAbandono.recibo.trofeus, 6);
+    assert.equal(trofeuAbandono.premio, 0);
+    assert.deepEqual(trofeuAbandono.recibo.premio.vitorias, recibo.premio.vitorias);
+    await observador.esperar("ranking", m => m.jogadores[0]?.trofeus === 6);
+    assert.equal(vencedor.mensagens.filter(m => m.t === "trofeu").length, 1);
+    assert.equal(sainte.mensagens.some(m => m.t === "trofeu"), false);
   } finally {
     for (const ws of abertas) ws.terminate();
     await srv.fechar();

@@ -382,6 +382,22 @@ test('presença: os dois recebem os mesmos lugares e volta normal dispensa nova 
   f.tick();assert.equal(f.room.turno,2);
  }finally{await f.close();}
 });
+test('abandono por desconexão atribui derrota a quem caiu primeiro',async()=>{
+ const f=serverFixture();try{
+  f.reconnect(1);f.reconnect(2);
+  for(const player of [f.one,f.two])f.send(player,{t:'alinhado',passo:0,h:'igual'});
+  f.tick();assert.equal(f.room.turno,1);
+  f.adiantar(1);
+  f.two.close();
+  f.one.close();
+  f.tick(15_000);assert.equal(f.room.estado,'jogando');
+  f.adiantar(300_000);f.tick(15_000);
+  assert.equal(f.room.estado,'fim');
+  assert(f.room.diario.some(l=>l.includes('abandono de batalha jogador 2 conexão não restabelecida')));
+  f.tick(15_000);
+  assert.equal(f.room.diario.filter(l=>l.includes('abandono de batalha')).length,1);
+ }finally{await f.close();}
+});
 test('heartbeat remove um socket que parece aberto mas deixou de responder',async()=>{
  const f=serverFixture();try{
   f.reconnect(1);f.reconnect(2);

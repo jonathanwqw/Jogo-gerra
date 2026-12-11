@@ -23,6 +23,15 @@ const Rede = (() => {
   const urlHttp = rota => (urlBase || "") + "/" + rota;
   const versaoLocal = () => typeof VERSAO_REDE !== "undefined" ? VERSAO_REDE : (typeof VERSAO_JOGO !== "undefined" ? VERSAO_JOGO : null);
   let perfilLocal;
+  const chaveTrofeusVisitante = () => "aldeia-trofeus-visitante:" + perfilLocal;
+  function lerTrofeusVisitante() {
+    try { return JSON.parse(localStorage.getItem(chaveTrofeusVisitante())) || undefined; } catch { return undefined; }
+  }
+  function guardarTrofeusVisitante(recibo) {
+    if (!perfilLocal || !Number.isSafeInteger(recibo?.trofeus) || recibo.trofeus <= (lerTrofeusVisitante()?.trofeus || 0) ||
+        !/^[a-f0-9]{64}$/.test(recibo.assinatura || "")) return;
+    try { localStorage.setItem(chaveTrofeusVisitante(), JSON.stringify(recibo)); } catch { /* saldo continua no servidor */ }
+  }
   function perfilPresenca() {
     if (!perfilLocal) {
       try { perfilLocal = localStorage.getItem("aldeia-perfil-presenca"); } catch (e) { /* sessão sem armazenamento */ }
@@ -38,7 +47,7 @@ const Rede = (() => {
     }
     const drive = typeof DriveJogador !== "undefined" && DriveJogador.ativo ? DriveJogador : null;
     const jogador = typeof DriveJogador !== "undefined" ? DriveJogador : null;
-    return { perfil: perfilLocal, bandeira, backupDrive: Boolean(drive), recibo: drive?.recibo,
+    return { perfil: perfilLocal, bandeira, backupDrive: Boolean(drive), recibo: drive?.recibo, reciboVisitante: lerTrofeusVisitante(),
       ticketRanking: jogador?.ticketRanking, reciboRanking: jogador?.reciboRanking };
   }
   function conectar(url = urlPadrao(), eventos = {}) {
@@ -371,8 +380,9 @@ const Rede = (() => {
         switch (m.t) {
           case "copia-trofeus": case "trofeu":
             if (typeof DriveJogador !== "undefined") DriveJogador.guardarTrofeus(m.recibo);
-            if (m.t === "trofeu") { info.ganhouTrofeu = true; info.casasGanhas = m.premio || 0; info.kitsGanhos = m.bonus || []; }
+            if (m.t === "trofeu") { info.ganhouTrofeu = m.quantidade === 2 ? 2 : 1; info.casasGanhas = m.premio || 0; info.kitsGanhos = m.bonus || []; }
             break;
+          case "copia-trofeus-visitante": guardarTrofeusVisitante(m.recibo); break;
           case "chat-historico": info.chat = m.mensagens || []; break;
           case "chat": info.chat = [...info.chat.slice(-39), m.mensagem]; break;
           case "bau-campeonato":
@@ -443,7 +453,10 @@ const Rede = (() => {
             if (typeof Multijogador !== "undefined") Multijogador.dessinc = false;
             break;
           case "fim":
-            if (m.motivo === "abandono" && m.perdedor === info.voce) m.mensagem = "Você abandonou a partida.";
+            if (m.motivo === "abandono") {
+              if (m.perdedor === info.voce) m.mensagem = "Você abandonou a partida.";
+              else if (m.trofeus === 1 || m.trofeus === 2) info.trofeusAbandono = m.trofeus;
+            }
             encerrar(m);
             resolverAbandono?.(true);
             break;
@@ -480,8 +493,8 @@ const Rede = (() => {
       ola: nome => mandar({ t: "ola", nome, ...perfilPresenca(), versao: versaoLocal() }),
       convidar: id => mandar({ t: "convidar", para: id }),
       responder: (cid, aceito) => mandar({ t: "responder", cid, aceito }),
-      criar: nome => mandar({ t: "criar", nome }),
-      entrar: (codigo, nome) => mandar({ t: "entrar", codigo, nome }),
+      criar: nome => mandar({ t: "criar", nome, ...perfilPresenca() }),
+      entrar: (codigo, nome) => mandar({ t: "entrar", codigo, nome, ...perfilPresenca() }),
       pronto: (sim = true) => mandar({ t: "pronto", pronto: sim }),
       voltar(codigo, chave) {
         const primeira = !voltarPedido;
@@ -657,7 +670,7 @@ if (typeof document !== "undefined" && typeof innerWidth === "number" && typeof 
       if (typeof village === "undefined") return;
       const r = Rede.conectar(undefined, {
         dessincronia: m => { console.error("Dessincronia no passo", m.passo, m.hashes); if (typeof Multijogador !== "undefined") Multijogador.dessinc = true; },
-        fim: m => { if (!m.podeRetomar) try { localStorage.removeItem("aldeia-partida-online"); } catch (e) { /* ok */ } if (typeof showToast === "function") showToast(m.mensagem || (m.motivo === "abandono" ? "O adversário abandonou a partida." : "Fim de partida.")); },
+        fim: m => { if (!m.podeRetomar) try { localStorage.removeItem("aldeia-partida-online"); } catch (e) { /* ok */ } if (!m.trofeus && typeof showToast === "function") showToast(m.mensagem || (m.motivo === "abandono" ? "O adversário abandonou a partida." : "Fim de partida.")); },
         erro: m => typeof showToast === "function" && showToast(m.motivo)
       });
       try { localStorage.setItem("aldeia-partida-online", JSON.stringify({ busca: location.search, codigo: sala.codigo, chave: sala.chave, eu: sala.eu, quando: Date.now() })); } catch (e) { /* sem armazenamento */ } // V185: para voltar pelo link

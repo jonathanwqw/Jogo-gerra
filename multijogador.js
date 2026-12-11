@@ -543,9 +543,13 @@ const Multijogador = (() => {
     if (r?.info?.encerrada) {
       estadoSincronia = "pausada";
       p.interromper();
-      mostrarCarga(1, r.info.motivoFim || "A partida foi interrompida.", "Partida encerrada");
+      const ganhou = Boolean(r.info.trofeusAbandono);
+      const mensagem = r.info.motivoFim || "A partida foi interrompida.";
+      mostrarCarga(1, ganhou ? "" : mensagem, ganhou ? mensagem : "Partida encerrada");
       if (typeof document !== "undefined") {
         const el = telaCarga();
+        el.querySelector(".mp-carga-barra").hidden = ganhou;
+        el.querySelector(".mp-carga-status").hidden = ganhou;
         if (!el.querySelector("[data-mp-fim]")) {
           const b = document.createElement("button"); b.type = "button"; b.className = "mi-b"; b.dataset.mpFim = "1"; b.textContent = "Voltar ao menu";
           b.onclick = () => { r.fechar(); location.href = location.pathname; };
@@ -693,11 +697,11 @@ const Multijogador = (() => {
         if (som && typeof sound !== "undefined") sound.ui(som);
       }
       const resultado = document.getElementById("battle-result");
-      if (resultado && globalThis.salaAtual?.info.ganhouTrofeu && !resultado.querySelector(".mp-trofeu")) {
+      if (resultado && globalThis.salaAtual?.info.ganhouTrofeu && !globalThis.salaAtual.info.trofeusAbandono && !resultado.querySelector(".mp-trofeu")) {
         const trofeu = document.createElement("p");
         trofeu.className = "mp-trofeu";
-        const { casasGanhas, kitsGanhos } = globalThis.salaAtual.info;
-        trofeu.textContent = ["🏆 +1 troféu", casasGanhas ? "+" + casasGanhas + " casas" : "", ...(kitsGanhos || [])].filter(Boolean).join(" · ");
+        const { ganhouTrofeu, casasGanhas, kitsGanhos } = globalThis.salaAtual.info;
+        trofeu.textContent = [`🏆 +${ganhouTrofeu} ${ganhouTrofeu === 1 ? "troféu" : "troféus"}`, casasGanhas ? "+" + casasGanhas + " casas" : "", ...(kitsGanhos || [])].filter(Boolean).join(" · ");
         resultado.insertBefore(trofeu, resultado.querySelector("button"));
       }
       if (wifi.dataset.estado !== estadoSincronia) {

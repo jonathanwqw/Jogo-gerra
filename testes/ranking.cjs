@@ -220,35 +220,67 @@ test("sala real confirma uma vitória uma vez e atualiza o ranking do saguão", 
     for (const j of [rei, rival]) j.mandar({ t: "casa-colocada", id: casa.id, colocada: false });
     await rei.esperar("casa-campeonato-aviso", m => /voltou ao baú/.test(m.mensagem));
 
-    const [menuA, menuB] = await Promise.all([conectar(), conectar()]);
-    menuA.mandar({ t: "criar", nome: "Rei A" });
-    const abandonoA = await menuA.esperar("sala");
-    menuB.mandar({ t: "entrar", codigo: abandonoA.codigo, nome: "Rei B" });
-    const abandonoB = await menuB.esperar("sala");
-    menuA.mandar({ t: "pronto" });
-    menuB.mandar({ t: "pronto" });
-    await menuA.esperar("comecar");
-    const [sainte, vencedor] = await Promise.all([conectar(), conectar()]);
-    sainte.mandar({ t: "voltar", codigo: abandonoA.codigo, chave: abandonoA.chave, ticketRanking: contaA });
-    vencedor.mandar({ t: "voltar", codigo: abandonoB.codigo, chave: abandonoB.chave, ticketRanking: contaB });
-    for (const j of [sainte, vencedor]) {
-      const pedido = await j.esperar("alinhar");
-      j.mandar({ t: "alinhado", alinhamento: pedido.alinhamento, passo: 0, h: "inicio" });
+    async function abrirAbandono(dadosA, dadosB, jogar = false) {
+      const [menuA, menuB] = await Promise.all([conectar(), conectar()]);
+      menuA.mandar({ t: "criar", nome: "Rei A", ...dadosA });
+      const lugarA = await menuA.esperar("sala");
+      menuB.mandar({ t: "entrar", codigo: lugarA.codigo, nome: dadosB.ticketRanking ? "Rei B" : "Visitante", ...dadosB });
+      const lugarB = await menuB.esperar("sala");
+      menuA.mandar({ t: "pronto" }); menuB.mandar({ t: "pronto" });
+      await menuA.esperar("comecar");
+      if (!jogar) return { sainte: menuA, vencedor: menuB, lugarB };
+      const [sainte, vencedor] = await Promise.all([conectar(), conectar()]);
+      sainte.mandar({ t: "voltar", codigo: lugarA.codigo, chave: lugarA.chave, ...dadosA });
+      vencedor.mandar({ t: "voltar", codigo: lugarB.codigo, chave: lugarB.chave, ...dadosB });
+      for (const j of [sainte, vencedor]) {
+        const pedido = await j.esperar("alinhar");
+        j.mandar({ t: "alinhado", alinhamento: pedido.alinhamento, passo: 0, h: "inicio" });
+      }
+      await vencedor.esperar("turno");
+      return { sainte, vencedor, lugarB };
     }
-    await vencedor.esperar("turno");
+    const { sainte, vencedor } = await abrirAbandono({ perfil: "1".repeat(32) }, { ticketRanking: contaB });
     sainte.mandar({ t: "abandonar" });
     sainte.mandar({ t: "abandonar" });
     const fim = await vencedor.esperar("fim");
     assert.equal(fim.motivo, "abandono");
     assert.equal(fim.vencedor, 2);
     assert.equal(fim.perdedor, 1);
+    assert.equal(fim.mensagem, "Você ganhou 1 troféu.");
     const trofeuAbandono = await vencedor.esperar("trofeu");
     assert.equal(trofeuAbandono.recibo.trofeus, 6);
-    assert.equal(trofeuAbandono.premio, 0);
+    assert.equal(trofeuAbandono.quantidade, 1);
     assert.deepEqual(trofeuAbandono.recibo.premio.vitorias, recibo.premio.vitorias);
     await observador.esperar("ranking", m => m.jogadores[0]?.trofeus === 6);
     assert.equal(vencedor.mensagens.filter(m => m.t === "trofeu").length, 1);
-    assert.equal(sainte.mensagens.some(m => m.t === "trofeu"), false);
+    assert.equal((await sainte.esperar("fim")).trofeus, undefined);
+
+    const partida = await abrirAbandono({ ticketRanking: contaA }, { ticketRanking: contaB }, true);
+    srv.salas.get(partida.lugarB.codigo).turno = 1200;
+    partida.sainte.mandar({ t: "sair" });
+    assert.equal((await partida.vencedor.esperar("fim")).mensagem, "Você ganhou 2 troféus.");
+    assert.equal((await partida.vencedor.esperar("trofeu")).recibo.trofeus, 8);
+
+    const dadosVisitante = { perfil: "2".repeat(32) };
+    const casual = await abrirAbandono({ perfil: "3".repeat(32) }, dadosVisitante);
+    casual.sainte.mandar({ t: "abandonar" });
+    assert.equal((await casual.vencedor.esperar("fim")).mensagem, "Você ganhou 1 troféu.");
+    const copiaVisitante = (await casual.vencedor.esperar("copia-trofeus-visitante")).recibo;
+    assert.equal(copiaVisitante.trofeus, 1);
+    const voltaVisitante = await conectar();
+    voltaVisitante.mandar({ t: "voltar", codigo: casual.lugarB.codigo, chave: casual.lugarB.chave, ...dadosVisitante });
+    assert.equal((await voltaVisitante.esperar("fim")).trofeus, 1);
+    assert.deepEqual((await voltaVisitante.esperar("copia-trofeus-visitante")).recibo, copiaVisitante);
+    const novaInstancia = criarRanking(null, "teste", () => {});
+    assert.equal(novaInstancia.recuperar(novaInstancia.visitante(dadosVisitante.perfil), copiaVisitante, "Visitante"), true);
+    assert.equal(novaInstancia.recuperar(novaInstancia.visitante("4".repeat(32)), copiaVisitante, "Outra pessoa"), false);
+    assert.deepEqual(novaInstancia.tabela(), []);
+
+    const mesmaConta = await abrirAbandono({ ticketRanking: contaA, perfil: "5".repeat(32) }, { ticketRanking: contaA, perfil: "6".repeat(32) });
+    mesmaConta.sainte.mandar({ t: "abandonar" });
+    assert.equal((await mesmaConta.vencedor.esperar("fim")).trofeus, 1);
+    assert.equal((await mesmaConta.vencedor.esperar("copia-trofeus-visitante")).recibo.trofeus, 1);
+    assert.equal(mesmaConta.vencedor.mensagens.some(m => m.t === "trofeu"), false);
   } finally {
     for (const ws of abertas) ws.terminate();
     await srv.fechar();

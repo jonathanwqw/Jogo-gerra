@@ -45,8 +45,8 @@ function armazenamentoDeSalas(diretorio, versao, registrar) {
       }
       const novaBase = base ? { turno: base.turno, passo: base.passo, numero: base.numero } : null;
       if (base && base !== sala.base) escreverAtomico(path.join(pasta, "base-" + base.passo + ".gz"), base.dados);
-      const jogadores = sala.jogadores.map(({ numero, nome, chave, contaRanking, idVisivel, pronto, tempos, bandeira }) =>
-        ({ numero, nome, chave, contaRanking, idVisivel, pronto, tempos, bandeira })).sort((a, b) => a.numero - b.numero);
+      const jogadores = sala.jogadores.map(({ numero, nome, chave, contaRanking, contaVisitante, idVisivel, pronto, tempos, bandeira }) =>
+        ({ numero, nome, chave, contaRanking, contaVisitante, idVisivel, pronto, tempos, bandeira })).sort((a, b) => a.numero - b.numero);
       escreverAtomico(path.join(pasta, "sala.json"), JSON.stringify({
         formato: 1, versao, estado: sala.estado, criada: sala.criada, semente: sala.semente,
         jogadores, base: novaBase, resultadoConfirmado: Boolean(sala.resultadoConfirmado)

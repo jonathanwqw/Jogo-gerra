@@ -20,6 +20,9 @@ function criarRanking(arquivo, segredo, registrar, agora = Date.now) {
   const perfis = new Map();
   let revisao = 0;
   const contaValida = x => typeof x === "string" && /^[a-f0-9]{64}$/.test(x);
+  const jogadorValido = x => contaValida(x) || (typeof x === "string" && /^visitante:[a-f0-9]{64}$/.test(x));
+  const visitante = perfil => typeof perfil === "string" && /^[a-f0-9]{32}$/.test(perfil)
+    ? "visitante:" + crypto.createHash("sha256").update("aldeia-visitante:" + perfil).digest("hex") : null;
   const totalValido = x => Number.isSafeInteger(x) && x > 0;
   const contar = x => Number.isSafeInteger(x) && x >= 0 ? x : 0;
   const rodadasValidas = xs => [...new Set(Array.isArray(xs) ? xs.filter(fasesDaRodada).slice(-45) : [])].sort();
@@ -52,7 +55,7 @@ function criarRanking(arquivo, segredo, registrar, agora = Date.now) {
   if (arquivo && fs.existsSync(arquivo)) {
     try {
       for (const [conta, dado] of JSON.parse(fs.readFileSync(arquivo, "utf8"))) {
-        if (contaValida(conta) && totalValido(dado?.trofeus)) perfis.set(conta, { nome: nomePublico(dado.nome), trofeus: dado.trofeus, ...normalizar(dado) });
+        if (jogadorValido(conta) && totalValido(dado?.trofeus)) perfis.set(conta, { nome: nomePublico(dado.nome), trofeus: dado.trofeus, ...normalizar(dado) });
       }
     } catch (erro) { registrar("ranking indisponível", erro.message); }
   }
@@ -94,7 +97,7 @@ function criarRanking(arquivo, segredo, registrar, agora = Date.now) {
   }
   function recuperar(conta, reciboRecebido, nome) {
     const total = reciboRecebido?.trofeus;
-    if (!contaValida(conta) || !totalValido(total) || !conferir("trofeus", conta + ":" + total, reciboRecebido.assinatura)) return false;
+    if (!jogadorValido(conta) || !totalValido(total) || !conferir("trofeus", conta + ":" + total, reciboRecebido.assinatura)) return false;
     const anterior = perfis.get(conta);
     const atual = normalizar(anterior), novo = normalizar(reciboRecebido.premio);
     const { rodadas, usadas, estornos, vitorias } = novo;
@@ -122,15 +125,15 @@ function criarRanking(arquivo, segredo, registrar, agora = Date.now) {
     salvar();
     return true;
   }
-  function vitoria(conta, nome, rodada) {
-    if (!segredo || !contaValida(conta)) return null;
+  function vitoria(conta, nome, rodada, quantidade = 1) {
+    if (!segredo || !jogadorValido(conta) || (quantidade !== 1 && quantidade !== 2)) return null;
     const anterior = perfis.get(conta), premio = normalizar(anterior);
     const fases = fasesDaRodada(rodada);
     if (fases) {
       premio.vitorias = normalizarVitorias({ ...premio.vitorias, [rodada]: (premio.vitorias[rodada] || 0) + 1 });
       if (premio.vitorias[rodada] >= fases[0].vitorias) premio.rodadas = rodadasValidas([...premio.rodadas, rodada]);
     }
-    perfis.set(conta, { nome: nomePublico(nome), trofeus: (anterior?.trofeus || 0) + 1, ...premio });
+    perfis.set(conta, { nome: nomePublico(nome), trofeus: (anterior?.trofeus || 0) + quantidade, ...premio });
     salvar();
     return recibo(conta);
   }
@@ -157,9 +160,10 @@ function criarRanking(arquivo, segredo, registrar, agora = Date.now) {
     salvar();
   }
   function tabela() {
-    return [...perfis].sort(([idA, a], [idB, b]) => b.trofeus - a.trofeus || a.nome.localeCompare(b.nome, "pt-BR") || idA.localeCompare(idB));
+    return [...perfis].filter(([id]) => contaValida(id))
+      .sort(([idA, a], [idB, b]) => b.trofeus - a.trofeus || a.nome.localeCompare(b.nome, "pt-BR") || idA.localeCompare(idB));
   }
-  return { sessao, autenticar, recuperar, recibo, vitoria, tabela, gastarCasa, estornarCasa, gastarKit, devolverKit, kits: conta => saldoKits(perfis.get(conta)), casas: conta => Math.max(0, saldo(perfis.get(conta))), ativo: Boolean(segredo), get revisao() { return revisao; } };
+  return { sessao, autenticar, visitante, recuperar, recibo, vitoria, tabela, gastarCasa, estornarCasa, gastarKit, devolverKit, kits: conta => saldoKits(perfis.get(conta)), casas: conta => Math.max(0, saldo(perfis.get(conta))), ativo: Boolean(segredo), get revisao() { return revisao; } };
 }
 
 module.exports = { criarRanking, verificarContaGoogle };

@@ -148,19 +148,21 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
     }));
   }
 
-  function criarSala(ws, nome) {
+  function criarSala(ws, nome, dados) {
     const sala = { codigo: novoCodigo(), semente: crypto.randomInt(1, 2 ** 31), jogadores: [], estado: "esperando", turno: 0, pendentes: [], historico: [],
       hashes: new Map(), relogio: null, criada: Date.now(), vaziaDesde: null };
     salas.set(sala.codigo, sala);
     registrar("sala criada", sala.codigo);
-    return entrarNaSala(ws, sala, nome);
+    return entrarNaSala(ws, sala, nome, dados);
   }
 
-  function entrarNaSala(ws, sala, nome) {
+  function entrarNaSala(ws, sala, nome, dados) {
     if (sala.jogadores.length >= MAX_JOGADORES) return enviar(ws, { t: "erro", motivo: "Sala cheia." });
     if (sala.estado !== "esperando") return enviar(ws, { t: "erro", motivo: "A partida já começou." });
     const usados = new Set(sala.jogadores.map(j => j.numero));
-    const jogador = { numero: [1, 2].find(n => !usados.has(n)), nome: String(nome || "Jogador").slice(0, 20), contaRanking: ws.contaRanking, idVisivel: ws.idSaguao || crypto.randomBytes(8).toString("hex"), tempos: ws.tempos, bandeira: ws.bandeira, ws, pronto: false, chave: crypto.randomBytes(12).toString("hex"), saiuEm: null, ordens: [], versao: ws.versao || null, versaoIncompativel: false };
+    nome = String(nome || "Jogador").slice(0, 20);
+    if (dados?.perfil || dados?.ticketRanking) registrarPerfil(ws, dados, nome, ws.tempos);
+    const jogador = { numero: [1, 2].find(n => !usados.has(n)), nome, contaRanking: ws.contaRanking, contaVisitante: ws.contaVisitante, idVisivel: ws.idSaguao || crypto.randomBytes(8).toString("hex"), tempos: ws.tempos, bandeira: ws.bandeira, ws, pronto: false, chave: crypto.randomBytes(12).toString("hex"), saiuEm: null, ordens: [], versao: ws.versao || null, versaoIncompativel: false };
     sala.jogadores.push(jogador); sala.vaziaDesde = null;
     ws.sala = sala; ws.jogador = jogador;
     enviar(ws, { t: "sala", codigo: sala.codigo, semente: sala.semente, voce: jogador.numero, chave: jogador.chave, jogadores: resumoSala(sala), turnoMs: TURNO_MS });
@@ -320,6 +322,8 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
   }
 
   function enviarSaldo(ws) {
+    const reciboVisitante = ranking.recibo(ws?.contaVisitante);
+    if (reciboVisitante) enviar(ws, { t: "copia-trofeus-visitante", recibo: reciboVisitante });
     const conta = ws?.contaRanking;
     if (!conta) return;
     const recibo = ranking.recibo(conta);
@@ -678,7 +682,14 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
     const sala = salas.get(String(codigo || "").toUpperCase());
     const jogador = sala && sala.jogadores.find(j => j.chave === chave);
     if (!jogador) return enviar(ws, { t: "erro", motivo: "Não foi possível voltar para essa partida." });
-    if (sala.estado === "fim") return enviar(ws, { t: "fim", motivo: "encerrada", mensagem: "Esta partida foi encerrada. Volte ao menu para iniciar outra." });
+    if (sala.estado === "fim") {
+      if (sala.fimAbandono) {
+        registrarPerfil(ws, dados, jogador.nome, jogador.tempos);
+        enviarSaldo(ws);
+        return avisarFimAbandono(sala, jogador, ws);
+      }
+      return enviar(ws, { t: "fim", motivo: "encerrada", mensagem: "Esta partida foi encerrada. Volte ao menu para iniciar outra." });
+    }
     if (versao && versaoCliente && versaoCliente !== versao) {
       if (naPartida(jogador)) return enviar(ws, { t: "versao", atual: versao });
       jogador.versaoIncompativel = true;
@@ -695,7 +706,7 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
     }
     const anterior = jogador.ws, saiuEm = jogador.saiuEm;
     registrarPerfil(ws, dados, jogador.nome, jogador.tempos);
-    if (sala.turno === 0 && ws.contaRanking) jogador.contaRanking = ws.contaRanking;
+    vincularJogador(sala, jogador, ws);
     jogador.bandeira = ws.bandeira || jogador.bandeira;
     avisarSaguao();
     jogador.ws = ws;
@@ -784,13 +795,21 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
     if (recibo) enviar(ws, { t: "copia-presenca", recibo });
   }
   function registrarPerfil(ws, dados, nome, tempos) {
+    let novaConta = false;
+    if (!ws.contaVisitante) {
+      ws.contaVisitante = ranking.visitante(dados.perfil);
+      if (ws.contaVisitante) {
+        ranking.recuperar(ws.contaVisitante, dados.reciboVisitante, nome);
+        novaConta = true;
+      }
+    }
     if (typeof dados.ticketRanking === "string" && dados.ticketRanking !== ws.ticketRanking) {
       const conta = ranking.autenticar(dados.ticketRanking);
       if (conta && (!ws.contaRanking || ws.contaRanking === conta)) {
         ws.ticketRanking = dados.ticketRanking;
         ws.contaRanking = conta;
         ranking.recuperar(conta, dados.reciboRanking, nome);
-        enviarSaldo(ws);
+        novaConta = true;
       }
     }
     const receita = dados.bandeira;
@@ -804,18 +823,27 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
           .map(s => ({ tipo: chave(s.tipo), x: numero(s.x) ?? .5, y: numero(s.y) ?? .5, escala: numero(s.escala) ?? .16 })) : [] };
     }
     presenca.registrarAcesso(ws, dados.perfil, nome, ws.bandeira, tempos);
+    if (novaConta) enviarSaldo(ws);
     if (dados.backupDrive === true && !ws.backupDrive) {
       presenca.recuperar(ws, dados.recibo);
       ws.backupDrive = true;
       entregarCopiaPresenca(ws);
     }
   }
+  function vincularJogador(sala, jogador, ws) {
+    const contaRanking = jogador.contaRanking || ws.contaRanking;
+    const contaVisitante = jogador.contaVisitante || ws.contaVisitante;
+    if (contaRanking === jogador.contaRanking && contaVisitante === jogador.contaVisitante) return;
+    jogador.contaRanking = contaRanking;
+    jogador.contaVisitante = contaVisitante;
+    if (sala.estado === "jogando") armazenamento.salvar(sala);
+  }
   function registrarAtividade(ws, jogador, m) {
     const ler = n => Number.isSafeInteger(n) && n >= 0 ? n : 0;
     ws.tempos = { solo: ler(m.tempos?.solo), online: ler(m.tempos?.online) };
     if (jogador) {
       registrarPerfil(ws, m, jogador.nome, ws.tempos);
-      if (ws.sala?.turno === 0 && ws.contaRanking) jogador.contaRanking = ws.contaRanking;
+      vincularJogador(ws.sala, jogador, ws);
       jogador.tempos = ws.tempos;
       jogador.bandeira = ws.bandeira || jogador.bandeira;
     }
@@ -832,6 +860,28 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
       .sort((a, b) => a.ordemSaida - b.ordemSaida)[0];
   }
 
+  function creditarAbandono(sala, vencedor, perdedor) {
+    if (!vencedor || sala.resultadoConfirmado) return 0;
+    const contaRanking = vencedor.contaRanking === perdedor.contaRanking ? null : vencedor.contaRanking;
+    const conta = contaRanking || vencedor.contaVisitante;
+    if (!conta) return 0;
+    const quantidade = sala.turno >= 1200 && sala.valeTrofeu && contaRanking ? 2 : 1;
+    const recibo = ranking.vitoria(conta, vencedor.nome, undefined, quantidade);
+    if (!recibo) return 0;
+    sala.resultadoConfirmado = true;
+    if (vencedor.ws?.contaRanking === conta) enviar(vencedor.ws, { t: "trofeu", recibo, quantidade });
+    else if (vencedor.ws?.contaVisitante === conta) enviar(vencedor.ws, { t: "copia-trofeus-visitante", recibo });
+    return quantidade;
+  }
+
+  function avisarFimAbandono(sala, jogador, ws = jogador.ws) {
+    const { perdedor, vencedor, trofeus } = sala.fimAbandono;
+    const quantidade = jogador.numero === vencedor ? trofeus : 0;
+    const mensagem = quantidade ? `Você ganhou ${quantidade} ${quantidade === 1 ? "troféu" : "troféus"}.`
+      : jogador.numero === perdedor ? "Você abandonou a partida." : "O adversário abandonou a batalha.";
+    enviar(ws, { t: "fim", motivo: "abandono", perdedor, vencedor, trofeus: quantidade || undefined, mensagem });
+  }
+
   function abandonar(sala, jogador, causa = "saída voluntária") {
     if (sala.estado !== "jogando") return;
     const perdedor = primeiroDesconectado(sala) || jogador;
@@ -842,11 +892,13 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
     sala.esperandoFoto = null;
     sala.alinhamento = null;
     sala.base = null;
-    const recibo = gravarResultado(sala, vencedor);
+    const trofeus = creditarAbandono(sala, vencedor, perdedor);
+    sala.fimAbandono = { perdedor: perdedor.numero, vencedor: vencedor?.numero, trofeus };
+    sala.valeTrofeu = false;
+    armazenamento.salvar(sala);
     anotar(sala, "abandono de batalha", "jogador", perdedor.numero, causa);
     avisarSaguao();
-    paraTodos(sala, { t: "fim", motivo: "abandono", perdedor: perdedor.numero, vencedor: vencedor?.numero,
-      mensagem: recibo ? "Você venceu por abandono de batalha e ganhou 1 troféu." : "O adversário abandonou a batalha." });
+    for (const participante of sala.jogadores) avisarFimAbandono(sala, participante);
   }
   function entrarNoSaguao(ws, nome, dados) {
     if (!ws.idSaguao) { let id; do { id = crypto.randomBytes(4).toString("hex"); } while (saguao.has(id)); ws.idSaguao = id; }
@@ -901,11 +953,11 @@ function criarServidor({ porta = Number(process.env.PORT) || 8080, registrar = c
         case "ola": if (!sala) { if (versao && m.versao && m.versao !== versao) { enviar(ws, { t: "versao", atual: versao }); break; } ws.versao = m.versao || null; entrarNoSaguao(ws, m.nome, m); } break;
         case "convidar": convidar(ws, String(m.para || "")); break;
         case "responder": responder(ws, String(m.cid || ""), m.aceito === true); break;
-        case "criar": if (!sala) { criarSala(ws, m.nome); avisarSaguao(); } break;
+        case "criar": if (!sala) { criarSala(ws, m.nome, m); avisarSaguao(); } break;
         case "entrar": {
           if (sala) break;
           const alvo = salas.get(String(m.codigo || "").toUpperCase().trim());
-          if (!alvo) enviar(ws, { t: "erro", motivo: "Sala não encontrada. Confira o código." }); else { entrarNaSala(ws, alvo, m.nome); avisarSaguao(); }
+          if (!alvo) enviar(ws, { t: "erro", motivo: "Sala não encontrada. Confira o código." }); else { entrarNaSala(ws, alvo, m.nome, m); avisarSaguao(); }
           break;
         }
         case "voltar": if (!sala) voltar(ws, m.codigo, m.chave, m.desde, m.versao, m); break;

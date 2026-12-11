@@ -31586,7 +31586,8 @@ const DriveJogador = (() => {
   const upload = "https://www.googleapis.com/upload/drive/v3";
   let idCliente = "", credencial = null, tokenClient, carregandoGoogle, fila, copias = [], recibo = null;
   const chaveRanking = "aldeia-ranking-sessao";
-  let estado = "", etapaEntrada = "carregando", permitido = false, ranking = null, reciboRanking = null;
+  let estado = "", etapaEntrada = "carregando", contaConfirmada = false, permitido = false, ranking = null, reciboRanking = null;
+  let novaPermissao = false, tentarDriveEm = 0;
   // A navegação do saguão até a partida reaproveita a sessão já verificada.
   try {
     const auth = JSON.parse(sessionStorage.getItem(sessao));
@@ -31641,6 +31642,34 @@ const DriveJogador = (() => {
       return id;
     } catch (e) { throw Error("O navegador não liberou o armazenamento para este perfil."); }
   }
+  async function erro403(res, url) {
+    if (!url.startsWith(api + "/") && !url.startsWith(upload + "/")) {
+      return Error("O Google recusou o acesso à conta (403).");
+    }
+    const resposta = await res.json().catch(() => null);
+    const dados = resposta?.error;
+    const motivos = new Set([dados?.status, ...[dados?.errors, dados?.details].flatMap(lista =>
+      Array.isArray(lista) ? lista.map(item => item?.reason) : [])]);
+    const tem = (...codigos) => codigos.some(codigo => motivos.has(codigo));
+    let mensagem = "O Google Drive recusou o acesso à cópia (403).";
+    if (tem("accessNotConfigured", "SERVICE_DISABLED")) mensagem = "A API Google Drive está desativada no projeto do jogo (403).";
+    else if (tem("storageQuotaExceeded")) mensagem = "O Google Drive está sem espaço para salvar a cópia (403).";
+    else if (tem("domainPolicy")) mensagem = "A organização desta conta bloqueou o acesso ao Google Drive (403).";
+    else if (tem("rateLimitExceeded", "userRateLimitExceeded", "dailyLimitExceeded")) mensagem = "O Google Drive atingiu o limite de solicitações (403).";
+    const faltaPermissao = tem("insufficientPermissions", "ACCESS_TOKEN_SCOPE_INSUFFICIENT");
+    if (faltaPermissao) mensagem = "Reabra o jogo e autorize o acesso à pasta privada do Google Drive (403).";
+    return Object.assign(Error(mensagem + " O bloqueio afeta a cópia na nuvem."), { bloqueioDrive: true, faltaPermissao });
+  }
+  function adiarDrive(erro) {
+    tentarDriveEm = erro.faltaPermissao ? Infinity : Date.now() + 60_000;
+    if (erro.faltaPermissao) {
+      novaPermissao = true;
+      if (credencial) {
+        credencial.precisaPermissao = true;
+        guardarSessao();
+      }
+    }
+  }
   async function requisitar(url, options = {}) {
     if (!credencial || Date.now() >= credencial.expira) {
       credencial = null; permitido = false; guardarSessao();
@@ -31651,6 +31680,7 @@ const DriveJogador = (() => {
       credencial = null; permitido = false; guardarSessao();
       throw Error("O acesso ao Drive expirou. Reabra o jogo para conectar sua conta.");
     }
+    if (res.status === 403) throw await erro403(res, url);
     if (!res.ok) throw Error("O Drive retornou " + res.status + ".");
     const texto = await res.text();
     if (texto.length > 32 * 1024 * 1024) throw Error("A cópia do Drive é maior que o limite do jogo.");
@@ -31719,20 +31749,30 @@ const DriveJogador = (() => {
     else copias.unshift({ id: result.id, name: nome, dados });
   }
   async function sincronizar() {
-    if (!permitido || !credencial) return false;
+    if (!contaConfirmada || !credencial || Date.now() < tentarDriveEm) return false;
     if (fila) return fila.then(() => sincronizar());
     fila = (async () => {
       try {
+        if (!permitido) {
+          await restaurar();
+          permitido = true;
+          globalThis.dispatchEvent?.(new Event("aldeia-ranking-vinculado"));
+        }
         await enviarCopia();
         avisar("Dados guardados no Google Drive.");
         return true;
-      } catch (e) { avisar(e.message); return false; }
+      } catch (e) {
+        if (e.bloqueioDrive) { permitido = false; adiarDrive(e); }
+        avisar(e.message);
+        return false;
+      }
       finally { fila = null; }
     })();
     return fila;
   }
   async function usarToken(t) {
-    permitido = false;
+    contaConfirmada = permitido = false;
+    tentarDriveEm = 0;
     credencial = { token: t.access_token, expira: Date.now() + Number(t.expires_in) * 1000 - 30_000 };
     try {
       const conta = await requisitar("https://openidconnect.googleapis.com/v1/userinfo");
@@ -31740,12 +31780,20 @@ const DriveJogador = (() => {
       if (vinculo() && vinculo() !== conta.sub) throw Error("Este perfil do navegador já está vinculado a outra conta. Use outro perfil do navegador.");
       localStorage.setItem(contaLocal, conta.sub);
       await vincularRanking(t.access_token);
-      await restaurar();
-      permitido = true;
+      let avisoDrive = "Conta Google conectada.";
+      try {
+        await restaurar();
+        permitido = true;
+      } catch (e) {
+        if (!e.bloqueioDrive) throw e;
+        adiarDrive(e);
+        avisoDrive = e.message;
+      }
+      contaConfirmada = true;
       guardarSessao();
       globalThis.dispatchEvent?.(new Event("aldeia-ranking-vinculado"));
-      avisar("Conta Google conectada.", "pronto");
-      await sincronizar();
+      avisar(avisoDrive, "pronto");
+      if (permitido) await sincronizar();
       return true;
     } catch (e) {
       credencial = null; permitido = false; guardarSessao(); avisar(e.message, "erro");
@@ -31768,7 +31816,11 @@ const DriveJogador = (() => {
           tokenClient = google.accounts.oauth2.initTokenClient({ client_id: idCliente,
             scope: "openid https://www.googleapis.com/auth/drive.appdata",
             callback: t => {
+              if (t.error === "access_denied") {
+                avisar("O Google recusou a autorização desta conta. Confira se ela tem acesso ao jogo.", "erro"); return;
+              }
               if (t.error || !google.accounts.oauth2.hasGrantedAllScopes(t, "https://www.googleapis.com/auth/drive.appdata")) {
+                novaPermissao = true;
                 avisar("O acesso ao Google Drive não foi autorizado.", "erro"); return;
               }
               avisar("Recuperando seu progresso…", "entrando");
@@ -31802,11 +31854,13 @@ const DriveJogador = (() => {
       }
       idCliente = dados.clientId;
       try { credencial = JSON.parse(sessionStorage.getItem(sessao)); } catch (e) { /* pede login */ }
-      if (credencial?.token && credencial.expira > Date.now()) {
+      novaPermissao = credencial?.precisaPermissao === true;
+      if (!novaPermissao && credencial?.token && credencial.expira > Date.now()) {
         avisar("Recuperando seu progresso…", "entrando");
         if (await usarToken({ access_token: credencial.token, expires_in: (credencial.expira - Date.now() + 30_000) / 1000 })) return;
       }
-      credencial = null; guardarSessao();
+      credencial = null;
+      if (!novaPermissao) guardarSessao();
       await prepararEntrada();
     } catch { avisar("", "indisponivel"); }
   }
@@ -31814,7 +31868,7 @@ const DriveJogador = (() => {
     if (etapaEntrada !== "pedir" && etapaEntrada !== "erro") return;
     if (!tokenClient) return prepararEntrada();
     avisar("Aguardando confirmação do Google…", "entrando");
-    try { tokenClient.requestAccessToken({ prompt: vinculo() ? "" : "consent" }); }
+    try { tokenClient.requestAccessToken({ prompt: novaPermissao || !vinculo() ? "consent" : "" }); }
     catch { avisar("Não foi possível abrir o login Google. Tente novamente.", "erro"); }
   }
   if (typeof document !== "undefined") {

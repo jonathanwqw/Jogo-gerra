@@ -76,3 +76,50 @@ test("Drive: autoriza pasta privada, recupera a cópia e envia o progresso tipad
   assert.equal(aberturas, 2);
   assert.equal(scripts, 1);
 });
+
+test("Drive: o 403 mantém a conta e só permite envio após recuperar a leitura", async () => {
+  const listeners = new Map(), memoria = new Map(), operacoes = [];
+  const storage = { getItem: k => memoria.get(k) || null, setItem: (k, v) => memoria.set(k, v), removeItem: k => memoria.delete(k) };
+  let agora = Date.now(), apiHabilitada = false;
+  const ctx = vm.createContext({
+    Date: class extends Date { static now() { return agora; } }, crypto, AbortSignal, URLSearchParams, Event,
+    localStorage: storage, sessionStorage: storage, setInterval() {}, setTimeout, clearTimeout,
+    addEventListener: (tipo, fn) => listeners.set(tipo, fn), dispatchEvent() {},
+    document: { createElement: () => ({}), head: { append: node => node.onload() } },
+    google: { accounts: { oauth2: {
+      initTokenClient: op => ({ requestAccessToken() { op.callback({ access_token: "teste", expires_in: 3600 }); } }),
+      hasGrantedAllScopes: () => true
+    } } },
+    Rede: { perfilDoDrive() {}, temposDeJogo: () => ({ solo: 0, online: 0 }) },
+    Salvar: { exportarNuvem: async () => null },
+    fetch: async url => {
+      if (url === "/google-config") return Response.json({ clientId: "teste.apps.googleusercontent.com" });
+      if (url === "/ranking-sessao") return Response.json({ id: "a".repeat(64), ticket: "sessao verificada" });
+      if (url.endsWith("/userinfo")) return Response.json({ sub: "perfil-teste" });
+      if (url.includes("/files?spaces=")) {
+        operacoes.push("ler");
+        return apiHabilitada ? Response.json({ files: [] }) : Response.json({ error: { details: [{ reason: "SERVICE_DISABLED" }] } }, { status: 403 });
+      }
+      if (url.includes("uploadType=multipart")) { operacoes.push("enviar"); return Response.json({ id: "novo" }); }
+      throw Error(url);
+    }
+  });
+  const executar = codigo => vm.runInContext(codigo, ctx);
+  executar(fs.readFileSync(path.join(__dirname, "..", "drive-jogador.js"), "utf8"));
+  await listeners.get("DOMContentLoaded")();
+  executar("DriveJogador.entrar()");
+  for (let i = 0; i < 20 && executar("DriveJogador.etapaEntrada") !== "pronto"; i++) {
+    await new Promise(resolve => setImmediate(resolve));
+  }
+  assert.equal(executar("DriveJogador.etapaEntrada"), "pronto");
+  assert.equal(executar("DriveJogador.ticketRanking"), "sessao verificada");
+  assert.equal(executar("DriveJogador.ativo"), false);
+  assert.match(executar("DriveJogador.status"), /API Google Drive está desativada/);
+  assert.equal(await executar("DriveJogador.sincronizar()"), false);
+  assert.deepEqual(operacoes, ["ler"]);
+  apiHabilitada = true;
+  agora += 60_001;
+  assert.equal(await executar("DriveJogador.sincronizar()"), true);
+  assert.equal(executar("DriveJogador.ativo"), true);
+  assert.deepEqual(operacoes, ["ler", "ler", "enviar"]);
+});
